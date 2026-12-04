@@ -473,3 +473,167 @@ fn inventory_refuses_a_repository_no_render_test_wrote_into() {
         assert!(fault["fix"].as_str().unwrap().contains(fix), "{answer}");
     }
 }
+
+/// A backend's document, the least `api` takes: an OpenAPI 3 object with
+/// its paths.
+const DOCUMENT: &str =
+    r#"{"openapi":"3.1.0","info":{"title":"backend","version":"0.2.0"},"paths":{}}"#;
+
+/// An app `new` made, as its record has it, in a git repository of its own
+/// under a scratch directory named for `test`: the root, and the app.
+fn app(test: &str, with: &str) -> (std::path::PathBuf, std::path::PathBuf) {
+    let root = scratch(test);
+    let app = root.join("Tally");
+    std::fs::create_dir_all(&app).unwrap();
+    let record = format!(
+        "name = \"Tally\"\nplatforms = [\"ios\"]\nui = \"swiftui\"\nwith = [{with}]\nskeleton = 6\n"
+    );
+    std::fs::write(app.join("agent-xcode.toml"), record).unwrap();
+    let git = std::process::Command::new("git")
+        .args(["init", "--quiet"])
+        .current_dir(&app)
+        .status()
+        .unwrap();
+    assert!(git.success());
+    (root, app)
+}
+
+/// Serves `body` once, on loopback, to the first request: its URL.
+fn served_once(body: &'static str) -> String {
+    use std::io::{Read, Write};
+    let listener = std::net::TcpListener::bind("127.0.0.1:0").unwrap();
+    let url = format!("http://{}/openapi.json", listener.local_addr().unwrap());
+    std::thread::spawn(move || {
+        let (mut stream, _) = listener.accept().unwrap();
+        let mut request = [0_u8; 4096];
+        let _ = stream.read(&mut request);
+        let response = format!(
+            "HTTP/1.1 200 OK\r\nContent-Type: application/json\r\nContent-Length: {}\r\nConnection: close\r\n\r\n{body}",
+            body.len()
+        );
+        stream.write_all(response.as_bytes()).unwrap();
+    });
+    url
+}
+
+/// `add api` fetches the backend's document from a URL into the package,
+/// records where it came from, and names what is left to do by hand.
+#[test]
+fn add_api_fetches_the_document_and_records_where_it_came_from() {
+    let (root, app) = app("add-api", "");
+    let url = served_once(DOCUMENT);
+    let app_arg = app.to_str().unwrap();
+    let (answer, code) = run(binary(&["add", "api", "--dir", app_arg, "--openapi", &url]));
+    let kept = std::fs::read_to_string(app.join("Packages/TallyKit/Sources/TallyKit/openapi.json"))
+        .unwrap_or_default();
+    let recorded = std::fs::read_to_string(app.join("agent-xcode.toml")).unwrap();
+    std::fs::remove_dir_all(&root).unwrap();
+    assert_eq!(code, 0, "{answer}");
+    assert_eq!(answer["written"].as_array().unwrap().len(), 4, "{answer}");
+    assert_eq!(answer["findings"].as_array().unwrap().len(), 2, "{answer}");
+    assert_eq!(kept, DOCUMENT);
+    assert!(recorded.contains("\nwith = [\"api\"]\n"), "{recorded}");
+    assert!(
+        recorded.contains("\n[api]\n")
+            && recorded.contains(&format!("\nopenapi = \"{url}\"\nversion = \"0.2.0\"\n")),
+        "{recorded}"
+    );
+}
+
+/// `api` refuses a directory with no app, an app without `api`, and a
+/// document it cannot read or that is none, writing nothing.
+#[test]
+fn api_refuses_no_app_no_api_and_no_document() {
+    let (root, app) = app("api-refused", "");
+    let app_arg = app.to_str().unwrap();
+    let missing = root.join("missing.json");
+    let not_openapi = root.join("not-openapi.json");
+    std::fs::write(&not_openapi, "{\"swagger\":\"2.0\"}").unwrap();
+    let (no_app, no_app_code) = run(binary(&["api", "--dir", root.to_str().unwrap()]));
+    let (no_api, no_api_code) = run(binary(&["api", "--dir", app_arg]));
+    let record = "name = \"Tally\"\nwith = [\"api\"]\nskeleton = 6\n";
+    std::fs::write(app.join("agent-xcode.toml"), record).unwrap();
+    let (unread, unread_code) = run(binary(&[
+        "api",
+        "--dir",
+        app_arg,
+        "--openapi",
+        missing.to_str().unwrap(),
+    ]));
+    let (none, _) = run(binary(&[
+        "api",
+        "--dir",
+        app_arg,
+        "--openapi",
+        not_openapi.to_str().unwrap(),
+    ]));
+    let (unnamed, _) = run(binary(&["api", "--dir", app_arg]));
+    let left = std::fs::read_to_string(app.join("agent-xcode.toml")).unwrap();
+    std::fs::remove_dir_all(&root).unwrap();
+    assert_eq!(
+        (no_app_code, &no_app["faults"][0]["code"]),
+        (1, &"not_an_app".into()),
+        "{no_app}"
+    );
+    assert_eq!(
+        (no_api_code, &no_api["faults"][0]["code"]),
+        (1, &"no_api".into()),
+        "{no_api}"
+    );
+    assert_eq!(
+        (unread_code, &unread["faults"][0]["code"]),
+        (1, &"bad_openapi".into()),
+        "{unread}"
+    );
+    assert_eq!(none["faults"][0]["code"], "bad_openapi", "{none}");
+    assert!(
+        none["faults"][0]["message"]
+            .as_str()
+            .unwrap()
+            .contains("no OpenAPI 3"),
+        "{none}"
+    );
+    assert_eq!(unnamed["faults"][0]["code"], "bad_openapi", "{unnamed}");
+    assert_eq!(left, record, "a refused api wrote the record");
+}
+
+/// `api` fetches the document again from where the record says, rewrites it
+/// and its record, stages both, and names the package's failed build.
+#[test]
+fn api_fetches_the_document_again_and_names_a_build_that_fails() {
+    let (root, app) = app("api-again", "\"api\"");
+    let app_arg = app.to_str().unwrap();
+    let source = root.join("openapi.json");
+    std::fs::write(&source, DOCUMENT).unwrap();
+    let source = std::fs::canonicalize(&source).unwrap();
+    let record = format!(
+        "name = \"Tally\"\nwith = [\"api\"]\nskeleton = 6\n[api]\nopenapi = \"{}\"\nversion = \"0.1.0\"\nfnv = \"0\"\n",
+        source.display()
+    );
+    std::fs::write(app.join("agent-xcode.toml"), &record).unwrap();
+    let (answer, code) = run(binary(&["api", "--dir", app_arg]));
+    let kept = std::fs::read_to_string(app.join("Packages/TallyKit/Sources/TallyKit/openapi.json"))
+        .unwrap_or_default();
+    let recorded = std::fs::read_to_string(app.join("agent-xcode.toml")).unwrap();
+    let staged = std::process::Command::new("git")
+        .args(["diff", "--cached", "--name-only"])
+        .current_dir(&app)
+        .output()
+        .unwrap();
+    let staged = String::from_utf8(staged.stdout).unwrap();
+    std::fs::remove_dir_all(&root).unwrap();
+    assert_eq!(code, 0, "{answer}");
+    assert_eq!(kept, DOCUMENT);
+    assert!(recorded.contains("\nversion = \"0.2.0\"\n"), "{recorded}");
+    assert!(staged.contains("openapi.json"), "{staged}");
+    // The app has no package here, so its build fails, and is named.
+    let findings = answer["findings"].as_array().unwrap();
+    assert_eq!(findings.len(), 1, "{answer}");
+    assert!(
+        findings[0]["finding"]
+            .as_str()
+            .unwrap()
+            .starts_with("Packages/TallyKit no longer builds against the backend's document: "),
+        "{answer}"
+    );
+}

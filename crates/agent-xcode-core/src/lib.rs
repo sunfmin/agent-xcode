@@ -30,6 +30,19 @@ pub enum Request {
     Doctor(Doctor),
     /// `agent-xcode inventory`.
     Inventory(Inventory),
+    /// `agent-xcode api`.
+    Api(Api),
+}
+
+/// What `agent-xcode api` was asked for.
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
+#[cfg_attr(not(flux), derive(schemars::JsonSchema))]
+pub struct Api {
+    /// The app's repository; `.` when not given.
+    pub dir: Option<String>,
+    /// Where to fetch the backend's OpenAPI document, a path or an
+    /// `http(s)` URL; the one `agent-xcode.toml` records when empty.
+    pub openapi: String,
 }
 
 /// What `agent-xcode inventory` was asked for.
@@ -72,6 +85,9 @@ pub struct New {
     /// The languages `l10n` seeds its catalog with, comma-separated, the
     /// development language first; `en` when empty.
     pub languages: String,
+    /// With `api`, where to fetch the backend's OpenAPI document, a path or
+    /// an `http(s)` URL; none when empty.
+    pub openapi: String,
     /// Write nothing; answer what would be written.
     pub dry_run: bool,
 }
@@ -84,6 +100,9 @@ pub struct Add {
     pub capability: String,
     /// The languages `l10n` seeds its catalog with, as `New`'s.
     pub languages: String,
+    /// The backend's OpenAPI document `api` generates its client from, as
+    /// `New`'s.
+    pub openapi: String,
     /// The app's repository; `.` when not given.
     pub dir: Option<String>,
     /// Write nothing; answer what would be written.
@@ -227,6 +246,10 @@ pub enum Refusal {
     UnknownCapability,
     /// `--languages` names a language agent-xcode has no words for (it seeds {const:LANGUAGES}), names one twice, or is given without `l10n` in `--with`.
     BadLanguages,
+    /// `--openapi` is missing with `api` in `--with` (or for `add api`), is given without it, or names a file or URL that could not be read or holds no OpenAPI 3 document: a JSON object whose `openapi` starts `3.` and which has `paths`, as an agent-cli tool's `help openapi` answers.
+    BadOpenapi,
+    /// `api`'s directory holds an app whose `agent-xcode.toml` lists no `api` in `with`: it has no client to generate again.
+    NoApi,
     /// `add`'s directory holds no app `agent-xcode new` made: it has no `agent-xcode.toml`, or one that names no app.
     NotAnApp,
     /// `doctor --dir` or `inventory --dir` names no directory.

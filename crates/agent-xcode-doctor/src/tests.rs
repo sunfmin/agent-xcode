@@ -22,9 +22,10 @@ fn made(platforms: &str, ui: &str, with: &str) -> Vec<File> {
         bundle_id_prefix: String::from("com.example"),
         with: String::from(with),
         languages: String::new(),
+        openapi: String::new(),
         dry_run: true,
     };
-    plan(&new, "Tally", Target::Missing, "0123456")
+    plan(&new, "Tally", Target::Missing, "0123456", None)
         .unwrap()
         .into_iter()
         .map(|file| File {

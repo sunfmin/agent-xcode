@@ -24,6 +24,7 @@ pub fn add(add: &Add) -> Answer {
     } = match plan(
         &add.capability,
         &add.languages,
+        crate::api::given(&add.openapi),
         &dir.display().to_string(),
         record.as_deref(),
         &exists,
@@ -76,7 +77,7 @@ pub fn add(add: &Add) -> Answer {
 
 /// Writes `file` into `dir` beside its place, then moves it there: a kill
 /// midway leaves the old file or the new one.
-fn replace(dir: &Path, file: &File) -> std::io::Result<()> {
+pub(crate) fn replace(dir: &Path, file: &File) -> std::io::Result<()> {
     let beside = File {
         path: format!("{}.agent-xcode-add-{}", file.path, std::process::id()),
         ..file.clone()

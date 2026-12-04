@@ -44,6 +44,7 @@ topics! {
     BuildAndTest "build-and-test",
     Render "render",
     L10n "l10n",
+    Backend "backend",
     HandIn "hand-in",
     Prohibitions "prohibitions",
 }
