@@ -22,7 +22,8 @@ This manual is the rules, and their only copy: each topic below is one part of t
 - `not_a_directory`: The target is a file, not a directory.
 - `unknown_capability`: `--with` or `add` names a capability there is not: the capabilities are `store`.
 - `not_an_app`: `add`'s directory holds no app `agent-xcode new` made: it has no `agent-xcode.toml`, or one that names no app.
-- `no_repository`: `doctor --dir` names no directory.
+- `no_repository`: `doctor --dir` or `inventory --dir` names no directory.
+- `not_rendered`: `inventory --dir` holds no render test's output, no `<name>.json` beside a `<name>.png`: its render tests have not run on the iOS simulator, or ran on a runtime that writes no `<name>.json`.
 
 Run `agent-xcode <command> --help` before a command's first run; start with `agent-xcode doctor`.
 
@@ -40,12 +41,12 @@ agent-xcode <COMMAND>
 
 Writes a new app's repository: an Xcode project generated from `project.yml`, its logic in a package, its screen held by render tests, and a `./gate.sh` that is green as written.
 
-Run it once per app, before any of its code. It reads whether `--dir` exists and what it holds, and writes there, from skeleton 3:
+Run it once per app, before any of its code. It reads whether `--dir` exists and what it holds, and writes there, from skeleton 4:
 
 - `project.yml`, for XcodeGen: one app target per platform, `<Name>` for iOS (iPhone and iPad, `TARGETED_DEVICE_FAMILY` `1,2`) and `<Name>Mac` for macOS, each with a render-test target, `<Name>RenderTests` and `<Name>MacRenderTests`, hosted by its app; one scheme per platform, whose test action lists every test target, the package's too; Swift 6 with complete concurrency checking; the deployment targets of `--min-ios` and `--min-macos`; and agent-xcode's Swift runtime, pinned to the commit this binary was built from. The `.xcodeproj` it generates is in `.gitignore` ([shape](help:shape), [platforms](help:platforms)).
 - `Packages/<Name>Kit`, the app's logic: a Swift package for iOS and macOS that imports no SwiftUI, UIKit or AppKit, holding an example rule, `Count`, never below zero, and the screen's `@Observable` model, with Swift Testing tests run on the host ([beliefs](help:beliefs), [shape](help:shape)).
-- `Apps/iOS` and `Apps/macOS`, for each platform chosen: the app's entry and one screen, the counter, laid out only, its controls labelled for VoiceOver and its text in Dynamic Type styles; with `--ui swiftui` a SwiftUI `App` and view, with `--ui native` UIKit's app and scene delegates and a view controller on iOS, AppKit's app delegate, menu and a view controller on macOS ([current-swiftui](help:current-swiftui), [uikit-appkit](help:uikit-appkit)).
-- `Tests/Render`: the screen rendered by the runtime's harness across [render](help:render)'s matrix, light and dark, the default and the AX3 text size (on iOS), the smallest and the largest width, each asserting what it says, that each word is inside the window, that no two overlap and, on iOS, that each control is 44×44 pt or more.
+- `Apps/iOS` and `Apps/macOS`, for each platform chosen: the app's entry and one screen, the counter, laid out only, its controls labelled for VoiceOver, its count and controls given accessibility identifiers (`counter.count`, `counter.remove`, `counter.add`) and its text in Dynamic Type styles; with `--ui swiftui` a SwiftUI `App` and view, with `--ui native` UIKit's app and scene delegates and a view controller on iOS, AppKit's app delegate, menu and a view controller on macOS ([current-swiftui](help:current-swiftui), [uikit-appkit](help:uikit-appkit)).
+- `Tests/Render`: the screen rendered by the runtime's harness across [render](help:render)'s matrix, light and dark, the default and the AX3 text size (on iOS), the smallest and the largest width, each asserting what it says, its identifiers, that each word is inside the window, that no two overlap and, on iOS, that each control is 44×44 pt or more.
 - `gate.sh`: `xcodegen generate`, `docfit check`, `truefit contract`, `slimfit check` (the package's `swift test`, on the host), then each platform's render tests through `xcodebuild test` with `CODE_SIGNING_ALLOWED=NO` and a DerivedData of its own, the iOS ones on a simulator it makes and deletes ([build-and-test](help:build-and-test), [hand-in](help:hand-in)).
 - With `--with store`, the store, in `Packages/<Name>Kit/Sources/<Name>Kit/Store`: SwiftData, versioned from its first release, `StoreSchemaV1` (a `VersionedSchema` holding an example model, `SavedCount`) and `StoreMigrationPlan` (a `SchemaMigrationPlan` with that one version and no stage); `Store.open(.memory)` and `Store.open(.file(url))`, one path for tests, previews and the app; and `StoreTests`, a count saved in memory and read back, and a store written to a file and read back when opened again. `Store`'s comment says how a changed model becomes a new version with its migration and its test ([shape](help:shape)).
 - Seeds, the app's own from the start: `agent-xcode.toml`, recording the name, the platforms, the UI, the capabilities and the skeleton's version; `factorium.toml`, whose `[gate]` runs `./gate.sh` (holding the host's `ios-simulator` for an iOS app) and whose `[idle]` runs the fits' tasks; `slimfit.toml`, with the package as its suite; `truefit.toml`; `README.md`; `GLOSSARY.md`; and `docs/adr/0001-built-by-agent-xcode-rules.md`.
@@ -127,6 +128,26 @@ It refuses a `--dir` that is no directory (`no_repository`), exiting 1.
 
 ```
 agent-xcode doctor [OPTIONS]
+```
+
+##### Arguments
+
+- `--dir <PATH>`: The app's repository; `.` when not given.
+
+#### `agent-xcode inventory`
+
+Answers each screen the app's render tests drew and the accessibility identifiers on it: the contract a script that finds elements by identifier, or a table of an app's screens, reads.
+
+It reads the output of the render tests, never the Swift sources: each `render(name, …)` of the runtime's harness writes `<name>.json` beside `<name>.png`, the name, the file of the test that rendered it, and each accessibility element's identifier and label. It walks `--dir` for each such pair, entering no `.git`, `.build`, `DerivedData`, `node_modules` or `.swiftpm`, and writes nothing and runs nothing. A render test writes into the repository only on the iOS simulator (`Tests/Render/out/iOS` in an app `agent-xcode new` made); on the Mac and on a device both files go to the test's temporary directory and its result bundle, so they are listed only once exported into `--dir` ([render](help:render)). A file left by a render since removed is listed until it is deleted.
+
+It answers `{"screens": [{"name": "…", "file": "…", "png": "…", "identifiers": ["…"]}]}`, sorted by name: `name` as `render` was given it (one per row of a test's matrix), `file` the test's file and `png` the picture's, each a path in the repository when it is in it, and `identifiers` each identifier on screen once, in the order the harness walked them, empty when the screen sets none.
+
+It refuses, exiting 1: a `--dir` that is no directory (`no_repository`), and one holding no `<name>.json` beside a `<name>.png` (`not_rendered`), whose fix says what to run first.
+
+##### Usage
+
+```
+agent-xcode inventory [OPTIONS]
 ```
 
 ##### Arguments
@@ -387,10 +408,11 @@ The harness is agent-xcode's Swift runtime, the product `AgentXcodeRenderTesting
   - on macOS, puts it in an `NSHostingController` (or the `NSViewController`) as the content of a new `NSWindow` of the stated content size, ordered front;
   - waits until the screen has settled (below);
   - draws: `drawHierarchy(in:afterScreenUpdates: true)` into `UIGraphicsImageRenderer` on iOS, `cacheDisplay(in:to:)` into an `NSBitmapImageRep` of the content view on macOS;
-  - writes `<repo>/…/out/<name>.png` (git-ignored);
-  - returns the PNG's URL, the words (the accessibility labels and values, walked through views and elements together), and each word's frame;
+  - writes `<repo>/…/out/<name>.png` (git-ignored), and beside it `<name>.json`: the name, the test's file, and each accessibility element's identifier and label, which `agent-xcode inventory` reads;
+  - returns the PNG's URL, the words (the accessibility labels and values, walked through views and elements together), each word's frame, and the identifiers;
   - closes or hides the window afterwards.
 - SwiftUI builds no accessibility tree on iOS unless something is listening. One way to switch it on is a private symbol (`_AXSSetAutomationEnabled`, through `dlsym`), which can vanish in any iOS release. A harness that uses it fails the test when the switch is not found, never returning an empty word list that silently passes `#expect(!says(…))`.
+- Give each element a script or a test finds an `accessibilityIdentifier` (`.accessibilityIdentifier("counter.add")` in SwiftUI, the property on a native view), named `<screen>.<element>`: a script finds elements by it, so it outlives a change of words or language.
 - Interact through accessibility (`accessibilityActivate()` on the element with that label, `accessibilityPerformPress()` on macOS), never by setting state behind the view's back.
 - Suites are `@MainActor` and `.serialized`: one key window at a time.
 

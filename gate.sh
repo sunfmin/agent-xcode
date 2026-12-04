@@ -72,6 +72,13 @@ for choice in "ios swiftui" "ios,macos swiftui" "ios,macos native" "ios swiftui 
 	fi
 	sed -i.pinned -e "s|$pinned|    path: $PWD|" -e '/^    revision: /d' "$sample/project.yml"
 	PATH="$PWD/target/debug:$PATH" "$sample/gate.sh"
+	# What its render tests wrote, read back as `agent-xcode inventory`
+	# answers it: the counter's screens, each with its identifiers.
+	target/debug/agent-xcode inventory --dir "$sample" >"$samples/inventory.json"
+	if ! grep -q '"name":"counter-smallest-light".*"identifiers":\["counter\.' "$samples/inventory.json"; then
+		echo "gate: agent-xcode inventory lists no counter screen with its identifiers in $sample: $(cat "$samples/inventory.json")" >&2
+		exit 1
+	fi
 done
 
 # The app's gate fails on what agent-xcode doctor finds, and says it: the

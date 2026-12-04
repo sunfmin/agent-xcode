@@ -2,33 +2,23 @@
 //! one the rules read, and answers what `agent_xcode_doctor` judges of them.
 //! It writes nothing and runs nothing but `git ls-files`.
 
-use std::{
-    fs,
-    path::{Path, PathBuf},
-    process::Command,
-};
+use std::{fs, path::Path, process::Command};
 
-use agent_xcode_core::{Answer, Doctor, Fault, Refusal};
+use agent_xcode_core::{Answer, Doctor};
 use agent_xcode_doctor::{File, doctor as judge, reads};
+
+use crate::{repository, walk::walk};
 
 /// A file past this many bytes is listed, its text not read: no file a rule
 /// reads is near it.
 const LARGEST: u64 = 8 * 1024 * 1024;
 
-/// Directories a walk does not enter, where git does not say what the
-/// repository holds: git's own, and builds'.
-const UNWALKED: [&str; 5] = [".git", ".build", "DerivedData", "node_modules", ".swiftpm"];
-
 /// Answers `agent-xcode doctor`.
 pub fn doctor(asked: &Doctor) -> Answer {
-    let dir = PathBuf::from(asked.dir.as_deref().unwrap_or("."));
-    if !dir.is_dir() {
-        return Answer::refused(vec![Fault {
-            code: Refusal::NoRepository,
-            message: format!("{} is no directory", dir.display()),
-            fix: String::from("give `--dir` the app's repository, a directory"),
-        }]);
-    }
+    let dir = match repository(asked.dir.as_deref()) {
+        Ok(dir) => dir,
+        Err(refused) => return refused,
+    };
     let files = listed(&dir)
         .into_iter()
         .map(|path| {
@@ -69,25 +59,6 @@ fn listed(dir: &Path) -> Vec<String> {
     files.sort();
     files.dedup();
     files
-}
-
-/// Each file under `dir`, its path from the walk's root prefixed by
-/// `prefix`, into `files`; links are not followed.
-fn walk(dir: &Path, prefix: &str, files: &mut Vec<String>) {
-    let Ok(entries) = fs::read_dir(dir) else {
-        return;
-    };
-    for entry in entries.flatten() {
-        let name = entry.file_name().to_string_lossy().into_owned();
-        let path = format!("{prefix}{name}");
-        match entry.file_type() {
-            Ok(kind) if kind.is_dir() && !UNWALKED.contains(&name.as_str()) => {
-                walk(&entry.path(), &format!("{path}/"), files);
-            }
-            Ok(kind) if kind.is_file() => files.push(path),
-            _ => {}
-        }
-    }
 }
 
 /// The text of the file at `path`, when it is small and UTF-8.
