@@ -4,3 +4,8 @@ name = "agent-xcode"
 skeleton = 8
 with = []
 release = true
+
+# agent-xcode decides nothing yet: no refinement of its own until it does.
+[[departure]]
+rule = "refinement"
+adr = "docs/adr/0002-no-refinement-until-agent-xcode-decides.md"
