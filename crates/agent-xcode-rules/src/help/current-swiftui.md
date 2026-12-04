@@ -23,7 +23,7 @@ A clean build proves nothing here: many of these APIs are soft-deprecated and Xc
 
 ## The scan
 
-`agent-xcode doctor` scans the whole repository for them as its rule `current_swiftui`, skipping comments, and the gate of an app `agent-xcode new` made fails on each finding. A hit that is correct (an `#available` fallback) is declared in `agent-xcode.toml` as a `[[departure]]` with its decision record (`agent-xcode doctor --help`). In an app made with `--ui native`, `DispatchQueue.main` and `UIScreen.main` / `NSScreen.main` are its hits; the SwiftUI rows match nothing there.
+`agent-xcode doctor` scans the whole repository for them as its rule `current_swiftui`, skipping comments, and the gate of an app `agent-xcode new` made fails on each finding. A hit that is correct (an `#available` fallback) is declared in `agent-xcode.toml` as a `[[departure]]` with its decision record (`agent-xcode doctor --help`). In an app made with `--ui native`, `UIScreen.main` / `NSScreen.main` are its hits; the SwiftUI rows match nothing there. `DispatchQueue.main` is found by the rule `gcd` ([concurrency](help:concurrency)), and the breaks of the two lists below a line shows by `swiftui_state` and `swift_testing`.
 
 ## SwiftUI rules
 

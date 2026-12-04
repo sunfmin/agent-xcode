@@ -26,6 +26,7 @@ mod project;
 mod settings;
 #[cfg(test)]
 mod tests;
+mod written;
 
 use project::{Project, projects};
 
@@ -101,11 +102,15 @@ pub fn doctor(files: &[File]) -> Vec<Drift> {
         Rule::UiImport,
     ));
     drifts.extend(unsafe_concurrency(&repo));
+    drifts.extend(written::gcd(&repo));
     drifts.extend(current_swiftui(&repo));
+    drifts.extend(written::swiftui_state(&repo));
     let gate = gate::Gate::of(&repo);
     drifts.extend(gate::render_gate(&repo, &gate));
     drifts.extend(scheme_tests(&projects));
     drifts.extend(imports(&repo, &packages, "Tests", "XCTest", Rule::Xctest));
+    drifts.extend(written::swift_testing(&repo));
+    drifts.extend(written::ui_test_query(&repo));
     drifts.extend(settings::language_mode(&repo, &projects));
     drifts.extend(settings::deployment_target(&repo, &projects));
     drifts.extend(settings::available_platforms(&repo, &projects));
@@ -224,11 +229,20 @@ fn numbered(text: &str) -> impl Iterator<Item = (usize, &str)> {
 /// Whether `line` is a comment of Swift or a shell, or inside a block
 /// comment's lines that start with `*`.
 fn comment(line: &str) -> bool {
+    swift_comment(line) || line.trim_start().starts_with('#')
+}
+
+/// Whether `line` is a comment of Swift, or inside a block comment's lines
+/// that start with `*`: a line starting with `#` is Swift's macro or
+/// directive (`#expect`, `#Preview`, `#if`).
+fn swift_comment(line: &str) -> bool {
     let line = line.trim_start();
-    line.starts_with("//")
-        || line.starts_with("/*")
-        || line.starts_with('*')
-        || line.starts_with('#')
+    line.starts_with("//") || line.starts_with("/*") || line.starts_with('*')
+}
+
+/// The code of `line`: what comes before a `//` comment.
+fn code(line: &str) -> &str {
+    line.split_once("//").map_or(line, |(code, _)| code)
 }
 
 /// A drift of `rule` at `file`'s `line`.
@@ -326,7 +340,7 @@ fn under<'a>(repo: &'a Repo, packages: &[String], sub: &str) -> Vec<(&'a str, &'
 }
 
 /// A drift of `rule` at each line of the Swift files `files` that is no
-/// comment and `matches`: its finding the line, then `said`.
+/// comment and whose [`code`] `matches`: its finding the line, then `said`.
 fn lines(
     rule: Rule,
     files: &[(&str, &str)],
@@ -337,7 +351,7 @@ fn lines(
     let mut drifts = Vec::new();
     for (path, text) in files {
         for (number, line) in numbered(text) {
-            if !comment(line) && matches(line) {
+            if !swift_comment(line) && matches(code(line)) {
                 let finding = format!("`{}`{said}", line.trim());
                 drifts.push(at(rule, path, Some(number), finding, String::from(fix)));
             }
@@ -369,11 +383,12 @@ fn imports(repo: &Repo, packages: &[String], sub: &str, modules: &str, rule: Rul
     lines(rule, &files, |line| pattern.is_match(line), said, fix)
 }
 
-/// `unsafe_concurrency`: each escape from the concurrency checker with no
-/// comment on its line or on the line above it.
+/// `unsafe_concurrency`: each escape from the concurrency checker, or from
+/// the caller's actor, with no comment on its line or on the line above it.
 fn unsafe_concurrency(repo: &Repo) -> Vec<Drift> {
-    let Ok(pattern) = Regex::new(r"@unchecked\s+Sendable|nonisolated\(unsafe\)|@preconcurrency")
-    else {
+    let Ok(pattern) = Regex::new(
+        r"@unchecked\s+Sendable|nonisolated\(unsafe\)|@preconcurrency|\bMainActor\.assumeIsolated\b|\bTask\.detached\b",
+    ) else {
         return Vec::new();
     };
     let mut drifts = Vec::new();
@@ -388,8 +403,8 @@ fn unsafe_concurrency(repo: &Repo) -> Vec<Drift> {
                         Rule::UnsafeConcurrency,
                         path,
                         Some(number),
-                        format!("`{}` silences the concurrency checker with no comment saying why it is safe", found.as_str()),
-                        String::from("fix the isolation the checker names; where the escape is truly right, write above it the invariant that makes it safe, and a test that exercises it from several tasks"),
+                        format!("`{}` escapes the concurrency checker or the caller's actor with no comment saying why it is right", found.as_str()),
+                        String::from("fix the isolation as `agent-xcode help concurrency` says (`@concurrent` or an actor for work off the main actor); where the escape is truly right, write above it the invariant that makes it so, and a test that exercises it from several tasks"),
                     ));
                 }
             }
@@ -403,7 +418,7 @@ fn unsafe_concurrency(repo: &Repo) -> Vec<Drift> {
 
 /// The scan of `current_swiftui`: a pattern for each API of
 /// [current-swiftui]'s table that a line alone shows.
-const SCAN: [&str; 15] = [
+const SCAN: [&str; 14] = [
     r"\bNavigationView\b",
     r"\.foregroundColor\(",
     r"\.cornerRadius\(",
@@ -417,7 +432,6 @@ const SCAN: [&str; 15] = [
     r"\bUIScreen\.main",
     r"\bNSScreen\.main",
     r"\bAnyView\b",
-    r"DispatchQueue\.main",
     r"onChange\(of:[^)]*\) *\{ *[A-Za-z_]+ +in",
 ];
 

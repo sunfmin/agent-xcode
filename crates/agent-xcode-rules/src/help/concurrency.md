@@ -18,7 +18,7 @@ Read the language mode, the strict-concurrency level, the default isolation (`de
 - **Swallowed errors:** a `Task { try … }` whose error nobody reads. Handle the error inside the task, or keep the task and await its value.
 - **Cancellation ignored:** long loops call `try Task.checkCancellation()` (or check `Task.isCancelled`) between items, so a background expiration, a dismissed screen or a closed window actually stops the work.
 - **Unbounded streams:** an `AsyncStream` fed faster than it is read needs a `bufferingPolicy`.
-- **GCD mixed with async:** no `DispatchQueue` or semaphores in new code. Old interop code, and a UIKit or AppKit delegate called on a queue of its own, keeps it only behind one function.
+- **GCD mixed with async:** no `DispatchQueue` or semaphores in new code. Old interop code, and a UIKit or AppKit delegate called on a queue of its own, keeps it only behind one function, declared as a `[[departure]]` from doctor's rule `gcd`.
 
 ## Never, to silence the checker
 
