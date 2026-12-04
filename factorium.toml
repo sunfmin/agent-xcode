@@ -5,6 +5,10 @@ fast = "./gate.sh"
 # About twice what `./gate.sh` takes from an empty target on a quiet host:
 # time it, and set it so.
 fast_limit = 600
+# swift/test.sh runs the iOS tests on a simulator, a device the host shares: the
+# gate holds the host resource ios-simulator (declared in the host's settings)
+# while it runs, so its wait is in factorium's queue, not inside fast_limit.
+resources = ["ios-simulator"]
 # Records a command rewrites whole: on a merge conflict take either side and
 # run it again.
 regenerated = [".slimfit/baseline.json", ".docfit/baseline.json"]

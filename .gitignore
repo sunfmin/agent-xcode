@@ -17,3 +17,6 @@ target/
 /.claude/skills/rolesmith-rust-cli-coder-hand-in/
 /.claude/skills/rolesmith-rust-cli-coder/
 # rolesmith: end
+# SwiftPM's and xcodebuild's builds of the Swift runtime package
+swift/.build/
+swift/AgentXcodeRuntime/.build/
