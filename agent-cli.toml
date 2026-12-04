@@ -5,7 +5,7 @@ skeleton = 8
 with = []
 release = true
 
-# agent-xcode decides nothing yet: no refinement of its own until it does.
+# agent-xcode-rules holds only the manual, and decides nothing to refine (ADR 0002).
 [[departure]]
 rule = "refinement"
 adr = "docs/adr/0002-no-refinement-until-agent-xcode-decides.md"

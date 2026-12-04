@@ -1,0 +1,47 @@
+//! The agent-xcode commit this binary is built from, which a new app pins its
+//! Swift runtime package to, read from its one home at build time: git.
+
+use std::{path::Path, process::Command};
+
+fn main() {
+    println!("cargo:rustc-env=AGENT_XCODE_COMMIT={}", commit());
+}
+
+/// `AGENT_XCODE_COMMIT` when a build outside a git checkout sets it, else
+/// git's `HEAD`. Outside a checkout and without it, a release build refuses,
+/// and any other (a mutant's, in cargo-mutants' copy of the tree) pins
+/// [`UNPINNED`].
+fn commit() -> String {
+    println!("cargo:rerun-if-env-changed=AGENT_XCODE_COMMIT");
+    if let Ok(commit) = std::env::var("AGENT_XCODE_COMMIT") {
+        return commit;
+    }
+    let root = Path::new(env!("CARGO_MANIFEST_DIR")).join("../..");
+    let git = |args: &[&str]| {
+        Command::new("git")
+            .arg("-C")
+            .arg(&root)
+            .args(args)
+            .output()
+            .ok()
+            .filter(|output| output.status.success())
+            .map(|output| String::from_utf8_lossy(&output.stdout).trim().to_owned())
+    };
+    // HEAD moves on a commit or a checkout: either file changes then.
+    for file in ["HEAD", "logs/HEAD"] {
+        if let Some(path) = git(&["rev-parse", "--git-path", file]) {
+            println!("cargo:rerun-if-changed={}", root.join(path).display());
+        }
+    }
+    git(&["rev-parse", "HEAD"])
+        .or_else(|| {
+            (std::env::var("PROFILE").as_deref() != Ok("release")).then(|| UNPINNED.to_owned())
+        })
+        .expect(
+            "agent-xcode is built from a git checkout, or with AGENT_XCODE_COMMIT=<the commit it is built from>",
+        )
+}
+
+/// What a build that is not a release pins outside a git checkout: no commit,
+/// so an app it writes fails at its first fetch of the runtime.
+const UNPINNED: &str = "unpinned-not-a-release-build-outside-git";

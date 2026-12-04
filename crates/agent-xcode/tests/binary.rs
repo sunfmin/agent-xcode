@@ -134,6 +134,92 @@ fn doctor_writes_nothing_and_files_no_issues() {
     assert_eq!(calls, "", "doctor called {calls}");
 }
 
+/// A directory of its own for one test, empty.
+fn scratch(test: &str) -> std::path::PathBuf {
+    let root = std::env::temp_dir().join(format!("agent-xcode-{test}-{}", std::process::id()));
+    let _ = std::fs::remove_dir_all(&root);
+    std::fs::create_dir_all(&root).unwrap();
+    root
+}
+
+#[test]
+fn new_with_dry_run_writes_nothing_and_answers_what_it_would() {
+    let root = scratch("new-dry-run");
+    let dir = root.join("Tally");
+    let dir_arg = dir.to_str().unwrap();
+    let (answer, code) = run(binary(&[
+        "new",
+        "Tally",
+        "--dir",
+        dir_arg,
+        "--platforms",
+        "ios,macos",
+        "--ui",
+        "native",
+        "--dry-run",
+    ]));
+    let exists = dir.exists();
+    std::fs::remove_dir_all(&root).unwrap();
+    assert_eq!(code, 0, "{answer}");
+    assert!(!exists, "--dry-run wrote {dir_arg}");
+    let written: Vec<&str> = answer["written"]
+        .as_array()
+        .unwrap()
+        .iter()
+        .map(|path| path.as_str().unwrap())
+        .collect();
+    for path in [
+        "project.yml",
+        "gate.sh",
+        "Packages/TallyKit/Package.swift",
+        "Apps/iOS/CounterViewController.swift",
+        "Apps/macOS/AppDelegate.swift",
+        "Tests/Render/macOS/CounterScreenRenderTests.swift",
+    ] {
+        let path = format!("{dir_arg}/{path}");
+        assert!(
+            written.contains(&path.as_str()),
+            "{path} not in {written:?}"
+        );
+    }
+    assert!(answer["findings"].is_array(), "{answer}");
+}
+
+#[test]
+fn new_refuses_every_fault_at_once_writes_nothing_and_exits_1() {
+    let root = scratch("new-refused");
+    std::fs::write(root.join("kept"), "mine\n").unwrap();
+    let dir_arg = root.to_str().unwrap();
+    let (answer, code) = run(binary(&[
+        "new",
+        "my-app",
+        "--dir",
+        dir_arg,
+        "--platforms",
+        "ios,watchos",
+        "--ui",
+        "flutter",
+    ]));
+    let mut names: Vec<_> = std::fs::read_dir(&root)
+        .unwrap()
+        .map(|entry| entry.unwrap().file_name())
+        .collect();
+    names.sort();
+    std::fs::remove_dir_all(&root).unwrap();
+    assert_eq!(code, 1, "{answer}");
+    let codes: Vec<&str> = answer["faults"]
+        .as_array()
+        .unwrap()
+        .iter()
+        .map(|fault| fault["code"].as_str().unwrap())
+        .collect();
+    assert_eq!(
+        codes,
+        ["bad_name", "unknown_platform", "unknown_ui", "not_empty"]
+    );
+    assert_eq!(names, ["kept"], "new wrote into {dir_arg}");
+}
+
 /// The skill's front matter is YAML that parses, naming the skill and saying
 /// what it is for: a `": "` in a plain scalar would not parse, and the tools
 /// that read skills refuse it.

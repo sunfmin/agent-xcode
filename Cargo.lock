@@ -32,6 +32,7 @@ dependencies = [
  "agent-xcode-core",
  "agent-xcode-rules",
  "agent-xcode-service",
+ "agent-xcode-skeleton",
  "clap",
  "serde_json",
  "yaml-rust2",
@@ -64,6 +65,17 @@ name = "agent-xcode-service"
 version = "0.1.0"
 dependencies = [
  "agent-xcode-core",
+ "agent-xcode-skeleton",
+ "serde_json",
+]
+
+[[package]]
+name = "agent-xcode-skeleton"
+version = "0.1.0"
+dependencies = [
+ "agent-xcode-core",
+ "flux-alloc",
+ "flux-core",
 ]
 
 [[package]]

@@ -1,0 +1,9 @@
+# What truefit holds here: each promise a decision makes, tied to the test
+# that keeps it (`truefit --help`, "truefit promise"). A decision lives in an
+# ADR, docs/adr/<number>-<title>.md. CLAUDE.md is not a source: it tells the
+# app's agents what to do, and promises nothing of the app.
+[promises]
+sources = ["docs/adr/*.md"]
+# `swift test list` prints `<module>.<suite>/<test>`; truefit matches a name
+# after `::`.
+tests = "swift test list --package-path Packages/{{Name}}Kit 2>/dev/null | sed 's|/|::|'"

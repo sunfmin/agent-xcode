@@ -2,6 +2,9 @@
 # Markdown); and skills/agent-xcode/SKILL.md, generated from that help and
 # held to the binary by crates/agent-xcode/tests/binary.rs.
 ignore = [
+    # The skeleton's templates: an app's documents once `agent-xcode new`
+    # writes them, held there by that app's docfit.
+    "crates/agent-xcode-skeleton/templates/**",
     "crates/agent-xcode-rules/src/help/**",
     "skills/agent-xcode/SKILL.md",
 ]

@@ -1,0 +1,29 @@
+import SwiftUI
+import {{Name}}Kit
+
+/// The count, and a button for each intent: layout only, the model decides
+/// (`agent-xcode help shape`).
+struct CounterScreen: View {
+    @State private var model = CounterModel()
+    @Environment(\.dynamicTypeSize) private var textSize
+
+    var body: some View {
+        // At an accessibility text size the buttons stack, so neither label breaks mid-word.
+        let buttons = textSize.isAccessibilitySize ? AnyLayout(VStackLayout(spacing: 16)) : AnyLayout(HStackLayout(spacing: 16))
+        VStack(spacing: 24) {
+            Text(model.label)
+                .font(.largeTitle)
+            buttons {
+                Button("Remove one", systemImage: "minus") { model.remove() }
+                Button("Add one", systemImage: "plus") { model.add() }
+            }
+            .labelStyle(.titleAndIcon)
+            .buttonStyle(.borderedProminent)
+            .controlSize(.large)
+        }
+        .padding()
+        .frame(maxWidth: .infinity, maxHeight: .infinity)
+    }
+}
+
+#Preview { CounterScreen() }

@@ -7,7 +7,7 @@
 set -euo pipefail
 cd "$(dirname "$0")"
 
-swift test --package-path AgentXcodeRuntime
+swift test --package-path .. --scratch-path .build/host
 
 # The newest iOS runtime and the first iPhone this Xcode has.
 runtime=$(xcrun simctl list runtimes available | sed -n 's/^iOS .* - \(com\.apple\.CoreSimulator\.SimRuntime\.iOS-[0-9-]*\)$/\1/p' | tail -1)

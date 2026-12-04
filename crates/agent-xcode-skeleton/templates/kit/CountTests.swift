@@ -1,0 +1,23 @@
+import Testing
+
+@testable import {{Name}}Kit
+
+@Test func aCountIsNeverNegative() {
+    #expect(Count(-1) == nil)
+    #expect(Count.zero.removing() == .zero)
+}
+
+@Test func aCountGoesUpAndDownByOne() throws {
+    let two = try #require(Count(2))
+    #expect(two.adding().value == 3)
+    #expect(two.removing().value == 1)
+}
+
+@MainActor
+@Test func theModelSaysTheCountItKeeps() {
+    let model = CounterModel()
+    model.add()
+    model.add()
+    model.remove()
+    #expect(model.label == "Count: 1")
+}

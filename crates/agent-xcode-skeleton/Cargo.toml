@@ -1,0 +1,20 @@
+[package]
+name = "agent-xcode-skeleton"
+description = "How a new app's files look: the skeleton `agent-xcode new` writes, as embedded templates"
+version.workspace = true
+edition.workspace = true
+publish.workspace = true
+
+[dependencies]
+agent-xcode-core = { path = "../agent-xcode-core" }
+flux-alloc.workspace = true
+flux-core.workspace = true
+
+# `cargo flux` (through ../../verify.sh) checks every function of this crate,
+# and ../../gate.sh fails unless none is trusted or ignored.
+[package.metadata.flux]
+enabled = true
+check-overflow = "strict"
+
+[lints.rust]
+unexpected_cfgs = { level = "warn", check-cfg = ['cfg(flux)'] }
