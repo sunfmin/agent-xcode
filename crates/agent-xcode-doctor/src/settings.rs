@@ -56,28 +56,16 @@ pub(crate) fn language_mode(repo: &Repo, projects: &[Project]) -> Vec<Drift> {
                 .captures(line)
                 .and_then(|captures| captures.get(1))
                 .is_some_and(|level| level.as_str() != "complete");
-            if lowered {
-                found(
-                    &project.file,
-                    number,
-                    line,
-                    "sets a Swift language mode below 6",
-                );
+            let what = if lowered {
+                "sets a Swift language mode below 6"
             } else if loose {
-                found(
-                    &project.file,
-                    number,
-                    line,
-                    "sets strict concurrency below `complete`",
-                );
+                "sets strict concurrency below `complete`"
             } else if flag.is_match(line) {
-                found(
-                    &project.file,
-                    number,
-                    line,
-                    "passes a flag that lowers the checks",
-                );
-            }
+                "passes a flag that lowers the checks"
+            } else {
+                continue;
+            };
+            found(&project.file, number, line, what);
         }
     }
     for (path, text) in manifests(repo) {
@@ -86,21 +74,14 @@ pub(crate) fn language_mode(repo: &Repo, projects: &[Project]) -> Vec<Drift> {
                 .captures(line)
                 .and_then(|captures| major(captures.get(1)))
                 .is_some_and(|major| major < 6);
-            if old_tools {
-                found(
-                    path,
-                    number,
-                    line,
-                    "builds the package in Swift 5's language mode",
-                );
+            let what = if old_tools {
+                "builds the package in Swift 5's language mode"
             } else if !comment(line) && (modes.is_match(line) || flag.is_match(line)) {
-                found(
-                    path,
-                    number,
-                    line,
-                    "lowers the package's language mode or checks",
-                );
-            }
+                "lowers the package's language mode or checks"
+            } else {
+                continue;
+            };
+            found(path, number, line, what);
         }
     }
     drifts

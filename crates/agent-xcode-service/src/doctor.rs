@@ -3,7 +3,6 @@
 //! It writes nothing and runs nothing but `git ls-files`.
 
 use std::{
-    collections::HashMap,
     fs,
     path::{Path, PathBuf},
     process::Command,
@@ -30,18 +29,14 @@ pub fn doctor(asked: &Doctor) -> Answer {
             fix: String::from("give `--dir` the app's repository, a directory"),
         }]);
     }
-    let modes = modes(&dir);
     let files = listed(&dir)
         .into_iter()
-        .map(|path| {
+        .map(|(path, tracked)| {
             let on_disk = dir.join(&path);
             let text = reads(&path).then(|| read(&on_disk)).flatten();
             let metadata = fs::metadata(&on_disk).ok();
             let size = metadata.as_ref().map_or(0, fs::Metadata::len);
-            let executable = match modes.get(&path) {
-                Some(mode) => mode == "100755",
-                None => metadata.as_ref().is_some_and(executable),
-            };
+            let executable = tracked.unwrap_or_else(|| metadata.as_ref().is_some_and(executable));
             File {
                 path,
                 text,
@@ -56,32 +51,38 @@ pub fn doctor(asked: &Doctor) -> Answer {
 }
 
 /// The repository's files, `/`-separated from `dir`: what git tracks and
-/// would track there, else every file under it.
-fn listed(dir: &Path) -> Vec<String> {
+/// would track there, else every file under it; each with whether git
+/// records it executable (`100755`), none where git does not track it.
+fn listed(dir: &Path) -> Vec<(String, Option<bool>)> {
     let git = Command::new("git")
         .args([
             "ls-files",
             "-z",
-            "--cached",
+            "--stage",
             "--others",
             "--exclude-standard",
         ])
         .current_dir(dir)
         .output();
-    let mut files = match git {
+    let mut files: Vec<(String, Option<bool>)> = match git {
+        // A tracked file is `<mode> <object> <stage>\t<path>`, an untracked
+        // one its path alone.
         Ok(output) if output.status.success() => String::from_utf8_lossy(&output.stdout)
             .split('\0')
-            .filter(|path| !path.is_empty() && dir.join(path).is_file())
-            .map(String::from)
+            .map(|entry| match entry.split_once('\t') {
+                Some((head, path)) => (String::from(path), Some(head.starts_with("100755 "))),
+                None => (String::from(entry), None),
+            })
+            .filter(|(path, _)| !path.is_empty() && dir.join(path).is_file())
             .collect(),
         _ => {
             let mut files = Vec::new();
             walk(dir, "", &mut files);
-            files
+            files.into_iter().map(|path| (path, None)).collect()
         }
     };
     files.sort();
-    files.dedup();
+    files.dedup_by(|a, b| a.0 == b.0);
     files
 }
 
@@ -98,28 +99,6 @@ fn executable(metadata: &fs::Metadata) -> bool {
         let _ = metadata;
         false
     }
-}
-
-/// The mode git records for each file it tracks in `dir` (`100644`,
-/// `100755`): none outside git, where the file's own permissions say.
-fn modes(dir: &Path) -> HashMap<String, String> {
-    let staged = Command::new("git")
-        .args(["ls-files", "-z", "--stage"])
-        .current_dir(dir)
-        .output();
-    let mut modes = HashMap::new();
-    if let Ok(output) = staged
-        && output.status.success()
-    {
-        for entry in String::from_utf8_lossy(&output.stdout).split('\0') {
-            if let Some((head, path)) = entry.split_once('\t')
-                && let Some(mode) = head.split(' ').next()
-            {
-                modes.insert(String::from(path), String::from(mode));
-            }
-        }
-    }
-    modes
 }
 
 /// Each file under `dir`, its path from the walk's root prefixed by

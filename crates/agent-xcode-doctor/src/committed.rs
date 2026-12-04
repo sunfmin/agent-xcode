@@ -1,6 +1,8 @@
 //! The rules of what files the repository holds: no storyboards or XIBs, no
 //! models, no large files.
 
+use std::collections::BTreeSet;
+
 use agent_xcode_core::{Drift, Rule};
 
 use crate::{Repo, at, vendored};
@@ -34,27 +36,31 @@ pub(crate) fn storyboard(repo: &Repo) -> Vec<Drift> {
 pub(crate) fn committed_data(repo: &Repo) -> Vec<Drift> {
     let fix = "`git rm --cached` it and keep it out of git: the app or its tests read it from the cache directory the repo names, fetched by a script, and a test that needs it is skipped with a stated reason when it is absent";
     let mut drifts = Vec::new();
-    let mut models: Vec<String> = Vec::new();
+    let mut models: BTreeSet<&str> = BTreeSet::new();
     for file in repo.files {
-        let mut parts = Vec::new();
-        let mut model = None;
-        for part in file.path.split('/') {
-            parts.push(part);
-            if MODELS.iter().any(|extension| part.ends_with(extension)) {
-                model = Some(parts.join("/"));
-                break;
-            }
-        }
+        let path = file.path.as_str();
+        // The outermost part that is a model: `X.mlpackage` of
+        // `X.mlpackage/Data/weights.bin`.
+        let model = path
+            .match_indices('/')
+            .map(|(end, _)| end)
+            .chain([path.len()])
+            .find_map(|end| {
+                let prefix = path.get(..end)?;
+                MODELS
+                    .iter()
+                    .any(|extension| prefix.ends_with(extension))
+                    .then_some(prefix)
+            });
         if let Some(model) = model {
-            if !models.contains(&model) {
+            if models.insert(model) {
                 drifts.push(at(
                     Rule::CommittedData,
-                    &model,
+                    model,
                     None,
                     format!("{model} is a Core ML model committed to git"),
                     String::from(fix),
                 ));
-                models.push(model);
             }
         } else if file.size > LARGEST {
             drifts.push(at(

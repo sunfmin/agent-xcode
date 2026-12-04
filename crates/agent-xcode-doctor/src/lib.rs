@@ -102,7 +102,8 @@ pub fn doctor(files: &[File]) -> Vec<Drift> {
     ));
     drifts.extend(unsafe_concurrency(&repo));
     drifts.extend(current_swiftui(&repo));
-    drifts.extend(gate::render_gate(&repo));
+    let gate = gate::Gate::of(&repo);
+    drifts.extend(gate::render_gate(&repo, &gate));
     drifts.extend(scheme_tests(&projects));
     drifts.extend(imports(&repo, &packages, "Tests", "XCTest", Rule::Xctest));
     drifts.extend(settings::language_mode(&repo, &projects));
@@ -110,11 +111,11 @@ pub fn doctor(files: &[File]) -> Vec<Drift> {
     drifts.extend(settings::available_platforms(&repo, &projects));
     drifts.extend(committed::storyboard(&repo));
     drifts.extend(committed::committed_data(&repo));
-    drifts.extend(gate::gate_isolation(&repo));
-    drifts.extend(gate::gate_signing(&repo));
-    drifts.extend(gate::gate_executable(&repo));
+    drifts.extend(gate::gate_isolation(&gate));
+    drifts.extend(gate::gate_signing(&gate));
+    drifts.extend(gate::gate_executable(&repo, &gate));
     let remotes = dependency::remotes(&repo, &projects);
-    drifts.extend(gate::snapshot_record(&repo, &remotes));
+    drifts.extend(gate::snapshot_record(&gate, &remotes));
     let record = record(&repo);
     let table = record.as_ref().cloned().unwrap_or_default();
     drifts.extend(dependency::third_party(&repo, &remotes, &table));
