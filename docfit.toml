@@ -1,5 +1,13 @@
+# ignore: the rules, agent-xcode's help, which are code (its topics'
+# Markdown); and skills/agent-xcode/SKILL.md, generated from that help and
+# held to the binary by crates/agent-xcode/tests/binary.rs.
+ignore = [
+    "crates/agent-xcode-rules/src/help/**",
+    "skills/agent-xcode/SKILL.md",
+]
+
 # This repo's documents, each under its kind (`docfit check --help`).
 [documents]
 "CLAUDE.md" = "agent"
 "README.md" = "readme"
-"skills/agent-xcode/SKILL.md" = "skill"
+"docs/adr/0001-agent-xcode-holds-the-apple-app-rules-as-its-help.md" = "adr"

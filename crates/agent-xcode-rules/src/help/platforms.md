@@ -1,0 +1,21 @@
+Which platforms an app targets, how one codebase serves them, and the lowest OS versions it runs on.
+
+## The platforms
+
+- An app targets iOS, macOS, or both, chosen when it is made (`--platforms ios,macos`, once this tool makes apps). iPadOS is not a target of its own: the iPad is a device family of the iOS target (`TARGETED_DEVICE_FAMILY` `1,2`), so an iOS app runs on the iPad unless its `project.yml` says it does not.
+- Each platform is one app target in `project.yml`, `<Name>` for iOS and `<Name>Mac` for macOS, both depending on the one package `<Name>Kit`. They share the package, and share views only where the same code reads right on both; what differs per platform is a file of that target, not an `#if` inside a shared view.
+- Not Mac Catalyst, not "Designed for iPad" on the Mac: a macOS app is a macOS target, with macOS's windows, menus and keyboard.
+- The UI is chosen when the app is made: SwiftUI (`--ui swiftui`, the default) or native (`--ui native`), which is UIKit on iOS and AppKit on macOS ([uikit-appkit](help:uikit-appkit)). Every rule of this manual holds for both, but where a topic names a SwiftUI API.
+
+## The lowest versions
+
+- A new app's deployment target is iOS 18 and macOS 15 unless it is made with others (`--min-ios`, `--min-macos`). The target is set once, in `project.yml`'s `deploymentTarget`, and the package's `platforms` in `Package.swift` name the same versions.
+- Keep the deployment target as the project has it. A newer API goes behind `if #available(iOS 26, macOS 26, *)` with a fallback that works, or waits for the issue that raises the target. Name both platforms in every `#available`, even in a file only one target compiles, so the file can move.
+- Raising a deployment target is a change of its own, with its reason in a decision, never a side effect of using an API.
+
+## Code for one platform
+
+- Platform code is kept apart by file, in the target that needs it. Inside the package, `#if os(iOS)` / `#if os(macOS)` (or `#if canImport(UIKit)`) marks the rare code that differs; the package's tests run on the host, macOS, so a branch only iOS takes is tested through the protocol it sits behind.
+- Test what the app keeps and decides on the host; test what a platform shows on that platform's destination ([build-and-test](help:build-and-test), [render](help:render)).
+- The iPad is not a large iPhone: it has Split View, Slide Over, Stage Manager's free-sized windows, a pointer and a hardware keyboard. A screen the iPad shows holds at every width it can be given ([render](help:render)), and its common actions have keyboard shortcuts.
+- A Mac app has a menu bar, windows the user resizes, and a keyboard first: each command is a menu item with a shortcut (`.commands`, or `NSMenu` with `--ui native`), windows restore their size and place, and nothing assumes a touch.
