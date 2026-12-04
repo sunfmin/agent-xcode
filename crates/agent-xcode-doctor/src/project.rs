@@ -49,8 +49,11 @@ const TESTS: [&str; 2] = ["bundle.unit-test", "bundle.ui-testing"];
 /// `.xcodeproj` with no `project.yml` beside it.
 pub(crate) fn projects(repo: &Repo) -> Vec<Project> {
     let mut found = Vec::new();
-    for file in repo.files.iter().filter(|file| !vendored(&file.path)) {
+    for file in repo.files {
         let path = file.path.as_str();
+        if vendored(path) {
+            continue;
+        }
         if base(path) == "project.yml" {
             found.push(generated(repo, path));
         } else if base(path) == "project.pbxproj" {
@@ -116,23 +119,24 @@ fn generated(repo: &Repo, path: &str) -> Project {
 /// The names a list of targets holds, each written as a name or as a map
 /// with `name`.
 fn listed(list: &Yaml) -> Vec<String> {
-    list.as_vec()
-        .map(|entries| {
-            entries
-                .iter()
-                .filter_map(|entry| entry.as_str().or_else(|| entry["name"].as_str()))
-                .map(String::from)
-                .collect()
-        })
-        .unwrap_or_default()
+    let mut names = Vec::new();
+    for entry in list.as_vec().map(Vec::as_slice).unwrap_or_default() {
+        if let Some(name) = entry.as_str().or_else(|| entry["name"].as_str()) {
+            names.push(String::from(name));
+        }
+    }
+    names
 }
 
 /// The first line of `text` that declares the key `name`.
 fn declared_at(text: &str, name: &str) -> Option<usize> {
     let key = format!("{name}:");
-    numbered(text)
-        .find(|(_, line)| line.trim() == key)
-        .map(|(number, _)| number)
+    for (number, line) in numbered(text) {
+        if line.trim() == key {
+            return Some(number);
+        }
+    }
+    None
 }
 
 /// The project the `project.pbxproj` at `path` says, with the schemes shared

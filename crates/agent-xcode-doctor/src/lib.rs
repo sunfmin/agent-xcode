@@ -120,11 +120,15 @@ impl Repo<'_> {
 
     /// Each file read whose path passes `keep`, with its text.
     fn read(&self, keep: impl Fn(&str) -> bool) -> Vec<(&str, &str)> {
-        self.files
-            .iter()
-            .filter(|file| keep(&file.path))
-            .filter_map(|file| Some((file.path.as_str(), file.text.as_deref()?)))
-            .collect()
+        let mut read = Vec::new();
+        for file in self.files {
+            if let Some(text) = file.text.as_deref()
+                && keep(&file.path)
+            {
+                read.push((file.path.as_str(), text));
+            }
+        }
+        read
     }
 
     /// Each Swift source the repository wrote, with its text.
@@ -154,8 +158,8 @@ fn join(dir: &str, relative: &str) -> Option<String> {
     if relative.starts_with('/') {
         return None;
     }
-    let mut parts: Vec<&str> = dir.split('/').filter(|part| !part.is_empty()).collect();
-    for part in relative.split('/') {
+    let mut parts: Vec<&str> = Vec::new();
+    for part in dir.split('/').chain(relative.split('/')) {
         match part {
             "" | "." => {}
             ".." => {
@@ -204,14 +208,12 @@ fn at(rule: Rule, file: &str, line: Option<usize>, finding: String, fix: String)
 
 /// `pbxproj`: each `project.pbxproj` committed beside a `project.yml`.
 fn pbxproj(repo: &Repo) -> Vec<Drift> {
-    repo.files
-        .iter()
-        .filter(|file| base(&file.path) == "project.pbxproj")
-        .filter_map(|file| {
-            let xcodeproj = parent(&file.path);
-            let yml = inside(parent(xcodeproj), "project.yml");
-            repo.has(&yml).then(|| {
-                at(
+    let mut drifts = Vec::new();
+    for file in repo.files {
+        let xcodeproj = parent(&file.path);
+        let yml = inside(parent(xcodeproj), "project.yml");
+        if base(&file.path) == "project.pbxproj" && repo.has(&yml) {
+            drifts.push(at(
                     Rule::Pbxproj,
                     &file.path,
                     None,
@@ -219,10 +221,10 @@ fn pbxproj(repo: &Repo) -> Vec<Drift> {
                     format!(
                         "`git rm -r --cached {xcodeproj}`, add `*.xcodeproj` to `.gitignore`, and let `./gate.sh` run `xcodegen generate` before it builds"
                     ),
-                )
-            })
-        })
-        .collect()
+            ));
+        }
+    }
+    drifts
 }
 
 /// `logic_package`: each project with no local package, and each local
@@ -239,7 +241,10 @@ fn logic_package(projects: &[Project]) -> Vec<Drift> {
                 String::from("move the logic into a local Swift package (`Packages/<Name>Kit`) whose platforms include macOS and which imports no SwiftUI, UIKit or AppKit, and make each app target depend on it"),
             ));
         }
-        for package in project.packages.iter().filter(|package| !package.there) {
+        for package in &project.packages {
+            if package.there {
+                continue;
+            }
             drifts.push(at(
                 Rule::LogicPackage,
                 &project.file,
@@ -263,8 +268,11 @@ fn logic_package(projects: &[Project]) -> Vec<Drift> {
 fn packages(repo: &Repo, projects: &[Project]) -> Vec<String> {
     let mut dirs: Vec<String> = Vec::new();
     for project in projects {
-        for package in project.packages.iter().filter(|package| package.there) {
-            if !dirs.contains(&package.dir) && repo.has(&inside(&package.dir, "Package.swift")) {
+        for package in &project.packages {
+            if package.there
+                && !dirs.contains(&package.dir)
+                && repo.has(&inside(&package.dir, "Package.swift"))
+            {
                 dirs.push(package.dir.clone());
             }
         }
@@ -279,10 +287,9 @@ fn under<'a>(repo: &'a Repo, packages: &[String], sub: &str) -> Vec<(&'a str, &'
         .iter()
         .map(|dir| format!("{}/", inside(dir, sub)))
         .collect();
-    repo.swift()
-        .into_iter()
-        .filter(|(path, _)| roots.iter().any(|root| path.starts_with(root.as_str())))
-        .collect()
+    let mut found = repo.swift();
+    found.retain(|(path, _)| roots.iter().any(|root| path.starts_with(root.as_str())));
+    found
 }
 
 /// Each line of the Swift files `files` that matches `pattern` and is no
@@ -390,10 +397,16 @@ fn scan() -> Vec<Regex> {
     let Ok(argument) = Regex::new(r"-e '([^']*)'") else {
         return Vec::new();
     };
-    argument
-        .captures_iter(block)
-        .filter_map(|captures| Regex::new(captures.get(1)?.as_str()).ok())
-        .collect()
+    let mut patterns = Vec::new();
+    for captures in argument.captures_iter(block) {
+        if let Some(pattern) = captures
+            .get(1)
+            .and_then(|found| Regex::new(found.as_str()).ok())
+        {
+            patterns.push(pattern);
+        }
+    }
+    patterns
 }
 
 /// `current_swiftui`: each line the scan finds, but comments.
@@ -537,10 +550,12 @@ fn departures(repo: &Repo) -> (Vec<Rule>, Vec<Drift>) {
             return (departed, drifts);
         }
     };
-    let lines: Vec<usize> = numbered(text)
-        .filter(|(_, line)| line.trim_start().starts_with("[[departure]]"))
-        .map(|(number, _)| number)
-        .collect();
+    let mut lines: Vec<usize> = Vec::new();
+    for (number, line) in numbered(text) {
+        if line.trim_start().starts_with("[[departure]]") {
+            lines.push(number);
+        }
+    }
     let declared = record
         .get("departure")
         .and_then(toml::Value::as_array)
