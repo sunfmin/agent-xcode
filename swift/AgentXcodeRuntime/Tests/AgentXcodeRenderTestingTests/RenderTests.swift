@@ -50,6 +50,55 @@ final class Native: NSViewController {
 }
 #endif
 
+/// A native screen with a button, as a native app makes one: an image inside it, and the count of
+/// its presses in a label.
+#if canImport(UIKit)
+final class NativeButton: UIViewController {
+    private var presses = 0
+    private let label = UILabel()
+
+    override func loadView() {
+        view = UIView()
+        view.backgroundColor = .systemBackground
+        label.text = "Pressed: 0"
+        label.frame = CGRect(x: 20, y: 40, width: 200, height: 30)
+        var configuration = UIButton.Configuration.filled()
+        configuration.title = "Press"
+        configuration.image = UIImage(systemName: "plus")
+        let button = UIButton(configuration: configuration, primaryAction: UIAction { [weak self] _ in self?.press() })
+        button.frame = CGRect(x: 20, y: 100, width: 200, height: 50)
+        view.addSubview(label)
+        view.addSubview(button)
+    }
+
+    private func press() {
+        presses += 1
+        label.text = "Pressed: \(presses)"
+    }
+}
+#else
+final class NativeButton: NSViewController {
+    private var presses = 0
+    private let label = NSTextField(labelWithString: "Pressed: 0")
+
+    override func loadView() {
+        view = NSView(frame: CGRect(x: 0, y: 0, width: 320, height: 240))
+        label.frame = CGRect(x: 20, y: 170, width: 200, height: 30)
+        let button = NSButton(title: "Press", target: self, action: #selector(press))
+        button.image = NSImage(systemSymbolName: "plus", accessibilityDescription: nil)
+        button.imagePosition = .imageLeading
+        button.frame = CGRect(x: 20, y: 90, width: 200, height: 50)
+        view.addSubview(label)
+        view.addSubview(button)
+    }
+
+    @objc private func press() {
+        presses += 1
+        label.stringValue = "Pressed: \(presses)"
+    }
+}
+#endif
+
 @MainActor
 @Suite(.serialized)
 struct RenderTests {
@@ -89,6 +138,21 @@ struct RenderTests {
         let ink = try inkedRows(of: rendered.png, points: size.height)
         #expect(ink.lowerBound >= 40 && ink.upperBound <= 70, "drawn over rows \(ink)")
         #expect(FileManager.default.fileExists(atPath: rendered.png.path))
+    }
+
+    /// A native button is one element, as VoiceOver reads it: not again through its cell, its label
+    /// or its image. And activating it presses it once.
+    @Test func nativeButtonIsSaidOnceAndPressedOnce() async {
+        let rendered = await render(
+            "native-button", size: size, into: pictures,
+            interact: { screen in
+                screen.activate("Press")
+                await screen.settle(Settle { $0.contains("Pressed: 1") })
+            },
+            of: { NativeButton() })
+
+        #expect(rendered.words.filter { $0 == "Pressed: 1" }.count == 1, "\(rendered.words)")
+        #expect(rendered.words.filter { $0 == "Press" }.count == 1, "\(rendered.words)")
     }
 
     @Test func missingAccessibilitySwitchFailsTheTest() async {

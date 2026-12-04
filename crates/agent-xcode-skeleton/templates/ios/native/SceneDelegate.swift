@@ -1,0 +1,14 @@
+import UIKit
+
+/// One window, showing the counter.
+final class SceneDelegate: UIResponder, UIWindowSceneDelegate {
+    var window: UIWindow?
+
+    func scene(_ scene: UIScene, willConnectTo session: UISceneSession, options: UIScene.ConnectionOptions) {
+        guard let scene = scene as? UIWindowScene else { return }
+        let window = UIWindow(windowScene: scene)
+        window.rootViewController = CounterViewController()
+        window.makeKeyAndVisible()
+        self.window = window
+    }
+}

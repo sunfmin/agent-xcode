@@ -1,0 +1,12 @@
+# The tests slimfit runs in place of `swift test` (`slimfit help factorium`),
+# by its Swift preset: the package's, on the host. `slimfit init` measures
+# them into .slimfit/baseline.json.
+[[suite]]
+name = "kit"
+preset = "swift"
+root = "Packages/{{Name}}Kit"
+
+# The mutants of everything since the base run at promotion, none at a
+# landing (`slimfit help factorium`).
+[check]
+mutants_target = "origin/main"

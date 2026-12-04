@@ -22,7 +22,7 @@
 
 /* Begin PBXFileReference section */
 		3D0E70C4876F3333E3DA3734 /* RenderHost.app */ = {isa = PBXFileReference; includeInIndex = 0; lastKnownFileType = wrapper.application; path = RenderHost.app; sourceTree = BUILT_PRODUCTS_DIR; };
-		91074589B67A136A07731ED0 /* AgentXcodeRuntime */ = {isa = PBXFileReference; lastKnownFileType = folder; name = AgentXcodeRuntime; path = ../AgentXcodeRuntime; sourceTree = SOURCE_ROOT; };
+		91074589B67A136A07731ED0 /* AgentXcodeRuntime */ = {isa = PBXFileReference; lastKnownFileType = folder; name = AgentXcodeRuntime; path = ../..; sourceTree = SOURCE_ROOT; };
 		E8E659BFFD3082D1AB1B42AD /* RenderHostTests.xctest */ = {isa = PBXFileReference; includeInIndex = 0; lastKnownFileType = wrapper.cfbundle; path = RenderHostTests.xctest; sourceTree = BUILT_PRODUCTS_DIR; };
 /* End PBXFileReference section */
 
@@ -155,7 +155,7 @@
 			mainGroup = 909E9D865FB11096863D2CDA;
 			minimizedProjectReferenceProxies = 1;
 			packageReferences = (
-				303BFC48536FF01497E1BEC2 /* XCLocalSwiftPackageReference "../AgentXcodeRuntime" */,
+				303BFC48536FF01497E1BEC2 /* XCLocalSwiftPackageReference "../.." */,
 			);
 			preferredProjectObjectVersion = 77;
 			productRefGroup = 71D0433869D97B863AB30213 /* Products */;
@@ -441,9 +441,9 @@
 /* End XCConfigurationList section */
 
 /* Begin XCLocalSwiftPackageReference section */
-		303BFC48536FF01497E1BEC2 /* XCLocalSwiftPackageReference "../AgentXcodeRuntime" */ = {
+		303BFC48536FF01497E1BEC2 /* XCLocalSwiftPackageReference "../.." */ = {
 			isa = XCLocalSwiftPackageReference;
-			relativePath = ../AgentXcodeRuntime;
+			relativePath = ../..;
 		};
 /* End XCLocalSwiftPackageReference section */
 

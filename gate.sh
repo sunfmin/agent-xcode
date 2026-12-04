@@ -44,3 +44,28 @@ slimfit check
 # The Swift runtime package's tests, macOS on this host and iOS on a simulator
 # of their own (swift/test.sh).
 swift/test.sh
+
+# Three apps `agent-xcode new` makes, each green on its own gate: their render
+# tests take the runtime from this tree, pinned in project.yml to the commit
+# this binary was built from, which may not be pushed yet. Each app's gate
+# makes and deletes its own simulator, under the same ios-simulator resource.
+samples=$(mktemp -d)
+trap 'rm -rf "$samples"' EXIT
+cargo build --quiet -p agent-xcode
+pinned='^    url: https://github.com/sunfmin/agent-xcode$'
+for choice in "ios swiftui" "ios,macos swiftui" "ios,macos native"; do
+	set -- $choice
+	sample="$samples/Sample-${1/,/-}-$2"
+	target/debug/agent-xcode new Sample --dir "$sample" --platforms "$1" --ui "$2" >"$samples/new.json"
+	# Each program it runs ran: a run that failed is a finding naming it.
+	if grep -q 'failed in' "$samples/new.json"; then
+		echo "gate: agent-xcode new left a program's run undone: $(cat "$samples/new.json")" >&2
+		exit 1
+	fi
+	if ! grep -q "$pinned" "$sample/project.yml"; then
+		echo "gate: the sample's project.yml pins the runtime by no line matching $pinned: say here how the sample takes this tree's runtime" >&2
+		exit 1
+	fi
+	sed -i.pinned -e "s|$pinned|    path: $PWD|" -e '/^    revision: /d' "$sample/project.yml"
+	"$sample/gate.sh"
+done

@@ -79,6 +79,8 @@ final class AppKitSurface: Surface {
     func elements() -> [Element] {
         var found: [Element] = []
         walk { object in
+            // A control's cell says what its control says, where it is: the control says it once.
+            if object is NSCell { return false }
             let texts = [object.accessibilityLabel?(), object.accessibilityTitle?(), (object.accessibilityValue as (() -> Any?)?)?() as? String]
             var said: [String] = []
             for case let text? in texts where !text.isEmpty && !said.contains(text) {
@@ -92,8 +94,12 @@ final class AppKitSurface: Surface {
 
     func activate(_ label: String) -> Bool {
         walk { object in
-            (object.accessibilityLabel?() == label || object.accessibilityTitle?() == label)
-                && object.accessibilityPerformPress?() == true
+            guard !(object is NSCell),
+                object.accessibilityLabel?() == label || object.accessibilityTitle?() == label,
+                let pressed = object.accessibilityPerformPress?()
+            else { return false }
+            // An NSButton takes the press and still answers false: a control that took it is done.
+            return pressed || object is NSControl
         }
     }
 

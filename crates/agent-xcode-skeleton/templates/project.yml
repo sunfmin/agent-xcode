@@ -1,0 +1,101 @@
+# What {{Name}}'s targets, settings, schemes and packages are, and their one
+# home: `xcodegen generate` makes {{Name}}.xcodeproj from it, never committed
+# (`agent-xcode help shape`). The deployment targets here are the ones
+# Packages/{{Name}}Kit/Package.swift names (`agent-xcode help platforms`).
+name: {{Name}}
+options:
+  bundleIdPrefix: {{bundle_id_prefix}}
+  deploymentTarget:
+    iOS: "{{min_ios}}"
+    macOS: "{{min_macos}}"
+settings:
+  base:
+    SWIFT_VERSION: "6.0"
+    SWIFT_STRICT_CONCURRENCY: complete
+    GENERATE_INFOPLIST_FILE: YES
+    MARKETING_VERSION: "0.1.0"
+    CURRENT_PROJECT_VERSION: "1"
+packages:
+  {{Name}}Kit:
+    path: Packages/{{Name}}Kit
+  # The render harness, pinned to a commit of agent-xcode (`agent-xcode help render`).
+  AgentXcodeRuntime:
+    url: https://github.com/sunfmin/agent-xcode
+    revision: {{runtime}}
+targets:
+{{#ios}}
+  # The iPad is a device family of this target, never a target of its own
+  # (`agent-xcode help platforms`).
+  {{Name}}:
+    type: application
+    platform: iOS
+    sources: [Apps/iOS]
+    dependencies:
+      - package: {{Name}}Kit
+    settings:
+      base:
+        PRODUCT_BUNDLE_IDENTIFIER: {{bundle_id}}
+        TARGETED_DEVICE_FAMILY: "1,2"
+        INFOPLIST_KEY_UILaunchScreen_Generation: YES
+        INFOPLIST_KEY_UIApplicationSceneManifest_Generation: YES
+        INFOPLIST_KEY_UISupportedInterfaceOrientations: UIInterfaceOrientationPortrait UIInterfaceOrientationLandscapeLeft UIInterfaceOrientationLandscapeRight
+        INFOPLIST_KEY_UISupportedInterfaceOrientations_iPad: UIInterfaceOrientationPortrait UIInterfaceOrientationPortraitUpsideDown UIInterfaceOrientationLandscapeLeft UIInterfaceOrientationLandscapeRight
+  {{Name}}RenderTests:
+    type: bundle.unit-test
+    platform: iOS
+    sources: [Tests/Render/iOS, Tests/Render/Layout]
+    dependencies:
+      - target: {{Name}}
+      - package: AgentXcodeRuntime
+        product: AgentXcodeRenderTesting
+    settings:
+      base:
+        PRODUCT_BUNDLE_IDENTIFIER: {{bundle_id}}.render-tests
+{{/ios}}
+{{#macos}}
+  {{Name}}Mac:
+    type: application
+    platform: macOS
+    sources: [Apps/macOS]
+    dependencies:
+      - package: {{Name}}Kit
+    settings:
+      base:
+        PRODUCT_BUNDLE_IDENTIFIER: {{bundle_id}}
+        ENABLE_APP_SANDBOX: YES
+  {{Name}}MacRenderTests:
+    type: bundle.unit-test
+    platform: macOS
+    sources: [Tests/Render/macOS, Tests/Render/Layout]
+    dependencies:
+      - target: {{Name}}Mac
+      - package: {{Name}}Kit
+      - package: AgentXcodeRuntime
+        product: AgentXcodeRenderTesting
+    settings:
+      base:
+        PRODUCT_BUNDLE_IDENTIFIER: {{bundle_id}}.mac-render-tests
+{{/macos}}
+# One scheme per platform, its test action every test target the gate runs,
+# the package's too (`agent-xcode help shape`).
+schemes:
+{{#ios}}
+  {{Name}}:
+    build:
+      targets:
+        {{Name}}: all
+    test:
+      targets:
+        - {{Name}}RenderTests
+        - package: {{Name}}Kit/{{Name}}KitTests
+{{/ios}}
+{{#macos}}
+  {{Name}}Mac:
+    build:
+      targets:
+        {{Name}}Mac: all
+    test:
+      targets:
+        - {{Name}}MacRenderTests
+        - package: {{Name}}Kit/{{Name}}KitTests
+{{/macos}}

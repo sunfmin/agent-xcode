@@ -1,14 +1,16 @@
-# No refinement of the tool's own decisions until agent-xcode makes one
+# No refinement where agent-xcode decides nothing
 
-agent-cli's `refinement` rule (`agent-cli help flux`) asks each pure crate to refine what the tool decides: a limit, a count, a transition, a refusal. agent-xcode decides nothing yet. Its one command, `doctor`, answers no finding; its core crate holds only the skeleton's `Request`, `Answer`, `Refusal` and `ExitCode`, and its rules crate holds the manual's Markdown. A refinement now would prove a decision invented for it, which no command calls and no test can break.
+agent-cli's `refinement` rule (`agent-cli help flux`) asks each pure crate to refine what the tool decides: a limit, a count, a transition, a refusal. When this was first written agent-xcode decided nothing, and it departed from the rule (`agent-cli.toml`, `[[departure]]`) until its first decision landed.
 
-So agent-xcode departs from `refinement` (`agent-cli.toml`, `[[departure]]`) until its first decision lands: `new`'s lowest versions (iOS 18, macOS 15, ADR 0001), `--platforms`, or a finding of `doctor`. The change that adds that decision refines it in agent-xcode-core, seen to refuse a broken body, and removes this departure in the same commit.
+`new` brought the first: an app's lowest versions, iOS 18 and macOS 15 (ADR 0001). agent-xcode-core refines it: a `Deployment` is made only by a constructor that holds its major version at or above its platform's lowest, an invariant Flux was seen to refuse when the constructor let one version below through.
+
+The departure stands, because it is the whole tool's and agent-xcode-rules decides nothing: it holds the manual's Markdown, which no refinement can prove. agent-xcode-skeleton decides too (an app's name, its bundle identifier's prefix), and those checks are not refined yet: refining them is a change of its own, which also takes this departure off if the rules crate can then be exempted alone.
 
 ## Considered Options
 
-- **Refine a decision now**, such as a lowest iOS version: it would be code no command reaches, written to satisfy the check rather than the tool.
-- **Leave the drift open**: idle work files it again each run, and no change can close it until the tool decides something.
+- **Remove the departure now**: `agent-cli doctor` would then name agent-xcode-rules, which has nothing to refine, on every idle run.
+- **Refine a decision invented for the rules crate**: it would be code no command reaches, written to satisfy the check rather than the tool.
 
 ## Consequences
 
-`agent-cli doctor` answers no `refinement` finding while the departure stands, for either pure crate, so the change that brings the first decision must remember to remove it; this record and the departure's `adr` are where it is written down.
+`agent-cli doctor` answers no `refinement` finding while the departure stands, for any pure crate; this record says which ones have nothing to refine and which still owe one.
