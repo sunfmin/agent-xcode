@@ -20,33 +20,32 @@ const ROLE: &str = "felix/ios-app-coder";
 /// arguments, and how to do it by hand.
 type Step = (&'static str, &'static [&'static str], &'static str);
 
-/// Each program `new` runs in the app's directory, in order. Each is staged
-/// for the next, as docfit reads only what git tracks.
-const STEPS: [Step; 8] = [
+/// Stages every file, committing none.
+const STAGE: Step = ("git", &["add", "--all"], "run `git add --all`");
+
+/// Each program `new` runs in the app's directory, in order, each followed
+/// by [`STAGE`]: docfit reads only what git tracks.
+const STEPS: [Step; 4] = [
     (
         "git",
         &["init", "--quiet", "--initial-branch", "main"],
         "run `git init --initial-branch main`",
     ),
-    ("git", &["add", "--all"], "run `git add --all`"),
     (
         "rolesmith",
         &["use", ROLE, "--into", "claude-code"],
         "install rolesmith (`brew install sunfmin/tap/rolesmith`) and its source (`rolesmith source add felix https://github.com/sunfmin/lore`), then run `rolesmith use felix/ios-app-coder --into claude-code`",
     ),
-    ("git", &["add", "--all"], "run `git add --all`"),
     (
         "docfit",
         &["init"],
         "install docfit (`brew install sunfmin/tap/docfit`), then run `docfit init`",
     ),
-    ("git", &["add", "--all"], "run `git add --all`"),
     (
         "slimfit",
         &["init"],
         "install slimfit (`brew install sunfmin/tap/slimfit`) and do what `slimfit doctor` says, then run `slimfit init`",
     ),
-    ("git", &["add", "--all"], "run `git add --all`"),
 ];
 
 /// What the app's gate and its setup run, besides the steps' programs, each
@@ -99,9 +98,11 @@ pub fn new(new: &New) -> Answer {
             findings,
         };
     }
-    for (program, args, fix) in STEPS {
-        if let Err(finding) = run(&dir, program, args, fix) {
-            findings.push(finding);
+    for step in STEPS {
+        for (program, args, fix) in [step, STAGE] {
+            if let Err(finding) = run(&dir, program, args, fix) {
+                findings.push(finding);
+            }
         }
     }
     findings.extend(promises(&dir));

@@ -86,7 +86,7 @@ macro_rules! templates {
     };
 }
 
-const TEMPLATES: [(&str, &str, &[&str], Mode); 28] = templates![
+const TEMPLATES: [(&str, &str, &[&str], Mode); 26] = templates![
     (".gitignore", "gitignore", [], Seed),
     ("agent-xcode.toml", "agent-xcode.toml", [], Seed),
     ("factorium.toml", "factorium.toml", [], Seed),
@@ -146,8 +146,8 @@ const TEMPLATES: [(&str, &str, &[&str], Mode); 28] = templates![
     ),
     (
         "Tests/Render/iOS/CounterScreenRenderTests.swift",
-        "ios/swiftui/RenderTests.swift",
-        ["ios", "swiftui"],
+        "ios/RenderTests.swift",
+        ["ios"],
         Seed
     ),
     (
@@ -169,12 +169,6 @@ const TEMPLATES: [(&str, &str, &[&str], Mode); 28] = templates![
         Seed
     ),
     (
-        "Tests/Render/iOS/CounterScreenRenderTests.swift",
-        "ios/native/RenderTests.swift",
-        ["ios", "native"],
-        Seed
-    ),
-    (
         "Apps/macOS/{{Name}}MacApp.swift",
         "macos/swiftui/App.swift",
         ["macos", "swiftui"],
@@ -188,8 +182,8 @@ const TEMPLATES: [(&str, &str, &[&str], Mode); 28] = templates![
     ),
     (
         "Tests/Render/macOS/CounterScreenRenderTests.swift",
-        "macos/swiftui/RenderTests.swift",
-        ["macos", "swiftui"],
+        "macos/RenderTests.swift",
+        ["macos"],
         Seed
     ),
     (
@@ -201,12 +195,6 @@ const TEMPLATES: [(&str, &str, &[&str], Mode); 28] = templates![
     (
         "Apps/macOS/CounterViewController.swift",
         "macos/native/CounterViewController.swift",
-        ["macos", "native"],
-        Seed
-    ),
-    (
-        "Tests/Render/macOS/CounterScreenRenderTests.swift",
-        "macos/native/RenderTests.swift",
         ["macos", "native"],
         Seed
     ),
@@ -303,32 +291,24 @@ fn fault(code: Refusal, message: String, fix: &str) -> Fault {
 /// Whether an app can be called `name`: an ASCII letter, then letters and
 /// digits, at most [`MAX_NAME`], and no module it imports.
 fn is_name(name: &str) -> bool {
-    let mut length: usize = 0;
-    for byte in name.bytes() {
-        let fits = match byte {
-            b'A'..=b'Z' | b'a'..=b'z' => true,
-            b'0'..=b'9' => length > 0,
-            _ => false,
-        };
-        if !fits {
-            return false;
-        }
-        length = length.saturating_add(1);
-    }
-    (1..=MAX_NAME).contains(&length) && !IMPORTED.contains(&name)
+    name.len() <= MAX_NAME
+        && name
+            .bytes()
+            .next()
+            .is_some_and(|byte| byte.is_ascii_alphabetic())
+        && name.bytes().all(|byte| byte.is_ascii_alphanumeric())
+        && !IMPORTED.contains(&name)
 }
 
 /// Which of iOS and macOS `list` names, comma-separated; a fault for each
-/// name that is no platform, and for a list that names none.
+/// name that is no platform (an empty list names one, ``).
 fn platforms(list: &str, faults: &mut Vec<Fault>) -> (bool, bool) {
     let (mut ios, mut macos) = (false, false);
-    let mut known = true;
     for name in list.split(',').map(str::trim) {
         match name {
             "ios" => ios = true,
             "macos" => macos = true,
             _ => {
-                known = false;
                 faults.push(fault(
                     Refusal::UnknownPlatform,
                     format!("--platforms names `{name}`, which is no platform"),
@@ -336,13 +316,6 @@ fn platforms(list: &str, faults: &mut Vec<Fault>) -> (bool, bool) {
                 ));
             }
         }
-    }
-    if known && !ios && !macos {
-        faults.push(fault(
-            Refusal::UnknownPlatform,
-            String::from("--platforms names no platform"),
-            "choose from `ios` (iPhone and iPad) and `macos`, comma-separated",
-        ));
     }
     (ios, macos)
 }
@@ -364,20 +337,13 @@ fn version(flag: &str, os: &str, given: &str, lowest: u32, faults: &mut Vec<Faul
     }
 }
 
-/// `digits` as a number, if it is one of at most four digits.
+/// `digits` as a number, if they are only digits.
 fn number(digits: &str) -> Option<u32> {
-    let mut value: u32 = 0;
-    let mut length: usize = 0;
-    for byte in digits.bytes() {
-        if !byte.is_ascii_digit() || length >= 4 {
-            return None;
-        }
-        value = value
-            .saturating_mul(10)
-            .saturating_add(u32::from(byte.saturating_sub(b'0')));
-        length = length.saturating_add(1);
+    if digits.bytes().all(|byte| byte.is_ascii_digit()) {
+        digits.parse().ok()
+    } else {
+        None
     }
-    (length > 0).then_some(value)
 }
 
 /// Whether `prefix` is reverse DNS: two or more parts of letters, digits and

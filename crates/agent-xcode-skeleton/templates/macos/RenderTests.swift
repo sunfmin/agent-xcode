@@ -1,6 +1,11 @@
 import AgentXcodeRenderTesting
 import Foundation
+{{#swiftui}}
+import SwiftUI
+{{/swiftui}}
+{{#native}}
 import AppKit
+{{/native}}
 import Testing
 import {{Name}}Kit
 
@@ -15,7 +20,12 @@ struct Case: Sendable, CustomTestStringConvertible {
     var testDescription: String { name }
 
     static let all = [
+{{#swiftui}}
+        Case(name: "minimum-light", size: CounterScreen.minimumSize, style: .light),
+{{/swiftui}}
+{{#native}}
         Case(name: "minimum-light", size: CounterViewController.minimumSize, style: .light),
+{{/native}}
         Case(name: "large-dark", size: CGSize(width: 1200, height: 800), style: .dark),
     ]
 }
@@ -35,7 +45,12 @@ struct CounterScreenRenderTests {
                 screen.activate("Add one")
                 await screen.settle(Settle { $0.contains("Count: 1") })
             },
+{{#swiftui}}
+            of: { CounterScreen(model: CounterModel()) })
+{{/swiftui}}
+{{#native}}
             of: { CounterViewController(model: CounterModel()) })
+{{/native}}
 
         #expect(rendered.says("Count: 1"))
         expectLaidOut(rendered, in: row.size, controls: ["Add one", "Remove one"], minimumControl: nil)
