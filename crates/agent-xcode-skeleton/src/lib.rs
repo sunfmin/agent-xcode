@@ -18,7 +18,7 @@ use agent_xcode_core::{Deployment, Fault, MAX_NAME, New, Os, Refusal};
 
 /// The skeleton's version, recorded in each new app's `agent-xcode.toml`:
 /// raised whenever a template changes what a new app gets.
-pub const VERSION: u32 = 2;
+pub const VERSION: u32 = 3;
 
 /// Each capability `new --with` and `add` take, as they name it.
 pub const CAPABILITIES: [&str; 1] = ["store"];

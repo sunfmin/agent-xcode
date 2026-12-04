@@ -4,7 +4,7 @@
 
 ## Build and run
 
-It needs Xcode 27 or newer and [XcodeGen](https://github.com/yonaskolb/XcodeGen), and the gate needs slimfit, truefit and docfit, from Homebrew's `sunfmin/tap`. It runs on {{platforms_versions}}.
+It needs Xcode 27 or newer and [XcodeGen](https://github.com/yonaskolb/XcodeGen), and the gate needs agent-xcode, slimfit, truefit and docfit, from Homebrew's `sunfmin/tap`. It runs on {{platforms_versions}}.
 
 The project is generated from `project.yml` and never committed: run `xcodegen generate`, then open `{{Name}}.xcodeproj` and run
 {{#ios}}

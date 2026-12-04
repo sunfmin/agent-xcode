@@ -15,7 +15,7 @@ It says the Xcode the app needs, the platforms it targets, and how to run the te
 - [ ] The package imports no SwiftUI, UIKit or AppKit, builds for macOS, and every behaviour the issue adds has a test on it that you saw fail before it passed.
 - [ ] A changed stored type has a migration, and a test that opens the version before.
 - [ ] Every screen the change adds or changes has render tests across [render](help:render)'s matrix, on each platform it shows on. The gate runs them, and each PNG was opened and described in the hand-in.
-- [ ] [current-swiftui](help:current-swiftui)'s scan is clean over the files you changed, or each hit kept says why.
+- [ ] `agent-xcode doctor` finds nothing, the gate's run of it among the checks above, or each finding kept is a `[[departure]]` its decision record decides ([current-swiftui](help:current-swiftui)).
 - [ ] Each UIKit or AppKit view in a SwiftUI app is named in the hand-in with why SwiftUI did not fit ([uikit-appkit](help:uikit-appkit)).
 - [ ] No name, icon, text, art or data of another app or of a real person is in the repo. No weights, compiled models or datasets are in git ([prohibitions](help:prohibitions)).
 - [ ] The build has no warnings, and neither do the formatter and linter the repo configures (`swift format lint` with its `.swift-format`, SwiftLint with its `.swiftlint.yml`). The checks of the green gate above are green.

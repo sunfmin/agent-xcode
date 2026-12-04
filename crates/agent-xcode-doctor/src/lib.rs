@@ -401,28 +401,31 @@ fn unsafe_concurrency(repo: &Repo) -> Vec<Drift> {
     drifts
 }
 
-/// The patterns of [current-swiftui]'s scan, as its Markdown writes them:
-/// each `-e '<pattern>'` of its `sh` block.
+/// The scan of `current_swiftui`: a pattern for each API of
+/// [current-swiftui]'s table that a line alone shows.
+const SCAN: [&str; 15] = [
+    r"\bNavigationView\b",
+    r"\.foregroundColor\(",
+    r"\.cornerRadius\(",
+    r"\.tabItem *\{",
+    r"\bObservableObject\b",
+    r"@Published\b",
+    r"@StateObject\b",
+    r"@ObservedObject\b",
+    r"\bPreviewProvider\b",
+    r"Task\.sleep\(nanoseconds:",
+    r"\bUIScreen\.main",
+    r"\bNSScreen\.main",
+    r"\bAnyView\b",
+    r"DispatchQueue\.main",
+    r"onChange\(of:[^)]*\) *\{ *[A-Za-z_]+ +in",
+];
+
+/// [`SCAN`]'s patterns, compiled.
 fn scan() -> Vec<Regex> {
-    let help = agent_xcode_rules::CURRENT_SWIFTUI;
-    let block = help
-        .split("```sh")
-        .nth(1)
-        .and_then(|rest| rest.split("```").next())
-        .unwrap_or_default();
-    let Ok(argument) = Regex::new(r"-e '([^']*)'") else {
-        return Vec::new();
-    };
-    let mut patterns = Vec::new();
-    for captures in argument.captures_iter(block) {
-        if let Some(pattern) = captures
-            .get(1)
-            .and_then(|found| Regex::new(found.as_str()).ok())
-        {
-            patterns.push(pattern);
-        }
-    }
-    patterns
+    SCAN.iter()
+        .filter_map(|pattern| Regex::new(pattern).ok())
+        .collect()
 }
 
 /// `current_swiftui`: each line the scan finds, but comments.

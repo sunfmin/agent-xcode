@@ -1,0 +1,40 @@
+{
+  "tree": "290bb31bb27b5dd1089bf7af40aef08668412833+d1fba762150c532c",
+  "picker": "codex:01a24019-007b-7f42-b1f3-ea5f8aeb5fda:default",
+  "author": "claude-code:f4d71714-1914-5edc-a139-68f10028b10e:opus",
+  "picks": {
+    "rust": [
+      {
+        "name": "crates/agent-xcode-service/src/new.rs:118:13: delete match arm Ok(true) in target",
+        "why": "The CLI tests use missing and populated directories, so they can miss an empty directory being refused.",
+        "outcome": "killed",
+        "first_outcome": "survived"
+      },
+      {
+        "name": "crates/agent-xcode-service/src/new.rs:150:5: replace on_path -> bool with true",
+        "why": "The dry-run test checks that findings is an array, so it can miss the disappearance of warnings for missing tools.",
+        "outcome": "killed",
+        "first_outcome": "survived"
+      },
+      {
+        "name": "crates/agent-xcode-service/src/new.rs:216:57: delete ! in run",
+        "why": "The generated-app gate exercises successful setup commands, leaving the selection of the last nonblank failure message unchecked.",
+        "outcome": "killed",
+        "first_outcome": "survived"
+      },
+      {
+        "name": "crates/agent-xcode-skeleton/src/lib.rs:357:20: replace || with && in is_bundle_id_prefix",
+        "why": "The invalid-prefix test covers a single part, leaving malformed multipart prefixes such as com.9example unchecked.",
+        "outcome": "killed",
+        "first_outcome": "survived"
+      },
+      {
+        "name": "crates/agent-xcode-skeleton/src/lib.rs:401:28: replace && with || in values",
+        "why": "Single-platform native tests check generated file paths and can miss an ADR that incorrectly names both UIKit and AppKit.",
+        "outcome": "killed",
+        "first_outcome": "survived"
+      }
+    ]
+  },
+  "added_lines": 841
+}

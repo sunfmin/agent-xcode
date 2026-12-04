@@ -10,7 +10,7 @@ use crate::{Repo, base, inside, join, numbered, parent, vendored, yaml};
 pub(crate) struct Project {
     /// The file it was read from: its `project.yml`, or its `project.pbxproj`.
     pub(crate) file: String,
-    /// Each local Swift package it depends on.
+    /// Each local Swift package of the repository it depends on.
     pub(crate) packages: Vec<Package>,
     /// Each test target, with the line it is declared on.
     pub(crate) tests: Vec<(String, Option<usize>)>,
@@ -84,11 +84,12 @@ pub(crate) struct Package {
 
 impl Package {
     /// The package at `relative` from the project's directory `dir`, named on
-    /// the project file's `line`.
-    fn at(repo: &Repo, dir: &str, relative: &str, line: Option<usize>) -> Package {
-        let dir = join(dir, relative).unwrap_or_else(|| String::from(relative));
+    /// the project file's `line`; none when that is outside the repository,
+    /// a package it does not hold.
+    fn at(repo: &Repo, dir: &str, relative: &str, line: Option<usize>) -> Option<Package> {
+        let dir = join(dir, relative)?;
         let there = repo.has(&inside(&dir, "Package.swift"));
-        Package { dir, line, there }
+        Some(Package { dir, line, there })
     }
 }
 
@@ -145,7 +146,7 @@ fn generated(repo: &Repo, path: &str) -> Project {
                 .as_str()
                 .map(|repository| format!("https://github.com/{repository}"));
             if let Some(relative) = package["path"].as_str() {
-                packages.push(Package::at(repo, dir, relative, line));
+                packages.extend(Package::at(repo, dir, relative, line));
             } else if let Some(url) = package["url"].as_str().map(String::from).or(github) {
                 remotes.push(Remote::at(Some(name), &url, path, line));
             }
@@ -251,7 +252,7 @@ fn xcodeproj_of(repo: &Repo, path: &str) -> Project {
             name = None;
         } else if section == "XCLocalSwiftPackageReference" {
             if let Some(relative) = value(line, "relativePath") {
-                packages.push(Package::at(repo, dir, relative, Some(number)));
+                packages.extend(Package::at(repo, dir, relative, Some(number)));
             }
         } else if section == "XCRemoteSwiftPackageReference" {
             if let Some(url) = value(line, "repositoryURL") {
