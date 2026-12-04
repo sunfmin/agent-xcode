@@ -79,7 +79,7 @@ public final class Screen {
     }
 
     /// The words on screen now.
-    public var words: [String] { surface.elements().map(\.text) }
+    public var words: [String] { surface.read().elements.map(\.text) }
 
     /// Activates the element labelled `label` through its accessibility action
     /// (`accessibilityActivate()` on UIKit, `accessibilityPerformPress()` on AppKit), the way
@@ -116,14 +116,24 @@ public final class Screen {
     }
 }
 
+/// What one walk of the accessibility tree found: each word with its frame, and each element with
+/// an identifier or a label.
+struct Accessibility {
+    var elements: [Element] = []
+    var identified: [Identified] = []
+
+    mutating func identify(_ identifier: String?, _ label: String?) {
+        let (identifier, label) = (identifier.flatMap { $0.isEmpty ? nil : $0 }, label.flatMap { $0.isEmpty ? nil : $0 })
+        if identifier != nil || label != nil { identified.append(Identified(identifier: identifier, label: label)) }
+    }
+}
+
 /// What a platform gives the one render flow: a window holding the subject, its words, its
 /// picture, and its controls.
 @MainActor
 protocol Surface {
     func layout()
-    func elements() -> [Element]
-    /// Each element with an accessibility identifier or a label.
-    func identified() -> [Identified]
+    func read() -> Accessibility
     func png() -> Data?
     func activate(_ label: String) -> Bool
     func close()
@@ -156,7 +166,8 @@ func render(
     }
 
     let url = directory.appending(path: "\(name).png")
-    let rendered = Rendered(png: url, elements: surface.elements(), identified: surface.identified())
+    let read = surface.read()
+    let rendered = Rendered(png: url, elements: read.elements, identified: read.identified)
     let inventory = Inventory(screen: name, file: sourceLocation.filePath, elements: rendered.identified)
     let encoder = JSONEncoder()
     encoder.outputFormatting = [.prettyPrinted, .sortedKeys, .withoutEscapingSlashes]

@@ -4,7 +4,8 @@
 
 use std::{fs, path::Path};
 
-use agent_xcode_core::{Answer, Fault, Inventory, Refusal, Screen, Written};
+use agent_xcode_core::{Answer, Fault, Inventory, Refusal, Screen};
+use serde::Deserialize;
 
 use crate::{repository, walk::walk};
 
@@ -16,22 +17,64 @@ pub fn inventory(asked: &Inventory) -> Answer {
     };
     let mut files = Vec::new();
     walk(&dir, "", &mut files);
-    let pictures: Vec<&String> = files.iter().filter(|path| path.ends_with(".png")).collect();
-    let mut screens: Vec<Screen> = pictures
-        .iter()
-        .filter_map(|png| {
-            let json = format!("{}.json", png.trim_end_matches(".png"));
-            let text = fs::read_to_string(dir.join(&json)).ok()?;
-            let written: Written = serde_json::from_str(&text).ok()?;
+    let mut pictures = 0;
+    let mut screens = Vec::new();
+    for png in files {
+        let Some(stem) = png.strip_suffix(".png") else {
+            continue;
+        };
+        pictures += 1;
+        let written = fs::read_to_string(dir.join(format!("{stem}.json")))
+            .ok()
+            .and_then(|text| serde_json::from_str::<Written>(&text).ok());
+        if let Some(written) = written {
             let file = in_repository(&dir, &written.file);
-            Some(written.screen((*png).clone(), file))
-        })
-        .collect();
+            screens.push(written.screen(png, file));
+        }
+    }
     if screens.is_empty() {
-        return Answer::refused(vec![not_rendered(&dir, pictures.len())]);
+        return Answer::refused(vec![not_rendered(&dir, pictures)]);
     }
     screens.sort_by(|a, b| (&a.name, &a.png).cmp(&(&b.name, &b.png)));
     Answer::Inventory { screens }
+}
+
+/// What the render harness writes beside each PNG, `<name>.json`: the
+/// screen's name, the test's file as it was compiled, and each element with
+/// an identifier or a label.
+#[derive(Deserialize)]
+struct Written {
+    screen: String,
+    file: String,
+    elements: Vec<Identified>,
+}
+
+#[derive(Deserialize)]
+struct Identified {
+    identifier: Option<String>,
+}
+
+impl Written {
+    /// The screen as `inventory` answers it, its PNG and its test's file at
+    /// `png` and `file`, each identifier once.
+    fn screen(self, png: String, file: String) -> Screen {
+        let mut identifiers: Vec<String> = Vec::new();
+        for identifier in self
+            .elements
+            .into_iter()
+            .filter_map(|element| element.identifier)
+        {
+            if !identifiers.contains(&identifier) {
+                identifiers.push(identifier);
+            }
+        }
+        Screen {
+            name: self.screen,
+            file,
+            png,
+            identifiers,
+        }
+    }
 }
 
 /// `file`, as the test was compiled with it, from `dir` when it is there:

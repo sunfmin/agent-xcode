@@ -139,46 +139,6 @@ pub struct Screen {
     pub identifiers: Vec<String>,
 }
 
-/// What the render harness writes beside each PNG, `<name>.json`, and
-/// `inventory` reads: the screen's name, the test's file as it was
-/// compiled, and each element with an identifier or a label.
-#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
-pub struct Written {
-    pub screen: String,
-    pub file: String,
-    pub elements: Vec<Identified>,
-}
-
-/// One element of a [`Written`] screen.
-#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
-pub struct Identified {
-    #[serde(default)]
-    pub identifier: Option<String>,
-    #[serde(default)]
-    pub label: Option<String>,
-}
-
-impl Written {
-    /// The screen as `inventory` answers it, its PNG and its test's file
-    /// at `png` and `file`.
-    pub fn screen(self, png: String, file: String) -> Screen {
-        let mut identifiers: Vec<String> = Vec::new();
-        for element in self.elements {
-            if let Some(identifier) = element.identifier
-                && !identifiers.contains(&identifier)
-            {
-                identifiers.push(identifier);
-            }
-        }
-        Screen {
-            name: self.screen,
-            file,
-            png,
-            identifiers,
-        }
-    }
-}
-
 /// A rule `agent-xcode doctor` reads an app's repository for.
 #[derive(
     Clone, Copy, Debug, PartialEq, Eq, PartialOrd, Ord, Serialize, Deserialize, agent_help::Help,
