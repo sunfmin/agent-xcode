@@ -244,3 +244,58 @@ fn the_skills_front_matter_parses_as_yaml() {
         "the front matter has no description"
     );
 }
+
+/// `add store` writes the store into an app, records it, and stages it; run
+/// again, it writes nothing more.
+#[test]
+fn add_store_writes_the_store_once() {
+    let root = scratch("add-store");
+    let app = root.join("Tally");
+    let app_arg = app.to_str().unwrap();
+    std::fs::create_dir_all(&app).unwrap();
+    let record =
+        "name = \"Tally\"\nplatforms = [\"ios\"]\nui = \"swiftui\"\nwith = []\nskeleton = 2\n";
+    std::fs::write(app.join("agent-xcode.toml"), record).unwrap();
+    let git = std::process::Command::new("git")
+        .args(["init", "--quiet"])
+        .current_dir(&app)
+        .status()
+        .unwrap();
+    assert!(git.success());
+    let (first, code) = run(binary(&["add", "store", "--dir", app_arg]));
+    let (again, again_code) = run(binary(&["add", "store", "--dir", app_arg]));
+    let recorded = std::fs::read_to_string(app.join("agent-xcode.toml")).unwrap();
+    let store = app.join("Packages/TallyKit/Sources/TallyKit/Store/Store.swift");
+    let has_store = store.is_file();
+    let staged = std::process::Command::new("git")
+        .args(["diff", "--cached", "--name-only"])
+        .current_dir(&app)
+        .output()
+        .unwrap();
+    let staged = String::from_utf8(staged.stdout).unwrap();
+    std::fs::remove_dir_all(&root).unwrap();
+    assert_eq!(
+        (code, &first["findings"]),
+        (0, &serde_json::json!([])),
+        "{first}"
+    );
+    assert_eq!(first["written"].as_array().unwrap().len(), 5, "{first}");
+    assert!(has_store, "{first}");
+    assert!(recorded.contains("\nwith = [\"store\"]\n"), "{recorded}");
+    assert!(staged.contains("Store/StoreSchemaV1.swift"), "{staged}");
+    assert_eq!(
+        (again_code, again),
+        (0, serde_json::json!({ "written": [], "findings": [] }))
+    );
+}
+
+#[test]
+fn add_refuses_a_directory_with_no_app_and_exits_1() {
+    let root = scratch("add-refused");
+    let (answer, code) = run(binary(&["add", "store", "--dir", root.to_str().unwrap()]));
+    let left = std::fs::read_dir(&root).unwrap().count();
+    std::fs::remove_dir_all(&root).unwrap();
+    assert_eq!(code, 1, "{answer}");
+    assert_eq!(answer["faults"][0]["code"], "not_an_app", "{answer}");
+    assert_eq!(left, 0, "add wrote into a directory with no app");
+}

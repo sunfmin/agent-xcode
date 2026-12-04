@@ -3,4 +3,5 @@
 name = "{{Name}}"
 platforms = [{{platforms_toml}}]
 ui = "{{ui}}"
+with = [{{with_toml}}]
 skeleton = {{skeleton}}
