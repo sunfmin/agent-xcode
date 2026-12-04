@@ -16,6 +16,60 @@ pub(crate) struct Project {
     pub(crate) tests: Vec<(String, Option<usize>)>,
     /// Each target a scheme's test action names.
     pub(crate) schemed: Vec<String>,
+    /// The platforms its targets build for, of iOS (`ios`) and macOS
+    /// (`macos`).
+    pub(crate) platforms: Vec<&'static str>,
+    /// Each package it fetches by URL.
+    pub(crate) remotes: Vec<Remote>,
+    /// Each platform's deployment target its `project.yml` names in
+    /// `options: deploymentTarget:`, as `(ios|macos, version)`.
+    pub(crate) deployment: Vec<(&'static str, String)>,
+}
+
+/// A package fetched by URL, and where it is named.
+#[derive(Clone)]
+pub(crate) struct Remote {
+    /// The name it is declared under: its key in `project.yml`, else the
+    /// last part of its URL.
+    pub(crate) name: String,
+    pub(crate) url: String,
+    /// The file that names it, and the line there.
+    pub(crate) file: String,
+    pub(crate) line: Option<usize>,
+}
+
+impl Remote {
+    /// The package at `url`, named in `file` at `line`, under the name
+    /// `name` or, given none, the last part of its URL.
+    pub(crate) fn at(name: Option<&str>, url: &str, file: &str, line: Option<usize>) -> Remote {
+        let last = url.trim_end_matches('/').trim_end_matches(".git");
+        let name = name.unwrap_or_else(|| last.rsplit(['/', ':']).next().unwrap_or(last));
+        Remote {
+            name: String::from(name),
+            url: String::from(url),
+            file: String::from(file),
+            line,
+        }
+    }
+}
+
+/// The platform a name of XcodeGen's or of an SDK is, of the two the rules
+/// read.
+fn platform(name: &str) -> Option<&'static str> {
+    match name {
+        "iOS" | "iphoneos" => Some("ios"),
+        "macOS" | "macosx" => Some("macos"),
+        _ => None,
+    }
+}
+
+/// Adds `found` to `platforms` once.
+fn add(platforms: &mut Vec<&'static str>, found: Option<&'static str>) {
+    if let Some(found) = found
+        && !platforms.contains(&found)
+    {
+        platforms.push(found);
+    }
 }
 
 /// A local Swift package a project depends on.
@@ -83,20 +137,47 @@ fn generated(repo: &Repo, path: &str) -> Project {
     let dir = parent(path);
     let spec = yaml(text).unwrap_or(Yaml::BadValue);
     let mut packages = Vec::new();
+    let mut remotes = Vec::new();
     if let Some(declared) = spec["packages"].as_hash() {
         for (name, package) in declared {
-            let Some(relative) = package["path"].as_str() else {
-                continue;
+            let name = name.as_str().unwrap_or_default();
+            let line = declared_at(text, name);
+            let github = package["github"]
+                .as_str()
+                .map(|repository| format!("https://github.com/{repository}"));
+            if let Some(relative) = package["path"].as_str() {
+                packages.extend(Package::at(repo, dir, relative, line));
+            } else if let Some(url) = package["url"].as_str().map(String::from).or(github) {
+                remotes.push(Remote::at(Some(name), &url, path, line));
+            }
+        }
+    }
+    let mut deployment = Vec::new();
+    if let Some(targets) = spec["options"]["deploymentTarget"].as_hash() {
+        for (name, version) in targets {
+            let version = match version {
+                Yaml::Real(version) | Yaml::String(version) => version.clone(),
+                Yaml::Integer(version) => version.to_string(),
+                _ => continue,
             };
-            let line = declared_at(text, name.as_str().unwrap_or_default());
-            packages.extend(Package::at(repo, dir, relative, line));
+            if let Some(found) = name.as_str().and_then(platform) {
+                deployment.push((found, version));
+            }
         }
     }
     let mut tests = Vec::new();
     let mut schemed = Vec::new();
+    let mut platforms = Vec::new();
     if let Some(targets) = spec["targets"].as_hash() {
         for (name, target) in targets {
             let name = name.as_str().unwrap_or_default();
+            for key in ["platform", "supportedDestinations"] {
+                let named = &target[key];
+                add(&mut platforms, named.as_str().and_then(platform));
+                for each in named.as_vec().map(Vec::as_slice).unwrap_or_default() {
+                    add(&mut platforms, each.as_str().and_then(platform));
+                }
+            }
             if target["type"]
                 .as_str()
                 .is_some_and(|kind| TESTS.contains(&kind))
@@ -116,6 +197,9 @@ fn generated(repo: &Repo, path: &str) -> Project {
         packages,
         tests,
         schemed,
+        platforms,
+        remotes,
+        deployment,
     }
 }
 
@@ -149,11 +233,17 @@ fn xcodeproj_of(repo: &Repo, path: &str) -> Project {
     let xcodeproj = parent(path);
     let dir = parent(xcodeproj);
     let mut packages = Vec::new();
+    let mut remotes = Vec::new();
+    let mut platforms = Vec::new();
     let mut tests = Vec::new();
     let mut section = "";
     let mut name: Option<&str> = None;
     for (number, line) in numbered(text) {
         let line = line.trim();
+        let sdks = value(line, "SDKROOT").or_else(|| value(line, "SUPPORTED_PLATFORMS"));
+        for sdk in sdks.unwrap_or_default().split_whitespace() {
+            add(&mut platforms, platform(sdk));
+        }
         if let Some(begun) = line
             .strip_prefix("/* Begin ")
             .and_then(|rest| rest.strip_suffix(" section */"))
@@ -163,6 +253,10 @@ fn xcodeproj_of(repo: &Repo, path: &str) -> Project {
         } else if section == "XCLocalSwiftPackageReference" {
             if let Some(relative) = value(line, "relativePath") {
                 packages.extend(Package::at(repo, dir, relative, Some(number)));
+            }
+        } else if section == "XCRemoteSwiftPackageReference" {
+            if let Some(url) = value(line, "repositoryURL") {
+                remotes.push(Remote::at(None, url, path, Some(number)));
             }
         } else if section == "PBXNativeTarget" {
             if let Some(named) = value(line, "name") {
@@ -204,6 +298,9 @@ fn xcodeproj_of(repo: &Repo, path: &str) -> Project {
         packages,
         tests,
         schemed,
+        platforms,
+        remotes,
+        deployment: Vec::new(),
     }
 }
 

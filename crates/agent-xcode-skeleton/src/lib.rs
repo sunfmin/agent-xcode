@@ -588,7 +588,7 @@ fn rendered(
 }
 
 /// Each placeholder of the templates and its value for `choices`.
-fn values(choices: &Choices, runtime: &str) -> [(&'static str, String); 13] {
+fn values(choices: &Choices, runtime: &str) -> [(&'static str, String); 14] {
     let both = choices.ios && choices.macos;
     let platforms_words = match (choices.ios, choices.macos) {
         (true, true) => "iOS, iPadOS and macOS",
@@ -625,6 +625,10 @@ fn values(choices: &Choices, runtime: &str) -> [(&'static str, String); 13] {
         ("{{min_ios}}", choices.min_ios.clone()),
         ("{{min_macos}}", choices.min_macos.clone()),
         ("{{runtime}}", String::from(runtime)),
+        (
+            "{{runtime_url}}",
+            String::from(agent_xcode_core::RUNTIME_URL),
+        ),
         ("{{skeleton}}", VERSION.to_string()),
         ("{{platforms_toml}}", String::from(platforms_toml)),
         (
