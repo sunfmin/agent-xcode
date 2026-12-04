@@ -438,12 +438,18 @@ pub fn add(
     let values = [("{{Name}}", name), ("{{catalog}}", catalog.as_str())];
     let on = |chosen: &str| chosen == *capability;
     let mut added = Added::default();
-    let templated = TEMPLATES
-        .iter()
-        .filter(|(_, _, needs, _)| needs.contains(capability))
-        .map(|(path, template, _, mode)| rendered(path, template, *mode, &values, &on));
-    let fetched = document.iter().map(|document| api::file(name, document));
-    for file in templated.chain(fetched) {
+    // The capability's files, then the document it fetched: each written
+    // when the app lacks it.
+    let mut wanted = Vec::new();
+    for (path, template, needs, mode) in TEMPLATES {
+        if needs.contains(capability) {
+            wanted.push(rendered(path, template, mode, &values, &on));
+        }
+    }
+    if let Some(document) = &document {
+        wanted.push(api::file(name, document));
+    }
+    for file in wanted {
         if !exists(&file.path) {
             added.files.push(file);
         } else if !had.contains(capability) {
