@@ -22,9 +22,12 @@ final class CounterViewController: NSViewController {
         view = NSView(frame: CGRect(origin: .zero, size: Self.minimumSize))
         count.font = .preferredFont(forTextStyle: .largeTitle)
         count.alignment = .center
+        // Each element a script finds has an identifier, `<screen>.<element>`
+        // (`agent-xcode help render`).
+        count.setAccessibilityIdentifier("counter.count")
         let buttons = NSStackView(views: [
-            button("Remove one", image: "minus", action: #selector(remove(_:))),
-            button("Add one", image: "plus", action: #selector(add(_:))),
+            button("Remove one", image: "minus", identifier: "counter.remove", action: #selector(remove(_:))),
+            button("Add one", image: "plus", identifier: "counter.add", action: #selector(add(_:))),
         ])
         buttons.spacing = 12
         let stack = NSStackView(views: [count, buttons])
@@ -53,12 +56,13 @@ final class CounterViewController: NSViewController {
     @objc private func add(_ sender: Any?) { model.add() }
     @objc private func remove(_ sender: Any?) { model.remove() }
 
-    private func button(_ title: String, image: String, action: Selector) -> NSButton {
+    private func button(_ title: String, image: String, identifier: String, action: Selector) -> NSButton {
         let button = NSButton(title: title, target: self, action: action)
         button.image = NSImage(systemSymbolName: image, accessibilityDescription: nil)
         button.imagePosition = .imageLeading
         button.controlSize = .large
         button.setAccessibilityLabel(title)
+        button.setAccessibilityIdentifier(identifier)
         return button
     }
 }

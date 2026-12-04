@@ -11,11 +11,16 @@ struct CounterScreen: View {
 
     var body: some View {
         VStack(spacing: 20) {
+            // Each element a script finds has an identifier, `<screen>.<element>`
+            // (`agent-xcode help render`).
             Text(model.label)
                 .font(.largeTitle)
+                .accessibilityIdentifier("counter.count")
             HStack(spacing: 12) {
                 Button("Remove one", systemImage: "minus") { model.remove() }
+                    .accessibilityIdentifier("counter.remove")
                 Button("Add one", systemImage: "plus") { model.add() }
+                    .accessibilityIdentifier("counter.add")
             }
             .labelStyle(.titleAndIcon)
             .controlSize(.large)

@@ -18,10 +18,11 @@ The harness is agent-xcode's Swift runtime, the product `AgentXcodeRenderTesting
   - on macOS, puts it in an `NSHostingController` (or the `NSViewController`) as the content of a new `NSWindow` of the stated content size, ordered front;
   - waits until the screen has settled (below);
   - draws: `drawHierarchy(in:afterScreenUpdates: true)` into `UIGraphicsImageRenderer` on iOS, `cacheDisplay(in:to:)` into an `NSBitmapImageRep` of the content view on macOS;
-  - writes `<repo>/…/out/<name>.png` (git-ignored);
-  - returns the PNG's URL, the words (the accessibility labels and values, walked through views and elements together), and each word's frame;
+  - writes `<repo>/…/out/<name>.png` (git-ignored), and beside it `<name>.json`: the name, the test's file, and each accessibility element's identifier and label, which `agent-xcode inventory` reads;
+  - returns the PNG's URL, the words (the accessibility labels and values, walked through views and elements together), each word's frame, and the identifiers;
   - closes or hides the window afterwards.
 - SwiftUI builds no accessibility tree on iOS unless something is listening. One way to switch it on is a private symbol (`_AXSSetAutomationEnabled`, through `dlsym`), which can vanish in any iOS release. A harness that uses it fails the test when the switch is not found, never returning an empty word list that silently passes `#expect(!says(…))`.
+- Give each element a script or a test finds an `accessibilityIdentifier` (`.accessibilityIdentifier("counter.add")` in SwiftUI, the property on a native view), named `<screen>.<element>`: a script finds elements by it, so it outlives a change of words or language.
 - Interact through accessibility (`accessibilityActivate()` on the element with that label, `accessibilityPerformPress()` on macOS), never by setting state behind the view's back.
 - Suites are `@MainActor` and `.serialized`: one key window at a time.
 

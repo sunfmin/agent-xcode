@@ -14,13 +14,33 @@ public struct Element: Equatable, Sendable {
     public let frame: CGRect
 }
 
-/// One rendered screen: the PNG it was written to, and everything it said, each with its frame.
+/// One accessibility element as the screen's inventory lists it: the identifier a script finds it
+/// by, and the label VoiceOver reads; an element with neither is not listed.
+public struct Identified: Codable, Equatable, Sendable {
+    public let identifier: String?
+    public let label: String?
+}
+
+/// What `render` writes beside each PNG, `<name>.json`, and `agent-xcode inventory` reads: the
+/// screen's name, the file of the test that rendered it, and its elements in the order walked.
+struct Inventory: Codable {
+    let screen: String
+    let file: String
+    let elements: [Identified]
+}
+
+/// One rendered screen: the PNG it was written to, everything it said, each with its frame, and
+/// its elements' identifiers and labels, as written to `<name>.json` beside the PNG.
 ///
 /// The words come from the accessibility tree, the same account VoiceOver reads out: a screen
 /// that says nothing here says nothing to anybody.
 public struct Rendered: Sendable {
     public let png: URL
     public let elements: [Element]
+    public let identified: [Identified]
+
+    /// Every accessibility identifier on screen, in the order walked.
+    public var identifiers: [String] { identified.compactMap(\.identifier) }
 
     public var words: [String] { elements.map(\.text) }
     /// Whether any word on screen contains `text`.
@@ -102,6 +122,8 @@ public final class Screen {
 protocol Surface {
     func layout()
     func elements() -> [Element]
+    /// Each element with an accessibility identifier or a label.
+    func identified() -> [Identified]
     func png() -> Data?
     func activate(_ label: String) -> Bool
     func close()
@@ -134,17 +156,12 @@ func render(
     }
 
     let url = directory.appending(path: "\(name).png")
-    do {
-        guard let data = surface.png() else { throw CocoaError(.fileWriteUnknown) }
-        try FileManager.default.createDirectory(at: directory, withIntermediateDirectories: true)
-        try data.write(to: url, options: .atomic)
-        // Also into the test's results: off this host (a simulator, a phone) the directory is the
-        // test process's, and the result bundle is how the picture leaves it.
-        Attachment.record(data, named: "\(name).png", sourceLocation: sourceLocation)
-    } catch {
-        Issue.record("\(name) could not be written to \(url.path): \(error)", sourceLocation: sourceLocation)
-    }
-    let rendered = Rendered(png: url, elements: surface.elements())
+    let rendered = Rendered(png: url, elements: surface.elements(), identified: surface.identified())
+    let inventory = Inventory(screen: name, file: sourceLocation.filePath, elements: rendered.identified)
+    let encoder = JSONEncoder()
+    encoder.outputFormatting = [.prettyPrinted, .sortedKeys, .withoutEscapingSlashes]
+    write("\(name).png", into: directory, sourceLocation: sourceLocation) { surface.png() }
+    write("\(name).json", into: directory, sourceLocation: sourceLocation) { try? encoder.encode(inventory) }
     // A screen that says nothing is a harness that heard nothing, and it would pass every
     // `#expect(!rendered.says(…))` there is.
     if rendered.elements.isEmpty {
@@ -153,6 +170,22 @@ func render(
             sourceLocation: sourceLocation)
     }
     return rendered
+}
+
+/// Writes what `data` answers to `<directory>/<file>`, and into the test's results: off this host
+/// (a simulator, a phone) the directory is the test process's, and the result bundle is how the
+/// file leaves it.
+@MainActor
+func write(_ file: String, into directory: URL, sourceLocation: SourceLocation, data: () -> Data?) {
+    let url = directory.appending(path: file)
+    do {
+        guard let data = data() else { throw CocoaError(.fileWriteUnknown) }
+        try FileManager.default.createDirectory(at: directory, withIntermediateDirectories: true)
+        try data.write(to: url, options: .atomic)
+        Attachment.record(data, named: file, sourceLocation: sourceLocation)
+    } catch {
+        Issue.record("\(file) could not be written to \(url.path): \(error)", sourceLocation: sourceLocation)
+    }
 }
 
 /// Renders a SwiftUI view in a window of `size` points, writes `<directory>/<name>.png`, and

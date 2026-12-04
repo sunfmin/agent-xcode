@@ -92,6 +92,21 @@ final class AppKitSurface: Surface {
         return found
     }
 
+    func identified() -> [Identified] {
+        var found: [Identified] = []
+        walk { object in
+            if object is NSCell { return false }
+            // A titled control is read by its title; its label may be its image's description.
+            let said = [object.accessibilityIdentifier?(), object.accessibilityTitle?(), object.accessibilityLabel?()]
+                .map { $0.flatMap { $0.isEmpty ? nil : $0 } }
+            if said.contains(where: { $0 != nil }) {
+                found.append(Identified(identifier: said[0], label: said[1] ?? said[2]))
+            }
+            return false
+        }
+        return found
+    }
+
     func activate(_ label: String) -> Bool {
         walk { object in
             guard !(object is NSCell),
