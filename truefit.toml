@@ -6,3 +6,16 @@
 sources = ["docs/adr/*.md"]
 # nextest prints `<binary> <test>`; truefit matches a name after `::`.
 tests = "cargo nextest list --workspace --message-format oneline | sed 's/ /::/'"
+
+[[promise]]
+name = "doctor-read-only"
+says = "**`doctor`**: first read-only over existing apps, filing no issues."
+source = "docs/adr/0001-agent-xcode-holds-the-apple-app-rules-as-its-help.md:12"
+check = ["test doctor_writes_nothing_and_files_no_issues"]
+
+[[promise]]
+name = "ipad-no-target-of-its-own"
+says = "The iPad is a device family of the iOS target, never a target of its own."
+source = "docs/adr/0001-agent-xcode-holds-the-apple-app-rules-as-its-help.md:5"
+kept = "agent-xcode makes no project yet: the skeleton `new` writes (an XcodeGen project.yml) does not exist, so no test has a target list to read; once it does, a test of `new --platforms ios,macos` keeps it"
+kept_while_absent = ["crates/**/project.yml*", "crates/**/*skeleton*"]
