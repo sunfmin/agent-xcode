@@ -256,6 +256,39 @@ fn a_section_is_kept_while_its_choice_and_every_enclosing_one_are() {
     );
 }
 
+#[test]
+fn a_bundle_id_prefix_is_refused_when_any_part_is_not_a_name() {
+    for prefix in [
+        "com.9example",
+        "com.ex_ample",
+        "com.",
+        ".com",
+        "com..example",
+    ] {
+        let mut asked = new("Tally", "ios", "swiftui");
+        asked.bundle_id_prefix = String::from(prefix);
+        let faults = plan(&asked, "x", Target::Missing, "c").unwrap_err();
+        let codes: Vec<Refusal> = faults.iter().map(|fault| fault.code).collect();
+        assert_eq!(codes, [Refusal::BadBundleIdPrefix], "{prefix}");
+    }
+    let mut asked = new("Tally", "ios", "swiftui");
+    asked.bundle_id_prefix = String::from("com.example-co.app9");
+    assert!(plan(&asked, "x", Target::Missing, "c").is_ok());
+}
+
+#[test]
+fn the_decision_names_the_native_framework_of_each_platform_chosen() {
+    for (platforms, words) in [
+        ("ios", "the native (UIKit) UI"),
+        ("macos", "the native (AppKit) UI"),
+        ("ios,macos", "the native (UIKit and AppKit) UI"),
+    ] {
+        let files = made(platforms, "native");
+        let adr = file(&files, "docs/adr/0001-built-by-agent-xcode-rules.md");
+        assert!(adr.contains(words), "{platforms}: {adr}");
+    }
+}
+
 /// The files `--with store` writes and nothing else does: the store module and
 /// its tests, in the package.
 const STORE: [&str; 4] = [

@@ -1,6 +1,6 @@
 The deprecated SwiftUI and Swift Testing APIs agents keep writing (many give no warning), their replacements, and the scan that finds them.
 
-A clean build proves nothing here: many of these APIs are soft-deprecated and Xcode does not warn. Before you hand in, run the scan below over the files you changed, and fix what it prints. It is a grep, so a hit in a comment or in an `#available` fallback may be correct: say why in your hand-in when you keep one.
+A clean build proves nothing here: many of these APIs are soft-deprecated and Xcode does not warn. `agent-xcode doctor` finds them, and the gate of an app `agent-xcode new` made runs it.
 
 ## Replace on sight (in code you are writing)
 
@@ -23,18 +23,7 @@ A clean build proves nothing here: many of these APIs are soft-deprecated and Xc
 
 ## The scan
 
-Until `agent-xcode doctor` runs it, run it from the repo's root over the directories or files you changed; it prints each hit as `file:line: text`, and its status is 1 when there is one:
-
-```sh
-! grep -rnE --include='*.swift' \
-  -e '\bNavigationView\b' -e '\.foregroundColor\(' -e '\.cornerRadius\(' -e '\.tabItem *\{' \
-  -e '\bObservableObject\b' -e '@Published\b' -e '@StateObject\b' -e '@ObservedObject\b' \
-  -e '\bPreviewProvider\b' -e 'Task\.sleep\(nanoseconds:' -e 'UIScreen\.main' -e 'NSScreen\.main' \
-  -e '\bAnyView\b' -e 'DispatchQueue\.main' -e 'onChange\(of:[^)]*\) *\{ *[A-Za-z_]+ +in' \
-  <dir or file>...
-```
-
-In an app made with `--ui native`, `DispatchQueue.main` and `UIScreen.main` / `NSScreen.main` are its hits; the SwiftUI rows match nothing there.
+`agent-xcode doctor` scans the whole repository for them as its rule `current_swiftui`, skipping comments, and the gate of an app `agent-xcode new` made fails on each finding. A hit that is correct (an `#available` fallback) is declared in `agent-xcode.toml` as a `[[departure]]` with its decision record (`agent-xcode doctor --help`). In an app made with `--ui native`, `DispatchQueue.main` and `UIScreen.main` / `NSScreen.main` are its hits; the SwiftUI rows match nothing there.
 
 ## SwiftUI rules
 

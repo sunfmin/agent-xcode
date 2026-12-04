@@ -10,7 +10,7 @@ brew install sunfmin/tap/agent-xcode
 
 ## Use
 
-`agent-xcode --help` is the manual, and its only copy: it lists every command, and `agent-xcode <command> --help` says what one reads, writes and answers. Every command answers one JSON object on stdout; `agent-xcode doctor` says whether this machine can run it.
+`agent-xcode --help` is the manual, and its only copy: it lists every command, and `agent-xcode <command> --help` says what one reads, writes and answers. Every command answers one JSON object on stdout; `agent-xcode doctor --dir <app>` answers how an app's repository has drifted from the rules.
 
 The rules are the help: `agent-xcode --help` lists them, `agent-xcode help all` prints them whole, each topic's Markdown in `crates/agent-xcode-rules/src/help/`. [The skill](skills/agent-xcode/SKILL.md) is generated from it; after changing the help, rewrite it:
 
@@ -24,4 +24,4 @@ AGENT_XCODE_SKILL=write cargo test -p agent-xcode --test binary
 
 The Swift package apps depend on at a commit, for what each app would otherwise write for itself, has its manifest at the root (`Package.swift`, so SwiftPM can fetch it by URL) and its code in `swift/AgentXcodeRuntime`; its product `AgentXcodeRenderTesting` renders a screen in a test and answers what it says and where. `swift/test.sh` runs its tests, macOS on this host and iOS on a simulator, as the gate does.
 
-`agent-xcode new` writes an app from the templates in `crates/agent-xcode-skeleton/templates/`. The gate makes five apps with it, `--platforms ios`, `--platforms ios,macos`, `--platforms ios,macos --ui native`, `--platforms ios,macos --with store,l10n` and `--platforms ios,macos --ui native --with l10n` (both `--languages en,zh-Hans,de`), each taking the runtime from this tree, and runs each one's own `./gate.sh`.
+`agent-xcode new` writes an app from the templates in `crates/agent-xcode-skeleton/templates/`. The gate makes five apps with it, `--platforms ios`, `--platforms ios,macos`, `--platforms ios,macos --ui native`, `--platforms ios,macos --with store,l10n` and `--platforms ios,macos --ui native --with l10n` (both `--languages en,zh-Hans,de`), each taking the runtime and `agent-xcode doctor` from this tree, and runs each one's own `./gate.sh`; then it puts a `NavigationView` in the first and sees its gate fail on doctor's finding.

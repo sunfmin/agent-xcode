@@ -1,0 +1,582 @@
+//! How far an app's repository has drifted from the rules: what
+//! `agent-xcode doctor` answers. Pure: the effect crate lists the
+//! repository's files, reads the text of each one [`reads`] asks for, and
+//! [`doctor`] judges them, each drift with its rule, its file, its line where
+//! one line is it, and its fix.
+//!
+//! An app's project is read from its `project.yml` where it has one, else from
+//! its `.xcodeproj` and the shared schemes beside it, so a repository made by
+//! hand is read as well as one `agent-xcode new` made. A rule the repository's
+//! `agent-xcode.toml` declares a `[[departure]]` from, with an `adr` that is
+//! one of its files, is no drift.
+
+// Flux's refinements of the standard library: without them a slice has no
+// length Flux knows of. Both are empty outside Flux.
+extern crate flux_alloc;
+extern crate flux_core;
+
+use agent_xcode_core::{Drift, Rule};
+use regex::Regex;
+use yaml_rust2::{Yaml, YamlLoader};
+
+mod project;
+#[cfg(test)]
+mod tests;
+
+use project::{Project, projects};
+
+/// A file of the repository: its path there, `/`-separated, and its text
+/// when [`reads`] asked for it and it is UTF-8.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct File {
+    pub path: String,
+    pub text: Option<String>,
+}
+
+/// The record of what the app chose and where it departs from the rules.
+const RECORD: &str = "agent-xcode.toml";
+
+/// The gate, the definition of "may land".
+const GATE: &str = "gate.sh";
+
+/// Directories of code the repository did not write, or builds made: no
+/// rule reads a file under one.
+const VENDORED: [&str; 8] = [
+    ".build",
+    ".swiftpm",
+    "Carthage",
+    "DerivedData",
+    "Pods",
+    "SourcePackages",
+    "checkouts",
+    "node_modules",
+];
+
+/// Whether the effect crate reads the text of the file at `path`: a rule
+/// reads only these.
+pub fn reads(path: &str) -> bool {
+    let name = base(path);
+    path.ends_with(".swift")
+        || path.ends_with(".sh")
+        || path.ends_with(".xcscheme")
+        || name == "project.yml"
+        || name == "project.pbxproj"
+        || path == RECORD
+}
+
+/// Every drift of the repository whose files are `files`, in the order of
+/// the rules, then of the files, then of the lines.
+pub fn doctor(files: &[File]) -> Vec<Drift> {
+    let repo = Repo { files };
+    let projects = projects(&repo);
+    let mut drifts = Vec::new();
+    if projects.is_empty() {
+        drifts.push(Drift {
+            rule: Rule::Project,
+            file: String::from("."),
+            line: None,
+            finding: String::from(
+                "the repository holds no project.yml and no .xcodeproj, so there is no app to read",
+            ),
+            fix: String::from(
+                "run `agent-xcode doctor --dir <the app's repository>`, or make the app with `agent-xcode new`",
+            ),
+        });
+    }
+    drifts.extend(pbxproj(&repo));
+    drifts.extend(logic_package(&projects));
+    let packages = packages(&projects);
+    drifts.extend(imports(
+        &repo,
+        &packages,
+        "Sources",
+        "SwiftUI|UIKit|AppKit",
+        Rule::UiImport,
+    ));
+    drifts.extend(unsafe_concurrency(&repo));
+    drifts.extend(current_swiftui(&repo));
+    drifts.extend(render_gate(&repo));
+    drifts.extend(scheme_tests(&projects));
+    drifts.extend(imports(&repo, &packages, "Tests", "XCTest", Rule::Xctest));
+    let (departed, declared) = departures(&repo);
+    drifts.retain(|drift| !departed.contains(&drift.rule));
+    drifts.extend(declared);
+    drifts.sort_by(|a, b| (a.rule, &a.file, a.line).cmp(&(b.rule, &b.file, b.line)));
+    drifts
+}
+
+/// The files, as the rules ask for them.
+struct Repo<'a> {
+    files: &'a [File],
+}
+
+impl Repo<'_> {
+    /// Whether the repository holds a file at `path`.
+    fn has(&self, path: &str) -> bool {
+        self.files.iter().any(|file| file.path == path)
+    }
+
+    /// The text of the file at `path`, when it was read.
+    fn text(&self, path: &str) -> Option<&str> {
+        self.files
+            .iter()
+            .find(|file| file.path == path)
+            .and_then(|file| file.text.as_deref())
+    }
+
+    /// Each file read whose path passes `keep`, with its text.
+    fn read(&self, keep: impl Fn(&str) -> bool) -> Vec<(&str, &str)> {
+        let mut read = Vec::new();
+        for file in self.files {
+            if let Some(text) = file.text.as_deref()
+                && keep(&file.path)
+            {
+                read.push((file.path.as_str(), text));
+            }
+        }
+        read
+    }
+
+    /// Each Swift source the repository wrote, with its text.
+    fn swift(&self) -> Vec<(&str, &str)> {
+        self.read(|path| path.ends_with(".swift") && !vendored(path))
+    }
+}
+
+/// Whether `path` is under a directory of [`VENDORED`].
+fn vendored(path: &str) -> bool {
+    path.split('/').any(|part| VENDORED.contains(&part))
+}
+
+/// The last part of `path`.
+fn base(path: &str) -> &str {
+    path.rsplit('/').next().unwrap_or(path)
+}
+
+/// The directory `path` is in, `""` for the repository's root.
+fn parent(path: &str) -> &str {
+    path.rsplit_once('/').map_or("", |(dir, _)| dir)
+}
+
+/// `relative`, a path from the directory `dir`, as a path from the root:
+/// none when it climbs out of the repository or is absolute.
+fn join(dir: &str, relative: &str) -> Option<String> {
+    if relative.starts_with('/') {
+        return None;
+    }
+    let mut parts: Vec<&str> = Vec::new();
+    for part in dir.split('/').chain(relative.split('/')) {
+        match part {
+            "" | "." => {}
+            ".." => {
+                parts.pop()?;
+            }
+            _ => parts.push(part),
+        }
+    }
+    Some(parts.join("/"))
+}
+
+/// `name` in the directory `dir`.
+fn inside(dir: &str, name: &str) -> String {
+    if dir.is_empty() {
+        String::from(name)
+    } else {
+        format!("{dir}/{name}")
+    }
+}
+
+/// Each line of `text` with its number, counted from 1.
+fn numbered(text: &str) -> impl Iterator<Item = (usize, &str)> {
+    (1..).zip(text.lines())
+}
+
+/// Whether `line` is a comment of Swift or a shell, or inside a block
+/// comment's lines that start with `*`.
+fn comment(line: &str) -> bool {
+    let line = line.trim_start();
+    line.starts_with("//")
+        || line.starts_with("/*")
+        || line.starts_with('*')
+        || line.starts_with('#')
+}
+
+/// A drift of `rule` at `file`'s `line`.
+fn at(rule: Rule, file: &str, line: Option<usize>, finding: String, fix: String) -> Drift {
+    Drift {
+        rule,
+        file: String::from(file),
+        line,
+        finding,
+        fix,
+    }
+}
+
+/// `pbxproj`: each `project.pbxproj` committed beside a `project.yml`.
+fn pbxproj(repo: &Repo) -> Vec<Drift> {
+    let mut drifts = Vec::new();
+    for file in repo.files {
+        let xcodeproj = parent(&file.path);
+        let yml = inside(parent(xcodeproj), "project.yml");
+        if base(&file.path) == "project.pbxproj" && repo.has(&yml) {
+            drifts.push(at(
+                    Rule::Pbxproj,
+                    &file.path,
+                    None,
+                    format!("{} is committed, and {yml} generates it", file.path),
+                    format!(
+                        "`git rm -r --cached {xcodeproj}`, add `*.xcodeproj` to `.gitignore`, and let `./gate.sh` run `xcodegen generate` before it builds"
+                    ),
+            ));
+        }
+    }
+    drifts
+}
+
+/// `logic_package`: each project with no local package, and each local
+/// package it names that is not there.
+fn logic_package(projects: &[Project]) -> Vec<Drift> {
+    let mut drifts = Vec::new();
+    for project in projects {
+        if project.packages.is_empty() {
+            drifts.push(at(
+                Rule::LogicPackage,
+                &project.file,
+                None,
+                format!("{} depends on no local Swift package, so the app's logic has no package its tests run on the host", project.file),
+                String::from("move the logic into a local Swift package (`Packages/<Name>Kit`) whose platforms include macOS and which imports no SwiftUI, UIKit or AppKit, and make each app target depend on it"),
+            ));
+        }
+        for package in &project.packages {
+            if package.there {
+                continue;
+            }
+            drifts.push(at(
+                Rule::LogicPackage,
+                &project.file,
+                package.line,
+                format!(
+                    "{} names the local package {}, which holds no Package.swift",
+                    project.file, package.dir
+                ),
+                format!(
+                    "point it at the package's directory, or put the package at {}",
+                    package.dir
+                ),
+            ));
+        }
+    }
+    drifts
+}
+
+/// The directory of each local package a project depends on that is there,
+/// once each.
+fn packages(projects: &[Project]) -> Vec<String> {
+    let mut dirs: Vec<String> = Vec::new();
+    for project in projects {
+        for package in &project.packages {
+            if package.there && !dirs.contains(&package.dir) {
+                dirs.push(package.dir.clone());
+            }
+        }
+    }
+    dirs
+}
+
+/// Each Swift file under the directory `sub` (`Sources`, `Tests`) of one of
+/// `packages`, with its text.
+fn under<'a>(repo: &'a Repo, packages: &[String], sub: &str) -> Vec<(&'a str, &'a str)> {
+    let roots: Vec<String> = packages
+        .iter()
+        .map(|dir| format!("{}/", inside(dir, sub)))
+        .collect();
+    let mut found = repo.swift();
+    found.retain(|(path, _)| roots.iter().any(|root| path.starts_with(root.as_str())));
+    found
+}
+
+/// A drift of `rule` at each line of the Swift files `files` that is no
+/// comment and `matches`: its finding the line, then `said`.
+fn lines(
+    rule: Rule,
+    files: &[(&str, &str)],
+    matches: impl Fn(&str) -> bool,
+    said: &str,
+    fix: &str,
+) -> Vec<Drift> {
+    let mut drifts = Vec::new();
+    for (path, text) in files {
+        for (number, line) in numbered(text) {
+            if !comment(line) && matches(line) {
+                let finding = format!("`{}`{said}", line.trim());
+                drifts.push(at(rule, path, Some(number), finding, String::from(fix)));
+            }
+        }
+    }
+    drifts
+}
+
+/// `ui_import` and `xctest`: a drift of `rule` at each import of one of
+/// `modules` (its attributes and kind allowed: `@preconcurrency import
+/// UIKit`, `import struct SwiftUI.Color`) in the directory `sub` of a local
+/// package.
+fn imports(repo: &Repo, packages: &[String], sub: &str, modules: &str, rule: Rule) -> Vec<Drift> {
+    let (said, fix) = match rule {
+        Rule::Xctest => (
+            ": the package's tests are XCTest",
+            "rewrite them with Swift Testing: `import Testing`, `@Test`, `#expect` and `#require`, setup in `init`",
+        ),
+        _ => (
+            ": the logic package imports a UI framework",
+            "move the code that needs it into the app target, behind a protocol the package defines, so the package's tests run on the host",
+        ),
+    };
+    let import = format!(r"^\s*(@\w+(\([^)]*\))?\s+)*import\s+(\w+\s+)?({modules})\b");
+    let Ok(pattern) = Regex::new(&import) else {
+        return Vec::new();
+    };
+    let files = under(repo, packages, sub);
+    lines(rule, &files, |line| pattern.is_match(line), said, fix)
+}
+
+/// `unsafe_concurrency`: each escape from the concurrency checker with no
+/// comment on its line or on the line above it.
+fn unsafe_concurrency(repo: &Repo) -> Vec<Drift> {
+    let Ok(pattern) = Regex::new(r"@unchecked\s+Sendable|nonisolated\(unsafe\)|@preconcurrency")
+    else {
+        return Vec::new();
+    };
+    let mut drifts = Vec::new();
+    for (path, text) in repo.swift() {
+        let mut above = "";
+        for (number, line) in numbered(text) {
+            if let Some(found) = pattern.find(line).filter(|_| !comment(line)) {
+                let beside = line[found.end()..].contains("//");
+                let over = above.trim_end().ends_with("*/") || comment(above);
+                if !beside && !over {
+                    drifts.push(at(
+                        Rule::UnsafeConcurrency,
+                        path,
+                        Some(number),
+                        format!("`{}` silences the concurrency checker with no comment saying why it is safe", found.as_str()),
+                        String::from("fix the isolation the checker names; where the escape is truly right, write above it the invariant that makes it safe, and a test that exercises it from several tasks"),
+                    ));
+                }
+            }
+            if !line.trim().is_empty() {
+                above = line;
+            }
+        }
+    }
+    drifts
+}
+
+/// The scan of `current_swiftui`: a pattern for each API of
+/// [current-swiftui]'s table that a line alone shows.
+const SCAN: [&str; 15] = [
+    r"\bNavigationView\b",
+    r"\.foregroundColor\(",
+    r"\.cornerRadius\(",
+    r"\.tabItem *\{",
+    r"\bObservableObject\b",
+    r"@Published\b",
+    r"@StateObject\b",
+    r"@ObservedObject\b",
+    r"\bPreviewProvider\b",
+    r"Task\.sleep\(nanoseconds:",
+    r"\bUIScreen\.main",
+    r"\bNSScreen\.main",
+    r"\bAnyView\b",
+    r"DispatchQueue\.main",
+    r"onChange\(of:[^)]*\) *\{ *[A-Za-z_]+ +in",
+];
+
+/// [`SCAN`]'s patterns, compiled.
+fn scan() -> Vec<Regex> {
+    SCAN.iter()
+        .filter_map(|pattern| Regex::new(pattern).ok())
+        .collect()
+}
+
+/// `current_swiftui`: each line the scan finds, but comments.
+fn current_swiftui(repo: &Repo) -> Vec<Drift> {
+    let patterns = scan();
+    lines(
+        Rule::CurrentSwiftui,
+        &repo.swift(),
+        |line| patterns.iter().any(|pattern| pattern.is_match(line)),
+        " uses an API with a current replacement",
+        "replace it as `agent-xcode help current-swiftui` says; where it is right (an `#available` fallback), departing needs a decision",
+    )
+}
+
+/// `render_gate`: no `gate.sh`, or none of the scripts it reaches runs
+/// `xcodebuild test`.
+fn render_gate(repo: &Repo) -> Vec<Drift> {
+    let fix = String::from(
+        "make `./gate.sh` run each platform's render tests: `xcodebuild test -scheme <scheme> -only-testing:<render test target>`, as `agent-xcode help render` says",
+    );
+    if !repo.has(GATE) {
+        return vec![at(
+            Rule::RenderGate,
+            GATE,
+            None,
+            String::from("there is no gate.sh, so no gate runs the render tests"),
+            fix,
+        )];
+    }
+    let Ok(pattern) = Regex::new(r"\bxcodebuild\b.*\btest(-without-building)?\b") else {
+        return Vec::new();
+    };
+    let scripts = repo.read(|path| path.ends_with(".sh") && !vendored(path));
+    let mut reached: Vec<&str> = vec![GATE];
+    let mut next = 0;
+    while let Some(script) = reached.get(next).copied() {
+        next = next.saturating_add(1);
+        let text = repo.text(script).unwrap_or_default();
+        if logical(text)
+            .iter()
+            .any(|line| !comment(line) && pattern.is_match(line))
+        {
+            return Vec::new();
+        }
+        for (path, _) in &scripts {
+            if !reached.contains(path) && names(text, script, path) {
+                reached.push(path);
+            }
+        }
+    }
+    vec![at(
+        Rule::RenderGate,
+        GATE,
+        None,
+        format!(
+            "no `xcodebuild test` in gate.sh or the scripts it runs ({}), so no gate runs the render tests",
+            reached.join(", ")
+        ),
+        fix,
+    )]
+}
+
+/// The lines of the shell script `text`, each continued line (ending in
+/// `\`) joined to the next.
+fn logical(text: &str) -> Vec<String> {
+    let mut lines = Vec::new();
+    let mut pending = String::new();
+    for line in text.lines() {
+        match line.strip_suffix('\\') {
+            Some(continued) => pending.push_str(continued),
+            None => {
+                pending.push_str(line);
+                lines.push(std::mem::take(&mut pending));
+            }
+        }
+    }
+    if !pending.is_empty() {
+        lines.push(pending);
+    }
+    lines
+}
+
+/// Whether the script at `script`, whose text is `text`, names the script at
+/// `path`: by its path from the root, or from beside it.
+fn names(text: &str, script: &str, path: &str) -> bool {
+    text.contains(path)
+        || (parent(script) == parent(path) && text.contains(&format!("/{}", base(path))))
+}
+
+/// `scheme_tests`: each test target no scheme's test action names.
+fn scheme_tests(projects: &[Project]) -> Vec<Drift> {
+    let mut drifts = Vec::new();
+    for project in projects {
+        for (target, line) in &project.tests {
+            if !project.schemed.contains(target) {
+                drifts.push(at(
+                    Rule::SchemeTests,
+                    &project.file,
+                    *line,
+                    format!("the test target {target} is in no scheme's test action, so no `xcodebuild test -scheme` runs it"),
+                    String::from(project.add_to_scheme()),
+                ));
+            }
+        }
+    }
+    drifts
+}
+
+/// The rules `agent-xcode.toml` departs from, each by a `[[departure]]` whose
+/// `adr` is a file; and a drift for each `[[departure]]` that declares
+/// nothing.
+fn departures(repo: &Repo) -> (Vec<Rule>, Vec<Drift>) {
+    let mut departed = Vec::new();
+    let mut drifts = Vec::new();
+    let Some(text) = repo.text(RECORD) else {
+        return (departed, drifts);
+    };
+    let fix = |why: &str| {
+        format!(
+            "{why}: a `[[departure]]` has `rule`, one of `agent-xcode doctor --help`'s rules, and `adr`, the path of the decision record that decides it"
+        )
+    };
+    let record: toml::Table = match text.parse() {
+        Ok(record) => record,
+        Err(error) => {
+            drifts.push(at(
+                Rule::Departure,
+                RECORD,
+                None,
+                format!("agent-xcode.toml does not parse: {}", error.message()),
+                fix("make it TOML"),
+            ));
+            return (departed, drifts);
+        }
+    };
+    let mut lines: Vec<usize> = Vec::new();
+    for (number, line) in numbered(text) {
+        if line.trim_start().starts_with("[[departure]]") {
+            lines.push(number);
+        }
+    }
+    let declared = record
+        .get("departure")
+        .and_then(toml::Value::as_array)
+        .map(Vec::as_slice)
+        .unwrap_or_default();
+    for (index, departure) in declared.iter().enumerate() {
+        let line = lines.get(index).copied();
+        let rule = departure.get("rule").cloned();
+        let named = rule.clone().and_then(|rule| rule.try_into::<Rule>().ok());
+        let adr = departure.get("adr").and_then(toml::Value::as_str);
+        match (named, adr) {
+            (Some(rule), Some(adr)) if repo.has(adr.trim_start_matches("./")) => {
+                departed.push(rule)
+            }
+            (None, _) => drifts.push(at(
+                Rule::Departure,
+                RECORD,
+                line,
+                format!(
+                    "a [[departure]] names the rule {}, which is none of doctor's",
+                    rule.map_or_else(|| String::from("nothing"), |rule| rule.to_string())
+                ),
+                fix("name the rule as doctor's answer does"),
+            )),
+            (Some(_), adr) => drifts.push(at(
+                Rule::Departure,
+                RECORD,
+                line,
+                format!(
+                    "a [[departure]]'s adr, {}, is no file of the repository",
+                    adr.unwrap_or("not given")
+                ),
+                fix("write the decision record, or point `adr` at it"),
+            )),
+        }
+    }
+    (departed, drifts)
+}
+
+/// `project.yml`'s YAML, or none when it does not parse.
+fn yaml(text: &str) -> Option<Yaml> {
+    YamlLoader::load_from_str(text).ok()?.into_iter().next()
+}

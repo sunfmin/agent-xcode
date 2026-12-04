@@ -23,6 +23,7 @@ This manual is the rules, and their only copy: each topic below is one part of t
 - `unknown_capability`: `--with` or `add` names a capability there is not: the capabilities are `store`, `l10n`.
 - `bad_languages`: `--languages` names a language agent-xcode has no words for (it seeds `en`, `de`, `es`, `fr`, `it`, `ja`, `ko`, `ms`, `zh-Hans`, `zh-Hant`), names one twice, or is given without `l10n` in `--with`.
 - `not_an_app`: `add`'s directory holds no app `agent-xcode new` made: it has no `agent-xcode.toml`, or one that names no app.
+- `no_repository`: `doctor --dir` names no directory.
 
 Run `agent-xcode <command> --help` before a command's first run; start with `agent-xcode doctor`.
 
@@ -40,7 +41,7 @@ agent-xcode <COMMAND>
 
 Writes a new app's repository: an Xcode project generated from `project.yml`, its logic in a package, its screen held by render tests, and a `./gate.sh` that is green as written.
 
-Run it once per app, before any of its code. It reads whether `--dir` exists and what it holds, and writes there, from skeleton 3:
+Run it once per app, before any of its code. It reads whether `--dir` exists and what it holds, and writes there, from skeleton 4:
 
 - `project.yml`, for XcodeGen: one app target per platform, `<Name>` for iOS (iPhone and iPad, `TARGETED_DEVICE_FAMILY` `1,2`) and `<Name>Mac` for macOS, each with a render-test target, `<Name>RenderTests` and `<Name>MacRenderTests`, hosted by its app; one scheme per platform, whose test action lists every test target, the package's too; Swift 6 with complete concurrency checking; the deployment targets of `--min-ios` and `--min-macos`; and agent-xcode's Swift runtime, pinned to the commit this binary was built from. The `.xcodeproj` it generates is in `.gitignore` ([shape](help:shape), [platforms](help:platforms)).
 - `Packages/<Name>Kit`, the app's logic: a Swift package for iOS and macOS that imports no SwiftUI, UIKit or AppKit, holding an example rule, `Count`, never below zero, and the screen's `@Observable` model, with Swift Testing tests run on the host ([beliefs](help:beliefs), [shape](help:shape)).
@@ -109,15 +110,34 @@ agent-xcode add [OPTIONS] <CAPABILITY>
 
 #### `agent-xcode doctor`
 
-Reads everything agent-xcode needs, changes nothing, and names the fix of each finding.
+Answers how an app's repository has drifted from these rules, each finding with its rule, where it is and its fix.
 
-It reads the machine `handle` runs on. It answers `{"findings": [{"finding": "…", "fix": "…"}]}`, an empty list when all is well, and exits 0 either way.
+It reads the repository at `--dir` and writes nothing, files no issue and runs nothing but `git ls-files`: the files git tracks there, or, outside git, every file under it, and the text of its Swift sources, shell scripts, `project.yml`, `project.pbxproj`, shared schemes and `agent-xcode.toml`. A repository `agent-xcode new` made is read as one made by hand: its project from each `project.yml`, and from each `.xcodeproj` with none beside it; its logic packages, the local Swift packages inside the repository that project depends on. A rule the repository keeps otherwise is no finding once its `agent-xcode.toml` declares it, `[[departure]]` with `rule = "<rule>"` and `adr = "<the decision record's path>"`, a file of the repository.
+
+It answers `{"findings": [{"rule": "…", "file": "…", "line": n, "finding": "…", "fix": "…"}]}`, `file` the path in the repository and `line` only where one line is the finding, an empty list when it finds nothing, and exits 0 whatever it finds. The rules:
+
+- `project`: The repository holds no Xcode project, neither a `project.yml` nor a `.xcodeproj`, so the rules that read one have nothing to read.
+- `pbxproj`: A `project.pbxproj` is committed beside the `project.yml` it is generated from ([shape](help:shape)).
+- `logic_package`: The project depends on no local Swift package to hold the app's logic, or names one whose `Package.swift` is not there ([shape](help:shape)).
+- `ui_import`: A source of a local package the project depends on imports SwiftUI, UIKit or AppKit ([shape](help:shape)).
+- `unsafe_concurrency`: `@unchecked Sendable`, `nonisolated(unsafe)` or `@preconcurrency` with no comment on its line or just above it stating the invariant that makes it safe ([concurrency](help:concurrency)).
+- `current_swiftui`: A line, not a comment, that [current-swiftui](help:current-swiftui)'s scan finds: an API with a current replacement.
+- `render_gate`: `gate.sh`, and the scripts it names, run no `xcodebuild test`, so no gate runs the render tests; or there is no `gate.sh` ([render](help:render)).
+- `scheme_tests`: A test target of the project is in no scheme's test action, so no `xcodebuild test -scheme` runs it ([shape](help:shape)).
+- `xctest`: A test of a local package the project depends on imports XCTest, not Swift Testing ([current-swiftui](help:current-swiftui)).
+- `departure`: A `[[departure]]` of `agent-xcode.toml` names no rule of this table, or its `adr` is no file of the repository: it declares nothing.
+
+It refuses a `--dir` that is no directory (`no_repository`), exiting 1.
 
 ##### Usage
 
 ```
-agent-xcode doctor
+agent-xcode doctor [OPTIONS]
 ```
+
+##### Arguments
+
+- `--dir <PATH>`: The app's repository; `.` when not given.
 
 #### `agent-xcode help`
 
@@ -249,7 +269,7 @@ How UIKit and AppKit are written here: a screen SwiftUI cannot draw, and a whole
 
 The deprecated SwiftUI and Swift Testing APIs agents keep writing (many give no warning), their replacements, and the scan that finds them.
 
-A clean build proves nothing here: many of these APIs are soft-deprecated and Xcode does not warn. Before you hand in, run the scan below over the files you changed, and fix what it prints. It is a grep, so a hit in a comment or in an `#available` fallback may be correct: say why in your hand-in when you keep one.
+A clean build proves nothing here: many of these APIs are soft-deprecated and Xcode does not warn. `agent-xcode doctor` finds them, and the gate of an app `agent-xcode new` made runs it.
 
 #### Replace on sight (in code you are writing)
 
@@ -272,18 +292,7 @@ A clean build proves nothing here: many of these APIs are soft-deprecated and Xc
 
 #### The scan
 
-Until `agent-xcode doctor` runs it, run it from the repo's root over the directories or files you changed; it prints each hit as `file:line: text`, and its status is 1 when there is one:
-
-```sh
-! grep -rnE --include='*.swift' \
-  -e '\bNavigationView\b' -e '\.foregroundColor\(' -e '\.cornerRadius\(' -e '\.tabItem *\{' \
-  -e '\bObservableObject\b' -e '@Published\b' -e '@StateObject\b' -e '@ObservedObject\b' \
-  -e '\bPreviewProvider\b' -e 'Task\.sleep\(nanoseconds:' -e 'UIScreen\.main' -e 'NSScreen\.main' \
-  -e '\bAnyView\b' -e 'DispatchQueue\.main' -e 'onChange\(of:[^)]*\) *\{ *[A-Za-z_]+ +in' \
-  <dir or file>...
-```
-
-In an app made with `--ui native`, `DispatchQueue.main` and `UIScreen.main` / `NSScreen.main` are its hits; the SwiftUI rows match nothing there.
+`agent-xcode doctor` scans the whole repository for them as its rule `current_swiftui`, skipping comments, and the gate of an app `agent-xcode new` made fails on each finding. A hit that is correct (an `#available` fallback) is declared in `agent-xcode.toml` as a `[[departure]]` with its decision record (`agent-xcode doctor --help`). In an app made with `--ui native`, `DispatchQueue.main` and `UIScreen.main` / `NSScreen.main` are its hits; the SwiftUI rows match nothing there.
 
 #### SwiftUI rules
 
@@ -487,7 +496,7 @@ It says the Xcode the app needs, the platforms it targets, and how to run the te
 - [ ] The package imports no SwiftUI, UIKit or AppKit, builds for macOS, and every behaviour the issue adds has a test on it that you saw fail before it passed.
 - [ ] A changed stored type has a migration, and a test that opens the version before.
 - [ ] Every screen the change adds or changes has render tests across [render](help:render)'s matrix, on each platform it shows on. The gate runs them, and each PNG was opened and described in the hand-in.
-- [ ] [current-swiftui](help:current-swiftui)'s scan is clean over the files you changed, or each hit kept says why.
+- [ ] `agent-xcode doctor` finds nothing, the gate's run of it among the checks above, or each finding kept is a `[[departure]]` its decision record decides ([current-swiftui](help:current-swiftui)).
 - [ ] Each UIKit or AppKit view in a SwiftUI app is named in the hand-in with why SwiftUI did not fit ([uikit-appkit](help:uikit-appkit)).
 - [ ] No name, icon, text, art or data of another app or of a real person is in the repo. No weights, compiled models or datasets are in git ([prohibitions](help:prohibitions)).
 - [ ] The build has no warnings, and neither do the formatter and linter the repo configures (`swift format lint` with its `.swift-format`, SwiftLint with its `.swiftlint.yml`). The checks of the green gate above are green.

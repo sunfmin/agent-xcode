@@ -1,0 +1,10 @@
+{
+  "tree": "3d7652a23ebdf20db0c16161ea625895fbfa4ba6+d1fba762150c532c",
+  "lines": 761,
+  "serves": "agent-xcode#4",
+  "considered": "Reusing agent-cli's doctor (it reads Rust tool repos, not Xcode projects); folding the rules into agent-xcode-core (kept apart: core is the commands' data, the rules are a deep module of their own); a hand-written YAML/TOML reader (took yaml-rust2 and toml instead); the scan's patterns copied into code (read from the help's Markdown instead, its one home)",
+  "reviewer": "codex:01a24032-ad60-78c3-98ea-778dc225cc08:default",
+  "author": "claude-code:cc54a6ac-37a1-56b2-8754-fff8122a6377:opus",
+  "cut": "In crates/agent-xcode-doctor/src/project.rs, share package construction between the YAML and pbxproj readers and derive the scheme fix from Project.file, deleting Project.generated. In crates/agent-xcode-doctor/src/lib.rs, use Package.there to select installed packages without a second manifest lookup, share one import check for SwiftUI/UIKit/AppKit and XCTest, reuse the line matcher for current_swiftui with an any-pattern predicate, and iterate over borrowed TOML departures alongside their header lines instead of cloning the array and collecting line numbers. In crates/agent-xcode-service/src/doctor.rs, reuse fs::read_to_string after the existing size check.",
+  "answer": "Made each cut (3d7652a): Package::at shared by both readers, Project.generated deleted, the scheme fix from Project.file; packages() reads Package.there alone; one imports() for ui_import and xctest; one lines() for them and current_swiftui; departures borrowed, not cloned; read_to_string. The header lines are still collected into a Vec rather than zipped: Flux panics (projections.rs:401) on an adapter chained after a filter over that iterator, as it did in this crate's first run. Growth fell 787 -> 761; the rest is the nine rules, their 12 fixture tests, and the binary's two tests."
+}

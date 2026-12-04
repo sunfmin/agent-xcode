@@ -52,8 +52,9 @@ swift/test.sh
 # one in memory):
 # their render tests take the runtime from this tree, pinned in project.yml to
 # the commit
-# this binary was built from, which may not be pushed yet. Each app's gate
-# makes and deletes its own simulator, under the same ios-simulator resource.
+# this binary was built from, which may not be pushed yet; their
+# `agent-xcode doctor`, the binary built here. Each app's gate makes and
+# deletes its own simulator, under the same ios-simulator resource.
 samples=$(mktemp -d)
 trap 'rm -rf "$samples"' EXIT
 cargo build --quiet -p agent-xcode
@@ -75,5 +76,18 @@ for choice in "ios swiftui" "ios,macos swiftui" "ios,macos native" "ios,macos sw
 		exit 1
 	fi
 	sed -i.pinned -e "s|$pinned|    path: $PWD|" -e '/^    revision: /d' "$sample/project.yml"
-	"$sample/gate.sh"
+	PATH="$PWD/target/debug:$PATH" "$sample/gate.sh"
 done
+
+# The app's gate fails on what agent-xcode doctor finds, and says it: the
+# first app's screen given a NavigationView, its gate must stop on that line.
+screen="$samples/Sample-ios-swiftui/Apps/iOS/CounterScreen.swift"
+printf '\nprivate struct Old: View { var body: some View { NavigationView { EmptyView() } } }\n' >>"$screen"
+if PATH="$PWD/target/debug:$PATH" "$samples/Sample-ios-swiftui/gate.sh" 2>"$samples/doctor.err"; then
+	echo "gate: the sample's gate passed with a NavigationView in it: its gate.sh must run agent-xcode doctor and fail on a finding" >&2
+	exit 1
+fi
+if ! grep -q '"rule":"current_swiftui","file":"Apps/iOS/CounterScreen.swift"' "$samples/doctor.err"; then
+	echo "gate: the sample's gate failed, but not printing doctor's current_swiftui finding: $(cat "$samples/doctor.err")" >&2
+	exit 1
+fi
