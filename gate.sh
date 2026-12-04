@@ -95,8 +95,15 @@ for choice in "ios swiftui" "ios,macos swiftui" "ios,macos native" "ios,macos sw
 	case $with in *api*) openapi=$samples/openapi.json ;; esac
 	sample="$samples/Sample-${1/,/-}-$2${with:+-${with/,/-}}"
 	target/debug/agent-xcode new Sample --dir "$sample" --platforms "$1" --ui "$2" --with "$with" --languages "$languages" --openapi "$openapi" >"$samples/new.json"
-	# Each program it runs ran: a run that failed is a finding naming it.
-	if grep -q 'failed in' "$samples/new.json"; then
+	# Each program it runs ran: a run that failed is a finding naming it. With
+	# api, the package fetches the runtime at this binary's commit, which may
+	# not be pushed yet, so its `slimfit init` fails here and runs again below
+	# on this tree's runtime.
+	undone=$(grep -o '`[^`]*` failed in' "$samples/new.json" || true)
+	if [ -n "$openapi" ]; then
+		undone=$(printf '%s\n' "$undone" | grep -v '^`slimfit init` failed in' || true)
+	fi
+	if [ -n "$undone" ]; then
 		echo "gate: agent-xcode new left a program's run undone: $(cat "$samples/new.json")" >&2
 		exit 1
 	fi
@@ -115,6 +122,7 @@ for choice in "ios swiftui" "ios,macos swiftui" "ios,macos native" "ios,macos sw
 		# The app's side: its package's tests call the served backend and
 		# read its answer and a refusal (swift/ApiSample).
 		cp swift/ApiSample/BackendTests.swift "$kit/Tests/SampleKitTests/"
+		(cd "$sample" && slimfit init >"$samples/slimfit.json")
 		git -C "$sample" add --all
 	fi
 	PATH="$PWD/target/debug:$PATH" "$sample/gate.sh"
