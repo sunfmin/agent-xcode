@@ -177,7 +177,7 @@ fn write(dir: &Path, files: &[File]) -> io::Result<()> {
 }
 
 /// Writes `file` under `root`.
-fn put(root: &Path, file: &File) -> io::Result<()> {
+pub(crate) fn put(root: &Path, file: &File) -> io::Result<()> {
     let path = root.join(&file.path);
     if let Some(parent) = path.parent() {
         fs::create_dir_all(parent)?;
@@ -192,7 +192,7 @@ fn put(root: &Path, file: &File) -> io::Result<()> {
 }
 
 /// Runs `program args` in `dir`; the finding that it failed, with `fix`.
-fn run(dir: &Path, program: &str, args: &[&str], fix: &str) -> Result<String, Finding> {
+pub(crate) fn run(dir: &Path, program: &str, args: &[&str], fix: &str) -> Result<String, Finding> {
     let failed = |why: String| Finding {
         finding: format!(
             "`{program} {}` failed in {}: {why}",

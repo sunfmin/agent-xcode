@@ -8,9 +8,10 @@ use agent_xcode_skeleton::{Target, plan};
 
 use crate::{File, doctor};
 
-/// The repository `agent-xcode new Tally --platforms <platforms> --ui <ui>`
+/// The repository `agent-xcode new Tally --platforms <platforms> --ui <ui>
+/// --with <with>`
 /// writes.
-fn made(platforms: &str, ui: &str) -> Vec<File> {
+fn made(platforms: &str, ui: &str, with: &str) -> Vec<File> {
     let new = New {
         name: String::from("Tally"),
         dir: None,
@@ -19,6 +20,7 @@ fn made(platforms: &str, ui: &str) -> Vec<File> {
         min_ios: String::from("18.0"),
         min_macos: String::from("15.0"),
         bundle_id_prefix: String::from("com.example"),
+        with: String::from(with),
         dry_run: true,
     };
     plan(&new, "Tally", Target::Missing, "0123456")
@@ -33,7 +35,7 @@ fn made(platforms: &str, ui: &str) -> Vec<File> {
 
 /// The iOS app `new` writes by default.
 fn app() -> Vec<File> {
-    made("ios", "swiftui")
+    made("ios", "swiftui", "")
 }
 
 /// `files` with the file at `path` holding `text`, added or replaced.
@@ -76,13 +78,14 @@ fn drift(rule: Rule, file: &str, line: Option<usize>) -> (Rule, String, Option<u
 
 #[test]
 fn every_app_new_writes_keeps_every_rule() {
-    for (platforms, ui) in [
-        ("ios", "swiftui"),
-        ("macos", "swiftui"),
-        ("ios,macos", "swiftui"),
-        ("ios,macos", "native"),
+    for (platforms, ui, with) in [
+        ("ios", "swiftui", ""),
+        ("macos", "swiftui", ""),
+        ("ios,macos", "swiftui", "store"),
+        ("ios,macos", "native", "store"),
     ] {
-        assert_eq!(doctor(&made(platforms, ui)), vec![], "{platforms} {ui}");
+        let app = made(platforms, ui, with);
+        assert_eq!(doctor(&app), vec![], "{platforms} {ui} {with}");
     }
 }
 

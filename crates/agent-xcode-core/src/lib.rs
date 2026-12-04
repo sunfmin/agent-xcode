@@ -24,6 +24,8 @@ agent_help::binary!(BINARY);
 pub enum Request {
     /// `agent-xcode new`.
     New(New),
+    /// `agent-xcode add`.
+    Add(Add),
     /// `agent-xcode doctor`.
     Doctor(Doctor),
 }
@@ -55,6 +57,20 @@ pub struct New {
     pub min_macos: String,
     /// What its bundle identifier starts with.
     pub bundle_id_prefix: String,
+    /// The capabilities, comma-separated; none when empty.
+    pub with: String,
+    /// Write nothing; answer what would be written.
+    pub dry_run: bool,
+}
+
+/// What `agent-xcode add` was asked for, as given.
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
+#[cfg_attr(not(flux), derive(schemars::JsonSchema))]
+pub struct Add {
+    /// The capability to add.
+    pub capability: String,
+    /// The app's repository; `.` when not given.
+    pub dir: Option<String>,
     /// Write nothing; answer what would be written.
     pub dry_run: bool,
 }
@@ -64,8 +80,8 @@ pub struct New {
 #[cfg_attr(not(flux), derive(schemars::JsonSchema))]
 #[serde(untagged)]
 pub enum Answer {
-    /// `new`'s answer: every file it wrote (or would write), and what the
-    /// new app still lacks, each with its fix.
+    /// `new`'s answer, and `add`'s: every file it wrote (or would write),
+    /// and what the app still lacks, each with its fix.
     New {
         written: Vec<String>,
         findings: Vec<Finding>,
@@ -157,6 +173,10 @@ pub enum Refusal {
     NotEmpty,
     /// The target is a file, not a directory.
     NotADirectory,
+    /// `--with` or `add` names a capability there is not: the capabilities are {const:CAPABILITIES}.
+    UnknownCapability,
+    /// `add`'s directory holds no app `agent-xcode new` made: it has no `agent-xcode.toml`, or one that names no app.
+    NotAnApp,
     /// `doctor --dir` names no directory.
     NoRepository,
 }

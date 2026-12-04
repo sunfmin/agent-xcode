@@ -1,0 +1,80 @@
+//! `agent-xcode add`: reads the app's record and which of a capability's
+//! files it has, asks the skeleton what to write, writes each file beside its
+//! place then moves it there, and stages what it wrote.
+
+use std::{
+    fs,
+    path::{Path, PathBuf},
+};
+
+use agent_xcode_core::{Add, Answer, Finding};
+use agent_xcode_skeleton::{Added, File, add as plan};
+
+use crate::new::{put, run};
+
+/// Answers `agent-xcode add`.
+pub fn add(add: &Add) -> Answer {
+    let dir = PathBuf::from(add.dir.clone().unwrap_or_else(|| String::from(".")));
+    let record = fs::read_to_string(dir.join("agent-xcode.toml")).ok();
+    let exists = |path: &str| dir.join(path).exists();
+    let Added { files, kept } = match plan(
+        &add.capability,
+        &dir.display().to_string(),
+        record.as_deref(),
+        &exists,
+    ) {
+        Ok(added) => added,
+        Err(faults) => return Answer::refused(faults),
+    };
+    let written: Vec<String> = files
+        .iter()
+        .map(|file| dir.join(&file.path).display().to_string())
+        .collect();
+    let mut findings: Vec<Finding> = kept
+        .iter()
+        .map(|path| Finding {
+            finding: format!(
+                "{} is the app's own, so `add {}` left it as it is",
+                dir.join(path).display(),
+                add.capability
+            ),
+            fix: format!(
+                "compare it with what `agent-xcode new --with {}` writes there, and take what it lacks by hand",
+                add.capability
+            ),
+        })
+        .collect();
+    if add.dry_run {
+        return Answer::New { written, findings };
+    }
+    for file in &files {
+        if let Err(error) = replace(&dir, file) {
+            findings.push(Finding {
+                finding: format!(
+                    "{} could not be written: {error}",
+                    dir.join(&file.path).display()
+                ),
+                fix: String::from("make it writable, then run `agent-xcode add` again"),
+            });
+        }
+    }
+    if !files.is_empty() {
+        let mut args = vec!["add", "--"];
+        args.extend(files.iter().map(|file| file.path.as_str()));
+        if let Err(finding) = run(&dir, "git", &args, "run `git add --all`") {
+            findings.push(finding);
+        }
+    }
+    Answer::New { written, findings }
+}
+
+/// Writes `file` into `dir` beside its place, then moves it there: a kill
+/// midway leaves the old file or the new one.
+fn replace(dir: &Path, file: &File) -> std::io::Result<()> {
+    let beside = File {
+        path: format!("{}.agent-xcode-add-{}", file.path, std::process::id()),
+        ..file.clone()
+    };
+    put(dir, &beside)?;
+    fs::rename(dir.join(&beside.path), dir.join(&file.path))
+}

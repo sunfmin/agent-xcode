@@ -4,6 +4,7 @@
 
 use agent_xcode_core::{Answer, Request};
 
+mod add;
 mod doctor;
 mod new;
 
@@ -11,6 +12,7 @@ mod new;
 pub fn handle(request: Request) -> Answer {
     match request {
         Request::New(asked) => new::new(&asked),
+        Request::Add(asked) => add::add(&asked),
         Request::Doctor(asked) => doctor::doctor(&asked),
     }
 }
