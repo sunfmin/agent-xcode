@@ -440,25 +440,20 @@ fn with_toml(with: &[&str]) -> String {
     quoted.join(", ")
 }
 
-/// `record` with its line `with = [...]` listing `listed`: in its place, else
-/// before the line `skeleton = `, else last.
+/// `record` with its line `with = [...]` listing `listed`, before the line
+/// `skeleton = `, else last.
 fn rerecorded(record: &str, listed: &str) -> String {
     let line = format!("with = [{listed}]\n");
     let mut written = String::new();
-    let mut placed = false;
     for kept in record.split_inclusive('\n') {
-        if kept.starts_with("with = ") || (!placed && kept.starts_with("skeleton = ")) {
-            if !placed {
-                written.push_str(&line);
-                placed = true;
-            }
-            if kept.starts_with("with = ") {
-                continue;
-            }
+        if kept.starts_with("skeleton = ") {
+            written.push_str(&line);
         }
-        written.push_str(kept);
+        if !kept.starts_with("with = ") {
+            written.push_str(kept);
+        }
     }
-    if !placed {
+    if !written.contains(&line) {
         written.push_str(&line);
     }
     written
