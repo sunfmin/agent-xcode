@@ -1,0 +1,10 @@
+{
+  "tree": "104ce7f0dd7516621b08e735ea5cd65df50747d9+d1fba762150c532c",
+  "lines": 787,
+  "serves": "agent-xcode#3",
+  "considered": "agent-cli-skeleton's plan/sections/headed (agent-cli's own crate, whose templates, refusals and pins are a Rust CLI's: its section and header ideas are mirrored, not depended on); the hand-built sample apps, whose files became the templates; a template per platform and UI for the render tests (merged)",
+  "reviewer": "codex:01a23fcb-8808-7280-8fc5-61969270e882:default",
+  "author": "claude-code:0e75da78-43b2-5430-aea1-beaae11a0561:opus",
+  "cut": "In crates/agent-xcode-skeleton/templates/{ios,macos}/{native,swiftui}/RenderTests.swift, keep one render-test template per platform and use the existing section markers for the UI-specific imports, text-size types and view construction. Update crates/agent-xcode-skeleton/src/lib.rs to register each template once, delete the unreachable no-platform fallback because split(',') always yields a field, and replace the manual name and version counters with standard ASCII and length checks plus integer parsing. In crates/agent-xcode-service/src/new.rs, run the shared git add step after each setup command from one loop, preserving execution order and failure findings.",
+  "answer": "Made every cut: one RenderTests.swift per platform with swiftui/native sections (four templates to two); each registered once; the no-platform fallback deleted (an empty list is refused as the platform ``); is_name and number use is_ascii_* and str::parse; STEPS holds four programs and the loop runs git add after each. The four generated apps' gates are green after it."
+}
