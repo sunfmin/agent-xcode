@@ -1,6 +1,6 @@
 # agent-xcode
 
-`agent-xcode` is a command-line tool whose first reader is an AI agent. Say here, in a sentence or two, what it does and for whom.
+`agent-xcode` is a command-line tool whose first reader is an AI agent: the rules for building apps for Apple's platforms (iOS, iPadOS, macOS) with SwiftUI or with UIKit and AppKit, and, as it grows, the skeleton of a new app and the check of an app's drift from those rules.
 
 ## Install
 
@@ -12,7 +12,11 @@ brew install sunfmin/tap/agent-xcode
 
 `agent-xcode --help` is the manual, and its only copy: it lists every command, and `agent-xcode <command> --help` says what one reads, writes and answers. Every command answers one JSON object on stdout; `agent-xcode doctor` says whether this machine can run it.
 
-An agent that works with the tool is sent to its help by [the skill](skills/agent-xcode/SKILL.md).
+The rules are the help: `agent-xcode --help` lists them, `agent-xcode help all` prints them whole, each topic's Markdown in `crates/agent-xcode-rules/src/help/`. [The skill](skills/agent-xcode/SKILL.md) is generated from it; after changing the help, rewrite it:
+
+```sh
+AGENT_XCODE_SKILL=write cargo test -p agent-xcode --test binary
+```
 
 ## Develop
 
