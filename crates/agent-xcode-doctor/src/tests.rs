@@ -136,6 +136,19 @@ fn a_project_with_no_local_package_or_a_missing_one_drifts_from_logic_package() 
 }
 
 #[test]
+fn a_package_outside_the_repository_is_none_of_its_own_and_no_drift() {
+    let yml = text(&app(), "project.yml");
+    let url = yml
+        .lines()
+        .find(|line| line.starts_with("    url: "))
+        .unwrap();
+    for elsewhere in ["/elsewhere/agent-xcode", "../agent-xcode"] {
+        let moved = yml.replace(url, &format!("    path: {elsewhere}"));
+        assert_eq!(drifts(&with(app(), "project.yml", &moved)), vec![]);
+    }
+}
+
+#[test]
 fn a_ui_framework_imported_in_the_package_drifts_and_in_the_app_does_not() {
     let source = "import Foundation\n@preconcurrency import struct SwiftUI.Color\n";
     let kit = "Packages/TallyKit/Sources/TallyKit/Tint.swift";
@@ -183,9 +196,7 @@ fn an_api_the_scan_finds_drifts_but_in_a_comment_or_another_name() {
 
 #[test]
 fn every_pattern_of_the_scan_compiles() {
-    let help = agent_xcode_rules::CURRENT_SWIFTUI;
-    let block = help.split("```sh").nth(1).unwrap();
-    assert_eq!(crate::scan().len(), block.matches("-e '").count());
+    assert_eq!(crate::scan().len(), crate::SCAN.len());
 }
 
 #[test]
