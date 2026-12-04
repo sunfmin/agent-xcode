@@ -170,3 +170,57 @@ impl Answer {
         }
     }
 }
+
+/// A platform an app targets, as `new --platforms` names it.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum Os {
+    Ios,
+    Macos,
+}
+
+impl Os {
+    /// The lowest major version agent-xcode's Swift runtime builds for here,
+    /// and so a new app's (ADR 0001): iOS 18, macOS 15.
+    #[flux_rs::sig(fn(Os) -> u32{v: 15 <= v})]
+    pub fn lowest(self) -> u32 {
+        match self {
+            Os::Ios => 18,
+            Os::Macos => 15,
+        }
+    }
+}
+
+/// A deployment target, `<major>.<minor>`: never below its platform's
+/// lowest, since the only way to make one checks it.
+#[flux_rs::refined_by(major: int, lowest: int)]
+#[flux_rs::invariant(15 <= lowest && lowest <= major)]
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub struct Deployment {
+    #[field(u32[major])]
+    major: u32,
+    #[field(u32[lowest])]
+    lowest: u32,
+    #[field(u32)]
+    minor: u32,
+}
+
+impl Deployment {
+    /// `major.minor` on `os`, or none when it is below `os`'s lowest.
+    pub fn new(os: Os, major: u32, minor: u32) -> Option<Deployment> {
+        let lowest = os.lowest();
+        if major >= lowest {
+            Some(Deployment {
+                major,
+                lowest,
+                minor,
+            })
+        } else {
+            None
+        }
+    }
+
+    /// As project.yml and Package.swift write it: `18.0`.
+    pub fn written(self) -> String {
+        format!("{}.{}", self.major, self.minor)
+    }
+}
