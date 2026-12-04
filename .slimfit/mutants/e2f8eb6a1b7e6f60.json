@@ -1,0 +1,40 @@
+{
+  "tree": "6f88ee3fdc0eb086550443eb254d5bdfe88916c3+6013db47ef06a92e",
+  "picker": "codex:01a2409c-b468-70b1-b237-302a52be7a5d:default",
+  "author": "claude-code:ba011406-d246-5978-a376-ee2f6e8b9e69:opus",
+  "picks": {
+    "rust": [
+      {
+        "name": "crates/agent-xcode-doctor/src/project.rs:160:17: delete match arm Yaml::Integer(version) in generated",
+        "why": "The deployment tests use quoted YAML versions, so an unquoted whole-number target could silently stop being checked.",
+        "outcome": "killed",
+        "first_outcome": "killed"
+      },
+      {
+        "name": "crates/agent-xcode-doctor/src/project.rs:257:27: replace == with != in xcodeproj_of",
+        "why": "The dependency fixtures cover project.yml and Package.swift, leaving remote packages in a handwritten Xcode project unexercised.",
+        "outcome": "killed",
+        "first_outcome": "killed"
+      },
+      {
+        "name": "crates/agent-xcode-service/src/doctor.rs:85:47: replace != with == in executable",
+        "why": "The rule tests supply executable flags directly, so reversed Unix execute-bit handling for untracked scripts could escape.",
+        "outcome": "killed",
+        "first_outcome": "killed"
+      },
+      {
+        "name": "crates/agent-xcode-service/src/walk.rs:22:25: replace match guard kind.is_file() with true in walk",
+        "why": "The inventory fixture uses a symlink for the recorded source path but has no symlinked PNG with a matching sidecar inside the scanned tree.",
+        "outcome": "killed",
+        "first_outcome": "killed"
+      },
+      {
+        "name": "crates/agent-xcode-skeleton/src/l10n.rs:103:5: replace listed -> String with String::new()",
+        "why": "The language refusal tests check fault codes and messages, leaving the supported codes printed in the repair hint unasserted there.",
+        "outcome": "killed",
+        "first_outcome": "killed"
+      }
+    ]
+  },
+  "added_lines": 1148
+}

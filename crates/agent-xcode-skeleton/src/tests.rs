@@ -566,6 +566,7 @@ fn a_language_there_is_no_words_for_twice_or_without_l10n_is_refused() {
         messages[0].contains("`xx`") && messages[1].contains("twice"),
         "{messages:?}"
     );
+    assert!(faults[0].fix.contains("`en`, `de`, "), "{}", faults[0].fix);
     asked.with = String::new();
     asked.languages = String::from("en");
     let faults = plan(&asked, "x", Target::Missing, "c").unwrap_err();

@@ -390,6 +390,29 @@ fn doctor_answers_each_drift_of_the_repository_at_dir() {
     );
 }
 
+/// Where git does not say, `doctor` reads a file's own `x` bits: `gate.sh`
+/// without them drifts from `gate_executable`, and with them does not.
+#[test]
+fn doctor_reads_the_execute_bits_of_a_file_git_does_not_track() {
+    use std::os::unix::fs::PermissionsExt;
+    let root = scratch("doctor-executable");
+    std::fs::write(root.join("gate.sh"), "#!/bin/sh\n").unwrap();
+    let dir = root.to_str().unwrap();
+    let gate_drifts = |mode: u32| {
+        std::fs::set_permissions(root.join("gate.sh"), std::fs::Permissions::from_mode(mode))
+            .unwrap();
+        let (answer, _) = run(binary(&["doctor", "--dir", dir]));
+        answer["findings"]
+            .as_array()
+            .unwrap()
+            .iter()
+            .any(|drift| drift["rule"] == "gate_executable" && drift["file"] == "gate.sh")
+    };
+    let (plain, runnable) = (gate_drifts(0o644), gate_drifts(0o755));
+    std::fs::remove_dir_all(&root).unwrap();
+    assert_eq!((plain, runnable), (true, false));
+}
+
 #[test]
 fn doctor_refuses_a_dir_that_is_no_directory() {
     let (answer, code) = run(binary(&["doctor", "--dir", "/no/such/repository"]));
@@ -432,6 +455,15 @@ fn inventory_answers_each_screen_the_render_tests_wrote() {
     std::fs::write(
         out.join("alone.json"),
         r#"{"screen": "alone", "file": "", "elements": []}"#,
+    )
+    .unwrap();
+    // A link named like a PNG, a sidecar beside it: no file of the
+    // repository's own, so no screen.
+    std::os::unix::fs::symlink(out.join("counter-largest-dark.png"), out.join("linked.png"))
+        .unwrap();
+    std::fs::write(
+        out.join("linked.json"),
+        r#"{"screen": "linked", "file": "", "elements": []}"#,
     )
     .unwrap();
     std::fs::write(out.join("other.png"), "").unwrap();
