@@ -345,18 +345,14 @@ pub fn add(
     let had = recorded_with(record);
     // A capability's files are filled from the app's name alone: the test
     // that `add` writes what `new --with` writes fails when one takes more.
-    let choices = Choices {
-        name: String::from(name),
-        ios: false,
-        macos: false,
-        native: false,
-        min_ios: String::new(),
-        min_macos: String::new(),
-        bundle_id_prefix: String::new(),
-        with: vec![*capability],
-    };
+    let values = [("{{Name}}", name)];
+    let on = |chosen: &str| chosen == *capability;
     let mut added = Added::default();
-    for file in only(&choices, capability) {
+    for (path, template, needs, mode) in TEMPLATES {
+        if !needs.contains(capability) {
+            continue;
+        }
+        let file = rendered(path, template, mode, &values, &on);
         if !exists(&file.path) {
             added.files.push(file);
         } else if !had.contains(capability) {
@@ -548,17 +544,6 @@ fn is_bundle_id_prefix(prefix: &str) -> bool {
 
 /// Every file of the skeleton the app chose, filled and headed.
 fn files(choices: &Choices, runtime: &str) -> Vec<File> {
-    written(choices, runtime, &|_| true)
-}
-
-/// The files only `capability` writes: those that need it.
-fn only(choices: &Choices, capability: &str) -> Vec<File> {
-    written(choices, "", &|needs: &[&str]| needs.contains(&capability))
-}
-
-/// Each file of the skeleton the app chose whose needs `wanted` keeps,
-/// filled and headed.
-fn written(choices: &Choices, runtime: &str, wanted: &impl Fn(&[&str]) -> bool) -> Vec<File> {
     let on = |name: &str| match name {
         "ios" => choices.ios,
         "macos" => choices.macos,
@@ -573,22 +558,33 @@ fn written(choices: &Choices, runtime: &str, wanted: &impl Fn(&[&str]) -> bool) 
         .collect();
     let mut files = Vec::new();
     for (path, template, needs, mode) in TEMPLATES {
-        if !wanted(needs) || !needs.iter().all(|name| on(name)) {
-            continue;
+        if needs.iter().all(|name| on(name)) {
+            files.push(rendered(path, template, mode, &values, &on));
         }
-        let path = fill(path, &values);
-        let body = sections(&fill(template, &values), &on);
-        let contents = match mode {
-            Mode::Seed => body,
-            Mode::Skeleton | Mode::Executable => headed(&path, &body),
-        };
-        files.push(File {
-            path,
-            contents,
-            executable: mode == Mode::Executable,
-        });
     }
     files
+}
+
+/// The file at `path` from `template`, filled with `values`, its sections
+/// kept as `on` says, and headed as `mode` says.
+fn rendered(
+    path: &str,
+    template: &str,
+    mode: Mode,
+    values: &[(&str, &str)],
+    on: &impl Fn(&str) -> bool,
+) -> File {
+    let path = fill(path, values);
+    let body = sections(&fill(template, values), on);
+    let contents = match mode {
+        Mode::Seed => body,
+        Mode::Skeleton | Mode::Executable => headed(&path, &body),
+    };
+    File {
+        path,
+        contents,
+        executable: mode == Mode::Executable,
+    }
 }
 
 /// Each placeholder of the templates and its value for `choices`.

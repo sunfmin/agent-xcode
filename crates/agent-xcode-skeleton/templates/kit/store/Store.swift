@@ -30,18 +30,14 @@ public enum Store {
 
     /// The store at `location`, migrated to `Current`.
     public static func open(_ location: StoreLocation) throws -> ModelContainer {
-        try container(location, schema: Schema(versionedSchema: Current.self), migrationPlan: StoreMigrationPlan.self)
+        try open(location, at: nil)
     }
 
     /// The store at `location` as `version` wrote it, migrating nothing: how a test writes a store
-    /// of a version before `Current`.
-    static func open(_ location: StoreLocation, at version: any VersionedSchema.Type) throws -> ModelContainer {
-        try container(location, schema: Schema(versionedSchema: version), migrationPlan: nil)
-    }
-
-    private static func container(
-        _ location: StoreLocation, schema: Schema, migrationPlan: (any SchemaMigrationPlan.Type)?
-    ) throws -> ModelContainer {
+    /// of a version before `Current`. With no version, `Current`, migrated by `StoreMigrationPlan`.
+    static func open(_ location: StoreLocation, at version: (any VersionedSchema.Type)?) throws -> ModelContainer {
+        let schema = Schema(versionedSchema: version ?? Current.self)
+        let migrationPlan: (any SchemaMigrationPlan.Type)? = version == nil ? StoreMigrationPlan.self : nil
         let configuration =
             switch location {
             case .memory: ModelConfiguration(schema: schema, isStoredInMemoryOnly: true)
