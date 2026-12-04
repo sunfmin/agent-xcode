@@ -16,17 +16,14 @@ final class CounterViewController: NSViewController {
 
 {{#l10n}}
     init(model: CounterModel, locale: Locale = .current) {
-        self.model = model
         self.locale = locale
-        super.init(nibName: nil, bundle: nil)
-    }
 {{/l10n}}
 {{^l10n}}
     init(model: CounterModel) {
+{{/l10n}}
         self.model = model
         super.init(nibName: nil, bundle: nil)
     }
-{{/l10n}}
 
     @available(*, unavailable)
     required init?(coder: NSCoder) { fatalError("not from a nib") }

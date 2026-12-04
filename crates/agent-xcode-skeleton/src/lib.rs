@@ -27,16 +27,14 @@ pub const VERSION: u32 = 3;
 /// Each capability `new --with` and `add` take, as they name it.
 pub const CAPABILITIES: [&str; 2] = ["store", "l10n"];
 
-/// What `add` leaves to be done by hand for a capability, since it writes
-/// only files the app lacks: the finding, and its fix.
-const BY_HAND: [(&str, &str, &str); 2] = [
+/// What `add l10n` leaves to be done by hand, since it writes only files the
+/// app lacks: the finding, and its fix.
+const L10N_BY_HAND: [(&str, &str); 2] = [
     (
-        "l10n",
         "project.yml builds no catalog yet: Apps/Shared/Localizable.xcstrings is in no app target, and Xcode generates no symbol from its keys",
         "in project.yml, add `Apps/Shared` to each app target's `sources`, `STRING_CATALOG_GENERATE_SYMBOLS: YES` under `settings: base:` and `developmentLanguage: <the catalog's sourceLanguage>` under `options:`, as `agent-xcode new --with l10n` writes them",
     ),
     (
-        "l10n",
         "the views still write their words as literals, and the render tests draw no language: both are the app's own, so `add l10n` left them as they are",
         "run the package's tests: LocalizationTests names each literal by file and line; give each a key in the catalog and write `Text(.key)` (`String(localized: .key)` in UIKit and AppKit), then compare the render tests with what `agent-xcode new --with l10n` writes",
     ),
@@ -419,8 +417,8 @@ pub fn add(
         }
     }
     if !had.contains(capability) {
-        for (by, finding, fix) in BY_HAND {
-            if by == *capability {
+        if *capability == "l10n" {
+            for (finding, fix) in L10N_BY_HAND {
                 added.by_hand.push(Finding {
                     finding: String::from(finding),
                     fix: String::from(fix),

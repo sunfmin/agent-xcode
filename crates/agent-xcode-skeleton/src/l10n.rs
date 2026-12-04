@@ -7,38 +7,32 @@ use agent_xcode_core::{Fault, Refusal};
 
 use crate::fault;
 
-/// Each key of the seeded catalog, in the order Xcode writes them, and the
-/// choices it is written for (all of them): the views name each by the
-/// symbol Xcode generates from it, `.addOne`.
-const KEYS: [(&str, &[&str]); 6] = [
+/// Each key of the seeded catalog the languages translate, and the choices
+/// it is written for (all of them): the views name each by the symbol Xcode
+/// generates from it, `.addOne`.
+const KEYS: [(&str, &[&str]); 5] = [
     ("addOne", &[]),
-    ("appName", &["macos", "native"]),
     ("count", &[]),
     ("countMenu", &["macos"]),
     ("quit", &["macos", "native"]),
     ("removeOne", &[]),
 ];
 
+/// The key holding the app's name, the same in each language, and the
+/// choices it is written for.
+const NAME: (&str, &[&str]) = ("appName", &["macos", "native"]);
+
 /// Each language agent-xcode has the skeleton's words in, by the code
-/// Apple's platforms name it, and those words in [`KEYS`]' order. The app's
-/// name is the same in each.
-pub const LANGUAGES: [(&str, [&str; 6]); 10] = [
+/// Apple's platforms name it, and those words in [`KEYS`]' order.
+pub const LANGUAGES: [(&str, [&str; 5]); 10] = [
     (
         "en",
-        [
-            "Add one",
-            "{{Name}}",
-            "Count: %lld",
-            "Count",
-            "Quit %@",
-            "Remove one",
-        ],
+        ["Add one", "Count: %lld", "Count", "Quit %@", "Remove one"],
     ),
     (
         "de",
         [
             "Eins hinzufügen",
-            "{{Name}}",
             "Anzahl: %lld",
             "Anzahl",
             "%@ beenden",
@@ -49,7 +43,6 @@ pub const LANGUAGES: [(&str, [&str; 6]); 10] = [
         "es",
         [
             "Añadir uno",
-            "{{Name}}",
             "Cantidad: %lld",
             "Cantidad",
             "Salir de %@",
@@ -60,7 +53,6 @@ pub const LANGUAGES: [(&str, [&str; 6]); 10] = [
         "fr",
         [
             "Ajouter un",
-            "{{Name}}",
             "Nombre : %lld",
             "Nombre",
             "Quitter %@",
@@ -71,7 +63,6 @@ pub const LANGUAGES: [(&str, [&str; 6]); 10] = [
         "it",
         [
             "Aggiungi uno",
-            "{{Name}}",
             "Conteggio: %lld",
             "Conteggio",
             "Esci da %@",
@@ -82,7 +73,6 @@ pub const LANGUAGES: [(&str, [&str; 6]); 10] = [
         "ja",
         [
             "1つ追加",
-            "{{Name}}",
             "カウント: %lld",
             "カウント",
             "%@を終了",
@@ -91,34 +81,20 @@ pub const LANGUAGES: [(&str, [&str; 6]); 10] = [
     ),
     (
         "ko",
-        [
-            "하나 추가",
-            "{{Name}}",
-            "개수: %lld",
-            "개수",
-            "%@ 종료",
-            "하나 제거",
-        ],
+        ["하나 추가", "개수: %lld", "개수", "%@ 종료", "하나 제거"],
     ),
     (
         "ms",
         [
             "Tambah satu",
-            "{{Name}}",
             "Kiraan: %lld",
             "Kiraan",
             "Keluar dari %@",
             "Buang satu",
         ],
     ),
-    (
-        "zh-Hans",
-        ["加一", "{{Name}}", "计数：%lld", "计数", "退出 %@", "减一"],
-    ),
-    (
-        "zh-Hant",
-        ["加一", "{{Name}}", "計數：%lld", "計數", "結束 %@", "減一"],
-    ),
+    ("zh-Hans", ["加一", "计数：%lld", "计数", "退出 %@", "减一"]),
+    ("zh-Hant", ["加一", "計數：%lld", "計數", "結束 %@", "減一"]),
 ];
 
 /// [`LANGUAGES`]' codes as the manual and a fix write them: `` `en` ``,
@@ -176,32 +152,43 @@ pub(crate) fn languages(list: &str, chosen: bool, faults: &mut Vec<Fault>) -> Ve
 /// changes nothing.
 pub(crate) fn catalog(name: &str, languages: &[&str], on: &impl Fn(&str) -> bool) -> String {
     let source = languages.first().copied().unwrap_or("en");
-    let mut rows: Vec<&(&str, [&str; 6])> = LANGUAGES
+    let mut rows: Vec<&(&str, [&str; 5])> = LANGUAGES
         .iter()
         .filter(|(code, _)| languages.contains(code))
         .collect();
     rows.sort_unstable_by_key(|(code, _)| *code);
-    let mut strings: Vec<String> = Vec::new();
+    let chosen = |needs: &[&str]| needs.iter().all(|choice| on(choice));
+    let mut keys: Vec<(&str, Vec<(&str, &str)>)> = Vec::new();
     for (index, (key, needs)) in KEYS.iter().enumerate() {
-        if !needs.iter().all(|choice| on(choice)) {
-            continue;
+        if chosen(needs) {
+            let words = rows
+                .iter()
+                .filter_map(|(code, words)| words.get(index).map(|word| (*code, *word)))
+                .collect();
+            keys.push((key, words));
         }
-        let units: Vec<String> = rows
-            .iter()
-            .filter_map(|(code, words)| {
-                words.get(index).map(|word| {
+    }
+    if chosen(NAME.1) {
+        keys.push((NAME.0, rows.iter().map(|(code, _)| (*code, name)).collect()));
+    }
+    keys.sort_unstable_by_key(|(key, _)| *key);
+    let strings: Vec<String> = keys
+        .iter()
+        .map(|(key, words)| {
+            let units: Vec<String> = words
+                .iter()
+                .map(|(code, word)| {
                     format!(
-                        "        \"{code}\" : {{\n          \"stringUnit\" : {{\n            \"state\" : \"translated\",\n            \"value\" : \"{}\"\n          }}\n        }}",
-                        word.replace("{{Name}}", name)
+                        "        \"{code}\" : {{\n          \"stringUnit\" : {{\n            \"state\" : \"translated\",\n            \"value\" : \"{word}\"\n          }}\n        }}"
                     )
                 })
-            })
-            .collect();
-        strings.push(format!(
-            "    \"{key}\" : {{\n      \"extractionState\" : \"manual\",\n      \"localizations\" : {{\n{}\n      }}\n    }}",
-            units.join(",\n")
-        ));
-    }
+                .collect();
+            format!(
+                "    \"{key}\" : {{\n      \"extractionState\" : \"manual\",\n      \"localizations\" : {{\n{}\n      }}\n    }}",
+                units.join(",\n")
+            )
+        })
+        .collect();
     format!(
         "{{\n  \"sourceLanguage\" : \"{source}\",\n  \"strings\" : {{\n{}\n  }},\n  \"version\" : \"1.0\"\n}}\n",
         strings.join(",\n")
