@@ -32,7 +32,6 @@ pub enum Request {
 
 /// What `agent-xcode api` was asked for.
 #[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
-#[cfg_attr(not(flux), derive(schemars::JsonSchema))]
 pub struct Api {
     /// The app's repository; `.` when not given.
     pub dir: Option<String>,
