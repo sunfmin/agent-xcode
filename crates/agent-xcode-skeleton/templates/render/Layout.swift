@@ -1,0 +1,40 @@
+import AgentXcodeRenderTesting
+import CoreGraphics
+import Testing
+
+/// What `agent-xcode help render` holds of every screen's layout, from the frames of what it
+/// says: each element inside the window, no two overlapping, and each control at least
+/// `minimumControl` points both ways (44 on iOS; nil on macOS, whose controls keep the system's
+/// sizes).
+func expectLaidOut(
+    _ rendered: Rendered, in size: CGSize, controls: [String], minimumControl: CGFloat?,
+    sourceLocation: SourceLocation = #_sourceLocation
+) {
+    let window = CGRect(origin: .zero, size: size)
+    for element in rendered.elements {
+        #expect(
+            window.contains(element.frame.integral.insetBy(dx: 1, dy: 1)),
+            "「\(element.text)」 at \(element.frame) is outside the window \(window)",
+            sourceLocation: sourceLocation)
+    }
+    for (index, one) in rendered.elements.enumerated() {
+        for other in rendered.elements.dropFirst(index + 1) {
+            let shared = one.frame.intersection(other.frame)
+            #expect(
+                shared.isNull || shared.width < 1 || shared.height < 1,
+                "「\(one.text)」 \(one.frame) overlaps 「\(other.text)」 \(other.frame)",
+                sourceLocation: sourceLocation)
+        }
+    }
+    for control in controls {
+        let frames = rendered.frames(of: control)
+        #expect(frames.isEmpty == false, "no 「\(control)」 on screen", sourceLocation: sourceLocation)
+        guard let minimum = minimumControl else { continue }
+        for frame in frames {
+            #expect(
+                frame.width >= minimum && frame.height >= minimum,
+                "「\(control)」 is \(frame.size), under \(minimum)×\(minimum) pt",
+                sourceLocation: sourceLocation)
+        }
+    }
+}

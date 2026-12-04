@@ -1,0 +1,6 @@
+# What {{Name}} chose at `agent-xcode new`, and the skeleton it was made from
+# (`agent-xcode new --help`).
+name = "{{Name}}"
+platforms = [{{platforms_toml}}]
+ui = "{{ui}}"
+skeleton = {{skeleton}}
