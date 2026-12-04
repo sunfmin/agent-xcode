@@ -10,8 +10,6 @@ use crate::{Repo, base, inside, join, numbered, parent, vendored, yaml};
 pub(crate) struct Project {
     /// The file it was read from: its `project.yml`, or its `project.pbxproj`.
     pub(crate) file: String,
-    /// Whether that file is a `project.yml`.
-    pub(crate) generated: bool,
     /// Each local Swift package it depends on.
     pub(crate) packages: Vec<Package>,
     /// Each test target, with the line it is declared on.
@@ -30,10 +28,20 @@ pub(crate) struct Package {
     pub(crate) there: bool,
 }
 
+impl Package {
+    /// The package at `relative` from the project's directory `dir`, named on
+    /// the project file's `line`.
+    fn at(repo: &Repo, dir: &str, relative: &str, line: Option<usize>) -> Package {
+        let dir = join(dir, relative).unwrap_or_else(|| String::from(relative));
+        let there = repo.has(&inside(&dir, "Package.swift"));
+        Package { dir, line, there }
+    }
+}
+
 impl Project {
     /// How to put a test target in a scheme's test action, in this project.
     pub(crate) fn add_to_scheme(&self) -> &'static str {
-        if self.generated {
+        if base(&self.file) == "project.yml" {
             "list it under its app target's `scheme: testTargets:` in project.yml, or under a `schemes:` entry's `test: targets:`, and run the scheme in `./gate.sh`"
         } else {
             "add it to the test action of a shared scheme (Product > Scheme > Edit Scheme > Test, with Shared checked), commit the .xcscheme, and run the scheme in `./gate.sh`"
@@ -79,13 +87,8 @@ fn generated(repo: &Repo, path: &str) -> Project {
             let Some(relative) = package["path"].as_str() else {
                 continue;
             };
-            let name = name.as_str().unwrap_or_default();
-            let package_dir = join(dir, relative).unwrap_or_else(|| String::from(relative));
-            packages.push(Package {
-                there: repo.has(&inside(&package_dir, "Package.swift")),
-                dir: package_dir,
-                line: declared_at(text, name),
-            });
+            let line = declared_at(text, name.as_str().unwrap_or_default());
+            packages.push(Package::at(repo, dir, relative, line));
         }
     }
     let mut tests = Vec::new();
@@ -109,7 +112,6 @@ fn generated(repo: &Repo, path: &str) -> Project {
     }
     Project {
         file: String::from(path),
-        generated: true,
         packages,
         tests,
         schemed,
@@ -159,12 +161,7 @@ fn xcodeproj_of(repo: &Repo, path: &str) -> Project {
             name = None;
         } else if section == "XCLocalSwiftPackageReference" {
             if let Some(relative) = value(line, "relativePath") {
-                let package_dir = join(dir, relative).unwrap_or_else(|| String::from(relative));
-                packages.push(Package {
-                    there: repo.has(&inside(&package_dir, "Package.swift")),
-                    dir: package_dir,
-                    line: Some(number),
-                });
+                packages.push(Package::at(repo, dir, relative, Some(number)));
             }
         } else if section == "PBXNativeTarget" {
             if let Some(named) = value(line, "name") {
@@ -203,7 +200,6 @@ fn xcodeproj_of(repo: &Repo, path: &str) -> Project {
     }
     Project {
         file: String::from(path),
-        generated: false,
         packages,
         tests,
         schemed,

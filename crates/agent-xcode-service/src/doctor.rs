@@ -96,5 +96,5 @@ fn read(path: &Path) -> Option<String> {
     if size > LARGEST {
         return None;
     }
-    String::from_utf8(fs::read(path).ok()?).ok()
+    fs::read_to_string(path).ok()
 }

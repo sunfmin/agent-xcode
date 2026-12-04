@@ -85,13 +85,19 @@ pub fn doctor(files: &[File]) -> Vec<Drift> {
     }
     drifts.extend(pbxproj(&repo));
     drifts.extend(logic_package(&projects));
-    let packages = packages(&repo, &projects);
-    drifts.extend(ui_import(&repo, &packages));
+    let packages = packages(&projects);
+    drifts.extend(imports(
+        &repo,
+        &packages,
+        "Sources",
+        "SwiftUI|UIKit|AppKit",
+        Rule::UiImport,
+    ));
     drifts.extend(unsafe_concurrency(&repo));
     drifts.extend(current_swiftui(&repo));
     drifts.extend(render_gate(&repo));
     drifts.extend(scheme_tests(&projects));
-    drifts.extend(xctest(&repo, &packages));
+    drifts.extend(imports(&repo, &packages, "Tests", "XCTest", Rule::Xctest));
     let (departed, declared) = departures(&repo);
     drifts.retain(|drift| !departed.contains(&drift.rule));
     drifts.extend(declared);
@@ -265,14 +271,11 @@ fn logic_package(projects: &[Project]) -> Vec<Drift> {
 
 /// The directory of each local package a project depends on that is there,
 /// once each.
-fn packages(repo: &Repo, projects: &[Project]) -> Vec<String> {
+fn packages(projects: &[Project]) -> Vec<String> {
     let mut dirs: Vec<String> = Vec::new();
     for project in projects {
         for package in &project.packages {
-            if package.there
-                && !dirs.contains(&package.dir)
-                && repo.has(&inside(&package.dir, "Package.swift"))
-            {
+            if package.there && !dirs.contains(&package.dir) {
                 dirs.push(package.dir.clone());
             }
         }
@@ -292,65 +295,48 @@ fn under<'a>(repo: &'a Repo, packages: &[String], sub: &str) -> Vec<(&'a str, &'
     found
 }
 
-/// Each line of the Swift files `files` that matches `pattern` and is no
-/// comment, with its path and number.
-fn hits<'a>(files: &[(&'a str, &'a str)], pattern: &Regex) -> Vec<(&'a str, usize, &'a str)> {
-    let mut found = Vec::new();
+/// A drift of `rule` at each line of the Swift files `files` that is no
+/// comment and `matches`: its finding the line, then `said`.
+fn lines(
+    rule: Rule,
+    files: &[(&str, &str)],
+    matches: impl Fn(&str) -> bool,
+    said: &str,
+    fix: &str,
+) -> Vec<Drift> {
+    let mut drifts = Vec::new();
     for (path, text) in files {
         for (number, line) in numbered(text) {
-            if !comment(line) && pattern.is_match(line) {
-                found.push((*path, number, line));
+            if !comment(line) && matches(line) {
+                let finding = format!("`{}`{said}", line.trim());
+                drifts.push(at(rule, path, Some(number), finding, String::from(fix)));
             }
         }
     }
-    found
+    drifts
 }
 
-/// An import of a module, its attributes and kind allowed: `@preconcurrency
-/// import UIKit`, `import struct SwiftUI.Color`.
-fn import(modules: &str) -> Option<Regex> {
-    Regex::new(&format!(
-        r"^\s*(@\w+(\([^)]*\))?\s+)*import\s+(\w+\s+)?({modules})\b"
-    ))
-    .ok()
-}
-
-/// `ui_import`: each import of a UI framework in a local package's sources.
-fn ui_import(repo: &Repo, packages: &[String]) -> Vec<Drift> {
-    let Some(pattern) = import("SwiftUI|UIKit|AppKit") else {
+/// `ui_import` and `xctest`: a drift of `rule` at each import of one of
+/// `modules` (its attributes and kind allowed: `@preconcurrency import
+/// UIKit`, `import struct SwiftUI.Color`) in the directory `sub` of a local
+/// package.
+fn imports(repo: &Repo, packages: &[String], sub: &str, modules: &str, rule: Rule) -> Vec<Drift> {
+    let (said, fix) = match rule {
+        Rule::Xctest => (
+            ": the package's tests are XCTest",
+            "rewrite them with Swift Testing: `import Testing`, `@Test`, `#expect` and `#require`, setup in `init`",
+        ),
+        _ => (
+            ": the logic package imports a UI framework",
+            "move the code that needs it into the app target, behind a protocol the package defines, so the package's tests run on the host",
+        ),
+    };
+    let import = format!(r"^\s*(@\w+(\([^)]*\))?\s+)*import\s+(\w+\s+)?({modules})\b");
+    let Ok(pattern) = Regex::new(&import) else {
         return Vec::new();
     };
-    hits(&under(repo, packages, "Sources"), &pattern)
-        .into_iter()
-        .map(|(path, number, line)| {
-            at(
-                Rule::UiImport,
-                path,
-                Some(number),
-                format!("`{}`: the logic package imports a UI framework", line.trim()),
-                String::from("move the code that needs it into the app target, behind a protocol the package defines, so the package's tests run on the host"),
-            )
-        })
-        .collect()
-}
-
-/// `xctest`: each import of XCTest in a local package's tests.
-fn xctest(repo: &Repo, packages: &[String]) -> Vec<Drift> {
-    let Some(pattern) = import("XCTest") else {
-        return Vec::new();
-    };
-    hits(&under(repo, packages, "Tests"), &pattern)
-        .into_iter()
-        .map(|(path, number, line)| {
-            at(
-                Rule::Xctest,
-                path,
-                Some(number),
-                format!("`{}`: the package's tests are XCTest", line.trim()),
-                String::from("rewrite them with Swift Testing: `import Testing`, `@Test`, `#expect` and `#require`, setup in `init`"),
-            )
-        })
-        .collect()
+    let files = under(repo, packages, sub);
+    lines(rule, &files, |line| pattern.is_match(line), said, fix)
 }
 
 /// `unsafe_concurrency`: each escape from the concurrency checker with no
@@ -412,21 +398,13 @@ fn scan() -> Vec<Regex> {
 /// `current_swiftui`: each line the scan finds, but comments.
 fn current_swiftui(repo: &Repo) -> Vec<Drift> {
     let patterns = scan();
-    let mut drifts = Vec::new();
-    for (path, text) in repo.swift() {
-        for (number, line) in numbered(text) {
-            if !comment(line) && patterns.iter().any(|pattern| pattern.is_match(line)) {
-                drifts.push(at(
-                    Rule::CurrentSwiftui,
-                    path,
-                    Some(number),
-                    format!("`{}` uses an API with a current replacement", line.trim()),
-                    String::from("replace it as `agent-xcode help current-swiftui` says; where it is right (an `#available` fallback), departing needs a decision"),
-                ));
-            }
-        }
-    }
-    drifts
+    lines(
+        Rule::CurrentSwiftui,
+        &repo.swift(),
+        |line| patterns.iter().any(|pattern| pattern.is_match(line)),
+        " uses an API with a current replacement",
+        "replace it as `agent-xcode help current-swiftui` says; where it is right (an `#available` fallback), departing needs a decision",
+    )
 }
 
 /// `render_gate`: no `gate.sh`, or none of the scripts it reaches runs
@@ -559,7 +537,7 @@ fn departures(repo: &Repo) -> (Vec<Rule>, Vec<Drift>) {
     let declared = record
         .get("departure")
         .and_then(toml::Value::as_array)
-        .cloned()
+        .map(Vec::as_slice)
         .unwrap_or_default();
     for (index, departure) in declared.iter().enumerate() {
         let line = lines.get(index).copied();
