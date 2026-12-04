@@ -250,3 +250,6 @@ fn promises(dir: &Path) -> Vec<Finding> {
         })
         .collect()
 }
+
+#[cfg(test)]
+mod tests;
