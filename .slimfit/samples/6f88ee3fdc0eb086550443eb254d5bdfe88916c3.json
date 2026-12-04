@@ -1,0 +1,41 @@
+{
+  "tip": "6f88ee3fdc0eb086550443eb254d5bdfe88916c3",
+  "from": "d28e1222be08e158073a67725d2b36a1a065888c",
+  "pool": 207,
+  "drawn": {
+    "rust": [
+      {
+        "name": "crates/agent-xcode-doctor/src/settings.rs:76:44: replace < with > in language_mode",
+        "outcome": "killed"
+      },
+      {
+        "name": "crates/agent-xcode-skeleton/src/lib.rs:501:24: delete ! in recorded_list",
+        "outcome": "killed"
+      },
+      {
+        "name": "crates/agent-xcode-skeleton/src/lib.rs:669:5: replace values -> [(&'static str, String); 16] with [(\"xyzzy\", String::new()); 16]",
+        "outcome": "unviable"
+      },
+      {
+        "name": "crates/agent-xcode/src/lib.rs:229:5: replace run -> Printed with Default::default()",
+        "outcome": "unviable"
+      },
+      {
+        "name": "crates/agent-xcode-doctor/src/gate.rs:30:20: delete ! in Gate<'a>::of",
+        "outcome": "killed"
+      },
+      {
+        "name": "crates/agent-xcode-doctor/src/settings.rs:105:5: replace deployment_target -> Vec<Drift> with vec![]",
+        "outcome": "killed"
+      },
+      {
+        "name": "crates/agent-xcode-doctor/src/gate.rs:20:9: replace Gate<'a>::of -> Gate<'a> with Default::default()",
+        "outcome": "unviable"
+      },
+      {
+        "name": "crates/agent-xcode-service/src/walk.rs:22:25: replace match guard kind.is_file() with true in walk",
+        "outcome": "killed"
+      }
+    ]
+  }
+}
