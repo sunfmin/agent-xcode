@@ -1,0 +1,7 @@
+{
+  "tree": "af4104001445ccd5caec2d74dd10263abb9dbeb9+d1fba762150c532c",
+  "picker": "codex:01a23f94-a417-7332-a638-85b0e27c04ab:default",
+  "author": "claude-code:5184323d-060b-5e7e-9914-5a80a61a2efb:opus",
+  "none": "The sole candidate replaces the entire Help value, and the binary test compares the complete `help all` output against the committed manual.",
+  "added_lines": 30
+}
