@@ -23,13 +23,13 @@ A clean build proves nothing here: many of these APIs are soft-deprecated and Xc
 
 ## The scan
 
-Until `agent-xcode doctor` runs it, run it from the repo's root over the directories or files you changed; it prints each hit as `file:line: text`, and its status is 1 when there is one:
+`agent-xcode doctor` runs it over the whole repository as its rule `current_swiftui`, skipping comments. By hand, run it from the repo's root over the directories or files you changed; it prints each hit as `file:line: text`, and its status is 1 when there is one:
 
 ```sh
 ! grep -rnE --include='*.swift' \
   -e '\bNavigationView\b' -e '\.foregroundColor\(' -e '\.cornerRadius\(' -e '\.tabItem *\{' \
   -e '\bObservableObject\b' -e '@Published\b' -e '@StateObject\b' -e '@ObservedObject\b' \
-  -e '\bPreviewProvider\b' -e 'Task\.sleep\(nanoseconds:' -e 'UIScreen\.main' -e 'NSScreen\.main' \
+  -e '\bPreviewProvider\b' -e 'Task\.sleep\(nanoseconds:' -e '\bUIScreen\.main' -e '\bNSScreen\.main' \
   -e '\bAnyView\b' -e 'DispatchQueue\.main' -e 'onChange\(of:[^)]*\) *\{ *[A-Za-z_]+ +in' \
   <dir or file>...
 ```

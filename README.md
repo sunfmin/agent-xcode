@@ -10,7 +10,7 @@ brew install sunfmin/tap/agent-xcode
 
 ## Use
 
-`agent-xcode --help` is the manual, and its only copy: it lists every command, and `agent-xcode <command> --help` says what one reads, writes and answers. Every command answers one JSON object on stdout; `agent-xcode doctor` says whether this machine can run it.
+`agent-xcode --help` is the manual, and its only copy: it lists every command, and `agent-xcode <command> --help` says what one reads, writes and answers. Every command answers one JSON object on stdout; `agent-xcode doctor --dir <app>` answers how an app's repository has drifted from the rules.
 
 The rules are the help: `agent-xcode --help` lists them, `agent-xcode help all` prints them whole, each topic's Markdown in `crates/agent-xcode-rules/src/help/`. [The skill](skills/agent-xcode/SKILL.md) is generated from it; after changing the help, rewrite it:
 

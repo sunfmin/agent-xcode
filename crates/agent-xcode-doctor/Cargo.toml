@@ -1,0 +1,27 @@
+[package]
+name = "agent-xcode-doctor"
+description = "How far an app's repository has drifted from the rules: what `agent-xcode doctor` finds in the files the effect crate read"
+version.workspace = true
+edition.workspace = true
+publish.workspace = true
+
+[dependencies]
+agent-xcode-core = { path = "../agent-xcode-core" }
+agent-xcode-rules = { path = "../agent-xcode-rules" }
+flux-alloc.workspace = true
+flux-core.workspace = true
+regex = "1.12"
+toml = "0.9"
+yaml-rust2 = "0.13.2"
+
+[dev-dependencies]
+agent-xcode-skeleton = { path = "../agent-xcode-skeleton" }
+
+# `cargo flux` (through ../../verify.sh) checks every function of this crate,
+# and ../../gate.sh fails unless none is trusted or ignored.
+[package.metadata.flux]
+enabled = true
+check-overflow = "strict"
+
+[lints.rust]
+unexpected_cfgs = { level = "warn", check-cfg = ['cfg(flux)'] }

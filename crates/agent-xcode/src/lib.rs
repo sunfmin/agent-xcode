@@ -12,7 +12,7 @@ use agent_help::{DryRun, Help};
 use clap::{CommandFactory, FromArgMatches, Parser, Subcommand, error::ErrorKind};
 
 // Apart from the imports above, so its place does not hang on the name.
-use agent_xcode_core::{Add, Answer, New, Refusal, Request};
+use agent_xcode_core::{Add, Answer, Doctor, New, Refusal, Request, Rule};
 #[cfg(feature = "local")]
 use agent_xcode_service as service;
 
@@ -139,11 +139,21 @@ enum Command {
         #[command(flatten)]
         dry_run: DryRun,
     },
-    /// Reads everything agent-xcode needs, changes nothing, and names the fix of each finding.
+    /// Answers how an app's repository has drifted from these rules, each finding with its rule, where it is and its fix.
     ///
-    /// It reads the machine `handle` runs on. It answers `{"findings": [{"finding": "…", "fix": "…"}]}`, an empty list when all is well, and exits 0 either way.
+    /// It reads the repository at `--dir` and writes nothing, files no issue and runs nothing but `git ls-files`: the files git tracks there, or, outside git, every file under it, and the text of its Swift sources, shell scripts, `project.yml`, `project.pbxproj`, shared schemes and `agent-xcode.toml`. A repository `agent-xcode new` made is read as one made by hand: its project from each `project.yml`, and from each `.xcodeproj` with none beside it; its logic packages, the local Swift packages that project depends on. A rule the repository keeps otherwise is no finding once its `agent-xcode.toml` declares it, `[[departure]]` with `rule = "<rule>"` and `adr = "<the decision record's path>"`, a file of the repository.
+    ///
+    /// It answers `{"findings": [{"rule": "…", "file": "…", "line": n, "finding": "…", "fix": "…"}]}`, `file` the path in the repository and `line` only where one line is the finding, an empty list when it finds nothing, and exits 0 whatever it finds. The rules:
+    ///
+    /// {table:rule}
+    ///
+    /// It refuses a `--dir` that is no directory (`no_repository`), exiting 1.
     #[command(next_help_heading = "Run by the agent", verbatim_doc_comment)]
-    Doctor,
+    Doctor {
+        /// The app's repository; `.` when not given.
+        #[arg(long, value_name = "PATH", verbatim_doc_comment)]
+        dir: Option<String>,
+    },
     /// Shows one topic of this manual, or all of it.
     ///
     /// `agent-xcode help all` shows the whole manual. With no topic it answers what `agent-xcode --help` does.
@@ -159,6 +169,7 @@ enum Command {
 fn help() -> Help {
     agent_xcode_rules::manual(Cli::command())
         .table::<Refusal>("refusal")
+        .table::<Rule>("rule")
         .constant("SKELETON", agent_xcode_skeleton::VERSION)
         .constant("MAX_NAME", agent_xcode_core::MAX_NAME)
         .constant("CAPABILITIES", agent_xcode_skeleton::listed())
@@ -252,7 +263,7 @@ fn run(args: impl IntoIterator<Item = OsString>) -> Printed {
             dir,
             dry_run,
         }),
-        Command::Doctor => Request::Doctor,
+        Command::Doctor { dir } => Request::Doctor(Doctor { dir }),
     };
     Printed::Answer(transport(request))
 }
