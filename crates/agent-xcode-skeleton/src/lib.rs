@@ -249,7 +249,13 @@ pub fn plan(new: &New, dir: &str, target: Target, runtime: &str) -> Result<Vec<F
         }
     };
     let min_ios = version("--min-ios", "iOS", &new.min_ios, LOWEST_IOS, &mut faults);
-    let min_macos = version("--min-macos", "macOS", &new.min_macos, LOWEST_MACOS, &mut faults);
+    let min_macos = version(
+        "--min-macos",
+        "macOS",
+        &new.min_macos,
+        LOWEST_MACOS,
+        &mut faults,
+    );
     if !is_bundle_id_prefix(&new.bundle_id_prefix) {
         faults.push(fault(
             Refusal::BadBundleIdPrefix,
@@ -366,7 +372,9 @@ fn number(digits: &str) -> Option<u32> {
         if !byte.is_ascii_digit() || length >= 4 {
             return None;
         }
-        value = value.saturating_mul(10).saturating_add(u32::from(byte.saturating_sub(b'0')));
+        value = value
+            .saturating_mul(10)
+            .saturating_add(u32::from(byte.saturating_sub(b'0')));
         length = length.saturating_add(1);
     }
     (length > 0).then_some(value)
@@ -397,7 +405,10 @@ fn files(choices: &Choices, runtime: &str) -> Vec<File> {
         _ => false,
     };
     let values = values(choices, runtime);
-    let values: Vec<(&str, &str)> = values.iter().map(|(key, value)| (*key, value.as_str())).collect();
+    let values: Vec<(&str, &str)> = values
+        .iter()
+        .map(|(key, value)| (*key, value.as_str()))
+        .collect();
     let mut files = Vec::new();
     for (path, template, needs, mode) in TEMPLATES {
         if !needs.iter().all(|name| on(name)) {
@@ -486,43 +497,52 @@ fn sections(template: &str, on: &impl Fn(&str) -> bool) -> String {
     let mut depth: usize = 0;
     let mut dropped_at: Option<usize> = None;
     for line in template.split_inclusive('\n') {
-        match marker(line) {
-            Some(Marker::Open(name)) => {
+        match marker(line, on) {
+            Line::Open { kept: shown } => {
                 depth = depth.saturating_add(1);
-                if dropped_at.is_none() && !on(name) {
+                if dropped_at.is_none() && !shown {
                     dropped_at = Some(depth);
                 }
             }
-            Some(Marker::Close) => {
+            Line::Close => {
                 if dropped_at == Some(depth) {
                     dropped_at = None;
                 }
                 depth = depth.saturating_sub(1);
             }
-            None if dropped_at.is_none() => kept.push_str(line),
-            None => {}
+            Line::Text if dropped_at.is_none() => kept.push_str(line),
+            Line::Text => {}
         }
     }
     kept
 }
 
-/// A line that marks a section.
-enum Marker<'a> {
-    /// `{{#name}}`: opens a section kept when `name` is chosen.
-    Open(&'a str),
+/// What a line of a template is to its sections.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+enum Line {
+    /// `{{#name}}`: opens a section, kept when `name` is chosen.
+    Open { kept: bool },
     /// `{{/name}}`: closes the innermost section.
     Close,
+    /// Any other line.
+    Text,
 }
 
-/// What `line` marks, if it marks a section: one ending in `{{#name}}` or
-/// `{{/name}}`.
-fn marker(line: &str) -> Option<Marker<'_>> {
-    let (_, inner) = line.trim_end().rsplit_once("{{")?;
-    let inner = inner.strip_suffix("}}")?;
-    match (inner.strip_prefix('#'), inner.starts_with('/')) {
-        (Some(name), _) => Some(Marker::Open(name)),
-        (None, true) => Some(Marker::Close),
-        _ => None,
+/// What `line` is to its template's sections, `on` saying whether a name is
+/// chosen: one ending in `{{#name}}` opens one, `{{/name}}` closes one.
+fn marker(line: &str, on: &impl Fn(&str) -> bool) -> Line {
+    let Some((_, inner)) = line.trim_end().rsplit_once("{{") else {
+        return Line::Text;
+    };
+    let Some(inner) = inner.strip_suffix("}}") else {
+        return Line::Text;
+    };
+    if let Some(name) = inner.strip_prefix('#') {
+        Line::Open { kept: on(name) }
+    } else if inner.starts_with('/') {
+        Line::Close
+    } else {
+        Line::Text
     }
 }
 

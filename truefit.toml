@@ -17,5 +17,4 @@ check = ["test doctor_writes_nothing_and_files_no_issues"]
 name = "ipad-no-target-of-its-own"
 says = "The iPad is a device family of the iOS target, never a target of its own."
 source = "docs/adr/0001-agent-xcode-holds-the-apple-app-rules-as-its-help.md:5"
-kept = "agent-xcode makes no project yet: the skeleton `new` writes (an XcodeGen project.yml) does not exist, so no test has a target list to read; once it does, a test of `new --platforms ios,macos` keeps it"
-kept_while_absent = ["crates/**/project.yml*", "crates/**/*skeleton*"]
+check = ["test ios_and_macos_make_one_app_target_each_and_the_ipad_none"]

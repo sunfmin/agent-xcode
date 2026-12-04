@@ -23,7 +23,11 @@ type Step = (&'static str, &'static [&'static str], &'static str);
 /// Each program `new` runs in the app's directory, in order. Each is staged
 /// for the next, as docfit reads only what git tracks.
 const STEPS: [Step; 8] = [
-    ("git", &["init", "--quiet", "--initial-branch", "main"], "run `git init --initial-branch main`"),
+    (
+        "git",
+        &["init", "--quiet", "--initial-branch", "main"],
+        "run `git init --initial-branch main`",
+    ),
     ("git", &["add", "--all"], "run `git add --all`"),
     (
         "rolesmith",
@@ -31,7 +35,11 @@ const STEPS: [Step; 8] = [
         "install rolesmith (`brew install sunfmin/tap/rolesmith`) and its source (`rolesmith source add felix https://github.com/sunfmin/lore`), then run `rolesmith use felix/ios-app-coder --into claude-code`",
     ),
     ("git", &["add", "--all"], "run `git add --all`"),
-    ("docfit", &["init"], "install docfit (`brew install sunfmin/tap/docfit`), then run `docfit init`"),
+    (
+        "docfit",
+        &["init"],
+        "install docfit (`brew install sunfmin/tap/docfit`), then run `docfit init`",
+    ),
     ("git", &["add", "--all"], "run `git add --all`"),
     (
         "slimfit",
@@ -45,8 +53,14 @@ const STEPS: [Step; 8] = [
 /// with the line that installs it.
 const NEEDED: [(&str, &str); 3] = [
     ("xcodegen", "install XcodeGen: `brew install xcodegen`"),
-    ("xcodebuild", "install Xcode 27 or newer, then `xcode-select --switch /Applications/Xcode.app`"),
-    ("truefit", "install truefit: `brew install sunfmin/tap/truefit`"),
+    (
+        "xcodebuild",
+        "install Xcode 27 or newer, then `xcode-select --switch /Applications/Xcode.app`",
+    ),
+    (
+        "truefit",
+        "install truefit: `brew install sunfmin/tap/truefit`",
+    ),
 ];
 
 /// Answers `agent-xcode new`.
@@ -56,7 +70,10 @@ pub fn new(new: &New) -> Answer {
         Ok(files) => files,
         Err(faults) => return Answer::refused(faults),
     };
-    let written = files.iter().map(|file| dir.join(&file.path).display().to_string()).collect();
+    let written = files
+        .iter()
+        .map(|file| dir.join(&file.path).display().to_string())
+        .collect();
     let mut findings = missing();
     if COMMIT.starts_with("unpinned") {
         findings.push(Finding {
@@ -72,10 +89,15 @@ pub fn new(new: &New) -> Answer {
             0,
             Finding {
                 finding: format!("{} could not be written: {error}", dir.display()),
-                fix: String::from("make the directory's parent writable, then run `agent-xcode new` again"),
+                fix: String::from(
+                    "make the directory's parent writable, then run `agent-xcode new` again",
+                ),
             },
         );
-        return Answer::New { written: Vec::new(), findings };
+        return Answer::New {
+            written: Vec::new(),
+            findings,
+        };
     }
     for (program, args, fix) in STEPS {
         if let Err(finding) = run(&dir, program, args, fix) {
@@ -100,14 +122,21 @@ fn target(dir: &Path) -> Target {
 
 /// Each program the app needs that is on no directory of the `PATH`.
 fn missing() -> Vec<Finding> {
-    let mut programs: Vec<(&str, &str)> = STEPS.iter().map(|(program, _, fix)| (*program, *fix)).collect();
+    let mut programs: Vec<(&str, &str)> = STEPS
+        .iter()
+        .map(|(program, _, fix)| (*program, *fix))
+        .collect();
     programs.extend(NEEDED);
     let mut findings: Vec<Finding> = Vec::new();
     for (program, fix) in programs {
-        let seen = findings.iter().any(|finding| finding.finding.starts_with(&format!("`{program}`")));
+        let seen = findings
+            .iter()
+            .any(|finding| finding.finding.starts_with(&format!("`{program}`")));
         if !seen && !on_path(program) {
             findings.push(Finding {
-                finding: format!("`{program}` is not on the PATH: the app's setup or its gate runs it"),
+                finding: format!(
+                    "`{program}` is not on the PATH: the app's setup or its gate runs it"
+                ),
                 fix: String::from(fix),
             });
         }
@@ -124,8 +153,14 @@ fn on_path(program: &str) -> bool {
 /// Writes `files` into a directory beside `dir`, then moves it to `dir`
 /// whole: a kill midway leaves `dir` as it was.
 fn write(dir: &Path, files: &[File]) -> io::Result<()> {
-    let name = dir.file_name().map(|name| name.to_string_lossy().into_owned()).unwrap_or_default();
-    let parent = dir.parent().filter(|parent| !parent.as_os_str().is_empty()).unwrap_or(Path::new("."));
+    let name = dir
+        .file_name()
+        .map(|name| name.to_string_lossy().into_owned())
+        .unwrap_or_default();
+    let parent = dir
+        .parent()
+        .filter(|parent| !parent.as_os_str().is_empty())
+        .unwrap_or(Path::new("."));
     fs::create_dir_all(parent)?;
     let beside = parent.join(format!(".{name}.agent-xcode-new-{}", std::process::id()));
     let written = files.iter().try_for_each(|file| put(&beside, file));
@@ -158,7 +193,11 @@ fn put(root: &Path, file: &File) -> io::Result<()> {
 /// Runs `program args` in `dir`; the finding that it failed, with `fix`.
 fn run(dir: &Path, program: &str, args: &[&str], fix: &str) -> Result<String, Finding> {
     let failed = |why: String| Finding {
-        finding: format!("`{program} {}` failed in {}: {why}", args.join(" "), dir.display()),
+        finding: format!(
+            "`{program} {}` failed in {}: {why}",
+            args.join(" "),
+            dir.display()
+        ),
         fix: format!("in {}, {fix}", dir.display()),
     };
     let output = Command::new(program)
@@ -189,7 +228,10 @@ fn promises(dir: &Path) -> Vec<Finding> {
     let answer: serde_json::Value = serde_json::from_str(&stdout).unwrap_or_default();
     let Some(unmarked) = answer["candidates"]["unmarked"].as_array() else {
         return vec![Finding {
-            finding: format!("`truefit promise` in {} answered no candidates: {stdout}", dir.display()),
+            finding: format!(
+                "`truefit promise` in {} answered no candidates: {stdout}",
+                dir.display()
+            ),
             fix: format!("in {}, {fix}", dir.display()),
         }];
     };

@@ -2,10 +2,10 @@ Which platforms an app targets, how one codebase serves them, and the lowest OS 
 
 ## The platforms
 
-- An app targets iOS, macOS, or both, chosen when it is made (`--platforms ios,macos`, once this tool makes apps). iPadOS is not a target of its own: the iPad is a device family of the iOS target (`TARGETED_DEVICE_FAMILY` `1,2`), so an iOS app runs on the iPad unless its `project.yml` says it does not.
+- An app targets iOS, macOS, or both, chosen when it is made (`agent-xcode new --platforms ios,macos`). iPadOS is not a target of its own: the iPad is a device family of the iOS target (`TARGETED_DEVICE_FAMILY` `1,2`), so an iOS app runs on the iPad unless its `project.yml` says it does not.
 - Each platform is one app target in `project.yml`, `<Name>` for iOS and `<Name>Mac` for macOS, both depending on the one package `<Name>Kit`. They share the package, and share views only where the same code reads right on both; what differs per platform is a file of that target, not an `#if` inside a shared view.
 - Not Mac Catalyst, not "Designed for iPad" on the Mac: a macOS app is a macOS target, with macOS's windows, menus and keyboard.
-- The UI is chosen when the app is made: SwiftUI (`--ui swiftui`, the default) or native (`--ui native`), which is UIKit on iOS and AppKit on macOS ([uikit-appkit](help:uikit-appkit)). Every rule of this manual holds for both, but where a topic names a SwiftUI API.
+- The UI is chosen when the app is made: SwiftUI (`agent-xcode new --ui swiftui`, the default) or native (`--ui native`), which is UIKit on iOS and AppKit on macOS ([uikit-appkit](help:uikit-appkit)). Every rule of this manual holds for both, but where a topic names a SwiftUI API.
 
 ## The lowest versions
 

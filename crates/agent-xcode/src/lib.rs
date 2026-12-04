@@ -8,7 +8,7 @@ use std::{
     process::ExitCode,
 };
 
-use agent_help::Help;
+use agent_help::{DryRun, Help};
 use clap::{CommandFactory, FromArgMatches, Parser, Subcommand, error::ErrorKind};
 
 // Apart from the imports above, so its place does not hang on the name.
@@ -72,23 +72,47 @@ enum Command {
         #[arg(long, value_name = "PATH", verbatim_doc_comment)]
         dir: Option<String>,
         /// The platforms, comma-separated: `ios` (iPhone and iPad) and `macos`.
-        #[arg(long, value_name = "PLATFORM,…", default_value = "ios", verbatim_doc_comment)]
+        #[arg(
+            long,
+            value_name = "PLATFORM,…",
+            default_value = "ios",
+            verbatim_doc_comment
+        )]
         platforms: String,
         /// The UI: `swiftui`, or `native`, which is UIKit on iOS and AppKit on macOS.
-        #[arg(long, value_name = "UI", default_value = "swiftui", verbatim_doc_comment)]
+        #[arg(
+            long,
+            value_name = "UI",
+            default_value = "swiftui",
+            verbatim_doc_comment
+        )]
         ui: String,
         /// The lowest iOS it runs on; iOS 18 or newer.
-        #[arg(long, value_name = "VERSION", default_value = "18.0", verbatim_doc_comment)]
+        #[arg(
+            long,
+            value_name = "VERSION",
+            default_value = "18.0",
+            verbatim_doc_comment
+        )]
         min_ios: String,
         /// The lowest macOS it runs on; macOS 15 or newer.
-        #[arg(long, value_name = "VERSION", default_value = "15.0", verbatim_doc_comment)]
+        #[arg(
+            long,
+            value_name = "VERSION",
+            default_value = "15.0",
+            verbatim_doc_comment
+        )]
         min_macos: String,
         /// What its bundle identifier starts with, reverse DNS: the app's is `<prefix>.<name in lowercase>`.
-        #[arg(long, value_name = "PREFIX", default_value = "com.example", verbatim_doc_comment)]
+        #[arg(
+            long,
+            value_name = "PREFIX",
+            default_value = "com.example",
+            verbatim_doc_comment
+        )]
         bundle_id_prefix: String,
-        /// Writes nothing and runs nothing: decides as the command would, and answers what it would write.
-        #[arg(long, verbatim_doc_comment)]
-        dry_run: bool,
+        #[command(flatten)]
+        dry_run: DryRun,
     },
     /// Reads everything agent-xcode needs, changes nothing, and names the fix of each finding.
     ///
@@ -180,7 +204,7 @@ fn run(args: impl IntoIterator<Item = OsString>) -> Printed {
             min_ios,
             min_macos,
             bundle_id_prefix,
-            dry_run,
+            dry_run: DryRun { dry_run },
         } => Request::New(New {
             name,
             dir,

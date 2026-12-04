@@ -10,7 +10,7 @@ It keeps no reference image: one breaks on every simulator or Xcode update and d
 
 ## The harness
 
-The harness is one small file per repo until agent-xcode's Swift runtime ships it as a package; from then an app depends on that package, pinned to a commit, rather than keep a copy.
+The harness is agent-xcode's Swift runtime, the product `AgentXcodeRenderTesting` of the package at the root of agent-xcode's repository: an app depends on it in `project.yml`, pinned to a commit, as `agent-xcode new` writes it, rather than keep a copy.
 
 - A unit-test target hosted by the app, using `@testable import` of the app, plus the package's test fakes for the edges (scripted engine, in-memory store, fixed clock).
 - `render(name, size:, style:, of:)`, where the subject is a SwiftUI view or a view controller:

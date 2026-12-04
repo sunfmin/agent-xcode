@@ -22,4 +22,6 @@ AGENT_XCODE_SKILL=write cargo test -p agent-xcode --test binary
 
 `./gate.sh` is the definition of "may land": the same for a person and for factorium. How the tool is built is `agent-cli --help`.
 
-`swift/AgentXcodeRuntime` is the Swift package apps depend on at a commit, for what each app would otherwise write for itself; its product `AgentXcodeRenderTesting` renders a screen in a test and answers what it says and where. `swift/test.sh` runs its tests, macOS on this host and iOS on a simulator, as the gate does.
+The Swift package apps depend on at a commit, for what each app would otherwise write for itself, has its manifest at the root (`Package.swift`, so SwiftPM can fetch it by URL) and its code in `swift/AgentXcodeRuntime`; its product `AgentXcodeRenderTesting` renders a screen in a test and answers what it says and where. `swift/test.sh` runs its tests, macOS on this host and iOS on a simulator, as the gate does.
+
+`agent-xcode new` writes an app from the templates in `crates/agent-xcode-skeleton/templates/`. The gate makes three apps with it, `--platforms ios`, `--platforms ios,macos` and `--platforms ios,macos --ui native`, each taking the runtime from this tree, and runs each one's own `./gate.sh`.

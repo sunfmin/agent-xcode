@@ -17,11 +17,21 @@ fn new(name: &str, platforms: &str, ui: &str) -> New {
 }
 
 fn made(platforms: &str, ui: &str) -> Vec<File> {
-    plan(&new("Tally", platforms, ui), "Tally", Target::Missing, "abc123").unwrap()
+    plan(
+        &new("Tally", platforms, ui),
+        "Tally",
+        Target::Missing,
+        "abc123",
+    )
+    .unwrap()
 }
 
 fn file<'a>(files: &'a [File], path: &str) -> &'a str {
-    &files.iter().find(|file| file.path == path).unwrap_or_else(|| panic!("no {path}")).contents
+    &files
+        .iter()
+        .find(|file| file.path == path)
+        .unwrap_or_else(|| panic!("no {path}"))
+        .contents
 }
 
 #[test]
@@ -49,13 +59,23 @@ fn every_fault_is_named_at_once() {
 
 #[test]
 fn a_name_is_refused_when_it_is_no_swift_type_or_shadows_an_import() {
-    for name in ["", "tally-app", "Tally App", "1Tally", "SwiftUI", &"A".repeat(41)] {
+    for name in [
+        "",
+        "tally-app",
+        "Tally App",
+        "1Tally",
+        "SwiftUI",
+        &"A".repeat(41),
+    ] {
         let faults = plan(&new(name, "ios", "swiftui"), "x", Target::Missing, "c").unwrap_err();
         assert_eq!(faults.len(), 1, "{name}");
         assert_eq!(faults[0].code, Refusal::BadName, "{name}");
     }
     for name in ["Tally", "notes2", &"A".repeat(40)] {
-        assert!(plan(&new(name, "ios", "swiftui"), "x", Target::Empty, "c").is_ok(), "{name}");
+        assert!(
+            plan(&new(name, "ios", "swiftui"), "x", Target::Empty, "c").is_ok(),
+            "{name}"
+        );
     }
 }
 
@@ -73,9 +93,15 @@ fn a_version_is_written_with_its_minor() {
     asked.min_macos = String::from("15.4");
     let files = plan(&asked, "x", Target::Missing, "c").unwrap();
     let project = file(&files, "project.yml");
-    assert!(project.contains("    iOS: \"26.0\"\n    macOS: \"15.4\"\n"), "{project}");
+    assert!(
+        project.contains("    iOS: \"26.0\"\n    macOS: \"15.4\"\n"),
+        "{project}"
+    );
     let package = file(&files, "Packages/TallyKit/Package.swift");
-    assert!(package.contains("[.iOS(\"26.0\"), .macOS(\"15.4\")]"), "{package}");
+    assert!(
+        package.contains("[.iOS(\"26.0\"), .macOS(\"15.4\")]"),
+        "{package}"
+    );
 }
 
 /// ADR 0001: the iPad is a device family of the iOS target, never a target of
@@ -95,24 +121,67 @@ fn ios_and_macos_make_one_app_target_each_and_the_ipad_none() {
         .filter_map(|line| line.strip_prefix("  ")?.strip_suffix(':'))
         .filter(|name| !name.starts_with(' '))
         .collect();
-    assert_eq!(targets, ["Tally", "TallyRenderTests", "TallyMac", "TallyMacRenderTests"]);
-    assert!(project.contains("TARGETED_DEVICE_FAMILY: \"1,2\""), "{project}");
+    assert_eq!(
+        targets,
+        [
+            "Tally",
+            "TallyRenderTests",
+            "TallyMac",
+            "TallyMacRenderTests"
+        ]
+    );
+    assert!(
+        project.contains("TARGETED_DEVICE_FAMILY: \"1,2\""),
+        "{project}"
+    );
 }
 
 #[test]
 fn each_choice_writes_its_own_files_and_every_placeholder_is_filled() {
     for (platforms, ui, app, not) in [
-        ("ios", "swiftui", "Apps/iOS/CounterScreen.swift", "Apps/macOS/CounterScreen.swift"),
-        ("ios", "native", "Apps/iOS/CounterViewController.swift", "Apps/iOS/CounterScreen.swift"),
-        ("macos", "swiftui", "Apps/macOS/TallyMacApp.swift", "Apps/iOS/TallyApp.swift"),
-        ("macos", "native", "Apps/macOS/AppDelegate.swift", "Apps/iOS/AppDelegate.swift"),
-        ("ios,macos", "native", "Apps/macOS/CounterViewController.swift", "Apps/iOS/CounterScreen.swift"),
+        (
+            "ios",
+            "swiftui",
+            "Apps/iOS/CounterScreen.swift",
+            "Apps/macOS/CounterScreen.swift",
+        ),
+        (
+            "ios",
+            "native",
+            "Apps/iOS/CounterViewController.swift",
+            "Apps/iOS/CounterScreen.swift",
+        ),
+        (
+            "macos",
+            "swiftui",
+            "Apps/macOS/TallyMacApp.swift",
+            "Apps/iOS/TallyApp.swift",
+        ),
+        (
+            "macos",
+            "native",
+            "Apps/macOS/AppDelegate.swift",
+            "Apps/iOS/AppDelegate.swift",
+        ),
+        (
+            "ios,macos",
+            "native",
+            "Apps/macOS/CounterViewController.swift",
+            "Apps/iOS/CounterScreen.swift",
+        ),
     ] {
         let files = made(platforms, ui);
         let paths: Vec<&str> = files.iter().map(|file| file.path.as_str()).collect();
-        assert!(paths.contains(&app) && !paths.contains(&not), "{platforms} {ui}: {paths:?}");
+        assert!(
+            paths.contains(&app) && !paths.contains(&not),
+            "{platforms} {ui}: {paths:?}"
+        );
         for file in &files {
-            assert!(!file.contents.contains("{{"), "{platforms} {ui}: {} keeps a placeholder", file.path);
+            assert!(
+                !file.contents.contains("{{"),
+                "{platforms} {ui}: {} keeps a placeholder",
+                file.path
+            );
             assert!(!file.path.contains("{{"), "{}", file.path);
         }
         let mut sorted = paths.clone();
@@ -136,9 +205,17 @@ fn the_skeleton_s_own_files_are_headed_and_the_gate_runs() {
     let files = made("ios,macos", "swiftui");
     let gate = files.iter().find(|file| file.path == "gate.sh").unwrap();
     assert!(gate.executable);
-    assert!(gate.contents.starts_with(&format!("#!/usr/bin/env bash\n# {MARK}1, ")), "{}", gate.contents);
+    assert!(
+        gate.contents
+            .starts_with(&format!("#!/usr/bin/env bash\n# {MARK}1, ")),
+        "{}",
+        gate.contents
+    );
     assert!(file(&files, "Tests/Render/Layout/Layout.swift").starts_with(&format!("// {MARK}1, ")));
-    assert!(!file(&files, "project.yml").contains(MARK), "a seed is the app's own");
+    assert!(
+        !file(&files, "project.yml").contains(MARK),
+        "a seed is the app's own"
+    );
     for scheme in ["-scheme TallyMac ", "-scheme Tally "] {
         assert!(gate.contents.contains(scheme), "{scheme}");
     }
@@ -150,8 +227,14 @@ fn the_skeleton_s_own_files_are_headed_and_the_gate_runs() {
 fn a_header_records_the_hash_of_the_rest() {
     assert_eq!(hash(""), 0xcbf2_9ce4_8422_2325);
     assert_eq!(hash("foobar"), 0x8594_4171_f739_67e8);
-    assert_eq!(headed("a.swift", "x\n"), format!("// {MARK}1, {:016x}\nx\n", hash("x\n")));
-    assert_eq!(headed("a.sh", "#!/bin/sh\nx\n"), format!("#!/bin/sh\n# {MARK}1, {:016x}\nx\n", hash("#!/bin/sh\nx\n")));
+    assert_eq!(
+        headed("a.swift", "x\n"),
+        format!("// {MARK}1, {:016x}\nx\n", hash("x\n"))
+    );
+    assert_eq!(
+        headed("a.sh", "#!/bin/sh\nx\n"),
+        format!("#!/bin/sh\n# {MARK}1, {:016x}\nx\n", hash("#!/bin/sh\nx\n"))
+    );
 }
 
 #[test]
@@ -159,5 +242,8 @@ fn a_section_is_kept_while_its_choice_and_every_enclosing_one_are() {
     let template = "a\n{{#ios}}\nios\n{{#native}}\nios native\n{{/native}}\n{{/ios}}\n{{#macos}}\nmacos\n{{/macos}}\nz\n";
     assert_eq!(sections(template, &|name| name == "ios"), "a\nios\nz\n");
     assert_eq!(sections(template, &|name| name != "ios"), "a\nmacos\nz\n");
-    assert_eq!(sections(template, &|_| true), "a\nios\nios native\nmacos\nz\n");
+    assert_eq!(
+        sections(template, &|_| true),
+        "a\nios\nios native\nmacos\nz\n"
+    );
 }
