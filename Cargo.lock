@@ -55,7 +55,6 @@ name = "agent-xcode-doctor"
 version = "0.1.0"
 dependencies = [
  "agent-xcode-core",
- "agent-xcode-rules",
  "agent-xcode-skeleton",
  "flux-alloc",
  "flux-core",

@@ -46,7 +46,3 @@ topics! {
     HandIn "hand-in",
     Prohibitions "prohibitions",
 }
-
-/// The topic `current-swiftui`'s Markdown, whose scan `agent-xcode doctor`
-/// runs: its `sh` block is the one home of the scan's patterns.
-pub const CURRENT_SWIFTUI: &str = include_str!("help/current-swiftui.md");

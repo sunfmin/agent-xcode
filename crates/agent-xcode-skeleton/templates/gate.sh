@@ -9,6 +9,16 @@ cd "$(dirname "$0")"
 # (`agent-xcode help shape`).
 xcodegen generate --quiet
 
+# The repository kept to agent-xcode's rules: each finding of `agent-xcode
+# doctor` fails the gate, and a deliberate departure is declared in
+# agent-xcode.toml as a [[departure]] with its decision record
+# (`agent-xcode doctor --help`).
+doctor=$(agent-xcode doctor)
+if [ "$doctor" != '{"findings":[]}' ]; then
+	echo "gate: agent-xcode doctor found drift from the rules; fix each finding, or declare a deliberate one as a [[departure]] in agent-xcode.toml: $doctor" >&2
+	exit 1
+fi
+
 # The documents, each under its kind and within its budget
 # (`docfit check --help`).
 docfit check
