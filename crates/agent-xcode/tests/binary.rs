@@ -218,6 +218,7 @@ fn new_refuses_every_fault_at_once_writes_nothing_and_exits_1() {
         ["bad_name", "unknown_platform", "unknown_ui", "not_empty"]
     );
     assert_eq!(names, ["kept"], "new wrote into {dir_arg}");
+}
 
 /// The skill's front matter is YAML that parses, naming the skill and saying
 /// what it is for: a `": "` in a plain scalar would not parse, and the tools
