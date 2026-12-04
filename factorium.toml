@@ -3,8 +3,9 @@
 [gate]
 fast = "./gate.sh"
 # About twice what `./gate.sh` takes from an empty target on a quiet host:
-# time it, and set it so.
-fast_limit = 600
+# time it, and set it so. The three apps `agent-xcode new` makes take about
+# 300s of it (each app's gate measured at 66s, 93s and 100s on this host).
+fast_limit = 1200
 # swift/test.sh runs the iOS tests on a simulator, a device the host shares: the
 # gate holds the host resource ios-simulator (declared in the host's settings)
 # while it runs, so its wait is in factorium's queue, not inside fast_limit.
