@@ -14,3 +14,4 @@ ignore = [
 "CLAUDE.md" = "agent"
 "README.md" = "readme"
 "docs/adr/0001-agent-xcode-holds-the-apple-app-rules-as-its-help.md" = "adr"
+"docs/adr/0002-no-refinement-until-agent-xcode-decides.md" = "adr"
