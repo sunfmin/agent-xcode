@@ -407,6 +407,12 @@ fn a_package_platform_other_than_the_deployment_target_drifts() {
         drifts(&with(app(), MANIFEST, &older)),
         vec![drift(Rule::DeploymentTarget, MANIFEST, line)]
     );
+    let yml = text(&app(), "project.yml");
+    let whole = yml.replace("    iOS: \"18.0\"\n", "    iOS: 19\n");
+    assert_eq!(
+        drifts(&with(app(), "project.yml", &whole)),
+        vec![drift(Rule::DeploymentTarget, MANIFEST, line)]
+    );
     let same = manifest.replace(".iOS(\"18.0\")", ".iOS(.v18)");
     assert_eq!(drifts(&with(app(), MANIFEST, &same)), vec![]);
     let yml = text(&app(), "project.yml").replace("    macOS: \"15.0\"\n", "");
