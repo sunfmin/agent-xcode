@@ -350,14 +350,31 @@ fn lines(
 ) -> Vec<Drift> {
     let mut drifts = Vec::new();
     for (path, text) in files {
-        for (number, line) in numbered(text) {
-            if !swift_comment(line) && matches(code(line)) {
-                let finding = format!("`{}`{said}", line.trim());
-                drifts.push(at(rule, path, Some(number), finding, String::from(fix)));
+        for (number, line) in swift_lines(text) {
+            if matches(code(line)) {
+                drifts.push(found(rule, path, number, line, said, fix));
             }
         }
     }
     drifts
+}
+
+/// Each line of the Swift `text` that is no comment, with its number.
+fn swift_lines(text: &str) -> Vec<(usize, &str)> {
+    let mut lines = Vec::new();
+    for (number, line) in numbered(text) {
+        if !swift_comment(line) {
+            lines.push((number, line));
+        }
+    }
+    lines
+}
+
+/// A drift of `rule` at `path`'s `line`, numbered `number`: its finding the
+/// line, then `said`.
+fn found(rule: Rule, path: &str, number: usize, line: &str, said: &str, fix: &str) -> Drift {
+    let finding = format!("`{}`{said}", line.trim());
+    at(rule, path, Some(number), finding, String::from(fix))
 }
 
 /// `ui_import` and `xctest`: a drift of `rule` at each import of one of

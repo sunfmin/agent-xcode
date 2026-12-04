@@ -5,7 +5,7 @@
 use agent_xcode_core::{Drift, Rule};
 use regex::Regex;
 
-use crate::{Repo, at, code, lines, numbered, swift_comment};
+use crate::{Repo, code, found, lines, swift_lines};
 
 /// One way a line breaks a rule: the pattern its code matches, what the
 /// finding says after the line, and the fix.
@@ -102,39 +102,29 @@ pub(crate) fn swift_testing(repo: &Repo) -> Vec<Drift> {
         let testing = text.lines().any(|line| import.is_match(code(line)));
         // `@Test` attaches to the next function declared, on its line or below.
         let mut attributed = false;
-        for (number, line) in numbered(text) {
-            if swift_comment(line) {
-                continue;
-            }
-            let line = code(line);
-            let mut found = |said: &str, fix: &str| {
-                let finding = format!("`{}`{said}", line.trim());
-                drifts.push(at(
-                    Rule::SwiftTesting,
-                    path,
-                    Some(number),
-                    finding,
-                    String::from(fix),
-                ));
+        for (number, line) in swift_lines(text) {
+            let mut drift = |said: &str, fix: &str| {
+                drifts.push(found(Rule::SwiftTesting, path, number, line, said, fix));
             };
-            attributed |= attribute.is_match(line);
-            if let Some(name) = function.captures(line).and_then(|found| found.get(1)) {
+            let code = code(line);
+            attributed |= attribute.is_match(code);
+            if let Some(name) = function.captures(code).and_then(|name| name.get(1)) {
                 let name = name.as_str();
                 if attributed && name.starts_with("test") {
-                    found(
+                    drift(
                         ": a `@Test` function named `test…`",
                         "name it for what it checks, without `test`: `@Test` marks it",
                     );
                 } else if testing && name == "setUp" {
-                    found(
+                    drift(
                         ": setup in `setUp()` beside Swift Testing",
                         "do the setup in the suite's `init`",
                     );
                 }
                 attributed = false;
             }
-            if negated.is_match(line) {
-                found(
+            if negated.is_match(code) {
+                drift(
                     ": `#expect(!…)` shows no value when it fails",
                     "write `#expect(<x> == false)`",
                 );
