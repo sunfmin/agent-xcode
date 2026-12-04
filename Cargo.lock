@@ -80,6 +80,7 @@ dependencies = [
  "agent-xcode-core",
  "agent-xcode-doctor",
  "agent-xcode-skeleton",
+ "serde",
  "serde_json",
 ]
 

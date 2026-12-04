@@ -28,6 +28,16 @@ pub enum Request {
     Add(Add),
     /// `agent-xcode doctor`.
     Doctor(Doctor),
+    /// `agent-xcode inventory`.
+    Inventory(Inventory),
+}
+
+/// What `agent-xcode inventory` was asked for.
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
+#[cfg_attr(not(flux), derive(schemars::JsonSchema))]
+pub struct Inventory {
+    /// The app's repository; `.` when not given.
+    pub dir: Option<String>,
 }
 
 /// What `agent-xcode doctor` was asked for.
@@ -88,6 +98,8 @@ pub enum Answer {
     },
     /// `doctor`'s answer: each drift from the rules, with its rule and fix.
     Doctor { findings: Vec<Drift> },
+    /// `inventory`'s answer: each screen the render tests drew.
+    Inventory { screens: Vec<Screen> },
     /// A refused command: what went wrong, every fault at once.
     Refused { error: String, faults: Vec<Fault> },
 }
@@ -112,6 +124,19 @@ pub struct Drift {
     pub line: Option<usize>,
     pub finding: String,
     pub fix: String,
+}
+
+/// One screen a render test drew, as `inventory` answers it: the name
+/// `render` was given, the test's file and the PNG's (each a path in the
+/// repository when it is in it), and the accessibility identifiers on
+/// screen, each once, in the order the harness walked them.
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
+#[cfg_attr(not(flux), derive(schemars::JsonSchema))]
+pub struct Screen {
+    pub name: String,
+    pub file: String,
+    pub png: String,
+    pub identifiers: Vec<String>,
 }
 
 /// A rule `agent-xcode doctor` reads an app's repository for.
@@ -197,8 +222,10 @@ pub enum Refusal {
     UnknownCapability,
     /// `add`'s directory holds no app `agent-xcode new` made: it has no `agent-xcode.toml`, or one that names no app.
     NotAnApp,
-    /// `doctor --dir` names no directory.
+    /// `doctor --dir` or `inventory --dir` names no directory.
     NoRepository,
+    /// `inventory --dir` holds no render test's output, no `<name>.json` beside a `<name>.png`: its render tests have not run on the iOS simulator, or ran on a runtime that writes no `<name>.json`.
+    NotRendered,
 }
 
 /// Where agent-xcode's runtime package is fetched from: what an app's

@@ -346,3 +346,78 @@ fn doctor_refuses_a_dir_that_is_no_directory() {
         (Some("no_repository"), 1)
     );
 }
+
+/// What the render harness writes beside `<name>.png`: `inventory` answers
+/// each such screen, its files as paths in the repository, each identifier
+/// once; a JSON with no PNG beside it, or one of another shape, is no screen.
+#[test]
+fn inventory_answers_each_screen_the_render_tests_wrote() {
+    let root = scratch("inventory");
+    let out = root.join("Tests/Render/out/iOS");
+    std::fs::create_dir_all(&out).unwrap();
+    // The test compiled by another path to the repository, through a link,
+    // as `/tmp` is to `/private/tmp`.
+    let link = root.with_extension("link");
+    let _ = std::fs::remove_file(&link);
+    std::os::unix::fs::symlink(&root, &link).unwrap();
+    std::fs::create_dir_all(root.join("Tests/Render/iOS")).unwrap();
+    let test = link.join("Tests/Render/iOS/RenderTests.swift");
+    std::fs::write(&test, "").unwrap();
+    for name in ["counter-largest-dark", "counter-smallest-light"] {
+        std::fs::write(out.join(format!("{name}.png")), "").unwrap();
+        let written = serde_json::json!({
+            "screen": name,
+            "file": test.to_str().unwrap(),
+            "elements": [
+                {"identifier": "counter.count", "label": "Count: 1"},
+                {"label": "Unidentified"},
+                {"identifier": "counter.add", "label": "Add one"},
+                {"identifier": "counter.add", "label": "Add one"},
+            ],
+        });
+        std::fs::write(out.join(format!("{name}.json")), written.to_string()).unwrap();
+    }
+    std::fs::write(
+        out.join("alone.json"),
+        r#"{"screen": "alone", "file": "", "elements": []}"#,
+    )
+    .unwrap();
+    std::fs::write(out.join("other.png"), "").unwrap();
+    std::fs::write(out.join("other.json"), r#"{"name": "other"}"#).unwrap();
+    let (answer, code) = run(binary(&["inventory", "--dir", root.to_str().unwrap()]));
+    std::fs::remove_dir_all(&root).unwrap();
+    std::fs::remove_file(&link).unwrap();
+    let screen = |name: &str| {
+        serde_json::json!({
+            "name": name,
+            "file": "Tests/Render/iOS/RenderTests.swift",
+            "png": format!("Tests/Render/out/iOS/{name}.png"),
+            "identifiers": ["counter.count", "counter.add"],
+        })
+    };
+    assert_eq!(
+        (answer, code),
+        (
+            serde_json::json!({"screens": [screen("counter-largest-dark"), screen("counter-smallest-light")]}),
+            0
+        )
+    );
+}
+
+/// No render test has run, or one ran on a runtime that writes no
+/// `<name>.json`: `inventory` refuses, its fix naming what to do first.
+#[test]
+fn inventory_refuses_a_repository_no_render_test_wrote_into() {
+    let root = scratch("inventory-none");
+    std::fs::write(root.join("project.yml"), "name: App\n").unwrap();
+    let inventory = || run(binary(&["inventory", "--dir", root.to_str().unwrap()]));
+    let unrendered = inventory();
+    std::fs::write(root.join("counter.png"), "").unwrap();
+    let older = inventory();
+    std::fs::remove_dir_all(&root).unwrap();
+    for ((answer, code), fix) in [(unrendered, "./gate.sh"), (older, "revision")] {
+        let fault = &answer["faults"][0];
+        assert_eq!((fault["code"].as_str(), code), (Some("not_rendered"), 1));
+        assert!(fault["fix"].as_str().unwrap().contains(fix), "{answer}");
+    }
+}

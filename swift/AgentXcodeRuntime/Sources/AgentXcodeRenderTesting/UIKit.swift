@@ -55,12 +55,14 @@ final class UIKitSurface: Surface {
         }
     }
 
-    func elements() -> [Element] {
-        var found: [Element] = []
+    func read() -> Accessibility {
+        var found = Accessibility()
         walk { object in
             for text in [object.accessibilityLabel, object.accessibilityValue].compactMap(\.self) where !text.isEmpty {
-                found.append(Element(text: text, frame: frame(of: object)))
+                found.elements.append(Element(text: text, frame: frame(of: object)))
             }
+            // SwiftUI's elements answer the identifier by message, as they do to XCUITest.
+            found.identify((object as AnyObject).accessibilityIdentifier ?? nil, object.accessibilityLabel)
             return false
         }
         return found
