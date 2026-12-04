@@ -67,7 +67,15 @@ final class UIKitSurface: Surface {
     }
 
     func activate(_ label: String) -> Bool {
-        walk { $0.accessibilityLabel == label && $0.accessibilityActivate() }
+        walk { object in
+            guard object.accessibilityLabel == label else { return false }
+            if object.accessibilityActivate() { return true }
+            // A control answers false and leaves VoiceOver to tap it: a tap ends in touchUpInside, which
+            // a button also sends on as its primary action.
+            guard let control = object as? UIControl, control.isEnabled else { return false }
+            control.sendActions(for: .touchUpInside)
+            return true
+        }
     }
 
     func close() {
@@ -90,6 +98,8 @@ final class UIKitSurface: Surface {
         func go(_ node: Any) -> Bool {
             guard let object = node as? NSObject, seen.insert(ObjectIdentifier(object)).inserted else { return false }
             if visit(object) { return true }
+            // An element is what VoiceOver reads whole: a button, not the label and image inside it.
+            if object.isAccessibilityElement { return false }
             if let elements = object.accessibilityElements {
                 for element in elements where go(element) { return true }
             } else {
