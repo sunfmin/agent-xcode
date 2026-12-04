@@ -36,7 +36,7 @@ Each screen the change touches gets one render test per row it can differ in, wr
 - appearance: light and dark (`overrideUserInterfaceStyle` on window and controller; `appearance` on the `NSWindow`);
 - text size: the default and one accessibility size (`.dynamicTypeSize(.accessibility3)` on a SwiftUI subject, the trait collection's `preferredContentSizeCategory` on a native one); on macOS, the default and the largest text size the app offers;
 - width: on iPhone, the smallest the deployment target supports (375×667 pt) and the largest (440×956 pt); on iPad, full screen in both orientations and the Split View and Slide Over widths the app supports (down to 320 pt wide); on macOS, the window's minimum content size and a large one;
-- language: each one the app ships, plus the longest one when the app is localized;
+- language: each one the app ships, plus the longest one when the app is localized ([l10n](help:l10n));
 - state: empty, loading, error, long content, as the screen has them.
 
 Do not multiply every row by every other. Cover each row once, and add combinations only where a bug was found.

@@ -17,8 +17,13 @@ pub fn add(add: &Add) -> Answer {
     let dir = PathBuf::from(add.dir.clone().unwrap_or_else(|| String::from(".")));
     let record = fs::read_to_string(dir.join("agent-xcode.toml")).ok();
     let exists = |path: &str| dir.join(path).exists();
-    let Added { files, kept } = match plan(
+    let Added {
+        files,
+        kept,
+        by_hand,
+    } = match plan(
         &add.capability,
+        &add.languages,
         &dir.display().to_string(),
         record.as_deref(),
         &exists,
@@ -44,6 +49,7 @@ pub fn add(add: &Add) -> Answer {
             ),
         })
         .collect();
+    findings.extend(by_hand);
     if add.dry_run {
         return Answer::New { written, findings };
     }

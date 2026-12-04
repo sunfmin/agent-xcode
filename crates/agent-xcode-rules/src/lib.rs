@@ -43,6 +43,7 @@ topics! {
     Concurrency "concurrency",
     BuildAndTest "build-and-test",
     Render "render",
+    L10n "l10n",
     HandIn "hand-in",
     Prohibitions "prohibitions",
 }

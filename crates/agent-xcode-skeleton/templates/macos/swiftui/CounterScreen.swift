@@ -11,11 +11,22 @@ struct CounterScreen: View {
 
     var body: some View {
         VStack(spacing: 20) {
+{{#l10n}}
+            Text(.count(model.count.value))
+{{/l10n}}
+{{^l10n}}
             Text(model.label)
+{{/l10n}}
                 .font(.largeTitle)
             HStack(spacing: 12) {
+{{#l10n}}
+                Button(.removeOne, systemImage: "minus") { model.remove() }
+                Button(.addOne, systemImage: "plus") { model.add() }
+{{/l10n}}
+{{^l10n}}
                 Button("Remove one", systemImage: "minus") { model.remove() }
                 Button("Add one", systemImage: "plus") { model.add() }
+{{/l10n}}
             }
             .labelStyle(.titleAndIcon)
             .controlSize(.large)

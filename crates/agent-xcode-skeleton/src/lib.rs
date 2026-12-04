@@ -5,23 +5,42 @@
 //!
 //! A template holds every choice's code in sections, each kept or dropped
 //! whole: a line ending in `{{#ios}}` opens one kept when the app chose iOS,
-//! and `{{/ios}}` closes it; the names are `ios`, `macos`, `swiftui`,
-//! `native` and each capability. Sections nest, and the marker lines are
-//! never written.
+//! and `{{/ios}}` closes it; `{{^ios}}` opens one kept when the app did not
+//! choose it. The names are `ios`, `macos`, `swiftui`, `native` and each
+//! capability. Sections nest, and the marker lines are never written.
 
 // Flux's refinements of the standard library: without them a slice has no
 // length Flux knows of. Both are empty outside Flux.
 extern crate flux_alloc;
 extern crate flux_core;
 
-use agent_xcode_core::{Deployment, Fault, MAX_NAME, New, Os, Refusal};
+use agent_xcode_core::{Deployment, Fault, Finding, MAX_NAME, New, Os, Refusal};
+
+mod l10n;
+
+pub use l10n::listed as listed_languages;
 
 /// The skeleton's version, recorded in each new app's `agent-xcode.toml`:
 /// raised whenever a template changes what a new app gets.
-pub const VERSION: u32 = 2;
+pub const VERSION: u32 = 3;
 
 /// Each capability `new --with` and `add` take, as they name it.
-pub const CAPABILITIES: [&str; 1] = ["store"];
+pub const CAPABILITIES: [&str; 2] = ["store", "l10n"];
+
+/// What `add` leaves to be done by hand for a capability, since it writes
+/// only files the app lacks: the finding, and its fix.
+const BY_HAND: [(&str, &str, &str); 2] = [
+    (
+        "l10n",
+        "project.yml builds no catalog yet: Apps/Shared/Localizable.xcstrings is in no app target, and Xcode generates no symbol from its keys",
+        "in project.yml, add `Apps/Shared` to each app target's `sources`, `STRING_CATALOG_GENERATE_SYMBOLS: YES` under `settings: base:` and `developmentLanguage: <the catalog's sourceLanguage>` under `options:`, as `agent-xcode new --with l10n` writes them",
+    ),
+    (
+        "l10n",
+        "the views still write their words as literals, and the render tests draw no language: both are the app's own, so `add l10n` left them as they are",
+        "run the package's tests: LocalizationTests names each literal by file and line; give each a key in the catalog and write `Text(.key)` (`String(localized: .key)` in UIKit and AppKit), then compare the render tests with what `agent-xcode new --with l10n` writes",
+    ),
+];
 
 /// The agent-xcode commit this binary was built from: a new app's Swift
 /// runtime package is pinned to it.
@@ -87,7 +106,7 @@ macro_rules! templates {
     };
 }
 
-const TEMPLATES: [(&str, &str, &[&str], Mode); 30] = templates![
+const TEMPLATES: [(&str, &str, &[&str], Mode); 33] = templates![
     (".gitignore", "gitignore", [], Seed),
     ("agent-xcode.toml", "agent-xcode.toml", [], Seed),
     ("factorium.toml", "factorium.toml", [], Seed),
@@ -152,9 +171,27 @@ const TEMPLATES: [(&str, &str, &[&str], Mode); 30] = templates![
         Seed
     ),
     (
+        "Apps/Shared/Localizable.xcstrings",
+        "l10n/Localizable.xcstrings",
+        ["l10n"],
+        Seed
+    ),
+    (
+        "Packages/{{Name}}Kit/Tests/{{Name}}KitTests/LocalizationTests.swift",
+        "l10n/LocalizationTests.swift",
+        ["l10n"],
+        Seed
+    ),
+    (
         "Tests/Render/Layout/Layout.swift",
         "render/Layout.swift",
         [],
+        Skeleton
+    ),
+    (
+        "Tests/Render/Layout/Languages.swift",
+        "l10n/Languages.swift",
+        ["l10n"],
         Skeleton
     ),
     (
@@ -237,6 +274,9 @@ struct Choices {
     bundle_id_prefix: String,
     /// Each capability chosen, in [`CAPABILITIES`]' order.
     with: Vec<&'static str>,
+    /// The languages `l10n` seeds its catalog with, the development one
+    /// first; none without `l10n`.
+    languages: Vec<&'static str>,
 }
 
 /// What `agent-xcode new` asked for writes into `dir`, found as `target`,
@@ -279,6 +319,7 @@ pub fn plan(new: &New, dir: &str, target: Target, runtime: &str) -> Result<Vec<F
         ));
     }
     let with = capabilities(new.with.split(',').map(str::trim), &mut faults);
+    let languages = l10n::languages(&new.languages, with.contains(&"l10n"), &mut faults);
     match target {
         Target::Missing | Target::Empty => {}
         Target::NotEmpty => faults.push(fault(
@@ -304,35 +345,44 @@ pub fn plan(new: &New, dir: &str, target: Target, runtime: &str) -> Result<Vec<F
         min_macos,
         bundle_id_prefix: new.bundle_id_prefix.clone(),
         with,
+        languages,
     };
     Ok(files(&choices, runtime))
 }
 
 /// What `agent-xcode add` writes into an app: each file of the capability
-/// the app lacks, and its record, `agent-xcode.toml`, listing it; and each
-/// file of the capability the app already has, which it leaves as it is.
+/// the app lacks, and its record, `agent-xcode.toml`, listing it; each file
+/// of the capability the app already has, which it leaves as it is; and
+/// what is left to do by hand.
 #[derive(Clone, Debug, Default, PartialEq, Eq)]
 pub struct Added {
     pub files: Vec<File>,
     /// Paths the app has but its record does not say came from the
     /// capability: the app's own, to be compared by hand.
     pub kept: Vec<String>,
+    /// What the capability changes in files the app has, which `add` never
+    /// writes: each with its fix.
+    pub by_hand: Vec<Finding>,
 }
 
 /// What `agent-xcode add <capability>` writes into the app at `dir`, whose
 /// `agent-xcode.toml` holds `record` (none when it has none), `exists`
-/// saying whether the app has a path: what `new --with` it would have
-/// written, or every fault at once.
+/// saying whether the app has a path, `languages` as `new --languages`:
+/// what `new --with` it would have written, or every fault at once.
 pub fn add(
     capability: &str,
+    languages: &str,
     dir: &str,
     record: Option<&str>,
     exists: &impl Fn(&str) -> bool,
 ) -> Result<Added, Vec<Fault>> {
     let mut faults = Vec::new();
     let chosen = capabilities([capability].into_iter(), &mut faults);
+    let languages = l10n::languages(languages, chosen == ["l10n"], &mut faults);
     let name = record.and_then(recorded_name).filter(|name| is_name(name));
-    let (Some(name), Some(record), [capability]) = (name, record, chosen.as_slice()) else {
+    let (Some(name), Some(record), [capability], true) =
+        (name, record, chosen.as_slice(), faults.is_empty())
+    else {
         if name.is_none() {
             faults.push(fault(
                 Refusal::NotAnApp,
@@ -343,9 +393,18 @@ pub fn add(
         return Err(faults);
     };
     let had = recorded_with(record);
-    // A capability's files are filled from the app's name alone: the test
-    // that `add` writes what `new --with` writes fails when one takes more.
-    let values = [("{{Name}}", name)];
+    // A capability's files are filled from the app's name and, for the
+    // catalog, its platforms and UI as recorded: the test that `add` writes
+    // what `new --with` writes fails when one takes more.
+    let platforms = recorded_list(record, "platforms");
+    let native = record.lines().any(|line| line == "ui = \"native\"");
+    let app = |choice: &str| match choice {
+        "native" => native,
+        "swiftui" => !native,
+        _ => platforms.contains(&choice),
+    };
+    let catalog = l10n::catalog(name, &languages, &app);
+    let values = [("{{Name}}", name), ("{{catalog}}", catalog.as_str())];
     let on = |chosen: &str| chosen == *capability;
     let mut added = Added::default();
     for (path, template, needs, mode) in TEMPLATES {
@@ -360,6 +419,14 @@ pub fn add(
         }
     }
     if !had.contains(capability) {
+        for (by, finding, fix) in BY_HAND {
+            if by == *capability {
+                added.by_hand.push(Finding {
+                    finding: String::from(finding),
+                    fix: String::from(fix),
+                });
+            }
+        }
         let mut with = had;
         with.push(capability);
         added.files.push(File {
@@ -415,18 +482,25 @@ fn recorded_name(record: &str) -> Option<&str> {
 /// The capabilities a record lists on its line `with = [...]`, none when it
 /// has none.
 fn recorded_with(record: &str) -> Vec<&'static str> {
-    let listed = record
-        .lines()
-        .find_map(|line| line.strip_prefix("with = ["))
-        .and_then(|rest| rest.strip_suffix(']'))
-        .unwrap_or_default();
+    let listed = recorded_list(record, "with");
     CAPABILITIES
         .into_iter()
-        .filter(|capability| {
-            listed
-                .split(',')
-                .any(|item| item.trim().trim_matches('"') == *capability)
-        })
+        .filter(|capability| listed.contains(capability))
+        .collect()
+}
+
+/// The strings a record lists on its line `<field> = [...]`, none when it
+/// has none.
+fn recorded_list<'a>(record: &'a str, field: &str) -> Vec<&'a str> {
+    let opening = format!("{field} = [");
+    record
+        .lines()
+        .find_map(|line| line.strip_prefix(opening.as_str()))
+        .and_then(|rest| rest.strip_suffix(']'))
+        .unwrap_or_default()
+        .split(',')
+        .map(|item| item.trim().trim_matches('"'))
+        .filter(|item| !item.is_empty())
         .collect()
 }
 
@@ -456,7 +530,7 @@ fn rerecorded(record: &str, listed: &str) -> String {
 }
 
 /// A refusal's fault.
-fn fault(code: Refusal, message: String, fix: &str) -> Fault {
+pub(crate) fn fault(code: Refusal, message: String, fix: &str) -> Fault {
     Fault {
         code,
         message,
@@ -551,7 +625,7 @@ fn files(choices: &Choices, runtime: &str) -> Vec<File> {
         "swiftui" => !choices.native,
         _ => choices.with.contains(&name),
     };
-    let values = values(choices, runtime);
+    let values = values(choices, runtime, &on);
     let values: Vec<(&str, &str)> = values
         .iter()
         .map(|(key, value)| (*key, value.as_str()))
@@ -587,8 +661,13 @@ fn rendered(
     }
 }
 
-/// Each placeholder of the templates and its value for `choices`.
-fn values(choices: &Choices, runtime: &str) -> [(&'static str, String); 13] {
+/// Each placeholder of the templates and its value for `choices`, `on`
+/// saying whether a choice was made.
+fn values(
+    choices: &Choices,
+    runtime: &str,
+    on: &impl Fn(&str) -> bool,
+) -> [(&'static str, String); 15] {
     let both = choices.ios && choices.macos;
     let platforms_words = match (choices.ios, choices.macos) {
         (true, true) => "iOS, iPadOS and macOS",
@@ -635,6 +714,14 @@ fn values(choices: &Choices, runtime: &str) -> [(&'static str, String); 13] {
         ("{{platforms_versions}}", platforms_versions),
         ("{{ui_words}}", String::from(ui_words)),
         ("{{with_toml}}", with_toml(&choices.with)),
+        (
+            "{{development_language}}",
+            String::from(choices.languages.first().copied().unwrap_or("en")),
+        ),
+        (
+            "{{catalog}}",
+            l10n::catalog(&choices.name, &choices.languages, on),
+        ),
     ]
 }
 
@@ -679,7 +766,8 @@ fn sections(template: &str, on: &impl Fn(&str) -> bool) -> String {
 /// What a line of a template is to its sections.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 enum Line {
-    /// `{{#name}}`: opens a section, kept when `name` is chosen.
+    /// `{{#name}}`: opens a section, kept when `name` is chosen;
+    /// `{{^name}}`, when it is not.
     Open { kept: bool },
     /// `{{/name}}`: closes the innermost section.
     Close,
@@ -698,6 +786,8 @@ fn marker(line: &str, on: &impl Fn(&str) -> bool) -> Line {
     };
     if let Some(name) = inner.strip_prefix('#') {
         Line::Open { kept: on(name) }
+    } else if let Some(name) = inner.strip_prefix('^') {
+        Line::Open { kept: !on(name) }
     } else if inner.starts_with('/') {
         Line::Close
     } else {

@@ -3,9 +3,9 @@
 [gate]
 fast = "./gate.sh"
 # About twice what `./gate.sh` takes from an empty target on a quiet host:
-# time it, and set it so. The four apps `agent-xcode new` makes take about
-# 370s of it (the first three apps' gates measured at 66s, 93s and 100s on
-# this host, the fourth, iOS with the store, about as long as the first).
+# time it, and set it so. The five apps `agent-xcode new` makes take about
+# 380s of it (the first three apps' gates measured at 66s, 93s and 100s on
+# this host, the last two, iOS and macOS with l10n, 69s and 54s).
 fast_limit = 1200
 # swift/test.sh runs the iOS tests on a simulator, a device the host shares: the
 # gate holds the host resource ios-simulator (declared in the host's settings)

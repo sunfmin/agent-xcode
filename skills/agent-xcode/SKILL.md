@@ -20,7 +20,8 @@ This manual is the rules, and their only copy: each topic below is one part of t
 - `bad_bundle_id_prefix`: `--bundle-id-prefix` is not a reverse-DNS prefix such as `com.example`: two or more parts of letters, digits and `-`, each starting with a letter, joined by `.`.
 - `not_empty`: The target directory exists and holds something: `new` writes only into a directory that is missing or empty, so it never overwrites anything.
 - `not_a_directory`: The target is a file, not a directory.
-- `unknown_capability`: `--with` or `add` names a capability there is not: the capabilities are `store`.
+- `unknown_capability`: `--with` or `add` names a capability there is not: the capabilities are `store`, `l10n`.
+- `bad_languages`: `--languages` names a language agent-xcode has no words for (it seeds `en`, `de`, `es`, `fr`, `it`, `ja`, `ko`, `ms`, `zh-Hans`, `zh-Hant`), names one twice, or is given without `l10n` in `--with`.
 - `not_an_app`: `add`'s directory holds no app `agent-xcode new` made: it has no `agent-xcode.toml`, or one that names no app.
 
 Run `agent-xcode <command> --help` before a command's first run; start with `agent-xcode doctor`.
@@ -39,7 +40,7 @@ agent-xcode <COMMAND>
 
 Writes a new app's repository: an Xcode project generated from `project.yml`, its logic in a package, its screen held by render tests, and a `./gate.sh` that is green as written.
 
-Run it once per app, before any of its code. It reads whether `--dir` exists and what it holds, and writes there, from skeleton 2:
+Run it once per app, before any of its code. It reads whether `--dir` exists and what it holds, and writes there, from skeleton 3:
 
 - `project.yml`, for XcodeGen: one app target per platform, `<Name>` for iOS (iPhone and iPad, `TARGETED_DEVICE_FAMILY` `1,2`) and `<Name>Mac` for macOS, each with a render-test target, `<Name>RenderTests` and `<Name>MacRenderTests`, hosted by its app; one scheme per platform, whose test action lists every test target, the package's too; Swift 6 with complete concurrency checking; the deployment targets of `--min-ios` and `--min-macos`; and agent-xcode's Swift runtime, pinned to the commit this binary was built from. The `.xcodeproj` it generates is in `.gitignore` ([shape](help:shape), [platforms](help:platforms)).
 - `Packages/<Name>Kit`, the app's logic: a Swift package for iOS and macOS that imports no SwiftUI, UIKit or AppKit, holding an example rule, `Count`, never below zero, and the screen's `@Observable` model, with Swift Testing tests run on the host ([beliefs](help:beliefs), [shape](help:shape)).
@@ -47,15 +48,16 @@ Run it once per app, before any of its code. It reads whether `--dir` exists and
 - `Tests/Render`: the screen rendered by the runtime's harness across [render](help:render)'s matrix, light and dark, the default and the AX3 text size (on iOS), the smallest and the largest width, each asserting what it says, that each word is inside the window, that no two overlap and, on iOS, that each control is 44×44 pt or more.
 - `gate.sh`: `xcodegen generate`, `docfit check`, `truefit contract`, `slimfit check` (the package's `swift test`, on the host), then each platform's render tests through `xcodebuild test` with `CODE_SIGNING_ALLOWED=NO` and a DerivedData of its own, the iOS ones on a simulator it makes and deletes ([build-and-test](help:build-and-test), [hand-in](help:hand-in)).
 - With `--with store`, the store, in `Packages/<Name>Kit/Sources/<Name>Kit/Store`: SwiftData, versioned from its first release, `StoreSchemaV1` (a `VersionedSchema` holding an example model, `SavedCount`) and `StoreMigrationPlan` (a `SchemaMigrationPlan` with that one version and no stage); `Store.open(.memory)` and `Store.open(.file(url))`, one path for tests, previews and the app; and `StoreTests`, a count saved in memory and read back, and a store written to a file and read back when opened again. `Store`'s comment says how a changed model becomes a new version with its migration and its test ([shape](help:shape)).
+- With `--with l10n`, the app's words in a String Catalog, `Apps/Shared/Localizable.xcstrings`, which every app target builds, seeded with a key for each word the skeleton's screens show, translated into each of `--languages` (the first the catalog's sourceLanguage and `project.yml`'s `developmentLanguage`); `STRING_CATALOG_GENERATE_SYMBOLS` in `project.yml`, so the views name their words by the symbols Xcode generates, `Text(.addOne)`, never a literal; `LocalizationTests` in the package, holding every key translated into every language the catalog has, and no Swift file under `Apps/` writing words as a literal, each fault named by its key, or its file and line; and `Tests/Render/Layout/Languages.swift`, which adds to each platform's render matrix a row for each language the app ships and one for the longest ([l10n](help:l10n)).
 - Seeds, the app's own from the start: `agent-xcode.toml`, recording the name, the platforms, the UI, the capabilities and the skeleton's version; `factorium.toml`, whose `[gate]` runs `./gate.sh` (holding the host's `ios-simulator` for an iOS app) and whose `[idle]` runs the fits' tasks; `slimfit.toml`, with the package as its suite; `truefit.toml`; `README.md`; `GLOSSARY.md`; and `docs/adr/0001-built-by-agent-xcode-rules.md`.
 
-`gate.sh` and `Tests/Render/Layout/Layout.swift` are the skeleton's: each is headed `generated by agent-xcode, do not edit`, with the skeleton's version and the hash of what it holds. Every other file is the app's own from the start.
+`gate.sh`, `Tests/Render/Layout/Layout.swift` and, with `l10n`, `Tests/Render/Layout/Languages.swift` are the skeleton's: each is headed `generated by agent-xcode, do not edit`, with the skeleton's version and the hash of what it holds. Every other file is the app's own from the start.
 
 Then, in `--dir`, it runs `git init` (branch `main`); `rolesmith use felix/ios-app-coder --into claude-code`; `docfit init`; `slimfit init`, which builds and measures the package's tests; and `truefit promise`; staging every file, committing none. It takes no step outside the machine: no push, no repository, no factorium checkout. Run the app's `./gate.sh` next.
 
 It answers `{"written": ["<dir>/project.yml", …], "findings": [{"finding": "…", "fix": "…"}]}`: every file it wrote, and what the new app still lacks, each with its fix: each program its setup or gate runs that is not on the PATH, each program that failed, and each promise truefit finds to mark. With `--dry-run` it writes nothing and runs nothing, and answers the same: what it would write, and what this machine lacks. Files are written beside `--dir`, then moved there whole, so a kill midway leaves it as it was.
 
-It refuses, naming every fault at once, writing nothing and exiting 1: a bad name (`bad_name`), a platform (`unknown_platform`), a UI (`unknown_ui`) or a capability (`unknown_capability`) there is not, a version below the runtime's lowest (`bad_version`), a bundle identifier's prefix that is not reverse DNS (`bad_bundle_id_prefix`), and a `--dir` that holds something (`not_empty`) or is a file (`not_a_directory`).
+It refuses, naming every fault at once, writing nothing and exiting 1: a bad name (`bad_name`), a platform (`unknown_platform`), a UI (`unknown_ui`) or a capability (`unknown_capability`) there is not, a language agent-xcode has no words for or `--languages` without `l10n` (`bad_languages`), a version below the runtime's lowest (`bad_version`), a bundle identifier's prefix that is not reverse DNS (`bad_bundle_id_prefix`), and a `--dir` that holds something (`not_empty`) or is a file (`not_a_directory`).
 
 ##### Usage
 
@@ -77,7 +79,9 @@ agent-xcode new [OPTIONS] <NAME>
   - Default: `15.0`
 - `--bundle-id-prefix <PREFIX>`: What its bundle identifier starts with, reverse DNS: the app's is `<prefix>.<name in lowercase>`.
   - Default: `com.example`
-- `--with <CAPABILITY,…>`: The capabilities, comma-separated: `store`; none when not given.
+- `--with <CAPABILITY,…>`: The capabilities, comma-separated: `store`, `l10n`; none when not given.
+  - Default: ``
+- `--languages <LANGUAGE,…>`: With `l10n`, the languages its catalog is seeded in, comma-separated, the development language first: `en`, `de`, `es`, `fr`, `it`, `ja`, `ko`, `ms`, `zh-Hans`, `zh-Hant`; `en` when not given.
   - Default: ``
 - `--dry-run`: Writes nothing: decides as the command would, and answers what it would write.
 
@@ -85,9 +89,9 @@ agent-xcode new [OPTIONS] <NAME>
 
 Adds one capability to an app `agent-xcode new` made: the files `new --with` it writes.
 
-It reads the app's `agent-xcode.toml` at `--dir`, `.` when not given, for its name and its capabilities, and whether each of the capability's files is there. It writes each one the app lacks as `new --with` the capability writes it, beside its place then moved there, adds the capability to `with` in `agent-xcode.toml`, and stages what it wrote with `git add`. A file the app has is never written: when `agent-xcode.toml` does not list the capability yet, each is a finding naming it, to compare by hand. Run again, it writes nothing more. The capability's files are new files in the package, so no other file changes: `xcodegen generate` and the package's tests take them as they are.
+It reads the app's `agent-xcode.toml` at `--dir`, `.` when not given, for its name and its capabilities, and whether each of the capability's files is there. It writes each one the app lacks as `new --with` the capability writes it, beside its place then moved there, adds the capability to `with` in `agent-xcode.toml`, and stages what it wrote with `git add`. A file the app has is never written: when `agent-xcode.toml` does not list the capability yet, each is a finding naming it, to compare by hand. Run again, it writes nothing more. A capability's files are new files, so no file the app has changes: `store`'s are in the package, and `xcodegen generate` and the package's tests take them as they are. What a capability needs changed in the app's own files is a finding with its fix: for `l10n`, `project.yml` building the catalog, and the views' literals and the render tests, which its `LocalizationTests` name.
 
-It answers as `new` does, `{"written": […], "findings": […]}`; with `--dry-run` it writes nothing and answers what it would write. It refuses, naming every fault at once and writing nothing: a capability there is not (`unknown_capability`), and a `--dir` holding no app `new` made (`not_an_app`).
+It answers as `new` does, `{"written": […], "findings": […]}`; with `--dry-run` it writes nothing and answers what it would write. It refuses, naming every fault at once and writing nothing: a capability there is not (`unknown_capability`), a language agent-xcode has no words for or `--languages` without `l10n` (`bad_languages`), and a `--dir` holding no app `new` made (`not_an_app`).
 
 ##### Usage
 
@@ -97,8 +101,10 @@ agent-xcode add [OPTIONS] <CAPABILITY>
 
 ##### Arguments
 
-- `<CAPABILITY>`: The capability: `store`.
+- `<CAPABILITY>`: The capability: `store`, `l10n`.
 - `--dir <PATH>`: The app's repository; `.` when not given.
+- `--languages <LANGUAGE,…>`: For `l10n`, the languages its catalog is seeded in, as `new --languages`; `en` when not given.
+  - Default: ``
 - `--dry-run`: Writes nothing: decides as the command would, and answers what it would write.
 
 #### `agent-xcode doctor`
@@ -396,7 +402,7 @@ Each screen the change touches gets one render test per row it can differ in, wr
 - appearance: light and dark (`overrideUserInterfaceStyle` on window and controller; `appearance` on the `NSWindow`);
 - text size: the default and one accessibility size (`.dynamicTypeSize(.accessibility3)` on a SwiftUI subject, the trait collection's `preferredContentSizeCategory` on a native one); on macOS, the default and the largest text size the app offers;
 - width: on iPhone, the smallest the deployment target supports (375×667 pt) and the largest (440×956 pt); on iPad, full screen in both orientations and the Split View and Slide Over widths the app supports (down to 320 pt wide); on macOS, the window's minimum content size and a large one;
-- language: each one the app ships, plus the longest one when the app is localized;
+- language: each one the app ships, plus the longest one when the app is localized ([l10n](help:l10n));
 - state: empty, loading, error, long content, as the screen has them.
 
 Do not multiply every row by every other. Cover each row once, and add combinations only where a bug was found.
@@ -438,6 +444,29 @@ swift-snapshot-testing is a third-party package: use it only where the spec or t
 - keep `precision` at 1 and absorb rendering noise with `perceptualPrecision: 0.98`, never by lowering `precision`;
 - the device and runtime are pinned and checked by the gate;
 - references are re-recorded only in a change of their own, when Xcode moves.
+
+### `agent-xcode help l10n`
+
+How an app speaks more than one language: its words in one String Catalog, every key translated into every language, no view writing words as a literal, and a render row for each language. Use it before a screen adds or changes what it says, and before an app adds a language.
+
+#### The catalog
+
+- An app's words live in one String Catalog, `Apps/Shared/Localizable.xcstrings`, which every app target builds (`agent-xcode new --with l10n` and `agent-xcode add l10n` write it). It is the one home of the app's words and of its languages: a language is in the app when the catalog has it, never by a list kept elsewhere.
+- Each key is a name, such as `addOne`, written by hand (`"extractionState" : "manual"`), never the English words: the English is a translation like the others, so changing it changes no key. Its sourceLanguage is the project's `developmentLanguage` in `project.yml`.
+- Xcode generates a symbol for each key (`STRING_CATALOG_GENERATE_SYMBOLS: YES` in `project.yml`): `.addOne`, and `.count(_:)` for a key whose value takes an argument, such as `Count: %lld`. A view names its words by these symbols: `Text(.addOne)`, `Button(.addOne, systemImage: "plus")`, `CommandMenu(Text(.countMenu))`; UIKit and AppKit take `String(localized: .addOne)`. A misspelt key is then a build error, never an untranslated word.
+- A word that is the same in every language and must never be translated, such as a number the model formats, is shown with `Text(verbatim:)` or a formatter, never as a key.
+- The package (`Packages/<Name>Kit`) holds no words for the user: it decides values, and the view says them. A model's `label` that builds a sentence moves into the view as a key with an argument.
+
+#### The checks
+
+The package's tests hold both, on the host, so `./gate.sh` fails before any build ([build-and-test](help:build-and-test)):
+
+- **Every key in every language:** each key of the catalog has a translated, non-empty value (`"state" : "translated"`) in its sourceLanguage and in each language any key has; a key one language lacks fails the test naming the key and the language. Adding a language is translating every key into it in one change.
+- **No words as literals:** no Swift file under `Apps/` passes a string literal where it shows words: the first argument of `Text`, `Button`, `Label`, `Toggle`, `TextField`, `Picker`, `Menu`, `Section`, `Link`, `CommandMenu` and their kin, `.navigationTitle`, `.help`, `.accessibilityLabel`, `.alert`; and a `title`, `text`, `stringValue`, `placeholder` or `accessibilityLabel` set, or passed as `title:` or `withTitle:`, in UIKit or AppKit. Each one fails the test naming its file and line.
+
+#### Rendering each language
+
+[render](help:render)'s matrix gets a row for each language the catalog has, at the smallest size, and one more for the longest (the language whose words, summed over every key, are longest) at the hardest row: the accessibility text size on iOS, the dark appearance on the Mac. The rows read the languages from what the app ships (`Bundle.main.localizations`), so a language added to the catalog is drawn with no change to the tests. A SwiftUI screen is drawn in a language with `.environment(\.locale, Locale(identifier:))`; a native one takes the locale in its initializer, `.current` by default, and resolves each word with it. The test asserts what the screen says in that language, resolving the same keys: `String(localized:)` of the symbol with its `locale` set.
 
 ### `agent-xcode help hand-in`
 

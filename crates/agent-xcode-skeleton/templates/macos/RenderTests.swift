@@ -13,21 +13,32 @@ import {{Name}}Kit
 
 /// One row of `agent-xcode help render`'s matrix on the Mac: each appearance and window size is
 /// covered once. The Mac offers one text size here, the default.
+{{#l10n}}
+/// Each language the catalog has gets a row, and the longest one the dark appearance too.
+{{/l10n}}
 struct Case: Sendable, CustomTestStringConvertible {
     let name: String
     let size: CGSize
     let style: Appearance
+{{#l10n}}
+    var language = development
+{{/l10n}}
     var testDescription: String { name }
 
-    static let all = [
 {{#swiftui}}
-        Case(name: "minimum-light", size: CounterScreen.minimumSize, style: .light),
+    static let minimum = CounterScreen.minimumSize
 {{/swiftui}}
 {{#native}}
-        Case(name: "minimum-light", size: CounterViewController.minimumSize, style: .light),
+    static let minimum = CounterViewController.minimumSize
 {{/native}}
+    static let all: [Case] = [
+        Case(name: "minimum-light", size: minimum, style: .light),
         Case(name: "large-dark", size: CGSize(width: 1200, height: 800), style: .dark),
     ]
+{{#l10n}}
+        + languages.map { Case(name: "minimum-\($0)", size: minimum, style: .light, language: $0) }
+        + [Case(name: "minimum-dark-longest-\(longest)", size: minimum, style: .dark, language: longest)]
+{{/l10n}}
 }
 
 /// Off the simulator the test runs in the app's process: the pictures go to its temporary
@@ -39,20 +50,36 @@ let pictures = URL.temporaryDirectory.appending(path: "render", directoryHint: .
 struct CounterScreenRenderTests {
     @Test(arguments: Case.all)
     func theCounterSaysItsCountAndTakesAClick(_ row: Case) async {
+{{#l10n}}
+        let (add, remove, one) = (word(.addOne, in: row.language), word(.removeOne, in: row.language), word(.count(1), in: row.language))
+{{/l10n}}
+{{^l10n}}
+        let (add, remove, one) = ("Add one", "Remove one", "Count: 1")
+{{/l10n}}
         let rendered = await render(
             "counter-\(row.name)", size: row.size, style: row.style, into: pictures,
             interact: { screen in
-                screen.activate("Add one")
-                await screen.settle(Settle { $0.contains("Count: 1") })
+                screen.activate(add)
+                await screen.settle(Settle { $0.contains(one) })
             },
 {{#swiftui}}
+{{#l10n}}
+            of: { CounterScreen(model: CounterModel()).environment(\.locale, Locale(identifier: row.language)) })
+{{/l10n}}
+{{^l10n}}
             of: { CounterScreen(model: CounterModel()) })
+{{/l10n}}
 {{/swiftui}}
 {{#native}}
+{{#l10n}}
+            of: { CounterViewController(model: CounterModel(), locale: Locale(identifier: row.language)) })
+{{/l10n}}
+{{^l10n}}
             of: { CounterViewController(model: CounterModel()) })
+{{/l10n}}
 {{/native}}
 
-        #expect(rendered.says("Count: 1"))
-        expectLaidOut(rendered, in: row.size, controls: ["Add one", "Remove one"], minimumControl: nil)
+        #expect(rendered.says(one))
+        expectLaidOut(rendered, in: row.size, controls: [add, remove], minimumControl: nil)
     }
 }

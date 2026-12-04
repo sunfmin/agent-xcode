@@ -8,6 +8,10 @@ options:
   deploymentTarget:
     iOS: "{{min_ios}}"
     macOS: "{{min_macos}}"
+{{#l10n}}
+  # The catalog's sourceLanguage (`agent-xcode help l10n`).
+  developmentLanguage: {{development_language}}
+{{/l10n}}
 settings:
   base:
     SWIFT_VERSION: "6.0"
@@ -15,6 +19,11 @@ settings:
     GENERATE_INFOPLIST_FILE: YES
     MARKETING_VERSION: "0.1.0"
     CURRENT_PROJECT_VERSION: "1"
+{{#l10n}}
+    # A symbol for each key of Apps/Shared/Localizable.xcstrings, which the
+    # views name their words by (`agent-xcode help l10n`).
+    STRING_CATALOG_GENERATE_SYMBOLS: YES
+{{/l10n}}
 packages:
   {{Name}}Kit:
     path: Packages/{{Name}}Kit
@@ -29,7 +38,11 @@ targets:
   {{Name}}:
     type: application
     platform: iOS
-    sources: [Apps/iOS]
+    sources:
+      - Apps/iOS
+{{#l10n}}
+      - Apps/Shared
+{{/l10n}}
     dependencies:
       - package: {{Name}}Kit
     settings:
@@ -56,7 +69,11 @@ targets:
   {{Name}}Mac:
     type: application
     platform: macOS
-    sources: [Apps/macOS]
+    sources:
+      - Apps/macOS
+{{#l10n}}
+      - Apps/Shared
+{{/l10n}}
     dependencies:
       - package: {{Name}}Kit
     settings:

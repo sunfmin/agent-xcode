@@ -5,13 +5,26 @@ import UIKit
 /// (`agent-xcode help uikit-appkit`).
 final class CounterViewController: UIViewController {
     private let model: CounterModel
+{{#l10n}}
+    /// The language its words are in: the user's, or a render test's.
+    private let locale: Locale
+{{/l10n}}
     private let count = UILabel()
     private let buttons = UIStackView()
 
+{{#l10n}}
+    init(model: CounterModel = CounterModel(), locale: Locale = .current) {
+        self.model = model
+        self.locale = locale
+        super.init(nibName: nil, bundle: nil)
+    }
+{{/l10n}}
+{{^l10n}}
     init(model: CounterModel = CounterModel()) {
         self.model = model
         super.init(nibName: nil, bundle: nil)
     }
+{{/l10n}}
 
     @available(*, unavailable)
     required init?(coder: NSCoder) { fatalError("not from a storyboard") }
@@ -23,8 +36,14 @@ final class CounterViewController: UIViewController {
         count.adjustsFontForContentSizeCategory = true
         count.textAlignment = .center
         count.numberOfLines = 0
+{{#l10n}}
+        buttons.addArrangedSubview(button(word(.removeOne), image: "minus") { [model] in model.remove() })
+        buttons.addArrangedSubview(button(word(.addOne), image: "plus") { [model] in model.add() })
+{{/l10n}}
+{{^l10n}}
         buttons.addArrangedSubview(button("Remove one", image: "minus") { [model] in model.remove() })
         buttons.addArrangedSubview(button("Add one", image: "plus") { [model] in model.add() })
+{{/l10n}}
         buttons.spacing = 16
         let stack = UIStackView(arrangedSubviews: [count, buttons])
         stack.axis = .vertical
@@ -54,12 +73,26 @@ final class CounterViewController: UIViewController {
     /// Shows the model's state, and again each time what it read changes.
     private func observe() {
         withObservationTracking {
+{{#l10n}}
+            count.text = word(.count(model.count.value))
+{{/l10n}}
+{{^l10n}}
             count.text = model.label
+{{/l10n}}
         } onChange: { [weak self] in
             Task { @MainActor in self?.observe() }
         }
     }
 
+{{#l10n}}
+    /// The catalog's words for `key`, in this screen's language.
+    private func word(_ key: LocalizedStringResource) -> String {
+        var key = key
+        key.locale = locale
+        return String(localized: key)
+    }
+
+{{/l10n}}
     private func button(_ title: String, image: String, action: @escaping () -> Void) -> UIButton {
         var configuration = UIButton.Configuration.filled()
         configuration.title = title

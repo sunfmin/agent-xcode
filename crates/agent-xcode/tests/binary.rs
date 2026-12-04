@@ -299,3 +299,55 @@ fn add_refuses_a_directory_with_no_app_and_exits_1() {
     assert_eq!(answer["faults"][0]["code"], "not_an_app", "{answer}");
     assert_eq!(left, 0, "add wrote into a directory with no app");
 }
+
+/// `add l10n` writes the catalog, its tests and the render rows' languages
+/// into an app, records it, and names in its findings what is left to do by
+/// hand in the app's own files.
+#[test]
+fn add_l10n_writes_the_catalog_and_names_what_is_left() {
+    let root = scratch("add-l10n");
+    let app = root.join("Tally");
+    let app_arg = app.to_str().unwrap();
+    std::fs::create_dir_all(&app).unwrap();
+    let record = "name = \"Tally\"\nplatforms = [\"ios\"]\nui = \"swiftui\"\nwith = [\"store\"]\nskeleton = 3\n";
+    std::fs::write(app.join("agent-xcode.toml"), record).unwrap();
+    let git = std::process::Command::new("git")
+        .args(["init", "--quiet"])
+        .current_dir(&app)
+        .status()
+        .unwrap();
+    assert!(git.success());
+    let (answer, code) = run(binary(&[
+        "add",
+        "l10n",
+        "--dir",
+        app_arg,
+        "--languages",
+        "en,ko",
+    ]));
+    let catalog =
+        std::fs::read_to_string(app.join("Apps/Shared/Localizable.xcstrings")).unwrap_or_default();
+    let recorded = std::fs::read_to_string(app.join("agent-xcode.toml")).unwrap();
+    let (refused, refused_code) = run(binary(&[
+        "add",
+        "store",
+        "--dir",
+        app_arg,
+        "--languages",
+        "en",
+    ]));
+    std::fs::remove_dir_all(&root).unwrap();
+    assert_eq!(code, 0, "{answer}");
+    assert_eq!(answer["written"].as_array().unwrap().len(), 4, "{answer}");
+    assert_eq!(answer["findings"].as_array().unwrap().len(), 2, "{answer}");
+    assert!(
+        catalog.contains("\"ko\" : {") && catalog.contains("하나 추가"),
+        "{catalog}"
+    );
+    assert!(
+        recorded.contains("\nwith = [\"store\", \"l10n\"]\n"),
+        "{recorded}"
+    );
+    assert_eq!(refused_code, 1, "{refused}");
+    assert_eq!(refused["faults"][0]["code"], "bad_languages", "{refused}");
+}

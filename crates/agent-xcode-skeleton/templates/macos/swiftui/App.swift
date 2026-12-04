@@ -12,10 +12,18 @@ struct {{Name}}MacApp: App {
         }
         .defaultSize(width: 480, height: 320)
         .commands {
+{{#l10n}}
+            CommandMenu(Text(.countMenu)) {
+                Button(.addOne) { model.add() }.keyboardShortcut("=")
+                Button(.removeOne) { model.remove() }.keyboardShortcut("-")
+            }
+{{/l10n}}
+{{^l10n}}
             CommandMenu("Count") {
                 Button("Add One") { model.add() }.keyboardShortcut("=")
                 Button("Remove One") { model.remove() }.keyboardShortcut("-")
             }
+{{/l10n}}
         }
     }
 }
