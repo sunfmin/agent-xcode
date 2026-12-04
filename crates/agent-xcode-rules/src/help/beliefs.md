@@ -6,7 +6,7 @@ What every app built here believes, and the order you work in.
 - **What the app keeps lasts.** It stays in the app's own sandbox, and what the app was given yesterday it still reads after an update.
 - **A test proves behaviour, not pixels.** The package's tests carry the work. A UI test is for what no unit test reaches. The simulator proves control flow, never speed or memory: those are measured and written down as numbers.
 - **The gate is done.** What it runs is what may land, and it runs with no account and no signing identity, unless the repo's own decisions add one.
-- **Apple's frameworks first.** A third-party package only where Apple's frameworks have nothing that fits; the hand-in names it, why, and its license.
+- **Apple's frameworks first.** A third-party package only where Apple's frameworks have nothing that fits, declared in `agent-xcode.toml` in the change that adds it: `[[dependency]]` with `name` (its name in `project.yml`, or the last part of its URL), `why` (what Apple's frameworks lack) and `license`. `agent-xcode doctor` finds each package from outside the repo, Apple's and agent-xcode's runtime aside, that none declares.
 - **The app is its own.** Its name, icon, words, art and sample data are made for it, never taken from another app, and never a real person's photos or messages.
 
 ## How you work, in order

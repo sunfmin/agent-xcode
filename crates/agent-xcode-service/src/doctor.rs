@@ -3,6 +3,7 @@
 //! It writes nothing and runs nothing but `git ls-files`.
 
 use std::{
+    collections::HashMap,
     fs,
     path::{Path, PathBuf},
     process::Command,
@@ -29,11 +30,24 @@ pub fn doctor(asked: &Doctor) -> Answer {
             fix: String::from("give `--dir` the app's repository, a directory"),
         }]);
     }
+    let modes = modes(&dir);
     let files = listed(&dir)
         .into_iter()
         .map(|path| {
-            let text = reads(&path).then(|| read(&dir.join(&path))).flatten();
-            File { path, text }
+            let on_disk = dir.join(&path);
+            let text = reads(&path).then(|| read(&on_disk)).flatten();
+            let metadata = fs::metadata(&on_disk).ok();
+            let size = metadata.as_ref().map_or(0, fs::Metadata::len);
+            let executable = match modes.get(&path) {
+                Some(mode) => mode == "100755",
+                None => metadata.as_ref().is_some_and(executable),
+            };
+            File {
+                path,
+                text,
+                size,
+                executable,
+            }
         })
         .collect::<Vec<_>>();
     Answer::Doctor {
@@ -69,6 +83,43 @@ fn listed(dir: &Path) -> Vec<String> {
     files.sort();
     files.dedup();
     files
+}
+
+/// Whether a file's own permissions let it run: on Unix its `x` bits; where
+/// there are none (Windows), never.
+fn executable(metadata: &fs::Metadata) -> bool {
+    #[cfg(unix)]
+    {
+        use std::os::unix::fs::PermissionsExt;
+        metadata.permissions().mode() & 0o111 != 0
+    }
+    #[cfg(not(unix))]
+    {
+        let _ = metadata;
+        false
+    }
+}
+
+/// The mode git records for each file it tracks in `dir` (`100644`,
+/// `100755`): none outside git, where the file's own permissions say.
+fn modes(dir: &Path) -> HashMap<String, String> {
+    let staged = Command::new("git")
+        .args(["ls-files", "-z", "--stage"])
+        .current_dir(dir)
+        .output();
+    let mut modes = HashMap::new();
+    if let Ok(output) = staged
+        && output.status.success()
+    {
+        for entry in String::from_utf8_lossy(&output.stdout).split('\0') {
+            if let Some((head, path)) = entry.split_once('\t')
+                && let Some(mode) = head.split(' ').next()
+            {
+                modes.insert(String::from(path), String::from(mode));
+            }
+        }
+    }
+    modes
 }
 
 /// Each file under `dir`, its path from the walk's root prefixed by

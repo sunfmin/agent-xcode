@@ -106,7 +106,7 @@ agent-xcode add [OPTIONS] <CAPABILITY>
 
 Answers how an app's repository has drifted from these rules, each finding with its rule, where it is and its fix.
 
-It reads the repository at `--dir` and writes nothing, files no issue and runs nothing but `git ls-files`: the files git tracks there, or, outside git, every file under it, and the text of its Swift sources, shell scripts, `project.yml`, `project.pbxproj`, shared schemes and `agent-xcode.toml`. A repository `agent-xcode new` made is read as one made by hand: its project from each `project.yml`, and from each `.xcodeproj` with none beside it; its logic packages, the local Swift packages that project depends on. A rule the repository keeps otherwise is no finding once its `agent-xcode.toml` declares it, `[[departure]]` with `rule = "<rule>"` and `adr = "<the decision record's path>"`, a file of the repository.
+It reads the repository at `--dir` and writes nothing, files no issue and runs nothing but `git ls-files`: the files git tracks there, or, outside git, every file under it, each file's size and whether it is executable (git's mode where git tracks it), and the text of its Swift sources (`Package.swift` among them), shell scripts, `project.yml`, `project.pbxproj`, shared schemes and `agent-xcode.toml`. A repository `agent-xcode new` made is read as one made by hand: its project from each `project.yml`, and from each `.xcodeproj` with none beside it; its logic packages, the local Swift packages that project depends on. A rule the repository keeps otherwise is no finding once its `agent-xcode.toml` declares it, `[[departure]]` with `rule = "<rule>"` and `adr = "<the decision record's path>"`, a file of the repository.
 
 It answers `{"findings": [{"rule": "…", "file": "…", "line": n, "finding": "…", "fix": "…"}]}`, `file` the path in the repository and `line` only where one line is the finding, an empty list when it finds nothing, and exits 0 whatever it finds. The rules:
 
@@ -119,6 +119,16 @@ It answers `{"findings": [{"rule": "…", "file": "…", "line": n, "finding": "
 - `render_gate`: `gate.sh`, and the scripts it names, run no `xcodebuild test`, so no gate runs the render tests; or there is no `gate.sh` ([render](help:render)).
 - `scheme_tests`: A test target of the project is in no scheme's test action, so no `xcodebuild test -scheme` runs it ([shape](help:shape)).
 - `xctest`: A test of a local package the project depends on imports XCTest, not Swift Testing ([current-swiftui](help:current-swiftui)).
+- `language_mode`: The Swift language mode or the strict-concurrency level is lowered: `SWIFT_VERSION` below 6 or `SWIFT_STRICT_CONCURRENCY` other than `complete` in the project, a `Package.swift` whose tools version is below 6 or whose language modes name `.v5`, or a flag that does the same ([concurrency](help:concurrency)).
+- `deployment_target`: A local package's `Package.swift` names a platform's version other than the project's `deploymentTarget` for it ([platforms](help:platforms)).
+- `available_platforms`: An `#available` or `#unavailable` names one of iOS and macOS but not the other, in an app with targets for both ([platforms](help:platforms)).
+- `storyboard`: A `.storyboard` or `.xib` is in the repository, a launch screen's among them ([uikit-appkit](help:uikit-appkit)).
+- `committed_data`: A model (`.mlmodel`, `.mlpackage`, `.mlmodelc`) is committed, or a single file over 5 MB ([prohibitions](help:prohibitions)).
+- `gate_isolation`: An `xcodebuild` run of the gate lacks `-derivedDataPath` or `-clonedSourcePackagesDirPath`, or names its simulator by `name=` and not `id=` ([build-and-test](help:build-and-test)).
+- `gate_signing`: The gate signs with an identity (`CODE_SIGN_IDENTITY` other than `-`), a team, a profile or a certificate ([build-and-test](help:build-and-test)).
+- `gate_executable`: `gate.sh`, or a script it runs, is not executable (`100755`) ([hand-in](help:hand-in)).
+- `snapshot_record`: The app depends on swift-snapshot-testing and its gate does not set `SNAPSHOT_TESTING_RECORD=never` ([render](help:render)).
+- `third_party`: A package from outside the repository that is neither Apple's nor agent-xcode's runtime has no `[[dependency]]` in `agent-xcode.toml` with its `name`, `why` and `license` ([beliefs](help:beliefs)).
 - `departure`: A `[[departure]]` of `agent-xcode.toml` names no rule of this table, or its `adr` is no file of the repository: it declares nothing.
 
 It refuses a `--dir` that is no directory (`no_repository`), exiting 1.
@@ -161,7 +171,7 @@ What every app built here believes, and the order you work in.
 - **What the app keeps lasts.** It stays in the app's own sandbox, and what the app was given yesterday it still reads after an update.
 - **A test proves behaviour, not pixels.** The package's tests carry the work. A UI test is for what no unit test reaches. The simulator proves control flow, never speed or memory: those are measured and written down as numbers.
 - **The gate is done.** What it runs is what may land, and it runs with no account and no signing identity, unless the repo's own decisions add one.
-- **Apple's frameworks first.** A third-party package only where Apple's frameworks have nothing that fits; the hand-in names it, why, and its license.
+- **Apple's frameworks first.** A third-party package only where Apple's frameworks have nothing that fits, declared in `agent-xcode.toml` in the change that adds it: `[[dependency]]` with `name` (its name in `project.yml`, or the last part of its URL), `why` (what Apple's frameworks lack) and `license`. `agent-xcode doctor` finds each package from outside the repo, Apple's and agent-xcode's runtime aside, that none declares.
 - **The app is its own.** Its name, icon, words, art and sample data are made for it, never taken from another app, and never a real person's photos or messages.
 
 #### How you work, in order
@@ -482,6 +492,7 @@ It says the Xcode the app needs, the platforms it targets, and how to run the te
 - [ ] Each UIKit or AppKit view in a SwiftUI app is named in the hand-in with why SwiftUI did not fit ([uikit-appkit](help:uikit-appkit)).
 - [ ] No name, icon, text, art or data of another app or of a real person is in the repo. No weights, compiled models or datasets are in git ([prohibitions](help:prohibitions)).
 - [ ] The build has no warnings, and neither do the formatter and linter the repo configures (`swift format lint` with its `.swift-format`, SwiftLint with its `.swiftlint.yml`). The checks of the green gate above are green.
+- [ ] Each third-party package the change adds has its `[[dependency]]` in `agent-xcode.toml`, with `name`, `why` and `license` ([beliefs](help:beliefs)), and `agent-xcode doctor --dir .` finds nothing the change brought.
 - [ ] No `.xcodeproj` is committed where the repo has `project.yml`, and `xcodegen generate` then the build of each platform pass from a clean checkout.
 - [ ] Nothing changed outside the paths the issue scopes. Old code you saw that should be modernized is named in the hand-in, not changed.
 - [ ] Each acceptance criterion's evidence is a command and what it printed. A measured number states its machine (a device: its name and OS version) and command. A screen the issue asks to see is a simulator screenshot (`xcrun simctl io <device id> screenshot`), or on macOS the render test's PNG.

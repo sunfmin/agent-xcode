@@ -139,6 +139,26 @@ pub enum Rule {
     SchemeTests,
     /// A test of a local package the project depends on imports XCTest, not Swift Testing ([current-swiftui](help:current-swiftui)).
     Xctest,
+    /// The Swift language mode or the strict-concurrency level is lowered: `SWIFT_VERSION` below 6 or `SWIFT_STRICT_CONCURRENCY` other than `complete` in the project, a `Package.swift` whose tools version is below 6 or whose language modes name `.v5`, or a flag that does the same ([concurrency](help:concurrency)).
+    LanguageMode,
+    /// A local package's `Package.swift` names a platform's version other than the project's `deploymentTarget` for it ([platforms](help:platforms)).
+    DeploymentTarget,
+    /// An `#available` or `#unavailable` names one of iOS and macOS but not the other, in an app with targets for both ([platforms](help:platforms)).
+    AvailablePlatforms,
+    /// A `.storyboard` or `.xib` is in the repository, a launch screen's among them ([uikit-appkit](help:uikit-appkit)).
+    Storyboard,
+    /// A model (`.mlmodel`, `.mlpackage`, `.mlmodelc`) is committed, or a single file over 5 MB ([prohibitions](help:prohibitions)).
+    CommittedData,
+    /// An `xcodebuild` run of the gate lacks `-derivedDataPath` or `-clonedSourcePackagesDirPath`, or names its simulator by `name=` and not `id=` ([build-and-test](help:build-and-test)).
+    GateIsolation,
+    /// The gate signs with an identity (`CODE_SIGN_IDENTITY` other than `-`), a team, a profile or a certificate ([build-and-test](help:build-and-test)).
+    GateSigning,
+    /// `gate.sh`, or a script it runs, is not executable (`100755`) ([hand-in](help:hand-in)).
+    GateExecutable,
+    /// The app depends on swift-snapshot-testing and its gate does not set `SNAPSHOT_TESTING_RECORD=never` ([render](help:render)).
+    SnapshotRecord,
+    /// A package from outside the repository that is neither Apple's nor agent-xcode's runtime has no `[[dependency]]` in `agent-xcode.toml` with its `name`, `why` and `license` ([beliefs](help:beliefs)).
+    ThirdParty,
     /// A `[[departure]]` of `agent-xcode.toml` names no rule of this table, or its `adr` is no file of the repository: it declares nothing.
     Departure,
 }
@@ -180,6 +200,11 @@ pub enum Refusal {
     /// `doctor --dir` names no directory.
     NoRepository,
 }
+
+/// Where agent-xcode's runtime package is fetched from: what an app's
+/// `project.yml` pins, and the one package from outside an app that is not
+/// third-party to it.
+pub const RUNTIME_URL: &str = "https://github.com/sunfmin/agent-xcode";
 
 /// The longest name an app may have.
 pub const MAX_NAME: usize = 40;
