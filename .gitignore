@@ -19,4 +19,6 @@ target/
 # rolesmith: end
 # SwiftPM's and xcodebuild's builds of the Swift runtime package
 swift/.build/
-swift/AgentXcodeRuntime/.build/
+# and of the package by hand at the root
+/.build/
+/.swiftpm/
