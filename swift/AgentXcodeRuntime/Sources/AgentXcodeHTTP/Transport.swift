@@ -66,24 +66,21 @@ public struct Transport: ClientTransport {
         for attempt in 1...tries {
             let last = attempt == tries
             do {
-                let (data, response) = try await session.data(for: sent)
-                guard let response = response as? HTTPURLResponse else {
+                let (data, answered) = try await session.data(for: sent)
+                guard let response = answered as? HTTPURLResponse else {
                     throw URLError(.badServerResponse)
                 }
-                if !last, Self.unavailable.contains(response.statusCode) {
-                    try await Task.sleep(for: wait)
-                    wait *= 2
-                    continue
+                if last || !Self.unavailable.contains(response.statusCode) {
+                    if response.statusCode >= 400, let refused = Refused(status: response.statusCode, body: data, requestID: id) {
+                        throw refused
+                    }
+                    return (Self.httpResponse(response), HTTPBody(data))
                 }
-                if response.statusCode >= 400, let refused = Refused(status: response.statusCode, body: data, requestID: id) {
-                    throw refused
-                }
-                return (Self.httpResponse(response), HTTPBody(data))
-            } catch let error as URLError where !last {
-                _ = error
-                try await Task.sleep(for: wait)
-                wait *= 2
+            } catch is URLError where !last {
+                // The network failed: sent again below, as a status the server could not answer is.
             }
+            try await Task.sleep(for: wait)
+            wait *= 2
         }
         // Each try either returned, threw, or went on to the next; the last never goes on.
         throw URLError(.unknown)

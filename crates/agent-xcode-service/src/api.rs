@@ -8,7 +8,7 @@ use std::{fs, path::PathBuf, process::Command};
 use agent_xcode_core::{Answer, Api, Fault, Finding, Refusal};
 use agent_xcode_skeleton::{Document, Pulled, pull, recorded_source};
 
-use crate::{add::replace, new::run};
+use crate::add::put_and_stage;
 
 /// The longest a fetch of a URL may take, in seconds.
 const FETCH_SECONDS: &str = "30";
@@ -88,23 +88,7 @@ pub fn api(asked: &Api) -> Answer {
         .iter()
         .map(|file| dir.join(&file.path).display().to_string())
         .collect();
-    let mut findings = Vec::new();
-    for file in &files {
-        if let Err(error) = replace(&dir, file) {
-            findings.push(Finding {
-                finding: format!(
-                    "{} could not be written: {error}",
-                    dir.join(&file.path).display()
-                ),
-                fix: String::from("make it writable, then run `agent-xcode api` again"),
-            });
-        }
-    }
-    let mut args = vec!["add", "--"];
-    args.extend(files.iter().map(|file| file.path.as_str()));
-    if let Err(finding) = run(&dir, "git", &args, "run `git add --all`") {
-        findings.push(finding);
-    }
+    let mut findings = put_and_stage(&dir, &files, "api");
     findings.extend(build(&dir, &package));
     Answer::New { written, findings }
 }

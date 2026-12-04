@@ -372,8 +372,8 @@ fn a_lowered_language_mode_drifts_and_swift_6_complete_does_not() {
         vec![drift(Rule::LanguageMode, MANIFEST, Some(1))]
     );
     let lowered = manifest.replace(
-        "        .target(name: \"TallyKit\"),",
-        "        .target(name: \"TallyKit\", swiftSettings: [.unsafeFlags([\"-strict-concurrency=minimal\"])]),",
+        "            name: \"TallyKit\",\n",
+        "            name: \"TallyKit\", swiftSettings: [.unsafeFlags([\"-strict-concurrency=minimal\"])],\n",
     );
     let modes = manifest.replace("    ]\n)", "    ],\n    swiftLanguageModes: [.v5, .v6]\n)");
     assert_eq!(

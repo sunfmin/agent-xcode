@@ -438,19 +438,12 @@ pub fn add(
     let values = [("{{Name}}", name), ("{{catalog}}", catalog.as_str())];
     let on = |chosen: &str| chosen == *capability;
     let mut added = Added::default();
-    for (path, template, needs, mode) in TEMPLATES {
-        if !needs.contains(capability) {
-            continue;
-        }
-        let file = rendered(path, template, mode, &values, &on);
-        if !exists(&file.path) {
-            added.files.push(file);
-        } else if !had.contains(capability) {
-            added.kept.push(file.path);
-        }
-    }
-    if let Some(document) = &document {
-        let file = api::file(name, document);
+    let templated = TEMPLATES
+        .iter()
+        .filter(|(_, _, needs, _)| needs.contains(capability))
+        .map(|(path, template, _, mode)| rendered(path, template, *mode, &values, &on));
+    let fetched = document.iter().map(|document| api::file(name, document));
+    for file in templated.chain(fetched) {
         if !exists(&file.path) {
             added.files.push(file);
         } else if !had.contains(capability) {

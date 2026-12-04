@@ -15,25 +15,26 @@ let package = Package(
         .package(url: "https://github.com/apple/swift-openapi-generator", from: "1.14.4"),
         .package(url: "https://github.com/apple/swift-openapi-runtime", from: "1.13.4"),
     ],
+{{/api}}
     targets: [
         .target(
             name: "{{Name}}Kit",
+{{#api}}
             dependencies: [
                 .product(name: "OpenAPIRuntime", package: "swift-openapi-runtime"),
                 .product(name: "AgentXcodeHTTP", package: "agent-xcode"),
             ],
             plugins: [.plugin(name: "OpenAPIGenerator", package: "swift-openapi-generator")]
+{{/api}}
         ),
         .testTarget(
             name: "{{Name}}KitTests",
-            dependencies: ["{{Name}}Kit", .product(name: "AgentXcodeHTTP", package: "agent-xcode")]
+            dependencies: [
+                "{{Name}}Kit",
+{{#api}}
+                .product(name: "AgentXcodeHTTP", package: "agent-xcode"),
+{{/api}}
+            ]
         ),
     ]
-{{/api}}
-{{^api}}
-    targets: [
-        .target(name: "{{Name}}Kit"),
-        .testTarget(name: "{{Name}}KitTests", dependencies: ["{{Name}}Kit"]),
-    ]
-{{/api}}
 )
