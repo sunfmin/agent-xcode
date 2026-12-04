@@ -1,6 +1,6 @@
 use agent_xcode_core::{New, Refusal};
 
-use super::{File, MARK, Target, hash, headed, plan, sections};
+use super::{Added, File, MARK, Target, VERSION, add, hash, headed, plan, sections};
 
 /// A request for `name` on `platforms` with `ui`, the rest as `new`'s defaults.
 fn new(name: &str, platforms: &str, ui: &str) -> New {
@@ -12,6 +12,7 @@ fn new(name: &str, platforms: &str, ui: &str) -> New {
         min_ios: String::from("18.0"),
         min_macos: String::from("15.0"),
         bundle_id_prefix: String::from("com.example"),
+        with: String::new(),
         dry_run: false,
     }
 }
@@ -207,11 +208,14 @@ fn the_skeleton_s_own_files_are_headed_and_the_gate_runs() {
     assert!(gate.executable);
     assert!(
         gate.contents
-            .starts_with(&format!("#!/usr/bin/env bash\n# {MARK}1, ")),
+            .starts_with(&format!("#!/usr/bin/env bash\n# {MARK}{VERSION}, ")),
         "{}",
         gate.contents
     );
-    assert!(file(&files, "Tests/Render/Layout/Layout.swift").starts_with(&format!("// {MARK}1, ")));
+    assert!(
+        file(&files, "Tests/Render/Layout/Layout.swift")
+            .starts_with(&format!("// {MARK}{VERSION}, "))
+    );
     assert!(
         !file(&files, "project.yml").contains(MARK),
         "a seed is the app's own"
@@ -229,11 +233,14 @@ fn a_header_records_the_hash_of_the_rest() {
     assert_eq!(hash("foobar"), 0x8594_4171_f739_67e8);
     assert_eq!(
         headed("a.swift", "x\n"),
-        format!("// {MARK}1, {:016x}\nx\n", hash("x\n"))
+        format!("// {MARK}{VERSION}, {:016x}\nx\n", hash("x\n"))
     );
     assert_eq!(
         headed("a.sh", "#!/bin/sh\nx\n"),
-        format!("#!/bin/sh\n# {MARK}1, {:016x}\nx\n", hash("#!/bin/sh\nx\n"))
+        format!(
+            "#!/bin/sh\n# {MARK}{VERSION}, {:016x}\nx\n",
+            hash("#!/bin/sh\nx\n")
+        )
     );
 }
 
@@ -279,4 +286,134 @@ fn the_decision_names_the_native_framework_of_each_platform_chosen() {
         let adr = file(&files, "docs/adr/0001-built-by-agent-xcode-rules.md");
         assert!(adr.contains(words), "{platforms}: {adr}");
     }
+}
+
+/// The files `--with store` writes and nothing else does: the store module and
+/// its tests, in the package.
+const STORE: [&str; 4] = [
+    "Packages/TallyKit/Sources/TallyKit/Store/Store.swift",
+    "Packages/TallyKit/Sources/TallyKit/Store/StoreSchemaV1.swift",
+    "Packages/TallyKit/Sources/TallyKit/Store/StoreMigrationPlan.swift",
+    "Packages/TallyKit/Tests/TallyKitTests/StoreTests.swift",
+];
+
+fn made_with(with: &str) -> Vec<File> {
+    let mut asked = new("Tally", "ios,macos", "swiftui");
+    asked.with = String::from(with);
+    plan(&asked, "Tally", Target::Missing, "abc123").unwrap()
+}
+
+/// The store is SwiftData, versioned from its first release: a
+/// `VersionedSchema` v1 and a migration plan with no stage, opened in memory
+/// and from a file by the same function, and tested both ways.
+#[test]
+fn with_store_writes_a_versioned_store_and_its_tests() {
+    let without: Vec<String> = made("ios,macos", "swiftui")
+        .into_iter()
+        .map(|file| file.path)
+        .collect();
+    let with = made_with("store");
+    for path in STORE {
+        assert!(!without.iter().any(|written| written == path), "{path}");
+        assert!(!file(&with, path).contains("{{"), "{path}");
+    }
+    let schema = file(&with, STORE[1]);
+    assert!(
+        schema.contains("enum StoreSchemaV1: VersionedSchema")
+            && schema.contains("Schema.Version(1, 0, 0)"),
+        "{schema}"
+    );
+    let migration = file(&with, STORE[2]);
+    assert!(
+        migration.contains("[StoreSchemaV1.self]") && migration.contains("[MigrationStage] { [] }"),
+        "{migration}"
+    );
+    let store = file(&with, STORE[0]);
+    assert!(store.contains("case .memory:") && store.contains("case .file(let url):"));
+    let tests = file(&with, STORE[3]);
+    assert!(tests.contains("@testable import TallyKit"), "{tests}");
+    assert!(tests.contains("Store.open(.memory)") && tests.contains("Store.open(.file(url))"));
+    let record = file(&with, "agent-xcode.toml");
+    assert!(record.contains("\nwith = [\"store\"]\n"), "{record}");
+    let plain = made("ios", "swiftui");
+    assert!(file(&plain, "agent-xcode.toml").contains("\nwith = []\n"));
+}
+
+#[test]
+fn an_unknown_capability_is_refused_with_the_others() {
+    let mut asked = new("Tally", "ios", "swiftui");
+    asked.with = String::from("store,cloud");
+    let faults = plan(&asked, "x", Target::Missing, "c").unwrap_err();
+    let codes: Vec<Refusal> = faults.iter().map(|fault| fault.code).collect();
+    assert_eq!(codes, [Refusal::UnknownCapability]);
+    assert!(
+        faults[0].message.contains("`cloud`"),
+        "{}",
+        faults[0].message
+    );
+}
+
+/// `add store` writes into an app `new` made what `new --with store` would
+/// have, and records it; run again, it writes nothing more.
+#[test]
+fn add_store_writes_what_new_with_store_writes() {
+    let plain = made("ios,macos", "swiftui");
+    let record = file(&plain, "agent-xcode.toml");
+    let none = |_: &str| false;
+    let Added { files, kept } = add("store", "Tally", Some(record), &none).unwrap();
+    assert!(kept.is_empty(), "{kept:?}");
+    let with = made_with("store");
+    let mut paths: Vec<&str> = files.iter().map(|file| file.path.as_str()).collect();
+    paths.sort_unstable();
+    let mut expected: Vec<&str> = STORE.to_vec();
+    expected.push("agent-xcode.toml");
+    expected.sort_unstable();
+    assert_eq!(paths, expected);
+    for added in &files {
+        assert_eq!(added.contents, file(&with, &added.path), "{}", added.path);
+    }
+    let recorded = file(&with, "agent-xcode.toml");
+    let all = |path: &str| STORE.contains(&path);
+    let again = add("store", "Tally", Some(recorded), &all).unwrap();
+    assert_eq!(
+        again,
+        Added {
+            files: Vec::new(),
+            kept: Vec::new()
+        }
+    );
+}
+
+/// A file the app already has is never written: when the record does not
+/// list the capability yet, each is named, to be compared by hand.
+#[test]
+fn add_leaves_a_file_the_app_has_and_names_it() {
+    let record = file(&made("ios", "swiftui"), "agent-xcode.toml").to_owned();
+    let tests = |path: &str| path == STORE[3];
+    let Added { files, kept } = add("store", "Tally", Some(&record), &tests).unwrap();
+    assert_eq!(kept, [STORE[3]]);
+    assert!(files.iter().all(|file| file.path != STORE[3]));
+}
+
+#[test]
+fn add_refuses_a_directory_with_no_app_and_an_unknown_capability() {
+    let none = |_: &str| false;
+    let faults = add("cloud", "here", None, &none).unwrap_err();
+    let codes: Vec<Refusal> = faults.iter().map(|fault| fault.code).collect();
+    assert_eq!(codes, [Refusal::UnknownCapability, Refusal::NotAnApp]);
+    let faults = add("store", "here", Some("ui = \"swiftui\"\n"), &none).unwrap_err();
+    assert_eq!(faults[0].code, Refusal::NotAnApp);
+}
+
+/// An app made before `with` was recorded gets the line.
+#[test]
+fn add_records_the_capability_in_a_record_without_with() {
+    let record = "name = \"Tally\"\nui = \"swiftui\"\nskeleton = 1\n";
+    let none = |_: &str| false;
+    let Added { files, .. } = add("store", "Tally", Some(record), &none).unwrap();
+    let written = file(&files, "agent-xcode.toml");
+    assert_eq!(
+        written,
+        "name = \"Tally\"\nui = \"swiftui\"\nwith = [\"store\"]\nskeleton = 1\n"
+    );
 }
