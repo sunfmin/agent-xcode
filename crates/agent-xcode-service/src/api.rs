@@ -133,12 +133,15 @@ fn build(dir: &std::path::Path, package: &str) -> Option<Finding> {
     }
     let said = [output.stdout, output.stderr]
         .iter()
-        .map(|bytes| String::from_utf8_lossy(bytes).into_owned())
+        .map(|bytes| plain(&String::from_utf8_lossy(bytes)))
         .collect::<Vec<_>>()
         .join("\n");
+    // The compiler's own diagnostic, `<file>:<line>:<column>: error: …`,
+    // before the build system's line that a compile failed.
     let first = said
         .lines()
-        .find(|line| line.contains("error:"))
+        .find(|line| line.contains(": error: "))
+        .or_else(|| said.lines().find(|line| line.contains("error:")))
         .or_else(|| said.lines().rev().find(|line| !line.trim().is_empty()))
         .unwrap_or("it said nothing");
     Some(Finding {
@@ -148,4 +151,33 @@ fn build(dir: &std::path::Path, package: &str) -> Option<Finding> {
         ),
         fix,
     })
+}
+
+/// `text` without its terminal's colour codes, `ESC [ … m`.
+fn plain(text: &str) -> String {
+    let mut kept = String::with_capacity(text.len());
+    let mut characters = text.chars();
+    while let Some(character) = characters.next() {
+        if character == '\u{1b}' {
+            for inside in characters.by_ref() {
+                if inside.is_ascii_alphabetic() {
+                    break;
+                }
+            }
+        } else {
+            kept.push(character);
+        }
+    }
+    kept
+}
+
+#[cfg(test)]
+mod tests {
+    #[test]
+    fn colour_codes_are_left_out() {
+        assert_eq!(
+            super::plain("T.swift:3:9: \u{1b}[1;31merror: \u{1b}[0;0mno member 'findings'"),
+            "T.swift:3:9: error: no member 'findings'"
+        );
+    }
 }

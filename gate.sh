@@ -126,6 +126,16 @@ for choice in "ios swiftui" "ios,macos swiftui" "ios,macos native" "ios,macos sw
 		git -C "$sample" add --all
 	fi
 	PATH="$PWD/target/debug:$PATH" "$sample/gate.sh"
+	# With api, the package's tests called the served backend: its answer
+	# read, and a refusal thrown as Refused with the backend's code.
+	if [ -n "$openapi" ]; then
+		for test in callsTheBackendAndReadsItsAnswer aRefusalIsRefusedWithTheBackendsCode; do
+			if ! grep -q "Test $test() passed" "$sample/.slimfit/out/kit/test.log"; then
+				echo "gate: the api sample's test $test did not pass in its gate: see $sample/.slimfit/out/kit/test.log" >&2
+				exit 1
+			fi
+		done
+	fi
 	# What its render tests wrote, read back as `agent-xcode inventory`
 	# answers it: the counter's screens, each with its identifiers.
 	target/debug/agent-xcode inventory --dir "$sample" >"$samples/inventory.json"
@@ -142,7 +152,7 @@ perl -pi -e 's/\bfindings\b/notes/g' "$backend/crates/backend-core/src/lib.rs" "
 (cd "$backend" && cargo build --quiet -p backend --features serve)
 "$backend/target/debug/backend" help openapi >"$samples/openapi-renamed.json"
 target/debug/agent-xcode api --dir "$samples/Sample-ios-swiftui-api" --openapi "$samples/openapi-renamed.json" >"$samples/api.json"
-if ! grep -q "no longer builds against the backend's document: .*findings" "$samples/api.json"; then
+if ! grep -q "no longer builds against the backend's document: .*BackendTests.swift:[0-9]*:[0-9]*: error: .*findings" "$samples/api.json"; then
 	echo "gate: after the backend renamed findings, agent-xcode api answered no failed build naming it: $(cat "$samples/api.json")" >&2
 	exit 1
 fi
