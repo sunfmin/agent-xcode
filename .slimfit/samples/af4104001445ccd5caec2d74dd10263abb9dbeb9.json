@@ -1,0 +1,13 @@
+{
+  "tip": "af4104001445ccd5caec2d74dd10263abb9dbeb9",
+  "from": "aea9e2f9788f1447f06da400b1e44124447af8fa",
+  "pool": 1,
+  "drawn": {
+    "rust": [
+      {
+        "name": "crates/agent-xcode/src/lib.rs:66:5: replace help -> Help with Default::default()",
+        "outcome": "unviable"
+      }
+    ]
+  }
+}
