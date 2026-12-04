@@ -1,0 +1,10 @@
+{
+  "tree": "e7944ba501e357ca41e9ac62ea0ac07cc59402c4+d1fba762150c532c",
+  "lines": 266,
+  "serves": "agent-xcode#5",
+  "considered": "reusing new's plan/files for add (now one renderer, rendered), the private container helper in Store.swift, rerecorded's placement branches",
+  "reviewer": "codex:01a2402a-9cc6-7331-b7d0-378c7943336d:default",
+  "author": "claude-code:0d282be6-884a-50c8-8f0c-17366a506fc7:opus",
+  "cut": "In crates/agent-xcode-skeleton/src/lib.rs, share a single-file renderer between `new` and `add`. Let `add` select the capability’s template rows and supply the recorded name directly, deleting the dummy `Choices` and the `only`/`written` wrapper chain. In crates/agent-xcode-skeleton/templates/kit/store/Store.swift, keep both `open` entry points and put the shared configuration and container construction in `open(_:at:)`. Have `open(_:)` pass `nil` to select `Current` and its migration plan, deleting the private `container` helper.",
+  "answer": "Made both: new and add share rendered(), add fills from the recorded name alone and the placeholder Choices, only and written are gone; Store.open(_:at:) builds the container and open(_:) passes nil, the container helper is gone. The rest is add itself (command, record, service) that the issue asks for."
+}
