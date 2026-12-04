@@ -17,3 +17,6 @@ serde_json.workspace = true
 agent-xcode-core = { path = "../agent-xcode-core" }
 agent-xcode-rules = { path = "../agent-xcode-rules" }
 agent-xcode-service = { path = "../agent-xcode-service", optional = true }
+
+[dev-dependencies]
+yaml-rust2 = "0.13.2"
