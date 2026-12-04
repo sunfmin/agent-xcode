@@ -21,12 +21,6 @@ fn run(mut command: Command) -> (serde_json::Value, i32) {
 }
 
 #[test]
-fn doctor_answers_its_findings_and_exits_0() {
-    let answer = run(binary(&["doctor"]));
-    assert_eq!(answer, (serde_json::json!({ "findings": [] }), 0));
-}
-
-#[test]
 fn version_answers_the_release_it_was_built_as() {
     let output = Command::new(BINARY).arg("--version").output().unwrap();
     let version = option_env!("AGENT_XCODE_RELEASE");
@@ -242,5 +236,57 @@ fn the_skills_front_matter_parses_as_yaml() {
             .as_str()
             .is_some_and(|d| !d.is_empty()),
         "the front matter has no description"
+    );
+}
+/// A repository made by hand, on disk: `doctor --dir` answers each drift with
+/// its rule, its file, and its line only where one line is it.
+#[test]
+fn doctor_answers_each_drift_of_the_repository_at_dir() {
+    let root = scratch("doctor-dir");
+    std::fs::create_dir_all(root.join("App")).unwrap();
+    std::fs::write(root.join("App/project.yml"), "name: App\ntargets: {}\n").unwrap();
+    std::fs::write(
+        root.join("App/Screen.swift"),
+        "import SwiftUI\n\nlet screen = NavigationView { EmptyView() }\n",
+    )
+    .unwrap();
+    let dir = root.to_str().unwrap();
+    let answer = run(binary(&["doctor", "--dir", dir]));
+    std::fs::remove_dir_all(&root).unwrap();
+    let found: Vec<_> = answer.0["findings"]
+        .as_array()
+        .unwrap()
+        .iter()
+        .map(|drift| {
+            (
+                drift["rule"].clone(),
+                drift["file"].clone(),
+                drift.get("line").cloned(),
+            )
+        })
+        .collect();
+    assert_eq!(
+        (found, answer.1),
+        (
+            vec![
+                ("logic_package".into(), "App/project.yml".into(), None),
+                (
+                    "current_swiftui".into(),
+                    "App/Screen.swift".into(),
+                    Some(3.into())
+                ),
+                ("render_gate".into(), "gate.sh".into(), None),
+            ],
+            0
+        )
+    );
+}
+
+#[test]
+fn doctor_refuses_a_dir_that_is_no_directory() {
+    let (answer, code) = run(binary(&["doctor", "--dir", "/no/such/repository"]));
+    assert_eq!(
+        (answer["faults"][0]["code"].as_str(), code),
+        (Some("no_repository"), 1)
     );
 }

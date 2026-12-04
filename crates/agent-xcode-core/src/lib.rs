@@ -25,7 +25,15 @@ pub enum Request {
     /// `agent-xcode new`.
     New(New),
     /// `agent-xcode doctor`.
-    Doctor,
+    Doctor(Doctor),
+}
+
+/// What `agent-xcode doctor` was asked for.
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
+#[cfg_attr(not(flux), derive(schemars::JsonSchema))]
+pub struct Doctor {
+    /// The app's repository; `.` when not given.
+    pub dir: Option<String>,
 }
 
 /// What `agent-xcode new` was asked for, as given: checked whole by the
@@ -62,18 +70,61 @@ pub enum Answer {
         written: Vec<String>,
         findings: Vec<Finding>,
     },
-    /// `doctor`'s answer: each finding with its fix.
-    Doctor { findings: Vec<Finding> },
+    /// `doctor`'s answer: each drift from the rules, with its rule and fix.
+    Doctor { findings: Vec<Drift> },
     /// A refused command: what went wrong, every fault at once.
     Refused { error: String, faults: Vec<Fault> },
 }
 
-/// What `doctor` found, and the line that fixes it.
+/// What `new` found the new app still lacks, and the line that fixes it.
 #[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
 #[cfg_attr(not(flux), derive(schemars::JsonSchema))]
 pub struct Finding {
     pub finding: String,
     pub fix: String,
+}
+
+/// Where an app's repository drifts from a rule: the rule, the file (its
+/// path in the repository) and the line there when one line is it, what was
+/// found, and how to fix it.
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
+#[cfg_attr(not(flux), derive(schemars::JsonSchema))]
+pub struct Drift {
+    pub rule: Rule,
+    pub file: String,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub line: Option<usize>,
+    pub finding: String,
+    pub fix: String,
+}
+
+/// A rule `agent-xcode doctor` reads an app's repository for.
+#[derive(
+    Clone, Copy, Debug, PartialEq, Eq, PartialOrd, Ord, Serialize, Deserialize, agent_help::Help,
+)]
+#[cfg_attr(not(flux), derive(schemars::JsonSchema))]
+#[serde(rename_all = "snake_case")]
+pub enum Rule {
+    /// The repository holds no Xcode project, neither a `project.yml` nor a `.xcodeproj`, so the rules that read one have nothing to read.
+    Project,
+    /// A `project.pbxproj` is committed beside the `project.yml` it is generated from ([shape](help:shape)).
+    Pbxproj,
+    /// The project depends on no local Swift package to hold the app's logic, or names one whose `Package.swift` is not there ([shape](help:shape)).
+    LogicPackage,
+    /// A source of a local package the project depends on imports SwiftUI, UIKit or AppKit ([shape](help:shape)).
+    UiImport,
+    /// `@unchecked Sendable`, `nonisolated(unsafe)` or `@preconcurrency` with no comment on its line or just above it stating the invariant that makes it safe ([concurrency](help:concurrency)).
+    UnsafeConcurrency,
+    /// A line, not a comment, that [current-swiftui](help:current-swiftui)'s scan finds: an API with a current replacement.
+    CurrentSwiftui,
+    /// `gate.sh`, and the scripts it names, run no `xcodebuild test`, so no gate runs the render tests; or there is no `gate.sh` ([render](help:render)).
+    RenderGate,
+    /// A test target of the project is in no scheme's test action, so no `xcodebuild test -scheme` runs it ([shape](help:shape)).
+    SchemeTests,
+    /// A test of a local package the project depends on imports XCTest, not Swift Testing ([current-swiftui](help:current-swiftui)).
+    Xctest,
+    /// A `[[departure]]` of `agent-xcode.toml` names no rule of this table, or its `adr` is no file of the repository: it declares nothing.
+    Departure,
 }
 
 /// One reason a command was refused: its code, what happened, its fix.
@@ -106,6 +157,8 @@ pub enum Refusal {
     NotEmpty,
     /// The target is a file, not a directory.
     NotADirectory,
+    /// `doctor --dir` names no directory.
+    NoRepository,
 }
 
 /// The longest name an app may have.

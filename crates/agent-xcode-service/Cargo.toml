@@ -7,5 +7,6 @@ publish.workspace = true
 
 [dependencies]
 agent-xcode-core = { path = "../agent-xcode-core" }
+agent-xcode-doctor = { path = "../agent-xcode-doctor" }
 agent-xcode-skeleton = { path = "../agent-xcode-skeleton" }
 serde_json.workspace = true
