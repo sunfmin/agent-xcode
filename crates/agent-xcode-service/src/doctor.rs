@@ -21,9 +21,18 @@ pub fn doctor(asked: &Doctor) -> Answer {
     };
     let files = listed(&dir)
         .into_iter()
-        .map(|path| {
-            let text = reads(&path).then(|| read(&dir.join(&path))).flatten();
-            File { path, text }
+        .map(|(path, tracked)| {
+            let on_disk = dir.join(&path);
+            let text = reads(&path).then(|| read(&on_disk)).flatten();
+            let metadata = fs::metadata(&on_disk).ok();
+            let size = metadata.as_ref().map_or(0, fs::Metadata::len);
+            let executable = tracked.unwrap_or_else(|| metadata.as_ref().is_some_and(executable));
+            File {
+                path,
+                text,
+                size,
+                executable,
+            }
         })
         .collect::<Vec<_>>();
     Answer::Doctor {
@@ -32,33 +41,54 @@ pub fn doctor(asked: &Doctor) -> Answer {
 }
 
 /// The repository's files, `/`-separated from `dir`: what git tracks and
-/// would track there, else every file under it.
-fn listed(dir: &Path) -> Vec<String> {
+/// would track there, else every file under it; each with whether git
+/// records it executable (`100755`), none where git does not track it.
+fn listed(dir: &Path) -> Vec<(String, Option<bool>)> {
     let git = Command::new("git")
         .args([
             "ls-files",
             "-z",
-            "--cached",
+            "--stage",
             "--others",
             "--exclude-standard",
         ])
         .current_dir(dir)
         .output();
-    let mut files = match git {
+    let mut files: Vec<(String, Option<bool>)> = match git {
+        // A tracked file is `<mode> <object> <stage>\t<path>`, an untracked
+        // one its path alone.
         Ok(output) if output.status.success() => String::from_utf8_lossy(&output.stdout)
             .split('\0')
-            .filter(|path| !path.is_empty() && dir.join(path).is_file())
-            .map(String::from)
+            .map(|entry| match entry.split_once('\t') {
+                Some((head, path)) => (String::from(path), Some(head.starts_with("100755 "))),
+                None => (String::from(entry), None),
+            })
+            .filter(|(path, _)| !path.is_empty() && dir.join(path).is_file())
             .collect(),
         _ => {
             let mut files = Vec::new();
             walk(dir, "", &mut files);
-            files
+            files.into_iter().map(|path| (path, None)).collect()
         }
     };
     files.sort();
-    files.dedup();
+    files.dedup_by(|a, b| a.0 == b.0);
     files
+}
+
+/// Whether a file's own permissions let it run: on Unix its `x` bits; where
+/// there are none (Windows), never.
+fn executable(metadata: &fs::Metadata) -> bool {
+    #[cfg(unix)]
+    {
+        use std::os::unix::fs::PermissionsExt;
+        metadata.permissions().mode() & 0o111 != 0
+    }
+    #[cfg(not(unix))]
+    {
+        let _ = metadata;
+        false
+    }
 }
 
 /// The text of the file at `path`, when it is small and UTF-8.

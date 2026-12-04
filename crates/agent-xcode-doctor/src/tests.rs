@@ -29,7 +29,9 @@ fn made(platforms: &str, ui: &str, with: &str) -> Vec<File> {
         .into_iter()
         .map(|file| File {
             path: file.path,
+            size: file.contents.len() as u64,
             text: Some(file.contents),
+            executable: file.executable,
         })
         .collect()
 }
@@ -39,12 +41,15 @@ fn app() -> Vec<File> {
     made("ios", "swiftui", "")
 }
 
-/// `files` with the file at `path` holding `text`, added or replaced.
+/// `files` with the file at `path` holding `text`, added or replaced;
+/// executable when it is a shell script.
 fn with(mut files: Vec<File>, path: &str, text: &str) -> Vec<File> {
     files.retain(|file| file.path != path);
     files.push(File {
         path: String::from(path),
         text: Some(String::from(text)),
+        size: text.len() as u64,
+        executable: path.ends_with(".sh"),
     });
     files
 }
@@ -97,6 +102,8 @@ fn a_repository_with_no_project_drifts_from_project() {
     let files = vec![File {
         path: String::from("README.md"),
         text: None,
+        size: 0,
+        executable: false,
     }];
     assert_eq!(
         drifts(&files),
@@ -215,7 +222,7 @@ fn a_gate_that_runs_no_xcodebuild_test_drifts_and_one_through_a_script_does_not(
     );
     let gate = "#!/bin/sh\nset -eu\nscripts/screens.sh\n";
     let script = "#!/bin/sh\ncd \"$(dirname \"$0\")/..\"\n\"$(dirname \"$0\")/run.sh\"\n";
-    let run = "timeout 300 xcodebuild \\\n  -scheme Tally \\\n  test\n";
+    let run = "timeout 300 xcodebuild \\\n  -scheme Tally -derivedDataPath .build/d -clonedSourcePackagesDirPath .build/p \\\n  test\n";
     let through = with(with(app(), "gate.sh", gate), "scripts/screens.sh", script);
     assert_eq!(
         drifts(&with(through.clone(), "scripts/run.sh", run)),
@@ -223,7 +230,10 @@ fn a_gate_that_runs_no_xcodebuild_test_drifts_and_one_through_a_script_does_not(
     );
     assert_eq!(
         drifts(&with(through, "scripts/run.sh", "xcodebuild build\n")),
-        vec![drift(Rule::RenderGate, "gate.sh", None)]
+        vec![
+            drift(Rule::RenderGate, "gate.sh", None),
+            drift(Rule::GateIsolation, "scripts/run.sh", Some(1)),
+        ]
     );
 }
 
@@ -324,4 +334,299 @@ fn scheme(tested: bool) -> String {
     format!(
         "<?xml version=\"1.0\" encoding=\"UTF-8\"?>\n<Scheme>\n   <BuildAction>\n      <BuildableReference\n         BlueprintName = \"TallyRenderTests\">\n      </BuildableReference>\n   </BuildAction>\n   <TestAction\n      buildConfiguration = \"Debug\">\n      <Testables>\n{testable}      </Testables>\n   </TestAction>\n</Scheme>\n"
     )
+}
+
+/// The number of the first line of `text` that holds `part`.
+fn line_with(text: &str, part: &str) -> Option<usize> {
+    text.lines()
+        .position(|line| line.contains(part))
+        .map(|index| index + 1)
+}
+
+/// The logic package's manifest in the app `new` writes.
+const MANIFEST: &str = "Packages/TallyKit/Package.swift";
+
+#[test]
+fn a_lowered_language_mode_drifts_and_swift_6_complete_does_not() {
+    let yml = text(&app(), "project.yml");
+    let five = yml.replace("SWIFT_VERSION: \"6.0\"", "SWIFT_VERSION: \"5.9\"");
+    let line = line_with(&five, "SWIFT_VERSION");
+    assert_eq!(
+        drifts(&with(app(), "project.yml", &five)),
+        vec![drift(Rule::LanguageMode, "project.yml", line)]
+    );
+    let minimal = yml.replace(
+        "SWIFT_STRICT_CONCURRENCY: complete",
+        "SWIFT_STRICT_CONCURRENCY: minimal",
+    );
+    let line = line_with(&minimal, "SWIFT_STRICT_CONCURRENCY");
+    assert_eq!(
+        drifts(&with(app(), "project.yml", &minimal)),
+        vec![drift(Rule::LanguageMode, "project.yml", line)]
+    );
+    let manifest = text(&app(), MANIFEST);
+    let old_tools = manifest.replace("swift-tools-version: 6.0", "swift-tools-version: 5.9");
+    assert_eq!(
+        drifts(&with(app(), MANIFEST, &old_tools)),
+        vec![drift(Rule::LanguageMode, MANIFEST, Some(1))]
+    );
+    let lowered = manifest.replace(
+        "        .target(name: \"TallyKit\"),",
+        "        .target(name: \"TallyKit\", swiftSettings: [.unsafeFlags([\"-strict-concurrency=minimal\"])]),",
+    );
+    let modes = manifest.replace("    ]\n)", "    ],\n    swiftLanguageModes: [.v5, .v6]\n)");
+    assert_eq!(
+        drifts(&with(app(), MANIFEST, &lowered)),
+        vec![drift(
+            Rule::LanguageMode,
+            MANIFEST,
+            line_with(&lowered, "unsafeFlags")
+        )]
+    );
+    assert_eq!(
+        drifts(&with(app(), MANIFEST, &modes)),
+        vec![drift(
+            Rule::LanguageMode,
+            MANIFEST,
+            line_with(&modes, "swiftLanguageModes")
+        )]
+    );
+    let kept = manifest.replace("    ]\n)", "    ],\n    swiftLanguageModes: [.v6]\n)");
+    let said = format!("{yml}# SWIFT_VERSION: 5 was the old mode\n");
+    assert_eq!(drifts(&with(app(), MANIFEST, &kept)), vec![]);
+    assert_eq!(drifts(&with(app(), "project.yml", &said)), vec![]);
+}
+
+#[test]
+fn a_package_platform_other_than_the_deployment_target_drifts() {
+    let manifest = text(&app(), MANIFEST);
+    let line = line_with(&manifest, "platforms:");
+    let older = manifest.replace(".iOS(\"18.0\")", ".iOS(.v17)");
+    assert_eq!(
+        drifts(&with(app(), MANIFEST, &older)),
+        vec![drift(Rule::DeploymentTarget, MANIFEST, line)]
+    );
+    let same = manifest.replace(".iOS(\"18.0\")", ".iOS(.v18)");
+    assert_eq!(drifts(&with(app(), MANIFEST, &same)), vec![]);
+    let yml = text(&app(), "project.yml").replace("    macOS: \"15.0\"\n", "");
+    let other_mac = manifest.replace(".macOS(\"15.0\")", ".macOS(.v14)");
+    let ios_only = with(app(), "project.yml", &yml);
+    assert_eq!(drifts(&with(ios_only, MANIFEST, &other_mac)), vec![]);
+}
+
+#[test]
+fn an_available_of_one_platform_drifts_only_in_an_app_for_both() {
+    let path = "Apps/Shared/Glass.swift";
+    let one = "import SwiftUI\n\nfunc glass() -> Bool {\n    if #available(iOS 26, *) { return true }\n    return false\n}\n";
+    let both = made("ios,macos", "swiftui", "");
+    assert_eq!(
+        drifts(&with(both.clone(), path, one)),
+        vec![drift(Rule::AvailablePlatforms, path, Some(4))]
+    );
+    let named = one.replace("iOS 26, *", "iOS 26, macOS 26, *");
+    assert_eq!(drifts(&with(both, path, &named)), vec![]);
+    assert_eq!(drifts(&with(app(), path, one)), vec![]);
+}
+
+/// `files` with a file at `path` of `size` bytes whose text is not read.
+fn sized(mut files: Vec<File>, path: &str, size: u64) -> Vec<File> {
+    files.push(File {
+        path: String::from(path),
+        text: None,
+        size,
+        executable: false,
+    });
+    files
+}
+
+#[test]
+fn a_storyboard_or_a_xib_drifts_but_one_vendored() {
+    let board = "Apps/iOS/LaunchScreen.storyboard";
+    let xib = "Apps/iOS/Cell.xib";
+    let files = sized(sized(app(), board, 900), xib, 400);
+    assert_eq!(
+        drifts(&files),
+        vec![
+            drift(Rule::Storyboard, xib, None),
+            drift(Rule::Storyboard, board, None),
+        ]
+    );
+    assert_eq!(drifts(&sized(app(), "Pods/Kit/Kit.xib", 400)), vec![]);
+}
+
+#[test]
+fn a_committed_model_or_large_file_drifts_and_a_small_one_does_not() {
+    let package = "Models/Net.mlpackage";
+    let files = sized(app(), &format!("{package}/Manifest.json"), 600);
+    let files = sized(files, &format!("{package}/Data/weights.bin"), 600);
+    let files = sized(files, "Models/Old.mlmodel", 600);
+    let files = sized(files, "Resources/net.bin", 6 * 1024 * 1024);
+    assert_eq!(
+        drifts(&files),
+        vec![
+            drift(Rule::CommittedData, "Models/Net.mlpackage", None),
+            drift(Rule::CommittedData, "Models/Old.mlmodel", None),
+            drift(Rule::CommittedData, "Resources/net.bin", None),
+        ]
+    );
+    assert_eq!(
+        drifts(&sized(app(), "Resources/icon.png", 5 * 1024 * 1024)),
+        vec![]
+    );
+}
+
+/// The app `new` writes, with its gate's last line `last`.
+fn gated(last: &str) -> Vec<File> {
+    let gate = format!("{}{last}\n", text(&app(), "gate.sh"));
+    with(app(), "gate.sh", &gate)
+}
+
+#[test]
+fn an_xcodebuild_run_sharing_its_build_or_simulator_drifts() {
+    let gate = text(&app(), "gate.sh");
+    let line = gate.lines().count() + 1;
+    let bare = "xcodebuild build -scheme Tally -derivedDataPath .build/x";
+    assert_eq!(
+        drifts(&gated(bare)),
+        vec![drift(Rule::GateIsolation, "gate.sh", Some(line))]
+    );
+    let named = "xcodebuild test -scheme Tally -destination 'platform=iOS Simulator,name=iPhone 17' -derivedDataPath .build/x -clonedSourcePackagesDirPath .build/p";
+    assert_eq!(
+        drifts(&gated(named)),
+        vec![drift(Rule::GateIsolation, "gate.sh", Some(line))]
+    );
+    let asked = "xcodebuild -version\necho \"xcodebuild build failed\"\n# xcodebuild build";
+    assert_eq!(drifts(&gated(asked)), vec![]);
+}
+
+#[test]
+fn a_gate_that_signs_with_an_identity_drifts_and_ad_hoc_does_not() {
+    let line = text(&app(), "gate.sh").lines().count() + 1;
+    let signed = "xcodebuild build -derivedDataPath .build/x -clonedSourcePackagesDirPath .build/p CODE_SIGN_IDENTITY=\"Apple Development\"";
+    assert_eq!(
+        drifts(&gated(signed)),
+        vec![drift(Rule::GateSigning, "gate.sh", Some(line))]
+    );
+    assert_eq!(
+        drifts(&gated("security import identity.p12 -k gate.keychain")),
+        vec![drift(Rule::GateSigning, "gate.sh", Some(line))]
+    );
+    let ad_hoc = signed.replace("\"Apple Development\"", "-");
+    assert_eq!(drifts(&gated(&ad_hoc)), vec![]);
+}
+
+#[test]
+fn a_gate_script_run_and_not_executable_drifts_and_one_sourced_does_not() {
+    let mut files = gated("scripts/screens.sh\n. scripts/env.sh");
+    files = with(files, "scripts/screens.sh", "#!/bin/sh\n");
+    files = with(files, "scripts/env.sh", "export A=1\n");
+    for file in &mut files {
+        if file.path != "scripts/screens.sh" {
+            file.executable = file.path.ends_with(".sh") && file.path != "scripts/env.sh";
+        } else {
+            file.executable = false;
+        }
+    }
+    assert_eq!(
+        drifts(&files),
+        vec![drift(Rule::GateExecutable, "scripts/screens.sh", None)]
+    );
+    for file in &mut files {
+        file.executable = file.path == "scripts/screens.sh" || file.path == "gate.sh";
+    }
+    assert_eq!(drifts(&files), vec![]);
+    let plain = files
+        .into_iter()
+        .map(|file| File {
+            executable: false,
+            ..file
+        })
+        .collect::<Vec<_>>();
+    assert_eq!(
+        drifts(&plain),
+        vec![
+            drift(Rule::GateExecutable, "gate.sh", None),
+            drift(Rule::GateExecutable, "scripts/screens.sh", None),
+        ]
+    );
+}
+
+/// The app `new` writes, depending on swift-snapshot-testing.
+fn snapshotting() -> Vec<File> {
+    let yml = text(&app(), "project.yml").replacen(
+        "packages:\n",
+        "packages:\n  SnapshotTesting:\n    url: https://github.com/pointfreeco/swift-snapshot-testing\n    from: 1.18.0\n",
+        1,
+    );
+    with(app(), "project.yml", &yml)
+}
+
+/// `record` with a `[[dependency]]` named `name`, its `license` `license`.
+fn declaring(files: Vec<File>, name: &str, license: &str) -> Vec<File> {
+    let record = format!(
+        "{}\n[[dependency]]\nname = \"{name}\"\nwhy = \"Apple's frameworks have no image diffing\"\nlicense = \"{license}\"\n",
+        text(&app(), "agent-xcode.toml")
+    );
+    with(files, "agent-xcode.toml", &record)
+}
+
+#[test]
+fn snapshot_testing_without_record_never_in_the_gate_drifts() {
+    let declared = declaring(snapshotting(), "SnapshotTesting", "MIT");
+    assert_eq!(
+        drifts(&declared),
+        vec![drift(Rule::SnapshotRecord, "gate.sh", None)]
+    );
+    let gate = text(&app(), "gate.sh").replacen(
+        "set -euo pipefail\n",
+        "set -euo pipefail\nexport SNAPSHOT_TESTING_RECORD=never\n",
+        1,
+    );
+    assert_eq!(drifts(&with(declared, "gate.sh", &gate)), vec![]);
+}
+
+#[test]
+fn a_third_party_package_undeclared_drifts_and_apples_or_one_declared_do_not() {
+    let yml = text(&snapshotting(), "project.yml");
+    let gate = text(&app(), "gate.sh").replacen(
+        "set -euo pipefail\n",
+        "set -euo pipefail\nexport SNAPSHOT_TESTING_RECORD=never\n",
+        1,
+    );
+    let undeclared = with(snapshotting(), "gate.sh", &gate);
+    assert_eq!(
+        drifts(&undeclared),
+        vec![drift(
+            Rule::ThirdParty,
+            "project.yml",
+            line_with(&yml, "  SnapshotTesting:")
+        )]
+    );
+    let manifest = text(&app(), MANIFEST).replace(
+        "    products:",
+        "    dependencies: [\n        .package(url: \"https://github.com/apple/swift-algorithms.git\", from: \"1.2.0\"),\n        .package(url: \"https://github.com/pointfreeco/swift-case-paths\", from: \"1.0.0\"),\n    ],\n    products:",
+    );
+    let both = with(
+        declaring(undeclared, "SnapshotTesting", "MIT"),
+        MANIFEST,
+        &manifest,
+    );
+    assert_eq!(
+        drifts(&both),
+        vec![drift(
+            Rule::ThirdParty,
+            MANIFEST,
+            line_with(&manifest, "swift-case-paths")
+        )]
+    );
+    let unlicensed = declaring(with(app(), MANIFEST, &manifest), "swift-case-paths", " ");
+    let record = text(&unlicensed, "agent-xcode.toml");
+    assert_eq!(
+        drifts(&unlicensed),
+        vec![drift(
+            Rule::ThirdParty,
+            "agent-xcode.toml",
+            line_with(&record, "[[dependency]]")
+        )]
+    );
 }

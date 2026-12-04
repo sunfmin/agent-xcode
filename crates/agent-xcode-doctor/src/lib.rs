@@ -19,18 +19,25 @@ use agent_xcode_core::{Drift, Rule};
 use regex::Regex;
 use yaml_rust2::{Yaml, YamlLoader};
 
+mod committed;
+mod dependency;
+mod gate;
 mod project;
+mod settings;
 #[cfg(test)]
 mod tests;
 
 use project::{Project, projects};
 
-/// A file of the repository: its path there, `/`-separated, and its text
-/// when [`reads`] asked for it and it is UTF-8.
+/// A file of the repository: its path there, `/`-separated; its text when
+/// [`reads`] asked for it and it is UTF-8; its size in bytes; and whether it
+/// is executable (git's `100755`).
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct File {
     pub path: String,
     pub text: Option<String>,
+    pub size: u64,
+    pub executable: bool,
 }
 
 /// The record of what the app chose and where it departs from the rules.
@@ -95,10 +102,24 @@ pub fn doctor(files: &[File]) -> Vec<Drift> {
     ));
     drifts.extend(unsafe_concurrency(&repo));
     drifts.extend(current_swiftui(&repo));
-    drifts.extend(render_gate(&repo));
+    let gate = gate::Gate::of(&repo);
+    drifts.extend(gate::render_gate(&repo, &gate));
     drifts.extend(scheme_tests(&projects));
     drifts.extend(imports(&repo, &packages, "Tests", "XCTest", Rule::Xctest));
-    let (departed, declared) = departures(&repo);
+    drifts.extend(settings::language_mode(&repo, &projects));
+    drifts.extend(settings::deployment_target(&repo, &projects));
+    drifts.extend(settings::available_platforms(&repo, &projects));
+    drifts.extend(committed::storyboard(&repo));
+    drifts.extend(committed::committed_data(&repo));
+    drifts.extend(gate::gate_isolation(&gate));
+    drifts.extend(gate::gate_signing(&gate));
+    drifts.extend(gate::gate_executable(&repo, &gate));
+    let remotes = dependency::remotes(&repo, &projects);
+    drifts.extend(gate::snapshot_record(&gate, &remotes));
+    let record = record(&repo);
+    let table = record.as_ref().cloned().unwrap_or_default();
+    drifts.extend(dependency::third_party(&repo, &remotes, &table));
+    let (departed, declared) = departures(&repo, record);
     drifts.retain(|drift| !departed.contains(&drift.rule));
     drifts.extend(declared);
     drifts.sort_by(|a, b| (a.rule, &a.file, a.line).cmp(&(b.rule, &b.file, b.line)));
@@ -111,17 +132,19 @@ struct Repo<'a> {
 }
 
 impl Repo<'_> {
+    /// The file at `path`, when the repository holds one.
+    fn file(&self, path: &str) -> Option<&File> {
+        self.files.iter().find(|file| file.path == path)
+    }
+
     /// Whether the repository holds a file at `path`.
     fn has(&self, path: &str) -> bool {
-        self.files.iter().any(|file| file.path == path)
+        self.file(path).is_some()
     }
 
     /// The text of the file at `path`, when it was read.
     fn text(&self, path: &str) -> Option<&str> {
-        self.files
-            .iter()
-            .find(|file| file.path == path)
-            .and_then(|file| file.text.as_deref())
+        self.file(path).and_then(|file| file.text.as_deref())
     }
 
     /// Each file read whose path passes `keep`, with its text.
@@ -184,6 +207,13 @@ fn inside(dir: &str, name: &str) -> String {
     } else {
         format!("{dir}/{name}")
     }
+}
+
+/// The number of the line of `text` that holds its byte `offset`, counted
+/// from 1.
+fn line_of(text: &str, offset: usize) -> usize {
+    let before = text.get(..offset).unwrap_or_default();
+    before.matches('\n').count().saturating_add(1)
 }
 
 /// Each line of `text` with its number, counted from 1.
@@ -410,81 +440,6 @@ fn current_swiftui(repo: &Repo) -> Vec<Drift> {
     )
 }
 
-/// `render_gate`: no `gate.sh`, or none of the scripts it reaches runs
-/// `xcodebuild test`.
-fn render_gate(repo: &Repo) -> Vec<Drift> {
-    let fix = String::from(
-        "make `./gate.sh` run each platform's render tests: `xcodebuild test -scheme <scheme> -only-testing:<render test target>`, as `agent-xcode help render` says",
-    );
-    if !repo.has(GATE) {
-        return vec![at(
-            Rule::RenderGate,
-            GATE,
-            None,
-            String::from("there is no gate.sh, so no gate runs the render tests"),
-            fix,
-        )];
-    }
-    let Ok(pattern) = Regex::new(r"\bxcodebuild\b.*\btest(-without-building)?\b") else {
-        return Vec::new();
-    };
-    let scripts = repo.read(|path| path.ends_with(".sh") && !vendored(path));
-    let mut reached: Vec<&str> = vec![GATE];
-    let mut next = 0;
-    while let Some(script) = reached.get(next).copied() {
-        next = next.saturating_add(1);
-        let text = repo.text(script).unwrap_or_default();
-        if logical(text)
-            .iter()
-            .any(|line| !comment(line) && pattern.is_match(line))
-        {
-            return Vec::new();
-        }
-        for (path, _) in &scripts {
-            if !reached.contains(path) && names(text, script, path) {
-                reached.push(path);
-            }
-        }
-    }
-    vec![at(
-        Rule::RenderGate,
-        GATE,
-        None,
-        format!(
-            "no `xcodebuild test` in gate.sh or the scripts it runs ({}), so no gate runs the render tests",
-            reached.join(", ")
-        ),
-        fix,
-    )]
-}
-
-/// The lines of the shell script `text`, each continued line (ending in
-/// `\`) joined to the next.
-fn logical(text: &str) -> Vec<String> {
-    let mut lines = Vec::new();
-    let mut pending = String::new();
-    for line in text.lines() {
-        match line.strip_suffix('\\') {
-            Some(continued) => pending.push_str(continued),
-            None => {
-                pending.push_str(line);
-                lines.push(std::mem::take(&mut pending));
-            }
-        }
-    }
-    if !pending.is_empty() {
-        lines.push(pending);
-    }
-    lines
-}
-
-/// Whether the script at `script`, whose text is `text`, names the script at
-/// `path`: by its path from the root, or from beside it.
-fn names(text: &str, script: &str, path: &str) -> bool {
-    text.contains(path)
-        || (parent(script) == parent(path) && text.contains(&format!("/{}", base(path))))
-}
-
 /// `scheme_tests`: each test target no scheme's test action names.
 fn scheme_tests(projects: &[Project]) -> Vec<Drift> {
     let mut drifts = Vec::new();
@@ -504,28 +459,34 @@ fn scheme_tests(projects: &[Project]) -> Vec<Drift> {
     drifts
 }
 
-/// The rules `agent-xcode.toml` departs from, each by a `[[departure]]` whose
-/// `adr` is a file; and a drift for each `[[departure]]` that declares
-/// nothing.
-fn departures(repo: &Repo) -> (Vec<Rule>, Vec<Drift>) {
+/// `agent-xcode.toml` as TOML, empty when there is none, or what is wrong
+/// with it when it does not parse.
+fn record(repo: &Repo) -> Result<toml::Table, String> {
+    let text = repo.text(RECORD).unwrap_or_default();
+    text.parse::<toml::Table>()
+        .map_err(|error| String::from(error.message()))
+}
+
+/// The rules `agent-xcode.toml`, read as `record`, departs from, each by a
+/// `[[departure]]` whose `adr` is a file; and a drift for each `[[departure]]`
+/// that declares nothing, or for a record that does not parse.
+fn departures(repo: &Repo, record: Result<toml::Table, String>) -> (Vec<Rule>, Vec<Drift>) {
     let mut departed = Vec::new();
     let mut drifts = Vec::new();
-    let Some(text) = repo.text(RECORD) else {
-        return (departed, drifts);
-    };
+    let text = repo.text(RECORD).unwrap_or_default();
     let fix = |why: &str| {
         format!(
             "{why}: a `[[departure]]` has `rule`, one of `agent-xcode doctor --help`'s rules, and `adr`, the path of the decision record that decides it"
         )
     };
-    let record: toml::Table = match text.parse() {
+    let record = match record {
         Ok(record) => record,
         Err(error) => {
             drifts.push(at(
                 Rule::Departure,
                 RECORD,
                 None,
-                format!("agent-xcode.toml does not parse: {}", error.message()),
+                format!("agent-xcode.toml does not parse: {error}"),
                 fix("make it TOML"),
             ));
             return (departed, drifts);
