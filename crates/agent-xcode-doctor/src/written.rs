@@ -9,7 +9,7 @@ use crate::{Repo, at, code, lines, numbered, swift_comment};
 
 /// One way a line breaks a rule: the pattern its code matches, what the
 /// finding says after the line, and the fix.
-type Check<'a> = (&'a str, &'a str, &'a str);
+type Check = (&'static str, &'static str, &'static str);
 
 /// Each drift of `rule` at a line of `files` whose code one of `checks`
 /// matches.
@@ -39,11 +39,10 @@ pub(crate) fn gcd(repo: &Repo) -> Vec<Drift> {
 /// `swiftui_state`: each `@State var` that is not private, `ForEach` over
 /// positions, and `@Entry` default made by an initializer.
 pub(crate) fn swiftui_state(repo: &Repo) -> Vec<Drift> {
-    const OTHER: &str = r"(?:@\w+(?:\([^)]*\))?|public|internal|package|open|static|nonisolated)";
-    let state = format!(r"^\s*(?:{OTHER}\s+)*@State\s+(?:{OTHER}\s+)*var\b");
+    // Any attribute or modifier but `private` and `fileprivate`, on either side.
     let checks: [Check; 3] = [
         (
-            &state,
+            r"^\s*(?:(?:@\w+(?:\([^)]*\))?|public|internal|package|open|static|nonisolated)\s+)*@State\s+(?:(?:@\w+(?:\([^)]*\))?|public|internal|package|open|static|nonisolated)\s+)*var\b",
             ": `@State` is not `private`",
             "make it `@State private var`, set in this view; state passed in is a `let`, a `@Binding` or `@Bindable`",
         ),
