@@ -78,3 +78,48 @@ fn the_skill_is_what_the_binary_writes() {
         "skills/agent-xcode/SKILL.md differs from what `agent-xcode help all` writes; it is never edited by hand: change the help, then run `{REWRITE}`"
     );
 }
+
+/// ADR 0001: `doctor` is read-only over an app and files no issues. Run in an
+/// app's directory, with the issue trackers' programs on its PATH as stubs
+/// that record any call, it leaves the directory as it was and calls none.
+#[test]
+fn doctor_writes_nothing_and_files_no_issues() {
+    let root = std::env::temp_dir().join(format!("agent-xcode-doctor-{}", std::process::id()));
+    let _ = std::fs::remove_dir_all(&root);
+    let app = root.join("app");
+    let bin = root.join("bin");
+    std::fs::create_dir_all(&app).unwrap();
+    std::fs::create_dir_all(&bin).unwrap();
+    std::fs::write(app.join("project.yml"), "name: App\n").unwrap();
+    let called = root.join("called");
+    for stub in [concat!("factor", "ium"), "gh"] {
+        let path = bin.join(stub);
+        let script = format!("#!/bin/sh\necho {stub} >> '{}'\n", called.display());
+        std::fs::write(&path, script).unwrap();
+        #[cfg(unix)]
+        {
+            use std::os::unix::fs::PermissionsExt;
+            std::fs::set_permissions(&path, std::fs::Permissions::from_mode(0o755)).unwrap();
+        }
+    }
+    let listing = |dir: &std::path::Path| {
+        let mut names: Vec<_> = std::fs::read_dir(dir)
+            .unwrap()
+            .map(|entry| entry.unwrap().file_name())
+            .collect();
+        names.sort();
+        names
+    };
+    let before = listing(&app);
+    let mut command = binary(&["doctor"]);
+    command.current_dir(&app).env("PATH", &bin);
+    let (_, code) = run(command);
+    let after = listing(&app);
+    let project = std::fs::read_to_string(app.join("project.yml")).unwrap();
+    let calls = std::fs::read_to_string(&called).unwrap_or_default();
+    std::fs::remove_dir_all(&root).unwrap();
+    assert_eq!(code, 0);
+    assert_eq!(before, after, "doctor changed the app's directory");
+    assert_eq!(project, "name: App\n", "doctor changed project.yml");
+    assert_eq!(calls, "", "doctor called {calls}");
+}

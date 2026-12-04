@@ -1,0 +1,6 @@
+{
+  "mark": "promise",
+  "sentence": "**Platforms**: iOS, iPadOS and macOS (\"Q1 B\"). The iPad is a device family of the iOS target, never a target of its own.",
+  "source": "docs/adr/0001-agent-xcode-holds-the-apple-app-rules-as-its-help.md:5",
+  "why": "a promise of agent-xcode's own behaviour, in what new and doctor do"
+}

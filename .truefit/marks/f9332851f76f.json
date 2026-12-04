@@ -1,0 +1,6 @@
+{
+  "mark": "promise",
+  "sentence": "**`doctor`**: first read-only over existing apps, filing no issues.",
+  "source": "docs/adr/0001-agent-xcode-holds-the-apple-app-rules-as-its-help.md:12",
+  "why": "a promise of agent-xcode's own behaviour, in what new and doctor do"
+}
