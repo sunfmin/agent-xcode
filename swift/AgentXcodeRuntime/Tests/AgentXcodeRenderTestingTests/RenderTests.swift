@@ -22,6 +22,7 @@ struct Counter: View {
         VStack(spacing: 24) {
             Text("Taps: \(taps)")
             Button("Tap") { taps += 1 }
+                .accessibilityIdentifier("counter.tap")
         }
         .frame(maxWidth: .infinity, maxHeight: .infinity)
     }
@@ -66,6 +67,7 @@ final class NativeButton: UIViewController {
         configuration.title = "Press"
         configuration.image = UIImage(systemName: "plus")
         let button = UIButton(configuration: configuration, primaryAction: UIAction { [weak self] _ in self?.press() })
+        button.accessibilityIdentifier = "native.press"
         button.frame = CGRect(x: 20, y: 100, width: 200, height: 50)
         view.addSubview(label)
         view.addSubview(button)
@@ -87,6 +89,7 @@ final class NativeButton: NSViewController {
         let button = NSButton(title: "Press", target: self, action: #selector(press))
         button.image = NSImage(systemSymbolName: "plus", accessibilityDescription: nil)
         button.imagePosition = .imageLeading
+        button.setAccessibilityIdentifier("native.press")
         button.frame = CGRect(x: 20, y: 90, width: 200, height: 50)
         view.addSubview(label)
         view.addSubview(button)
@@ -153,6 +156,25 @@ struct RenderTests {
 
         #expect(rendered.words.filter { $0 == "Pressed: 1" }.count == 1, "\(rendered.words)")
         #expect(rendered.words.filter { $0 == "Press" }.count == 1, "\(rendered.words)")
+    }
+
+    /// Beside each PNG, `<name>.json`: the screen, the test's file, and each element's identifier
+    /// and label, for `agent-xcode inventory`; SwiftUI's and native identifiers alike.
+    @Test(arguments: ["swiftui", "native"])
+    func theScreensIdentifiersAreWrittenBesideItsPicture(_ kind: String) async throws {
+        let name = "identified-\(kind)"
+        let rendered =
+            kind == "swiftui"
+            ? await render(name, size: size, into: pictures, of: { Counter() })
+            : await render(name, size: size, into: pictures, of: { NativeButton() })
+        let expected = kind == "swiftui" ? ("counter.tap", "Tap") : ("native.press", "Press")
+
+        #expect(rendered.identifiers.contains(expected.0), "\(rendered.identified)")
+        let json = rendered.png.deletingPathExtension().appendingPathExtension("json")
+        let written = try JSONDecoder().decode(Inventory.self, from: Data(contentsOf: json))
+        #expect(written.screen == name)
+        #expect(written.file == #filePath)
+        #expect(written.elements.contains(Identified(identifier: expected.0, label: expected.1)), "\(written.elements)")
     }
 
     @Test func missingAccessibilitySwitchFailsTheTest() async {

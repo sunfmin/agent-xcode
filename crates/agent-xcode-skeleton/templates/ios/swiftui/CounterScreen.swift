@@ -11,6 +11,8 @@ struct CounterScreen: View {
         // At an accessibility text size the buttons stack, so neither label breaks mid-word.
         let buttons = textSize.isAccessibilitySize ? AnyLayout(VStackLayout(spacing: 16)) : AnyLayout(HStackLayout(spacing: 16))
         VStack(spacing: 24) {
+            // Each element a script finds has an identifier, `<screen>.<element>`
+            // (`agent-xcode help render`).
 {{#l10n}}
             Text(.count(model.count.value))
 {{/l10n}}
@@ -18,14 +20,19 @@ struct CounterScreen: View {
             Text(model.label)
 {{/l10n}}
                 .font(.largeTitle)
+                .accessibilityIdentifier("counter.count")
             buttons {
 {{#l10n}}
                 Button(.removeOne, systemImage: "minus") { model.remove() }
+                    .accessibilityIdentifier("counter.remove")
                 Button(.addOne, systemImage: "plus") { model.add() }
+                    .accessibilityIdentifier("counter.add")
 {{/l10n}}
 {{^l10n}}
                 Button("Remove one", systemImage: "minus") { model.remove() }
+                    .accessibilityIdentifier("counter.remove")
                 Button("Add one", systemImage: "plus") { model.add() }
+                    .accessibilityIdentifier("counter.add")
 {{/l10n}}
             }
             .labelStyle(.titleAndIcon)

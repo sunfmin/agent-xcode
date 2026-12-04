@@ -76,8 +76,8 @@ final class AppKitSurface: Surface {
         return context.makeImage().flatMap { NSBitmapImageRep(cgImage: $0).representation(using: .png, properties: [:]) }
     }
 
-    func elements() -> [Element] {
-        var found: [Element] = []
+    func read() -> Accessibility {
+        var found = Accessibility()
         walk { object in
             // A control's cell says what its control says, where it is: the control says it once.
             if object is NSCell { return false }
@@ -85,8 +85,10 @@ final class AppKitSurface: Surface {
             var said: [String] = []
             for case let text? in texts where !text.isEmpty && !said.contains(text) {
                 said.append(text)
-                found.append(Element(text: text, frame: frame(of: object)))
+                found.elements.append(Element(text: text, frame: frame(of: object)))
             }
+            // A titled control is read by its title; its label may be its image's description.
+            found.identify(object.accessibilityIdentifier?(), texts[1].flatMap { $0.isEmpty ? nil : $0 } ?? texts[0])
             return false
         }
         return found

@@ -22,7 +22,7 @@ pub use l10n::listed as listed_languages;
 
 /// The skeleton's version, recorded in each new app's `agent-xcode.toml`:
 /// raised whenever a template changes what a new app gets.
-pub const VERSION: u32 = 4;
+pub const VERSION: u32 = 5;
 
 /// Each capability `new --with` and `add` take, as they name it.
 pub const CAPABILITIES: [&str; 2] = ["store", "l10n"];

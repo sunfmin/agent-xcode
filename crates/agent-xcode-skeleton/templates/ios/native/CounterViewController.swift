@@ -33,13 +33,16 @@ final class CounterViewController: UIViewController {
         count.adjustsFontForContentSizeCategory = true
         count.textAlignment = .center
         count.numberOfLines = 0
+        // Each element a script finds has an identifier, `<screen>.<element>`
+        // (`agent-xcode help render`).
+        count.accessibilityIdentifier = "counter.count"
 {{#l10n}}
-        buttons.addArrangedSubview(button(word(.removeOne), image: "minus") { [model] in model.remove() })
-        buttons.addArrangedSubview(button(word(.addOne), image: "plus") { [model] in model.add() })
+        buttons.addArrangedSubview(button(word(.removeOne), image: "minus", identifier: "counter.remove") { [model] in model.remove() })
+        buttons.addArrangedSubview(button(word(.addOne), image: "plus", identifier: "counter.add") { [model] in model.add() })
 {{/l10n}}
 {{^l10n}}
-        buttons.addArrangedSubview(button("Remove one", image: "minus") { [model] in model.remove() })
-        buttons.addArrangedSubview(button("Add one", image: "plus") { [model] in model.add() })
+        buttons.addArrangedSubview(button("Remove one", image: "minus", identifier: "counter.remove") { [model] in model.remove() })
+        buttons.addArrangedSubview(button("Add one", image: "plus", identifier: "counter.add") { [model] in model.add() })
 {{/l10n}}
         buttons.spacing = 16
         let stack = UIStackView(arrangedSubviews: [count, buttons])
@@ -90,7 +93,7 @@ final class CounterViewController: UIViewController {
     }
 
 {{/l10n}}
-    private func button(_ title: String, image: String, action: @escaping () -> Void) -> UIButton {
+    private func button(_ title: String, image: String, identifier: String, action: @escaping () -> Void) -> UIButton {
         var configuration = UIButton.Configuration.filled()
         configuration.title = title
         configuration.image = UIImage(systemName: image)
@@ -99,6 +102,7 @@ final class CounterViewController: UIViewController {
         let button = UIButton(configuration: configuration, primaryAction: UIAction { _ in action() })
         button.titleLabel?.adjustsFontForContentSizeCategory = true
         button.accessibilityLabel = title
+        button.accessibilityIdentifier = identifier
         return button
     }
 }

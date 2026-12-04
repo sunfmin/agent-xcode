@@ -104,6 +104,8 @@ struct CounterScreenRenderTests {
 {{/native}}
 
         #expect(rendered.says(one))
+        // What `agent-xcode inventory` lists of this screen, and a script finds it by.
+        #expect(Set(rendered.identifiers) == ["counter.count", "counter.remove", "counter.add"], "\(rendered.identified)")
         expectLaidOut(rendered, in: row.size, controls: [add, remove], minimumControl: 44)
     }
 }
