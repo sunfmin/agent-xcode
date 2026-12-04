@@ -19,5 +19,10 @@ import Testing
     model.add()
     model.add()
     model.remove()
+{{#l10n}}
+    #expect(model.count.value == 1)
+{{/l10n}}
+{{^l10n}}
     #expect(model.label == "Count: 1")
+{{/l10n}}
 }

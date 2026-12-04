@@ -12,6 +12,9 @@ import Testing
 
 /// One row of `agent-xcode help render`'s matrix: each appearance, text size and iPhone width is
 /// covered once, not multiplied by every other.
+{{#l10n}}
+/// Each language the catalog has gets a row, and the longest one the accessibility text size too.
+{{/l10n}}
 struct Case: Sendable, CustomTestStringConvertible {
     let name: String
     let size: CGSize
@@ -22,11 +25,14 @@ struct Case: Sendable, CustomTestStringConvertible {
 {{#native}}
     let text: UIContentSizeCategory
 {{/native}}
+{{#l10n}}
+    var language = development
+{{/l10n}}
     var testDescription: String { name }
 
     static let smallest = CGSize(width: 375, height: 667)
     static let largest = CGSize(width: 440, height: 956)
-    static let all = [
+    static let all: [Case] = [
         Case(name: "smallest-light", size: smallest, style: .light, text: .large),
         Case(name: "largest-dark", size: largest, style: .dark, text: .large),
 {{#swiftui}}
@@ -38,6 +44,15 @@ struct Case: Sendable, CustomTestStringConvertible {
         Case(name: "largest-ax3-light", size: largest, style: .light, text: .accessibilityExtraLarge),
 {{/native}}
     ]
+{{#l10n}}
+        + languages.map { Case(name: "smallest-\($0)", size: smallest, style: .light, text: .large, language: $0) }
+{{#swiftui}}
+        + [Case(name: "smallest-ax3-longest-\(longest)", size: smallest, style: .dark, text: .accessibility3, language: longest)]
+{{/swiftui}}
+{{#native}}
+        + [Case(name: "smallest-ax3-longest-\(longest)", size: smallest, style: .dark, text: .accessibilityExtraLarge, language: longest)]
+{{/native}}
+{{/l10n}}
 }
 
 /// Where the pictures go: beside this file on the simulator (git-ignored), else the test's own
@@ -55,26 +70,42 @@ let pictures: URL = {
 struct CounterScreenRenderTests {
     @Test(arguments: Case.all)
     func theCounterSaysItsCountAndTakesATap(_ row: Case) async {
+{{#l10n}}
+        let (add, remove, one) = (word(.addOne, in: row.language), word(.removeOne, in: row.language), word(.count(1), in: row.language))
+{{/l10n}}
+{{^l10n}}
+        let (add, remove, one) = ("Add one", "Remove one", "Count: 1")
+{{/l10n}}
         let rendered = await render(
             "counter-\(row.name)", size: row.size, style: row.style, into: pictures,
             interact: { screen in
-                screen.activate("Add one")
-                await screen.settle(Settle { $0.contains("Count: 1") })
+                screen.activate(add)
+                await screen.settle(Settle { $0.contains(one) })
             },
 {{#swiftui}}
+{{#l10n}}
+            of: { CounterScreen().dynamicTypeSize(row.text).environment(\.locale, Locale(identifier: row.language)) })
+{{/l10n}}
+{{^l10n}}
             of: { CounterScreen().dynamicTypeSize(row.text) })
+{{/l10n}}
 {{/swiftui}}
 {{#native}}
             of: {
+{{#l10n}}
+                let screen = CounterViewController(locale: Locale(identifier: row.language))
+{{/l10n}}
+{{^l10n}}
                 let screen = CounterViewController()
+{{/l10n}}
                 screen.traitOverrides.preferredContentSizeCategory = row.text
                 return screen
             })
 {{/native}}
 
-        #expect(rendered.says("Count: 1"))
+        #expect(rendered.says(one))
         // What `agent-xcode inventory` lists of this screen, and a script finds it by.
         #expect(Set(rendered.identifiers) == ["counter.count", "counter.remove", "counter.add"], "\(rendered.identified)")
-        expectLaidOut(rendered, in: row.size, controls: ["Add one", "Remove one"], minimumControl: 44)
+        expectLaidOut(rendered, in: row.size, controls: [add, remove], minimumControl: 44)
     }
 }

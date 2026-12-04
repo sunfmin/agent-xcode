@@ -8,9 +8,19 @@ final class CounterViewController: NSViewController {
     nonisolated static let minimumSize = CGSize(width: 320, height: 200)
 
     private let model: CounterModel
+{{#l10n}}
+    /// The language its words are in: the user's, or a render test's.
+    private let locale: Locale
+{{/l10n}}
     private let count = NSTextField(labelWithString: "")
 
+{{#l10n}}
+    init(model: CounterModel, locale: Locale = .current) {
+        self.locale = locale
+{{/l10n}}
+{{^l10n}}
     init(model: CounterModel) {
+{{/l10n}}
         self.model = model
         super.init(nibName: nil, bundle: nil)
     }
@@ -26,8 +36,14 @@ final class CounterViewController: NSViewController {
         // (`agent-xcode help render`).
         count.setAccessibilityIdentifier("counter.count")
         let buttons = NSStackView(views: [
+{{#l10n}}
+            button(word(.removeOne), image: "minus", identifier: "counter.remove", action: #selector(remove(_:))),
+            button(word(.addOne), image: "plus", identifier: "counter.add", action: #selector(add(_:))),
+{{/l10n}}
+{{^l10n}}
             button("Remove one", image: "minus", identifier: "counter.remove", action: #selector(remove(_:))),
             button("Add one", image: "plus", identifier: "counter.add", action: #selector(add(_:))),
+{{/l10n}}
         ])
         buttons.spacing = 12
         let stack = NSStackView(views: [count, buttons])
@@ -47,7 +63,12 @@ final class CounterViewController: NSViewController {
     /// Shows the model's state, and again each time what it read changes.
     private func observe() {
         withObservationTracking {
+{{#l10n}}
+            count.stringValue = word(.count(model.count.value))
+{{/l10n}}
+{{^l10n}}
             count.stringValue = model.label
+{{/l10n}}
         } onChange: { [weak self] in
             Task { @MainActor in self?.observe() }
         }
@@ -55,6 +76,15 @@ final class CounterViewController: NSViewController {
 
     @objc private func add(_ sender: Any?) { model.add() }
     @objc private func remove(_ sender: Any?) { model.remove() }
+{{#l10n}}
+
+    /// The catalog's words for `key`, in this screen's language.
+    private func word(_ key: LocalizedStringResource) -> String {
+        var key = key
+        key.locale = locale
+        return String(localized: key)
+    }
+{{/l10n}}
 
     private func button(_ title: String, image: String, identifier: String, action: Selector) -> NSButton {
         let button = NSButton(title: title, target: self, action: action)

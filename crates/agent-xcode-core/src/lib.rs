@@ -69,6 +69,9 @@ pub struct New {
     pub bundle_id_prefix: String,
     /// The capabilities, comma-separated; none when empty.
     pub with: String,
+    /// The languages `l10n` seeds its catalog with, comma-separated, the
+    /// development language first; `en` when empty.
+    pub languages: String,
     /// Write nothing; answer what would be written.
     pub dry_run: bool,
 }
@@ -79,6 +82,8 @@ pub struct New {
 pub struct Add {
     /// The capability to add.
     pub capability: String,
+    /// The languages `l10n` seeds its catalog with, as `New`'s.
+    pub languages: String,
     /// The app's repository; `.` when not given.
     pub dir: Option<String>,
     /// Write nothing; answer what would be written.
@@ -220,6 +225,8 @@ pub enum Refusal {
     NotADirectory,
     /// `--with` or `add` names a capability there is not: the capabilities are {const:CAPABILITIES}.
     UnknownCapability,
+    /// `--languages` names a language agent-xcode has no words for (it seeds {const:LANGUAGES}), names one twice, or is given without `l10n` in `--with`.
+    BadLanguages,
     /// `add`'s directory holds no app `agent-xcode new` made: it has no `agent-xcode.toml`, or one that names no app.
     NotAnApp,
     /// `doctor --dir` or `inventory --dir` names no directory.

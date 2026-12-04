@@ -91,6 +91,7 @@ dependencies = [
  "agent-xcode-core",
  "flux-alloc",
  "flux-core",
+ "serde_json",
 ]
 
 [[package]]

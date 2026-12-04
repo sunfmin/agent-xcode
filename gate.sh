@@ -45,8 +45,11 @@ slimfit check
 # of their own (swift/test.sh).
 swift/test.sh
 
-# Four apps `agent-xcode new` makes, the last `--with store` (its tests a
-# round trip through a file and one in memory), each green on its own gate:
+# Five apps `agent-xcode new` makes, each green on its own gate: the last two
+# `--with l10n` in three languages (its tests every key translated into each
+# and no view writing words as a literal, its render rows one per language),
+# one of them `--with store` too (its tests a round trip through a file and
+# one in memory):
 # their render tests take the runtime from this tree, pinned in project.yml to
 # the commit
 # this binary was built from, which may not be pushed yet; their
@@ -56,11 +59,13 @@ samples=$(mktemp -d)
 trap 'rm -rf "$samples"' EXIT
 cargo build --quiet -p agent-xcode
 pinned='^    url: https://github.com/sunfmin/agent-xcode$'
-for choice in "ios swiftui" "ios,macos swiftui" "ios,macos native" "ios swiftui store"; do
+for choice in "ios swiftui" "ios,macos swiftui" "ios,macos native" "ios,macos swiftui store,l10n" "ios,macos native l10n"; do
 	set -- $choice
 	with=${3:-}
-	sample="$samples/Sample-${1/,/-}-$2${with:+-$with}"
-	target/debug/agent-xcode new Sample --dir "$sample" --platforms "$1" --ui "$2" --with "$with" >"$samples/new.json"
+	languages=
+	case $with in *l10n*) languages=en,zh-Hans,de ;; esac
+	sample="$samples/Sample-${1/,/-}-$2${with:+-${with/,/-}}"
+	target/debug/agent-xcode new Sample --dir "$sample" --platforms "$1" --ui "$2" --with "$with" --languages "$languages" >"$samples/new.json"
 	# Each program it runs ran: a run that failed is a finding naming it.
 	if grep -q 'failed in' "$samples/new.json"; then
 		echo "gate: agent-xcode new left a program's run undone: $(cat "$samples/new.json")" >&2
