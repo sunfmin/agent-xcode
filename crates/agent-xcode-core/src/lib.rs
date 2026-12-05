@@ -120,6 +120,9 @@ pub struct New {
     /// With `api`, where to fetch the backend's OpenAPI document, a path or
     /// an `http(s)` URL; none when empty.
     pub openapi: String,
+    /// `dir` is a subdirectory of an existing git repository, which keeps
+    /// what a repository has one of.
+    pub in_repo: bool,
     /// Write nothing; answer what would be written.
     pub dry_run: bool,
 }
@@ -311,6 +314,8 @@ pub enum Refusal {
     NotEmpty,
     /// The target is a file, not a directory.
     NotADirectory,
+    /// `new --in-repo`, and the target directory is in no git repository: `--in-repo` writes the app into a subdirectory of an existing one.
+    NotInRepo,
     /// `--with` or `add` names a capability there is not: the capabilities are {const:CAPABILITIES}.
     UnknownCapability,
     /// `--languages` names a language agent-xcode has no words for (it seeds {const:LANGUAGES}), names one twice, or is given without `l10n` in `--with`.

@@ -1,7 +1,9 @@
 #!/usr/bin/env bash
 # Apps `agent-xcode new` makes, each green on its own gate:
-# `./samples.sh <dir> <choice>...`, a choice "<platforms> <ui> [<with>]" as
-# `agent-xcode new` takes them, each app made in <dir>. gate.sh runs one app
+# `./samples.sh <dir> <choice>...`, a choice "<platforms> <ui> [<with>]
+# [in-repo]" as `agent-xcode new` takes them, each app made in <dir>; with
+# `in-repo`, made `--in-repo` in `apps/` of a git repository of its own, whose
+# root nothing but the app's directory may change. gate.sh runs one app
 # with it, slow.sh the others: the one copy of how a sample is run.
 #
 # Each app takes the runtime from this tree, pinned in project.yml to the
@@ -28,6 +30,8 @@ cargo build --quiet -p agent-xcode
 
 pinned='^    url: https://github.com/sunfmin/agent-xcode$'
 for choice in "$@"; do
+	in_repo=
+	case " $choice " in *" in-repo "*) in_repo=in-repo choice=${choice% in-repo} ;; esac
 	set -- $choice
 	with=${3:-}
 	languages=
@@ -35,7 +39,17 @@ for choice in "$@"; do
 	openapi=
 	case $with in *api*) openapi=$samples/openapi.json ;; esac
 	sample="$samples/Sample-${1/,/-}-$2${with:+-${with/,/-}}"
-	target/debug/agent-xcode new Sample --dir "$sample" --platforms "$1" --ui "$2" --with "$with" --languages "$languages" --openapi "$openapi" >"$samples/new.json"
+	repo=
+	if [ -n "$in_repo" ]; then
+		repo="$sample-in-repo"
+		sample="$repo/apps"
+		mkdir -p "$repo"
+		git -C "$repo" init --quiet
+		echo "# Product" >"$repo/README.md"
+		git -C "$repo" add README.md
+		git -C "$repo" -c user.name=gate -c user.email=gate@localhost commit --quiet -m root
+	fi
+	target/debug/agent-xcode new Sample --dir "$sample" --platforms "$1" --ui "$2" --with "$with" --languages "$languages" --openapi "$openapi" ${in_repo:+--in-repo} >"$samples/new.json"
 	# Each program it runs ran: a run that failed is a finding naming it. With
 	# api, the package fetches the runtime at this binary's commit, which may
 	# not be pushed yet, so its `slimfit init` fails here and runs again below
@@ -67,6 +81,17 @@ for choice in "$@"; do
 		git -C "$sample" add --all
 	fi
 	PATH="$PWD/target/debug:$PATH" "$sample/gate.sh"
+	# In a repository, the app wrote nothing outside its directory (what the
+	# root keeps, the binary's tests hold): release and inventory read the app's directory
+	# as they read a repository of its own, so they are not run again here.
+	if [ -n "$repo" ]; then
+		outside=$(git -C "$repo" status --porcelain --untracked-files=all | grep -v '^.. apps/' || true)
+		if [ -n "$outside" ]; then
+			echo "gate: agent-xcode new --in-repo or the app's gate changed the repository outside apps/: $outside" >&2
+			exit 1
+		fi
+		continue
+	fi
 	# With api, the package's tests called the served backend: its answer
 	# read, and a refusal thrown as Refused with the backend's code.
 	if [ -n "$openapi" ]; then

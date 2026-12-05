@@ -2,7 +2,7 @@ use std::path::PathBuf;
 
 use agent_xcode_skeleton::Target;
 
-use super::{on_path, promises, run, target};
+use super::{on_path, place, promises, run, target};
 
 /// A directory of its own for one test, empty.
 fn scratch(test: &str) -> PathBuf {
@@ -70,5 +70,49 @@ fn truefit_that_cannot_run_is_a_finding() {
         findings[0].finding.starts_with("`truefit promise` failed"),
         "{}",
         findings[0].finding
+    );
+}
+
+/// A git repository of its own for one test, with one commit.
+fn repository(test: &str) -> PathBuf {
+    let root = scratch(test);
+    for args in [
+        &["init", "--quiet"][..],
+        &[
+            "-c",
+            "user.name=t",
+            "-c",
+            "user.email=t@t",
+            "commit",
+            "--quiet",
+            "--allow-empty",
+            "-m",
+            "root",
+        ][..],
+    ] {
+        run(&root, "git", args, "").unwrap();
+    }
+    root
+}
+
+#[test]
+fn a_place_is_the_path_from_the_repository_s_root_even_before_it_exists() {
+    let root = repository("place");
+    std::fs::create_dir(root.join("apps")).unwrap();
+    let outside = scratch("place-outside");
+    let found = (
+        place(&root.join("apps")),
+        place(&root.join("apps/Tally/inner")),
+        place(&outside.join("apps")),
+    );
+    std::fs::remove_dir_all(&root).unwrap();
+    std::fs::remove_dir_all(&outside).unwrap();
+    assert_eq!(
+        found,
+        (
+            Some(String::from("apps")),
+            Some(String::from("apps/Tally/inner")),
+            None
+        )
     );
 }

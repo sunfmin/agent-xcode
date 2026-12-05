@@ -741,6 +741,110 @@ fn release_refuses_a_bad_version_and_no_app_at_once() {
     assert_eq!(codes, ["bad_release", "not_an_app"], "{answer}");
 }
 
+/// `git` with `args` in `dir`, which must succeed: its stdout.
+fn git(dir: &std::path::Path, args: &[&str]) -> String {
+    let output = Command::new("git")
+        .args(["-c", "user.name=t", "-c", "user.email=t@t"])
+        .args(args)
+        .current_dir(dir)
+        .output()
+        .unwrap();
+    assert!(output.status.success(), "git {args:?}: {output:?}");
+    String::from_utf8(output.stdout).unwrap()
+}
+
+/// A git repository of its own for one test, its root holding a committed
+/// README.md.
+fn repository(test: &str) -> std::path::PathBuf {
+    let root = scratch(test);
+    git(&root, &["init", "--quiet"]);
+    std::fs::write(root.join("README.md"), "# Product\n").unwrap();
+    git(&root, &["add", "README.md"]);
+    git(&root, &["commit", "--quiet", "-m", "root"]);
+    root
+}
+
+#[test]
+fn new_in_repo_writes_only_into_its_directory_and_names_what_the_root_needs() {
+    let root = repository("new-in-repo");
+    let apps = root.join("apps");
+    let (answer, code) = run(binary(&[
+        "new",
+        "Tally",
+        "--dir",
+        apps.to_str().unwrap(),
+        "--in-repo",
+    ]));
+    let status = git(&root, &["status", "--porcelain", "--untracked-files=all"]);
+    let has = |path: &str| apps.join(path).exists();
+    let found = [
+        has("project.yml"),
+        has("gate.sh"),
+        has(".git"),
+        has("factorium.toml"),
+        has("slimfit.toml"),
+        has("rolesmith.toml"),
+    ];
+    let record = std::fs::read_to_string(apps.join("agent-xcode.toml")).unwrap_or_default();
+    std::fs::remove_dir_all(&root).unwrap();
+    assert_eq!(code, 0, "{answer}");
+    assert_eq!(found, [true, true, false, false, false, false], "{answer}");
+    assert!(record.contains("\nin_repo = true\n"), "{record}");
+    // Every change is under apps/, and staged.
+    for line in status.lines() {
+        assert!(line.starts_with("A  apps/"), "{line} in {status}");
+    }
+    let findings = answer["findings"].to_string();
+    for needed in ["./apps/gate.sh", "docfit init", "felix/ios-app-coder"] {
+        assert!(findings.contains(needed), "no {needed} in {findings}");
+    }
+    assert!(!findings.contains("failed in"), "{findings}");
+}
+
+#[test]
+fn new_in_repo_outside_a_git_repository_is_refused_and_writes_nothing() {
+    let root = scratch("new-in-repo-outside");
+    let apps = root.join("apps");
+    let (answer, code) = run(binary(&[
+        "new",
+        "Tally",
+        "--dir",
+        apps.to_str().unwrap(),
+        "--in-repo",
+    ]));
+    let exists = apps.exists();
+    std::fs::remove_dir_all(&root).unwrap();
+    assert_eq!(code, 1, "{answer}");
+    assert_eq!(answer["faults"][0]["code"], "not_in_repo", "{answer}");
+    assert!(!exists);
+}
+
+/// An app in a subdirectory of a repository, given as `--dir`, is read by
+/// its paths from there, and nothing outside it is.
+#[test]
+fn doctor_reads_an_app_in_a_subdirectory_of_a_repository_as_its_own() {
+    let root = repository("doctor-in-repo");
+    let drifting = "import SwiftUI\n\nlet screen = NavigationView { EmptyView() }\n";
+    std::fs::write(root.join("Root.swift"), drifting).unwrap();
+    std::fs::create_dir_all(root.join("apps")).unwrap();
+    std::fs::write(root.join("apps/Screen.swift"), drifting).unwrap();
+    git(&root, &["add", "--all"]);
+    let (answer, _) = run(binary(&[
+        "doctor",
+        "--dir",
+        root.join("apps").to_str().unwrap(),
+    ]));
+    std::fs::remove_dir_all(&root).unwrap();
+    let swiftui: Vec<_> = answer["findings"]
+        .as_array()
+        .unwrap()
+        .iter()
+        .filter(|drift| drift["rule"] == "current_swiftui")
+        .map(|drift| drift["file"].clone())
+        .collect();
+    assert_eq!(swiftui, ["Screen.swift"], "{answer}");
+}
+
 /// A `bin` directory under `root` for the `PATH` of one run: holding, with
 /// `declared`, a stand-in for factorium that answers its question of the
 /// resources the host declares, `declared` their JSON; without, nothing.

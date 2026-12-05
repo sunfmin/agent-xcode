@@ -1,7 +1,9 @@
 //! `agent-xcode new`: reads where the app is to go, asks the skeleton what
 //! to write, writes it beside its place then moves it there whole, and runs
 //! the programs that set the app up. A program that fails is a finding with
-//! the line that does by hand what its run did not.
+//! the line that does by hand what its run did not. With `--in-repo` it
+//! writes into a subdirectory of a git repository, runs only what keeps to
+//! that subdirectory, and answers what the root needs as findings.
 
 use std::{
     fs,
@@ -11,22 +13,25 @@ use std::{
 };
 
 use agent_xcode_core::{Answer, Finding, New};
-use agent_xcode_skeleton::{COMMIT, File, Target, plan};
+use agent_xcode_skeleton::{COMMIT, File, ROLE, Target, plan, root_needs};
 
 use crate::resources;
-
-/// The role an app's agents are given.
-const ROLE: &str = "felix/ios-app-coder";
 
 /// What a run of a program does to set the app up: the program, its
 /// arguments, and how to do it by hand.
 type Step = (&'static str, &'static [&'static str], &'static str);
 
-/// Stages every file, committing none.
-const STAGE: Step = ("git", &["add", "--all"], "run `git add --all`");
+/// Stages every file of the app's directory, committing none: in a
+/// repository it holds a subdirectory of, that subdirectory's alone.
+const STAGE: Step = (
+    "git",
+    &["add", "--all", "--", "."],
+    "run `git add --all -- .`",
+);
 
 /// Each program `new` runs in the app's directory, in order, each followed
-/// by [`STAGE`]: docfit reads only what git tracks.
+/// by [`STAGE`]: docfit reads only what git tracks. `--in-repo` runs none:
+/// each sets up what a repository has one of, the root's.
 const STEPS: [Step; 4] = [
     (
         "git",
@@ -67,12 +72,14 @@ const NEEDED: [(&str, &str); 3] = [
 /// Answers `agent-xcode new`.
 pub fn new(new: &New) -> Answer {
     let dir = PathBuf::from(new.dir.clone().unwrap_or_else(|| format!("./{}", new.name)));
+    let place = new.in_repo.then(|| place(&dir)).flatten();
     let files = match plan(
         new,
         &dir.display().to_string(),
         target(&dir),
         COMMIT,
         crate::api::given(&new.openapi),
+        place.as_deref(),
     ) {
         Ok(files) => files,
         Err(faults) => return Answer::refused(faults),
@@ -81,13 +88,17 @@ pub fn new(new: &New) -> Answer {
         .iter()
         .map(|file| dir.join(&file.path).display().to_string())
         .collect();
-    let mut findings = missing();
+    let steps: &[Step] = if new.in_repo { &[] } else { &STEPS };
+    let mut findings = missing(steps);
     findings.extend(undeclared(&files));
     if COMMIT.starts_with("unpinned") {
         findings.push(Finding {
             finding: String::from("this agent-xcode was built outside git, so project.yml pins the runtime to no commit"),
             fix: String::from("set `revision:` under `AgentXcodeRuntime` in project.yml to an agent-xcode commit"),
         });
+    }
+    if let Some(place) = &place {
+        findings.extend(root_needs(new, place));
     }
     if new.dry_run {
         return Answer::New { written, findings };
@@ -107,15 +118,30 @@ pub fn new(new: &New) -> Answer {
             findings,
         };
     }
-    for step in STEPS {
-        for (program, args, fix) in [step, STAGE] {
-            if let Err(finding) = run(&dir, program, args, fix) {
-                findings.push(finding);
-            }
+    let staged_alone = steps.is_empty().then_some(STAGE);
+    for (program, args, fix) in steps
+        .iter()
+        .flat_map(|step| [*step, STAGE])
+        .chain(staged_alone)
+    {
+        if let Err(finding) = run(&dir, program, args, fix) {
+            findings.push(finding);
         }
     }
     findings.extend(promises(&dir));
     Answer::New { written, findings }
+}
+
+/// Where `dir` is in the git repository it is in, `/`-separated from the
+/// root: read from its nearest directory that exists, since `new` may be
+/// about to make it. None when it is in none.
+fn place(dir: &Path) -> Option<String> {
+    let absolute = std::env::current_dir().ok()?.join(dir);
+    let existing = absolute.ancestors().find(|ancestor| ancestor.is_dir())?;
+    let missing = absolute.strip_prefix(existing).ok()?;
+    let prefix = run(existing, "git", &["rev-parse", "--show-prefix"], "").ok()?;
+    let place = Path::new(prefix.trim()).join(missing);
+    Some(place.to_string_lossy().trim_end_matches('/').to_owned())
 }
 
 /// What is at `dir`.
@@ -130,9 +156,10 @@ fn target(dir: &Path) -> Target {
     }
 }
 
-/// Each program the app needs that is on no directory of the `PATH`.
-fn missing() -> Vec<Finding> {
-    let mut programs: Vec<(&str, &str)> = STEPS
+/// Each program of `steps`, and each the app needs, that is on no
+/// directory of the `PATH`.
+fn missing(steps: &[Step]) -> Vec<Finding> {
+    let mut programs: Vec<(&str, &str)> = steps
         .iter()
         .map(|(program, _, fix)| (*program, *fix))
         .collect();
