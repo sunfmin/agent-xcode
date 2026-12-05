@@ -110,7 +110,7 @@ fn written(tree: &Tree, files: &[File]) -> Tree {
     tree
 }
 
-const CHOICES: [(&str, &str, &str, bool); 14] = [
+const CHOICES: [(&str, &str, &str, bool); 15] = [
     ("ios", "swiftui", "", false),
     ("macos", "swiftui", "", false),
     ("ios,macos", "native", "", false),
@@ -120,6 +120,12 @@ const CHOICES: [(&str, &str, &str, bool); 14] = [
     ("ios", "swiftui", "l10n", true),
     ("ios,macos", "swiftui", "appstore,l10n", false),
     ("ios,macos", "native", "l10n,appstore@cn|global,cn", false),
+    (
+        "ios,macos",
+        "swiftui",
+        "l10n,consent,auth,auth-cn@cn,support,push|global,cn",
+        false,
+    ),
     ("ios,macos", "swiftui", "l10n,consent", false),
     ("ios", "swiftui", "api,l10n,consent|global,cn", false),
     ("ios,macos", "swiftui", "l10n,auth,purchase", false),
@@ -273,7 +279,7 @@ fn no_skeleton_a_newer_one_and_no_app_are_refused() {
 /// [`CHOICES`] at it: `upgrade` reads a file as the skeleton's by the version
 /// its record holds, so what `new` writes changes only with the version
 /// (docs/adr/0006-upgrade-brings-an-app-to-the-current-skeleton.md).
-const WRITTEN_AT: (u32, &str) = (19, "54b9cf522525622f");
+const WRITTEN_AT: (u32, &str) = (20, "76ef472fbe2bb226");
 
 #[test]
 fn what_new_writes_changes_only_with_the_skeleton_s_version() {

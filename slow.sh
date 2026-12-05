@@ -4,7 +4,8 @@
 # on its own gate (samples.sh): `--platforms ios`, `ios,macos`, `ios,macos
 # --ui native`, `ios,macos --with store,l10n`, `ios,macos --ui native
 # --with l10n` and `ios,macos --with
-# l10n,consent,auth,auth-cn@cn,purchase,telemetry,support --editions global,cn`,
+# l10n,consent,auth,auth-cn@cn,purchase,telemetry,support,push --editions
+# global,cn`,
 # each edition's render tests run, its consent and sign-in screens, its paywall
 # and its feedback form and inbox among them, StoreKitTest buying on its iOS
 # simulator, only the cn one's iOS app linking WeChat's SDK, and its tracking
@@ -21,4 +22,4 @@ export PATH RUSTUP_TOOLCHAIN
 
 samples=$(mktemp -d)
 trap 'rm -rf "$samples"' EXIT
-./samples.sh "$samples" "ios swiftui appstore" "ios,macos swiftui" "ios,macos native" "ios,macos swiftui store,l10n" "ios,macos native l10n" "ios,macos swiftui l10n,consent,auth,auth-cn@cn,purchase,telemetry,support editions"
+./samples.sh "$samples" "ios swiftui appstore" "ios,macos swiftui" "ios,macos native" "ios,macos swiftui store,l10n" "ios,macos native l10n" "ios,macos swiftui l10n,consent,auth,auth-cn@cn,purchase,telemetry,support,push editions"

@@ -40,6 +40,11 @@ struct {{Name}}App: App {
     /// kept while they are signed in (`agent-xcode help support`).
     @State private var inbox = Inbox()
 {{/support}}
+{{#push}}
+    /// The notifications: asked for quietly once the user agreed, the device registered while they
+    /// are signed in, and where an opened one leads (`agent-xcode help push`).
+    @UIApplicationDelegateAdaptor(PushDelegate.self) private var delegate
+{{/push}}
 {{#telemetry}}
 
     init() {
@@ -76,6 +81,17 @@ struct {{Name}}App: App {
 {{#auth}}
                     .environment(account)
 {{/auth}}
+{{#push}}
+                    .environment(delegate.push)
+                    .task { delegate.push.start(for: account, consent: consent) }
+{{#support}}
+                    .sheet(item: Bindable(delegate.push).route) { route in
+                        switch route {
+                        case .inbox: InboxScreen(inbox: inbox)
+                        }
+                    }
+{{/support}}
+{{/push}}
 {{#purchase}}
                     .environment(entitlements)
                     .task { await entitlements.start(for: account) }

@@ -24,6 +24,15 @@ settings:
     # views name their words by (`agent-xcode help l10n`).
     STRING_CATALOG_GENERATE_SYMBOLS: YES
 {{/l10n}}
+{{#push}}
+  # The push notifications' environment, by configuration: a debug build's token is the
+  # sandbox's, a release's production's (`agent-xcode help push`).
+  configs:
+    Debug:
+      APS_ENVIRONMENT: development
+    Release:
+      APS_ENVIRONMENT: production
+{{/push}}
 packages:
   {{Name}}Kit:
     path: Packages/{{Name}}Kit
@@ -94,6 +103,10 @@ targets:
         # Sign in with Apple (`agent-xcode help accounts`).
         CODE_SIGN_ENTITLEMENTS: Apps/Shared/{{Name}}.entitlements
 {{/auth-cn}}
+{{#push}}
+        # The push notifications' entitlement, by platform (`agent-xcode help push`).
+        APS_ENTITLEMENT: aps-environment
+{{/push}}
 {{^editions}}
         INFOPLIST_FILE: Apps/Shared/Info.plist
 {{/editions}}
@@ -185,6 +198,10 @@ targets:
         # Sign in with Apple (`agent-xcode help accounts`).
         CODE_SIGN_ENTITLEMENTS: Apps/Shared/{{Name}}.entitlements
 {{/auth-cn}}
+{{#push}}
+        # The push notifications' entitlement, by platform (`agent-xcode help push`).
+        APS_ENTITLEMENT: com.apple.developer.aps-environment
+{{/push}}
 {{^editions}}
         INFOPLIST_FILE: Apps/Shared/Info.plist
 {{/editions}}

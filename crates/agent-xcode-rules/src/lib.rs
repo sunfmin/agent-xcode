@@ -50,6 +50,7 @@ topics! {
     Purchases "purchases",
     Telemetry "telemetry",
     Support "support",
+    Push "push",
     HandIn "hand-in",
     Prohibitions "prohibitions",
 }

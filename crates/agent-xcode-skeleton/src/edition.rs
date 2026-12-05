@@ -24,7 +24,7 @@ use crate::{CAPABILITIES, fault, recorded_list, sections};
 pub const OF_AN_EDITION: [&str; 2] = ["appstore", "auth-cn"];
 
 /// The capabilities of the package, which are the whole app's.
-pub const WHOLE_APP: [&str; 8] = [
+pub const WHOLE_APP: [&str; 9] = [
     "store",
     "l10n",
     "api",
@@ -33,6 +33,7 @@ pub const WHOLE_APP: [&str; 8] = [
     "purchase",
     "telemetry",
     "support",
+    "push",
 ];
 
 /// The longest name an edition may have.

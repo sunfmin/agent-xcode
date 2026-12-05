@@ -4,6 +4,10 @@
   The edition {{edition}}'s entitlements beyond those project.yml's settings add: Sign in with Apple,
   and the Universal Link WeChat opens the app with, on project.yml's WECHAT_LINK_HOST; the App ID
   needs both capabilities too (`agent-xcode help accounts`).
+{{#push}}
+  And push notifications, its key and environment set by project.yml's APS_ENTITLEMENT and APS_ENVIRONMENT
+  for each platform and configuration (`agent-xcode help push`).
+{{/push}}
 -->
 <plist version="1.0">
 <dict>
@@ -11,6 +15,10 @@
 	<array>
 		<string>Default</string>
 	</array>
+{{#push}}
+	<key>$(APS_ENTITLEMENT)</key>
+	<string>$(APS_ENVIRONMENT)</string>
+{{/push}}
 	<key>com.apple.developer.associated-domains</key>
 	<array>
 		<string>applinks:$(WECHAT_LINK_HOST)</string>
