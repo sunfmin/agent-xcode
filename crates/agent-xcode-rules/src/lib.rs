@@ -46,6 +46,7 @@ topics! {
     L10n "l10n",
     Backend "backend",
     Privacy "privacy",
+    Accounts "accounts",
     HandIn "hand-in",
     Prohibitions "prohibitions",
 }

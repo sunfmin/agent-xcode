@@ -10,7 +10,7 @@ use crate::fault;
 /// Each key of the seeded catalog the languages translate, and the choices
 /// it is written for (all of them): the views name each by the symbol Xcode
 /// generates from it, `.addOne`.
-const KEYS: [(&str, &[&str]); 14] = [
+const KEYS: [(&str, &[&str]); 30] = [
     ("addOne", &[]),
     ("count", &[]),
     ("countMenu", &["macos"]),
@@ -25,6 +25,22 @@ const KEYS: [(&str, &[&str]); 14] = [
     ("privacyPolicy", &["consent"]),
     ("terms", &["consent"]),
     ("withdraw", &["consent"]),
+    ("account", &["auth"]),
+    ("cancel", &["auth"]),
+    ("deleteAccount", &["auth"]),
+    ("deleteConfirm", &["auth"]),
+    ("deleteContinue", &["auth"]),
+    ("deleteFailed", &["auth"]),
+    ("deleteForever", &["auth"]),
+    ("deleteSubscription", &["auth"]),
+    ("deleted", &["auth"]),
+    ("done", &["auth"]),
+    ("signInAnonymous", &["auth"]),
+    ("signInBody", &["auth"]),
+    ("signInFailed", &["auth"]),
+    ("signInGoogle", &["auth"]),
+    ("signInTitle", &["auth"]),
+    ("signOut", &["auth"]),
 ];
 
 /// The key holding the app's name, the same in each language, and the
@@ -33,7 +49,7 @@ const NAME: (&str, &[&str]) = ("appName", &["macos", "native"]);
 
 /// Each language agent-xcode has the skeleton's words in, by the code
 /// Apple's platforms name it, and those words in [`KEYS`]' order.
-pub const LANGUAGES: [(&str, [&str; 14]); 10] = [
+pub const LANGUAGES: [(&str, [&str; 30]); 10] = [
     (
         "en",
         [
@@ -51,6 +67,22 @@ pub const LANGUAGES: [(&str, [&str; 14]); 10] = [
             "Privacy Policy",
             "Terms of Use",
             "Withdraw consent",
+            "Account",
+            "Cancel",
+            "Delete account",
+            "Delete your account and everything it holds? This cannot be undone.",
+            "Continue",
+            "Your account could not be deleted. Try again later.",
+            "Delete for good",
+            "Deleting your account does not cancel a subscription. Cancel it first in your Apple Account’s subscriptions.",
+            "Your account has been deleted.",
+            "Done",
+            "Continue without an account",
+            "Sign in to keep your counts safe and use them on your other devices.",
+            "Signing in did not work. Try again.",
+            "Continue with Google",
+            "Sign in",
+            "Sign out",
         ],
     ),
     (
@@ -70,6 +102,22 @@ pub const LANGUAGES: [(&str, [&str; 14]); 10] = [
             "Datenschutzerklärung",
             "Nutzungsbedingungen",
             "Einwilligung widerrufen",
+            "Konto",
+            "Abbrechen",
+            "Konto löschen",
+            "Dein Konto und alles darin löschen? Das lässt sich nicht rückgängig machen.",
+            "Weiter",
+            "Dein Konto konnte nicht gelöscht werden. Versuche es später erneut.",
+            "Endgültig löschen",
+            "Das Löschen deines Kontos kündigt kein Abo. Kündige es zuerst in den Abos deines Apple Accounts.",
+            "Dein Konto wurde gelöscht.",
+            "Fertig",
+            "Ohne Konto fortfahren",
+            "Melde dich an, um deine Zählungen zu sichern und auf deinen anderen Geräten zu nutzen.",
+            "Die Anmeldung hat nicht geklappt. Versuche es erneut.",
+            "Mit Google fortfahren",
+            "Anmelden",
+            "Abmelden",
         ],
     ),
     (
@@ -89,6 +137,22 @@ pub const LANGUAGES: [(&str, [&str; 14]); 10] = [
             "Política de privacidad",
             "Condiciones de uso",
             "Retirar el consentimiento",
+            "Cuenta",
+            "Cancelar",
+            "Eliminar cuenta",
+            "¿Eliminar tu cuenta y todo lo que contiene? No se puede deshacer.",
+            "Continuar",
+            "No se pudo eliminar tu cuenta. Inténtalo más tarde.",
+            "Eliminar para siempre",
+            "Eliminar tu cuenta no cancela una suscripción. Cancélala primero en las suscripciones de tu cuenta de Apple.",
+            "Tu cuenta se ha eliminado.",
+            "Listo",
+            "Continuar sin cuenta",
+            "Inicia sesión para guardar tus recuentos y usarlos en tus otros dispositivos.",
+            "No se pudo iniciar sesión. Inténtalo de nuevo.",
+            "Continuar con Google",
+            "Iniciar sesión",
+            "Cerrar sesión",
         ],
     ),
     (
@@ -108,6 +172,22 @@ pub const LANGUAGES: [(&str, [&str; 14]); 10] = [
             "Politique de confidentialité",
             "Conditions d’utilisation",
             "Retirer le consentement",
+            "Compte",
+            "Annuler",
+            "Supprimer le compte",
+            "Supprimer votre compte et tout ce qu’il contient ? Cette action est irréversible.",
+            "Continuer",
+            "Votre compte n’a pas pu être supprimé. Réessayez plus tard.",
+            "Supprimer définitivement",
+            "Supprimer votre compte n’annule pas un abonnement. Annulez-le d’abord dans les abonnements de votre compte Apple.",
+            "Votre compte a été supprimé.",
+            "OK",
+            "Continuer sans compte",
+            "Connectez-vous pour sauvegarder vos comptes et les utiliser sur vos autres appareils.",
+            "La connexion a échoué. Réessayez.",
+            "Continuer avec Google",
+            "Se connecter",
+            "Se déconnecter",
         ],
     ),
     (
@@ -127,6 +207,22 @@ pub const LANGUAGES: [(&str, [&str; 14]); 10] = [
             "Informativa sulla privacy",
             "Condizioni d’uso",
             "Revoca il consenso",
+            "Account",
+            "Annulla",
+            "Elimina account",
+            "Eliminare il tuo account e tutto ciò che contiene? L’operazione non può essere annullata.",
+            "Continua",
+            "Non è stato possibile eliminare il tuo account. Riprova più tardi.",
+            "Elimina definitivamente",
+            "L’eliminazione dell’account non annulla un abbonamento. Annullalo prima negli abbonamenti del tuo Account Apple.",
+            "Il tuo account è stato eliminato.",
+            "Fine",
+            "Continua senza account",
+            "Accedi per salvare i tuoi conteggi e usarli sugli altri tuoi dispositivi.",
+            "Accesso non riuscito. Riprova.",
+            "Continua con Google",
+            "Accedi",
+            "Esci",
         ],
     ),
     (
@@ -146,6 +242,22 @@ pub const LANGUAGES: [(&str, [&str; 14]); 10] = [
             "プライバシーポリシー",
             "利用規約",
             "同意を撤回",
+            "アカウント",
+            "キャンセル",
+            "アカウントを削除",
+            "アカウントとそのすべてのデータを削除しますか？この操作は取り消せません。",
+            "続ける",
+            "アカウントを削除できませんでした。後でもう一度お試しください。",
+            "完全に削除",
+            "アカウントを削除してもサブスクリプションは解約されません。先に Apple アカウントのサブスクリプションで解約してください。",
+            "アカウントを削除しました。",
+            "完了",
+            "アカウントなしで続ける",
+            "サインインすると、カウントを保護して他のデバイスでも使えます。",
+            "サインインできませんでした。もう一度お試しください。",
+            "Google で続ける",
+            "サインイン",
+            "サインアウト",
         ],
     ),
     (
@@ -165,6 +277,22 @@ pub const LANGUAGES: [(&str, [&str; 14]); 10] = [
             "개인정보 처리방침",
             "이용약관",
             "동의 철회",
+            "계정",
+            "취소",
+            "계정 삭제",
+            "계정과 계정의 모든 데이터를 삭제할까요? 되돌릴 수 없습니다.",
+            "계속",
+            "계정을 삭제하지 못했습니다. 나중에 다시 시도하세요.",
+            "영구 삭제",
+            "계정을 삭제해도 구독은 취소되지 않습니다. 먼저 Apple 계정의 구독에서 취소하세요.",
+            "계정이 삭제되었습니다.",
+            "완료",
+            "계정 없이 계속",
+            "로그인하면 개수를 안전하게 보관하고 다른 기기에서도 사용할 수 있습니다.",
+            "로그인하지 못했습니다. 다시 시도하세요.",
+            "Google로 계속",
+            "로그인",
+            "로그아웃",
         ],
     ),
     (
@@ -184,6 +312,22 @@ pub const LANGUAGES: [(&str, [&str; 14]); 10] = [
             "Dasar Privasi",
             "Terma Penggunaan",
             "Tarik balik persetujuan",
+            "Akaun",
+            "Batal",
+            "Padam akaun",
+            "Padam akaun anda dan semua kandungannya? Tindakan ini tidak boleh dibuat asal.",
+            "Teruskan",
+            "Akaun anda tidak dapat dipadam. Cuba lagi kemudian.",
+            "Padam selama-lamanya",
+            "Memadam akaun anda tidak membatalkan langganan. Batalkannya dahulu dalam langganan Akaun Apple anda.",
+            "Akaun anda telah dipadam.",
+            "Selesai",
+            "Teruskan tanpa akaun",
+            "Daftar masuk untuk menyimpan kiraan anda dengan selamat dan menggunakannya pada peranti lain.",
+            "Daftar masuk tidak berjaya. Cuba lagi.",
+            "Teruskan dengan Google",
+            "Daftar masuk",
+            "Daftar keluar",
         ],
     ),
     (
@@ -203,6 +347,22 @@ pub const LANGUAGES: [(&str, [&str; 14]); 10] = [
             "隐私政策",
             "用户协议",
             "撤回同意",
+            "账户",
+            "取消",
+            "删除账户",
+            "要删除你的账户及其中的所有数据吗？此操作无法撤销。",
+            "继续",
+            "无法删除你的账户。请稍后再试。",
+            "永久删除",
+            "删除账户不会取消订阅。请先在 Apple 账户的订阅中取消。",
+            "你的账户已删除。",
+            "完成",
+            "不登录继续使用",
+            "登录后可保存你的计数，并在其他设备上使用。",
+            "登录失败。请重试。",
+            "使用 Google 继续",
+            "登录",
+            "退出登录",
         ],
     ),
     (
@@ -222,9 +382,37 @@ pub const LANGUAGES: [(&str, [&str; 14]); 10] = [
             "隱私權政策",
             "使用條款",
             "撤回同意",
+            "帳號",
+            "取消",
+            "刪除帳號",
+            "要刪除你的帳號及其中的所有資料嗎？此動作無法復原。",
+            "繼續",
+            "無法刪除你的帳號。請稍後再試。",
+            "永久刪除",
+            "刪除帳號不會取消訂閱。請先在 Apple 帳號的訂閱項目中取消。",
+            "你的帳號已刪除。",
+            "完成",
+            "不登入繼續使用",
+            "登入後可保存你的計數，並在其他裝置上使用。",
+            "登入失敗。請再試一次。",
+            "使用 Google 繼續",
+            "登入",
+            "登出",
         ],
     ),
 ];
+
+/// Each key of the seeded catalog written only for `capability`, in
+/// [`KEYS`]' order.
+pub(crate) fn keys_of(capability: &str) -> Vec<&'static str> {
+    let mut keys = Vec::new();
+    for (key, needs) in KEYS {
+        if needs == [capability] {
+            keys.push(key);
+        }
+    }
+    keys
+}
 
 /// [`LANGUAGES`]' codes as the manual and a fix write them: `` `en` ``,
 /// comma-separated.
@@ -281,7 +469,7 @@ pub(crate) fn languages(list: &str, chosen: bool, faults: &mut Vec<Fault>) -> Ve
 /// changes nothing.
 pub(crate) fn catalog(name: &str, languages: &[&str], on: &impl Fn(&str) -> bool) -> String {
     let source = languages.first().copied().unwrap_or("en");
-    let mut rows: Vec<&(&str, [&str; 14])> = LANGUAGES
+    let mut rows: Vec<&(&str, [&str; 30])> = LANGUAGES
         .iter()
         .filter(|(code, _)| languages.contains(code))
         .collect();

@@ -21,3 +21,4 @@ ignore = [
 "docs/adr/0006-upgrade-brings-an-app-to-the-current-skeleton.md" = "adr"
 "docs/adr/0007-editions-an-app-target-each-sharing-the-package.md" = "adr"
 "docs/adr/0008-consent-gates-whatever-leaves-the-device.md" = "adr"
+"docs/adr/0009-accounts-through-the-backends-sessions.md" = "adr"

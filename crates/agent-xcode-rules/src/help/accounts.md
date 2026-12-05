@@ -1,0 +1,40 @@
+How an app signs its users in and keeps their session: one client of the backend's sessions in the package, the token in the Keychain, a provider for each way to sign in that only gets a credential on the device, an anonymous account beside them, and the account's deletion inside the app. Use it before an app has accounts, a login, a token or a request on the user's behalf.
+
+## The session
+
+- The backend is an agent-cli tool with `session` (`agent-cli help sessions`): its login answers a short access token and a refresh token, `session refresh` trades the refresh token once for the next pair, and a token used twice ends the whole session.
+- The package's `AuthClient` (`agent-xcode new --with auth` writes it) is the one client of it, an actor. It sends each request with `Authorization: Bearer <access>`; when the backend answers 401 it refreshes once, however many requests got 401 meanwhile (the refresh in flight is shared), and sends each once more with the new token. A refresh the backend refuses signs the user out: `AuthFailure.signedOut`, and the sign-in screen.
+- The session has one home, the `TokenStore`: `KeychainTokenStore` on a device (readable after the first unlock, never backed up to another device), `MemoryTokenStore` in a test. Nothing else keeps a token: not `UserDefaults`, not a file, not a view.
+- Signing out forgets the session first, then logs it out at the backend (`session logout`) if the backend answers, so a user offline is still signed out.
+- Every request to the backend that needs the user goes through `account.client.send`; a module that builds its own request with a token escapes the refresh.
+
+## The providers
+
+- A provider (`AuthProvider`) only gets a credential on the device, and the client hands it to the backend's `auth <provider>` at `POST /auth/<provider>`, the fields as they are: `SignInWithAppleProvider` the identity token and the authorization code (`identity_token`, `authorization_code`), `GoogleProvider` (GoogleSignIn-iOS, through Swift Package Manager) its ID token (`id_token`). The backend verifies each and issues the session; the app never decides who the user is.
+- The backend trades Sign in with Apple's authorization code for Apple's refresh token and keeps it: deleting the account revokes it (App Review Guideline 5.1.1(v)).
+- Wherever an app offers Google, WeChat or any other provider's login, it offers Sign in with Apple too (Guideline 4.8), drawn as Apple draws it (`ASAuthorizationAppleIDButton`).
+- How each edition's users sign in is its `appSignIn`, and its backend `appBackend`: in `Apps/Shared/AppAuth.swift` or, with editions, each edition's `Apps/Editions/<edition>/AppAuth.swift` ([platforms](help:platforms)). `auth` is the whole app's, never one edition's.
+- Sign in with Apple's entitlement is `Apps/Shared/<Name>.entitlements`, and the App ID needs the capability too. Google's client ID is `GIDClientID` in the app's Info.plist (`Apps/Shared/Info.plist`, or each edition's), beside the URL scheme its sign-in answers to, the ID reversed; the sign-in screen hands Google the URL it opens the app with.
+
+## Anonymous accounts
+
+- An app may be used with no provider: `AnonymousProvider` makes a key on the device, and the backend's `auth anonymous` makes an account of it. Signed out or deleted, the account is gone with its key.
+- So that no script can make accounts by the thousand, every request the client sends carries App Attest's assertion (`AppAttestor`): a key made once in the Secure Enclave and attested through the backend's `attest challenge` and `attest key`, then `X-App-Attest-Key` and `X-App-Attest-Assertion` over each body. Where App Attest is unsupported (a simulator, some Macs) no header is sent, and the backend decides.
+
+## Deleting the account
+
+- The account can be deleted from inside the app, as App Review asks (Guideline 5.1.1(v)): from the account screen, reached from a screen on iOS and the `Settings` scene on macOS.
+- The deletion is the package's `Account.deletion`, in steps: first that a subscription goes on until the user cancels it with Apple, then the last question, then the backend's `account delete` (`POST /account/delete`, with the access token), which deletes everything the account holds, revokes the Apple token and ends every session; then what came of it. Refused, the account stays as it was and the user may try again.
+
+## The backend's commands
+
+What the app calls, each `POST` with the agent-cli tool's request as its JSON body, `{"command": …, "verb": …}` as the runtime's `session` command is tagged: `/auth/<provider>`, `/session/refresh`, `/session/logout`, `/account/delete`, `/attest/challenge` (answering `{"challenge": <base64>}`) and `/attest/key`. A refusal is agent-cli's shape, `{"error", "faults": [{"code", …}]}`.
+
+## The screens
+
+- `SignInScreen` (each way `appSignIn` lists, and why the last sign-in failed) and `AccountScreen` (signing out, the deletion's steps) are SwiftUI, their words keys of the String Catalog ([l10n](help:l10n)); `--with auth` needs `l10n`, and a native app writes its own on the same `Account`. The entry shows the sign-in screen while `account.state == .signedOut`, after the consent screen with `consent` ([privacy](help:privacy)).
+- Each is drawn by render tests across the matrix against a fake backend: the sign-in screen signing in without an account through accessibility, and the deletion's last question reached from its first step ([render](help:render)).
+
+## The checks
+
+The package's tests hold the client on the host against a fake backend: requests that got 401 at once send one refresh and are each retried; a refused refresh empties the store; signing in keeps the session and signing out empties the store; each request is attested; the deletion asks twice, then deletes and signs out, and a refused one keeps the account.

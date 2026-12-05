@@ -9,6 +9,12 @@ struct {{Name}}MacApp: App {
     /// (`agent-xcode help privacy`).
     @State private var consent = Consent(terms: appTerms)
 {{/consent}}
+{{#auth}}
+    /// The user's account: until they sign in, the sign-in screen (`agent-xcode help accounts`).
+    @State private var account = Account(
+        backend: appBackend, store: KeychainTokenStore(service: Bundle.main.bundleIdentifier ?? "{{Name}}"),
+        attestor: AppAttestor(backend: appBackend))
+{{/auth}}
 
     var body: some Scene {
         WindowGroup {
@@ -18,8 +24,17 @@ struct {{Name}}MacApp: App {
                     .frame(minWidth: ConsentScreen.minimumSize.width, minHeight: ConsentScreen.minimumSize.height)
             } else {
 {{/consent}}
+{{#auth}}
+            if account.state == .signedOut {
+                SignInScreen(account: account)
+                    .frame(minWidth: CounterScreen.minimumSize.width, minHeight: CounterScreen.minimumSize.height)
+            } else {
+{{/auth}}
             CounterScreen(model: model)
                 .frame(minWidth: CounterScreen.minimumSize.width, minHeight: CounterScreen.minimumSize.height)
+{{#auth}}
+            }
+{{/auth}}
 {{#consent}}
             }
 {{/consent}}
@@ -40,8 +55,27 @@ struct {{Name}}MacApp: App {
 {{/l10n}}
         }
 {{#consent}}
+{{#auth}}
+        // The privacy settings and the account, in the app's Settings window (`agent-xcode help
+        // privacy`, `agent-xcode help accounts`).
+        Settings {
+            TabView {
+                Tab { PrivacySettings(consent: consent) } label: { Label(.privacy, systemImage: "hand.raised") }
+                Tab { AccountScreen(account: account) } label: { Label(.account, systemImage: "person.crop.circle") }
+            }
+            .frame(minWidth: 420, minHeight: 280)
+        }
+{{/auth}}
+{{^auth}}
         // The privacy settings, in the app's Settings window (`agent-xcode help privacy`).
         Settings { PrivacySettings(consent: consent).frame(minWidth: 420, minHeight: 280) }
+{{/auth}}
+{{/consent}}
+{{^consent}}
+{{#auth}}
+        // The account, in the app's Settings window (`agent-xcode help accounts`).
+        Settings { AccountScreen(account: account).frame(minWidth: 420, minHeight: 280) }
+{{/auth}}
 {{/consent}}
     }
 }
