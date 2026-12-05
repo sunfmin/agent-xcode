@@ -29,9 +29,9 @@ fn an_edition_is_its_languages_and_its_bundle_id() {
     assert_eq!(
         edition.listings[0].values,
         [
-            (Field::Name, String::from("Tally")),
-            (Field::Keywords, String::from("count,tally")),
-            (Field::SupportUrl, String::from("https://example.com")),
+            (Field::NAME, String::from("Tally")),
+            (Field::KEYWORDS, String::from("count,tally")),
+            (Field::SUPPORT_URL, String::from("https://example.com")),
         ]
     );
 }
@@ -111,18 +111,18 @@ fn only_what_differs_is_written_and_a_missing_language_is_created() {
     let held = held(Level::Info, &answer).unwrap();
     assert_eq!(
         held[0].values[1],
-        (Field::Subtitle, Some(String::from("Old")))
+        (Field::SUBTITLE, Some(String::from("Old")))
     );
     let listings = [
         listing(
             "en-US",
             &[
-                (Field::Name, "Tally"),
-                (Field::Subtitle, "Counts"),
-                (Field::Description, "version-level"),
+                (Field::NAME, "Tally"),
+                (Field::SUBTITLE, "Counts"),
+                (Field::DESCRIPTION, "version-level"),
             ],
         ),
-        listing("de-DE", &[(Field::Name, "Zähler")]),
+        listing("de-DE", &[(Field::NAME, "Zähler")]),
     ];
     let writes = writes(Level::Info, &listings, &held);
     assert_eq!(
@@ -132,7 +132,7 @@ fn only_what_differs_is_written_and_a_missing_language_is_created() {
                 locale: String::from("en-US"),
                 id: Some(String::from("L1")),
                 fields: vec![(
-                    Field::Subtitle,
+                    Field::SUBTITLE,
                     Some(String::from("Old")),
                     String::from("Counts")
                 )],
@@ -140,7 +140,7 @@ fn only_what_differs_is_written_and_a_missing_language_is_created() {
             Write {
                 locale: String::from("de-DE"),
                 id: None,
-                fields: vec![(Field::Name, None, String::from("Zähler"))],
+                fields: vec![(Field::NAME, None, String::from("Zähler"))],
             },
         ]
     );

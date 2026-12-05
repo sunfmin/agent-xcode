@@ -222,11 +222,11 @@ pub(crate) fn data(
 }
 
 /// The id of what `answer`, to a request made while `during`, created.
-pub fn created(answer: &str, during: &str) -> Result<String, Fault> {
-    let value = parsed(Refusal::UploadFailed, answer, during)?;
+pub fn created(code: Refusal, answer: &str, during: &str) -> Result<String, Fault> {
+    let value = parsed(code, answer, during)?;
     match value["data"]["id"].as_str() {
         Some(id) => Ok(String::from(id)),
-        None => Err(refused(Refusal::UploadFailed, during, &value)),
+        None => Err(refused(code, during, &value)),
     }
 }
 
@@ -543,7 +543,8 @@ mod tests {
     #[test]
     fn a_refused_request_is_an_upload_failed_quoting_app_store_connect() {
         let answer = r#"{"errors": [{"status": "409", "code": "ENTITY_ERROR.ATTRIBUTE.INVALID", "title": "An attribute value is invalid.", "detail": "cfBundleVersion 7 already exists"}]}"#;
-        let fault = created(answer, "starting the build upload").unwrap_err();
+        let fault =
+            created(Refusal::UploadFailed, answer, "starting the build upload").unwrap_err();
         assert_eq!(fault.code, Refusal::UploadFailed);
         assert!(
             fault.message.contains("starting the build upload")

@@ -32,13 +32,14 @@ final class StoreScreenshots: XCTestCase {
     /// `app`, just launched: whether it knows the scene.
     @MainActor
     private func show(_ scene: String, in app: XCUIApplication) -> Bool {
+        let add = app.buttons["counter.add"]
+        guard add.waitForExistence(timeout: 10) else { return false }
         switch scene {
         case "counter":
-            return app.buttons["counter.add"].waitForExistence(timeout: 10)
+            return true
         case "counted":
-            guard app.buttons["counter.add"].waitForExistence(timeout: 10) else { return false }
             for _ in 0..<3 {
-                app.buttons["counter.add"].tap()
+                add.tap()
             }
             return true
         default:

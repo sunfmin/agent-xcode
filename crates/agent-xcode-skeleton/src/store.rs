@@ -71,71 +71,45 @@ pub fn app(dir: &str, record: Option<&str>, project: Option<&str>) -> Result<App
     })
 }
 
-/// A field of a listing.
+/// A field of a listing: as a `<locale>.toml` and a change name it, as App
+/// Store Connect's API names the attribute, where App Store Connect keeps
+/// it, and the most characters it takes.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
-pub enum Field {
-    Name,
-    Subtitle,
-    PrivacyPolicyUrl,
-    Description,
-    Keywords,
-    SupportUrl,
+pub struct Field {
+    pub key: &'static str,
+    attribute: &'static str,
+    pub level: Level,
+    limit: usize,
+}
+
+impl Field {
+    pub const NAME: Field = Field::new("name", "name", Level::Info, 30);
+    pub const SUBTITLE: Field = Field::new("subtitle", "subtitle", Level::Info, 30);
+    pub const PRIVACY_POLICY_URL: Field =
+        Field::new("privacy_policy_url", "privacyPolicyUrl", Level::Info, 255);
+    pub const DESCRIPTION: Field = Field::new("description", "description", Level::Version, 4000);
+    pub const KEYWORDS: Field = Field::new("keywords", "keywords", Level::Version, 100);
+    pub const SUPPORT_URL: Field = Field::new("support_url", "supportUrl", Level::Version, 255);
+
+    const fn new(key: &'static str, attribute: &'static str, level: Level, limit: usize) -> Field {
+        Field {
+            key,
+            attribute,
+            level,
+            limit,
+        }
+    }
 }
 
 /// Every field, in the order a change names them.
 pub const FIELDS: [Field; 6] = [
-    Field::Name,
-    Field::Subtitle,
-    Field::PrivacyPolicyUrl,
-    Field::Description,
-    Field::Keywords,
-    Field::SupportUrl,
+    Field::NAME,
+    Field::SUBTITLE,
+    Field::PRIVACY_POLICY_URL,
+    Field::DESCRIPTION,
+    Field::KEYWORDS,
+    Field::SUPPORT_URL,
 ];
-
-impl Field {
-    /// As a `<locale>.toml` and a change name it.
-    pub fn key(self) -> &'static str {
-        match self {
-            Field::Name => "name",
-            Field::Subtitle => "subtitle",
-            Field::PrivacyPolicyUrl => "privacy_policy_url",
-            Field::Description => "description",
-            Field::Keywords => "keywords",
-            Field::SupportUrl => "support_url",
-        }
-    }
-
-    /// As App Store Connect's API names the attribute.
-    fn attribute(self) -> &'static str {
-        match self {
-            Field::Name => "name",
-            Field::Subtitle => "subtitle",
-            Field::PrivacyPolicyUrl => "privacyPolicyUrl",
-            Field::Description => "description",
-            Field::Keywords => "keywords",
-            Field::SupportUrl => "supportUrl",
-        }
-    }
-
-    /// Where App Store Connect keeps it: on the app's info, which every
-    /// platform shares, or on each platform's version.
-    pub fn level(self) -> Level {
-        match self {
-            Field::Name | Field::Subtitle | Field::PrivacyPolicyUrl => Level::Info,
-            Field::Description | Field::Keywords | Field::SupportUrl => Level::Version,
-        }
-    }
-
-    /// The most characters App Store Connect takes.
-    fn limit(self) -> usize {
-        match self {
-            Field::Name | Field::Subtitle => 30,
-            Field::Keywords => 100,
-            Field::PrivacyPolicyUrl | Field::SupportUrl => 255,
-            Field::Description => 4000,
-        }
-    }
-}
 
 /// Where App Store Connect keeps a field's localizations.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -226,13 +200,13 @@ pub fn edition(name: &str, files: &[(String, String)]) -> Result<Edition, Vec<Fa
         }
         let mut values = Vec::new();
         for (key, value) in &table {
-            let field = FIELDS.iter().find(|field| field.key() == key);
+            let field = FIELDS.iter().find(|field| field.key == key);
             match (field, value.as_str()) {
-                (Some(field), Some(text)) if text.chars().count() > field.limit() => {
+                (Some(field), Some(text)) if text.chars().count() > field.limit => {
                     faults.push(bad(format!(
                         "{path}'s `{key}` has {} characters: App Store Connect takes at most {}",
                         text.chars().count(),
-                        field.limit()
+                        field.limit
                     )));
                 }
                 (Some(field), Some(text)) => values.push((*field, String::from(text))),
@@ -270,7 +244,7 @@ pub fn edition(name: &str, files: &[(String, String)]) -> Result<Edition, Vec<Fa
 fn keys() -> String {
     let named: Vec<String> = FIELDS
         .iter()
-        .map(|field| format!("`{}`", field.key()))
+        .map(|field| format!("`{}`", field.key))
         .collect();
     named.join(", ")
 }
@@ -333,8 +307,8 @@ pub fn held(level: Level, answer: &str) -> Result<Vec<Held>, Fault> {
     for each in &listed {
         let mut values = Vec::new();
         for field in FIELDS {
-            if field.level() == level {
-                values.push((field, text(each, field.attribute())));
+            if field.level == level {
+                values.push((field, text(each, field.attribute)));
             }
         }
         localizations.push(Held {
@@ -367,7 +341,7 @@ pub fn writes(level: Level, listings: &[Listing], held: &[Held]) -> Vec<Write> {
             .values
             .iter()
             .filter_map(|(field, now)| {
-                if field.level() != level {
+                if field.level != level {
                     return None;
                 }
                 let was = there.and_then(|h| {
@@ -400,7 +374,7 @@ pub fn changes(edition: &str, platform: Option<&str>, writes: &[Write]) -> Vec<C
                 edition: String::from(edition),
                 platform: platform.map(String::from),
                 locale: write.locale.clone(),
-                field: String::from(field.key()),
+                field: String::from(field.key),
                 was: was.clone(),
                 now: now.clone(),
             })
@@ -413,7 +387,7 @@ pub fn changes(edition: &str, platform: Option<&str>, writes: &[Write]) -> Vec<C
 pub fn request(level: Level, parent: &str, write: &Write) -> (&'static str, String, String) {
     let mut attributes = serde_json::Map::new();
     for (field, _, now) in &write.fields {
-        attributes.insert(String::from(field.attribute()), Value::from(now.as_str()));
+        attributes.insert(String::from(field.attribute), Value::from(now.as_str()));
     }
     match &write.id {
         Some(id) => (
@@ -435,15 +409,6 @@ pub fn request(level: Level, parent: &str, write: &Write) -> (&'static str, Stri
                 ),
             )
         }
-    }
-}
-
-/// The id a created localization was given, from the answer creating it.
-pub fn created(answer: &str, during: &str) -> Result<String, Fault> {
-    let value = parsed(Refusal::StoreFailed, answer, during)?;
-    match value["data"]["id"].as_str() {
-        Some(id) => Ok(String::from(id)),
-        None => Err(refused(Refusal::StoreFailed, during, &value)),
     }
 }
 

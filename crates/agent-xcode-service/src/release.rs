@@ -16,7 +16,7 @@ use std::{
 
 use agent_xcode_core::{Answer, Fault, Finding, Refusal, Release, Uploaded};
 use agent_xcode_skeleton::{
-    connect::{self, Part, State},
+    connect::{self, State},
     release::{self, Archive, Key, Plan},
 };
 
@@ -150,7 +150,9 @@ fn each_platform(
     };
     let app = connect::app_id(
         Refusal::UploadFailed,
-        &signing.call("GET", &connect::app_lookup(&plan.bundle_id), None)?,
+        &signing
+            .client
+            .call("GET", &connect::app_lookup(&plan.bundle_id), None)?,
         &plan.bundle_id,
     )?;
     let mut uploaded = Vec::new();
@@ -287,7 +289,8 @@ impl Signing {
         let platform = archive.platform.connect();
         let body = connect::upload_body(app, &plan.version, &plan.build, platform);
         let upload = connect::created(
-            &self.call("POST", "/v1/buildUploads", Some(&body))?,
+            Refusal::UploadFailed,
+            &self.client.call("POST", "/v1/buildUploads", Some(&body))?,
             "starting the build upload",
         )?;
         let size = fs::metadata(package)
@@ -301,15 +304,19 @@ impl Signing {
             .unwrap_or_default();
         let (_, uti) = archive.platform.package();
         let body = connect::file_body(&upload, &name, size, uti);
-        let (file, parts) =
-            connect::parts(&self.call("POST", "/v1/buildUploadFiles", Some(&body))?)?;
+        let (file, parts) = connect::parts(&self.client.call(
+            "POST",
+            "/v1/buildUploadFiles",
+            Some(&body),
+        )?)?;
         for part in &parts {
-            self.send(package, part)?;
+            self.client.send(package, part)?;
         }
         let body = connect::commit_body(&file, &md5(package, Refusal::UploadFailed)?);
         let path = format!("/v1/buildUploadFiles/{file}");
         connect::created(
-            &self.call("PATCH", &path, Some(&body))?,
+            Refusal::UploadFailed,
+            &self.client.call("PATCH", &path, Some(&body))?,
             "committing the build's file",
         )?;
         let started = Instant::now();
@@ -342,7 +349,7 @@ impl Signing {
     ) -> Result<(Option<String>, String), Fault> {
         let mut last = String::new();
         while started.elapsed() < PROCESSING {
-            match read(&self.call("GET", path, None)?) {
+            match read(&self.client.call("GET", path, None)?) {
                 State::Done { build, state } => return Ok((build, state)),
                 State::Failed(fault) => return Err(fault),
                 State::Waiting(state) => last = state,
@@ -353,18 +360,6 @@ impl Signing {
             "App Store Connect was still {last} at {path} after {} minutes",
             PROCESSING.as_secs() / 60
         )))
-    }
-
-    /// Sends `part` of `package` as App Store Connect's upload operation
-    /// says.
-    fn send(&self, package: &Path, part: &Part) -> Result<(), Fault> {
-        self.client.send(package, part)
-    }
-
-    /// Calls App Store Connect's `path` with `method` and `body`: what it
-    /// answered, error or not.
-    fn call(&self, method: &str, path: &str, body: Option<&str>) -> Result<String, Fault> {
-        self.client.call(method, path, body)
     }
 }
 

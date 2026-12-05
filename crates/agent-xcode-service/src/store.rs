@@ -284,12 +284,10 @@ fn push(app: &App, editions: &[Edition], shots: &[Taken], dry_run: bool) -> Resu
         let app_id = app_id(&client, app, edition)?;
         let info = store::editable_info(&client.call("GET", &store::infos(&app_id), None)?)?;
         let gives = |level: Level| {
-            edition.listings.iter().any(|listing| {
-                listing
-                    .values
-                    .iter()
-                    .any(|(field, _)| field.level() == level)
-            })
+            edition
+                .listings
+                .iter()
+                .any(|listing| listing.values.iter().any(|(field, _)| field.level == level))
         };
         match info {
             Some(info) => {
@@ -305,11 +303,7 @@ fn push(app: &App, editions: &[Edition], shots: &[Taken], dry_run: bool) -> Resu
             None => {}
         }
         for platform in &app.platforms {
-            let versions = store::held_versions(&client.call(
-                "GET",
-                &store::versions(&app_id, platform),
-                None,
-            )?)?;
+            let versions = held_versions(&client, &app_id, platform)?;
             let Some(version) = store::editable(&versions) else {
                 findings.push(Finding {
                     finding: format!(
@@ -332,31 +326,19 @@ fn push(app: &App, editions: &[Edition], shots: &[Taken], dry_run: bool) -> Resu
                 Level::Version,
                 &client.call("GET", &Level::Version.listed(&version.id), None)?,
             )?;
-            for Taken {
-                locale,
-                display,
-                files,
-            } in shots
-            {
-                if !edition.listings.iter().any(|l| &l.locale == locale)
-                    || !store::displays(platform).contains(display)
+            for taken in shots {
+                if !edition.listings.iter().any(|l| l.locale == taken.locale)
+                    || !store::displays(platform).contains(&taken.display)
                 {
                     continue;
                 }
                 let localization = held
                     .iter()
-                    .find(|h| &h.locale == locale)
+                    .find(|h| h.locale == taken.locale)
                     .map(|h| h.id.clone());
-                if let Some(change) = screenshots(
-                    &client,
-                    edition,
-                    platform,
-                    locale,
-                    *display,
-                    localization,
-                    files,
-                    dry_run,
-                )? {
+                if let Some(change) =
+                    screenshots(&client, edition, platform, taken, localization, dry_run)?
+                {
                     changes.push(change);
                 }
             }
@@ -391,20 +373,23 @@ fn level(
     Ok(store::changes(&edition.name, platform, &writes))
 }
 
-/// The change of the screenshots of `locale` on `display` under the
-/// version localization `localization` (none when App Store Connect holds
-/// none yet), made unless `dry_run`: none when they are `files`.
-#[allow(clippy::too_many_arguments)]
+/// The change of the screenshots `taken` under the version localization
+/// `localization` (none when App Store Connect holds none yet), made unless
+/// `dry_run`: none when App Store Connect holds them.
 fn screenshots(
     client: &Client,
     edition: &Edition,
     platform: &str,
-    locale: &str,
-    display: Display,
+    taken: &Taken,
     localization: Option<String>,
-    files: &[Local],
     dry_run: bool,
 ) -> Result<Option<Change>, Fault> {
+    let Taken {
+        locale,
+        display,
+        files,
+    } = taken;
+    let display = *display;
     let mut set = None;
     let mut held = Vec::new();
     if let Some(localization) = &localization {
@@ -446,7 +431,8 @@ fn screenshots(
     };
     let set = match set {
         Some(set) => set,
-        None => store::created(
+        None => connect::created(
+            Refusal::StoreFailed,
             &client.call(
                 "POST",
                 "/v1/appScreenshotSets",
@@ -484,6 +470,11 @@ fn screenshots(
     Ok(Some(change))
 }
 
+/// The versions of `app_id` on `platform`, the newest first.
+fn held_versions(client: &Client, app_id: &str, platform: &str) -> Result<Vec<HeldVersion>, Fault> {
+    store::held_versions(&client.call("GET", &store::versions(app_id, platform), None)?)
+}
+
 /// Answers `store status`: each edition's newest version on each platform.
 fn status(app: &App, editions: &[Edition]) -> Result<Answer, Fault> {
     let client = Client::from_env(Refusal::StoreFailed, "agent-xcode store status")?;
@@ -491,11 +482,7 @@ fn status(app: &App, editions: &[Edition]) -> Result<Answer, Fault> {
     for edition in editions {
         let app_id = app_id(&client, app, edition)?;
         for platform in &app.platforms {
-            let held = store::held_versions(&client.call(
-                "GET",
-                &store::versions(&app_id, platform),
-                None,
-            )?)?;
+            let held = held_versions(&client, &app_id, platform)?;
             if let Some(newest) = held.first() {
                 versions.push(version(edition, platform, newest));
             }
@@ -550,7 +537,8 @@ fn submit(app: &App, editions: &[Edition]) -> Result<Answer, Fault> {
         store::editable,
         "ready to submit",
         |app_id, platform, held| {
-            let submission = store::created(
+            let submission = connect::created(
+                Refusal::StoreFailed,
                 &client.call(
                     "POST",
                     "/v1/reviewSubmissions",
@@ -617,13 +605,12 @@ fn each_version(
     for edition in editions {
         let app_id = app_id(client, app, edition)?;
         for platform in &app.platforms {
-            let path = store::versions(&app_id, platform);
-            let held = store::held_versions(&client.call("GET", &path, None)?)?;
+            let held = held_versions(client, &app_id, platform)?;
             let Some(picked) = pick(&held) else {
                 continue;
             };
             act(&app_id, platform, picked)?;
-            let after = store::held_versions(&client.call("GET", &path, None)?)?;
+            let after = held_versions(client, &app_id, platform)?;
             if let Some(now) = after.iter().find(|v| v.id == picked.id) {
                 done.push(version(edition, platform, now));
             }
