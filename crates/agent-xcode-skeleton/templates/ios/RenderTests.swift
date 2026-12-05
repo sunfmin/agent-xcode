@@ -7,6 +7,9 @@ import SwiftUI
 import UIKit
 {{/native}}
 import Testing
+{{#consent}}
+import {{Name}}Kit
+{{/consent}}
 
 @testable import {{Name}}
 
@@ -84,7 +87,12 @@ struct CounterScreenRenderTests {
             },
 {{#swiftui}}
 {{#l10n}}
+{{#consent}}
+            of: { CounterScreen(consent: Consent(terms: appTerms, defaults: firstLaunch())).dynamicTypeSize(row.text).environment(\.locale, Locale(identifier: row.language)) })
+{{/consent}}
+{{^consent}}
             of: { CounterScreen().dynamicTypeSize(row.text).environment(\.locale, Locale(identifier: row.language)) })
+{{/consent}}
 {{/l10n}}
 {{^l10n}}
             of: { CounterScreen().dynamicTypeSize(row.text) })
@@ -105,7 +113,17 @@ struct CounterScreenRenderTests {
 
         #expect(rendered.says(one))
         // What `agent-xcode inventory` lists of this screen, and a script finds it by.
+{{#consent}}
+        #expect(Set(rendered.identifiers) == ["counter.count", "counter.remove", "counter.add", "counter.privacy"], "\(rendered.identified)")
+{{/consent}}
+{{^consent}}
         #expect(Set(rendered.identifiers) == ["counter.count", "counter.remove", "counter.add"], "\(rendered.identified)")
+{{/consent}}
+{{#consent}}
+        expectLaidOut(rendered, in: row.size, controls: [add, remove, word(.privacy, in: row.language)], minimumControl: 44)
+{{/consent}}
+{{^consent}}
         expectLaidOut(rendered, in: row.size, controls: [add, remove], minimumControl: 44)
+{{/consent}}
     }
 }

@@ -1,0 +1,26 @@
+How an app asks for consent before anything leaves the device: one gate in the package that every module that reports starts and sends through, a consent screen on first launch, the AI processing disclosed and asked apart, and the terms, the privacy policy and the withdrawal in the settings. Use it before an app sends anything off the device (telemetry, diagnostics, push registration, an upload) or sends personal data to a third party's AI.
+
+## The gate
+
+- Until the user agrees to the current terms, the app runs only what stays on the device: no module that collects or reports is initialized, and no request of one is sent. China's Personal Information Protection Law and the MIIT's rules ask this of an app before consent; App Review Guideline 5.1.2(i) asks that personal data sent to a third party's AI be disclosed, and agreed to, first.
+- The package's `Consent` (`agent-xcode new --with consent` writes it) is the one gate, and its state the one home of the answer: `undecided` (never asked, or asked at an older version), `declined` (only local features, until the user agrees in the settings) or `agreed(aiProcessing:)`. It keeps the answer in `UserDefaults` with the version of the terms it was given to; raising `ConsentTerms.version` when the terms or the privacy policy change makes every user `undecided` again.
+- A module that reports is started through the gate and sends through it, never on its own: `consent.whenAllowed(.reporting) { … }` starts it now or the moment the user agrees, and `consent.uplink(.reporting, through: network)` hands it an `Uplink` that throws `NotConsented` before the user agrees and after they withdraw, so nothing reaches `network`. A module that builds its own `URLSession` or starts an SDK from the app's entry escapes the gate.
+- What a purpose allows: `.reporting` (telemetry, diagnostics, push registration, the consent's own record) once the user agreed; `.aiProcessing` (a photo or other personal data sent to the AI processor the terms name) only when they also turned it on.
+
+## The screens
+
+- On first launch, and whenever the state is `undecided`, the entry shows `ConsentScreen` and nothing else: what stays on the device, what is sent and why, the terms and the privacy policy as links, and two answers of the same weight, agree and not now. The AI processing is a toggle of its own, off until the user turns it on, naming who receives the data (`ConsentTerms.aiProcessor`).
+- The privacy settings, `PrivacySettings`, are always reachable: from a screen on iOS, from the `Settings` scene on macOS. They link the terms and the privacy policy, turn the AI processing on or off, and withdraw the consent, or give it after it was declined.
+- Their words are keys of the String Catalog, translated into each language the app ships, never literals ([l10n](help:l10n)); `--with consent` needs `l10n`. Its screens are SwiftUI: a native app writes its own on the same `Consent`. Each is drawn by render tests across the matrix, the answer given through accessibility, and the test holds the state it led to ([render](help:render)).
+
+## The terms of each edition
+
+- `appTerms` holds the version, the terms' and the privacy policy's URLs and the AI processor's name: in `Apps/Shared/AppTerms.swift`, or, with editions, in each edition's `Apps/Editions/<edition>/AppTerms.swift`, so each edition's users agree to their own documents ([platforms](help:platforms)). `consent` is the whole app's, never one edition's.
+
+## The record of the consent
+
+- With a backend ([backend](help:backend)), the consent is recorded there by a command of the backend's own, called through the client generated from its document: `Consent(terms:record:)` takes the call, and makes it only once the user agreed, with the version and the AI answer. The app keeps no second client for it.
+
+## The checks
+
+The package's tests hold the gate on the host, the network a fake that counts what it was asked to send: before the user agrees, after they decline and after they withdraw, every purpose is refused and the fake was sent nothing; the AI processing is refused without its own toggle; a raised version asks again; the record is sent only after the user agreed.
