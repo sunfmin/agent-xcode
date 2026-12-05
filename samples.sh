@@ -24,7 +24,11 @@ set -euo pipefail
 cd "$(dirname "$0")"
 samples=$1
 shift
-cargo build --quiet -p agent-xcode
+# The binary is built at this tree's commit (the caller's AGENT_XCODE_COMMIT,
+# as gate.sh exports it for every build, else HEAD), named rather than left to
+# what its build script last found, so each sample pins the runtime to it.
+commit=${AGENT_XCODE_COMMIT:-$(git rev-parse HEAD)}
+AGENT_XCODE_COMMIT=$commit cargo build --quiet -p agent-xcode
 # Each sample takes this tree as its runtime by a path whose last part is
 # agent-xcode, the identity SwiftPM gives the pinned URL, so the products the
 # sample's package names by it resolve.
@@ -61,6 +65,10 @@ for choice in "$@"; do
 	undone=$(grep -o '`[^`]*` failed in' "$samples/new.json" || true)
 	if [ -n "$openapi" ]; then
 		undone=$(printf '%s\n' "$undone" | grep -v '^`slimfit init` failed in' || true)
+	fi
+	if grep -q 'built outside git' "$samples/new.json"; then
+		echo "gate: agent-xcode new pinned the runtime to no commit, though built at $commit: $(cat "$samples/new.json")" >&2
+		exit 1
 	fi
 	if [ -n "$undone" ]; then
 		echo "gate: agent-xcode new left a program's run undone: $(cat "$samples/new.json")" >&2

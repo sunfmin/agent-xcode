@@ -13,7 +13,11 @@ cd "$(dirname "$0")"
 # a release still builds on stable.
 PATH="$HOME/.cargo/bin:$PATH"
 RUSTUP_TOOLCHAIN=$(./verify.sh --toolchain)
-export PATH RUSTUP_TOOLCHAIN
+# Every build names the commit a new app pins the runtime to, so all of them
+# share one build of the skeleton and none takes it from a stale cache
+# (crates/agent-xcode-skeleton/build.rs, samples.sh).
+AGENT_XCODE_COMMIT=$(git rev-parse HEAD)
+export PATH RUSTUP_TOOLCHAIN AGENT_XCODE_COMMIT
 
 cargo fmt --all --check
 
