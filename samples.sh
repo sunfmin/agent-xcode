@@ -99,9 +99,15 @@ for choice in "$@"; do
 			echo "gate: agent-xcode release --dry-run left no archive at version 0.0.1 at $plist: $(cat "$samples/release.json")" >&2
 			exit 1
 		fi
-		# Its icon, which App Store Connect refuses a build without.
-		if [ "$(/usr/libexec/PlistBuddy -c 'Print :CFBundleIconName' "$plist" 2>/dev/null)" != AppIcon ]; then
-			echo "gate: the archive's app at $plist names no CFBundleIconName AppIcon, which App Store Connect refuses: see Apps/Icon in project.yml" >&2
+		# Its icon, which App Store Connect refuses a build without: named
+		# at the top of a macOS app's Info.plist, under the primary icon of
+		# CFBundleIcons in an iOS app's.
+		case $app in
+		*/Contents/Info.plist) icon=:CFBundleIconName ;;
+		*) icon=:CFBundleIcons:CFBundlePrimaryIcon:CFBundleIconName ;;
+		esac
+		if [ "$(/usr/libexec/PlistBuddy -c "Print $icon" "$plist" 2>/dev/null)" != AppIcon ]; then
+			echo "gate: the archive's app at $plist names no icon AppIcon at $icon, which App Store Connect refuses: see Apps/Icon in project.yml" >&2
 			exit 1
 		fi
 	done
