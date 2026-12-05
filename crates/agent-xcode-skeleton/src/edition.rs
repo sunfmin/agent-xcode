@@ -5,7 +5,7 @@
 //! alone, and its App Store listing is the edition `main`.
 //!
 //! A template repeats a block once per edition: a line ending in
-//! `{{*editions}}` opens it, `{{/editions}}` closes it, and inside it
+//! `{{*editions}}` opens it, `{{/*editions}}` closes it, and inside it
 //! `{{Edition}}` is the edition's name as a target takes it (`Cn`; nothing
 //! for the unnamed one), `{{edition}}` its name (`cn`; `main`), and
 //! `{{edition_bundle_id}}` its bundle identifier. Its sections are kept as
@@ -258,11 +258,7 @@ pub(crate) fn alone_toml(editions: &[Edition]) -> Vec<String> {
 
 /// The editions as the record's list: `"global", "cn"`.
 pub(crate) fn editions_toml(editions: &[Edition]) -> String {
-    let quoted: Vec<String> = editions
-        .iter()
-        .map(|edition| format!("\"{}\"", edition.name))
-        .collect();
-    quoted.join(", ")
+    crate::toml_list(editions.iter().map(|edition| edition.name.as_str()))
 }
 
 /// The package's `Edition` cases: a line `    case <edition>` each.
@@ -286,34 +282,23 @@ pub fn quoted(names: &[&str]) -> String {
 pub(crate) fn repeated(template: &str, each: &[Each], on: &impl Fn(&str) -> bool) -> String {
     let mut written = String::new();
     let mut block = String::new();
-    // Whether a block is open, and how many sections inside it are.
     let mut inside = false;
-    let mut depth: usize = 0;
     for line in template.split_inclusive('\n') {
-        if !inside {
-            if line.trim_end().ends_with("{{*editions}}") {
-                inside = true;
-                depth = 0;
-                block.clear();
-            } else {
-                written.push_str(line);
+        let marker = line.trim_end();
+        if marker.ends_with("{{*editions}}") {
+            inside = true;
+            block.clear();
+        } else if marker.ends_with("{{/*editions}}") {
+            inside = false;
+            for edition in each {
+                let filled = crate::fill(&block, &edition.filled());
+                written.push_str(&sections(&filled, &|name| edition.on(name, on)));
             }
-            continue;
+        } else if inside {
+            block.push_str(line);
+        } else {
+            written.push_str(line);
         }
-        match crate::marker(line, &|_| true) {
-            crate::Line::Open { .. } => depth = depth.saturating_add(1),
-            crate::Line::Close if depth == 0 => {
-                inside = false;
-                for edition in each {
-                    let filled = crate::fill(&block, &edition.filled());
-                    written.push_str(&sections(&filled, &|name| edition.on(name, on)));
-                }
-                continue;
-            }
-            crate::Line::Close => depth = depth.saturating_sub(1),
-            crate::Line::Text => {}
-        }
-        block.push_str(line);
     }
     written
 }

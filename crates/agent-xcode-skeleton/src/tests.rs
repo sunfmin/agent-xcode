@@ -1348,7 +1348,7 @@ fn a_block_repeats_once_per_edition_its_sections_as_each_chose() {
         },
     ];
     let each = crate::edition::each("com.example.tally", &[], &editions);
-    let template = "a\n{{*editions}}\nT{{Edition}} {{edition_bundle_id}}\n{{#appstore}}\nshots\n{{/appstore}}\n{{#ios}}\nios\n{{/ios}}\n{{/editions}}\nz\n";
+    let template = "a\n{{*editions}}\nT{{Edition}} {{edition_bundle_id}}\n{{#appstore}}\nshots\n{{/appstore}}\n{{#ios}}\nios\n{{/ios}}\n{{/*editions}}\nz\n";
     let on = |name: &str| name == "ios";
     assert_eq!(
         crate::edition::repeated(template, &each, &on),
@@ -1367,13 +1367,12 @@ fn a_block_repeats_once_per_edition_its_sections_as_each_chose() {
 fn add_edition_writes_the_edition_s_files_and_records_it() {
     let files = editioned("global", "").unwrap();
     let record = file(&files, "agent-xcode.toml");
-    let project = file(&files, "project.yml");
     let has = |path: &str| files.iter().any(|file| file.path == path);
     let Added {
         files: added,
         kept,
         by_hand,
-    } = crate::add_edition("cn", "Tally", Some(record), Some(project), &has).unwrap();
+    } = crate::add_edition("cn", "Tally", Some(record), &has).unwrap();
     assert!(kept.is_empty(), "{kept:?}");
     let both = editioned("global,cn", "").unwrap();
     let paths: Vec<&str> = added.iter().map(|file| file.path.as_str()).collect();
@@ -1405,14 +1404,8 @@ fn add_edition_writes_the_edition_s_files_and_records_it() {
     // An app with no editions gets the package's `Edition` too.
     let plain = made("ios", "swiftui");
     let none = |_: &str| false;
-    let first = crate::add_edition(
-        "cn",
-        "Tally",
-        Some(file(&plain, "agent-xcode.toml")),
-        Some(file(&plain, "project.yml")),
-        &none,
-    )
-    .unwrap();
+    let first =
+        crate::add_edition("cn", "Tally", Some(file(&plain, "agent-xcode.toml")), &none).unwrap();
     assert!(first.files.iter().any(
         |f| f.path.ends_with("TallyKit/Edition.swift") && f.contents.contains("    case cn\n}")
     ));
@@ -1421,9 +1414,9 @@ fn add_edition_writes_the_edition_s_files_and_records_it() {
         "{:?}",
         first.by_hand
     );
-    let faults = crate::add_edition("global", "Tally", Some(record), None, &none).unwrap_err();
+    let faults = crate::add_edition("global", "Tally", Some(record), &none).unwrap_err();
     assert_eq!(faults[0].code, Refusal::BadEdition);
-    let faults = crate::add_edition("CN", "here", None, None, &none).unwrap_err();
+    let faults = crate::add_edition("CN", "here", None, &none).unwrap_err();
     let codes: Vec<Refusal> = faults.iter().map(|fault| fault.code).collect();
     assert_eq!(codes, [Refusal::BadEdition, Refusal::NotAnApp]);
 }

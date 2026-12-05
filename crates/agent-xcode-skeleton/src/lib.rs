@@ -593,14 +593,13 @@ pub fn add(
 }
 
 /// What `agent-xcode add edition <name>` writes into the app at `dir`, its
-/// record, project and paths as [`add`]'s: the edition's own files, the
+/// record and paths as [`add`]'s: the edition's own files, the
 /// package's `Edition` when the app had no editions, and the record listing
 /// it; what `new --editions` writes in the app's own files is left by hand.
 pub fn add_edition(
     name: &str,
     dir: &str,
     record: Option<&str>,
-    project: Option<&str>,
     exists: &impl Fn(&str) -> bool,
 ) -> Result<Added, Vec<Fault>> {
     let mut faults = Vec::new();
@@ -630,8 +629,8 @@ pub fn add_edition(
         name: String::from(name),
         with: Vec::new(),
     });
-    let bundle_id = project.and_then(release::bundle_id).unwrap_or_default();
-    let each = edition::each(bundle_id, &recorded_with(record), &editions);
+    // Its own files name no bundle identifier: project.yml's is by hand.
+    let each = edition::each("", &[], &editions);
     let cases = edition::cases(&editions);
     let values = [("{{Name}}", app), ("{{edition_cases}}", cases.as_str())];
     let on = |chosen: &str| chosen == "editions";
@@ -764,12 +763,13 @@ pub(crate) fn recorded_list<'a>(record: &'a str, field: &str) -> Vec<&'a str> {
 /// `with` as the record's list: `"store"`, comma-separated, then each
 /// capability an edition of `editions` takes alone, `"appstore@cn"`.
 fn with_toml(with: &[&str], editions: &[edition::Edition]) -> String {
-    let mut quoted: Vec<String> = with.iter().map(|name| format!("\"{name}\"")).collect();
-    quoted.extend(
-        edition::alone_toml(editions)
-            .iter()
-            .map(|name| format!("\"{name}\"")),
-    );
+    let alone = edition::alone_toml(editions);
+    toml_list(with.iter().copied().chain(alone.iter().map(String::as_str)))
+}
+
+/// `names` as a record's list: `"store", "l10n"`.
+pub(crate) fn toml_list<'a>(names: impl Iterator<Item = &'a str>) -> String {
+    let quoted: Vec<String> = names.map(|name| format!("\"{name}\"")).collect();
     quoted.join(", ")
 }
 
@@ -1001,7 +1001,7 @@ fn values(
     choices: &Choices,
     runtime: &str,
     on: &impl Fn(&str) -> bool,
-) -> [(&'static str, String); 19] {
+) -> [(&'static str, String); 20] {
     let both = choices.ios && choices.macos;
     let platforms_words = match (choices.ios, choices.macos) {
         (true, true) => "iOS, iPadOS and macOS",
@@ -1026,12 +1026,13 @@ fn values(
         (true, false) => "\"ios\"",
         _ => "\"macos\"",
     };
-    let (model_args, kit_model_args) = match choices.editions.first() {
+    let (model_args, kit_model_args, model_parameters) = match choices.editions.first() {
         Some(first) => (
             String::from("edition: appEdition"),
             format!("edition: .{}", first.name),
+            String::from("edition: Edition, "),
         ),
-        None => (String::new(), String::new()),
+        None => (String::new(), String::new(), String::new()),
     };
     [
         ("{{Name}}", choices.name.clone()),
@@ -1043,6 +1044,7 @@ fn values(
         ("{{edition_cases}}", edition::cases(&choices.editions)),
         ("{{model_args}}", model_args),
         ("{{kit_model_args}}", kit_model_args),
+        ("{{model_parameters}}", model_parameters),
         ("{{min_ios}}", choices.min_ios.clone()),
         ("{{min_macos}}", choices.min_macos.clone()),
         ("{{runtime}}", String::from(runtime)),
@@ -1111,7 +1113,7 @@ fn sections(template: &str, on: &impl Fn(&str) -> bool) -> String {
 
 /// What a line of a template is to its sections.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
-pub(crate) enum Line {
+enum Line {
     /// `{{#name}}`: opens a section, kept when `name` is chosen;
     /// `{{^name}}`, when it is not.
     Open { kept: bool },
@@ -1123,7 +1125,7 @@ pub(crate) enum Line {
 
 /// What `line` is to its template's sections, `on` saying whether a name is
 /// chosen: one ending in `{{#name}}` opens one, `{{/name}}` closes one.
-pub(crate) fn marker(line: &str, on: &impl Fn(&str) -> bool) -> Line {
+fn marker(line: &str, on: &impl Fn(&str) -> bool) -> Line {
     let Some((_, inner)) = line.trim_end().rsplit_once("{{") else {
         return Line::Text;
     };

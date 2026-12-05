@@ -68,7 +68,7 @@ xcodebuild test -quiet -project {{Name}}.xcodeproj -scheme {{Name}}{{Edition}}Ma
 {{/api}}
 	-derivedDataPath "$build/macos" -clonedSourcePackagesDirPath "$build/packages" \
 	-resultBundlePath "$build/macos{{Edition}}.xcresult" CODE_SIGNING_ALLOWED=NO
-{{/editions}}
+{{/*editions}}
 {{/macos}}
 {{#ios}}
 
@@ -97,5 +97,5 @@ xcodebuild test -quiet -project {{Name}}.xcodeproj -scheme {{Name}}{{Edition}} \
 {{/api}}
 	-derivedDataPath "$build/ios" -clonedSourcePackagesDirPath "$build/packages" \
 	-resultBundlePath "$build/ios{{Edition}}.xcresult" CODE_SIGNING_ALLOWED=NO
-{{/editions}}
+{{/*editions}}
 {{/ios}}

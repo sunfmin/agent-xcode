@@ -27,13 +27,7 @@ pub fn add(add: &Add) -> Answer {
         ));
     }
     let planned = if edition {
-        add_edition(
-            &add.name,
-            &shown,
-            record.as_deref(),
-            project.as_deref(),
-            &exists,
-        )
+        add_edition(&add.name, &shown, record.as_deref(), &exists)
     } else {
         plan(
             &add.capability,

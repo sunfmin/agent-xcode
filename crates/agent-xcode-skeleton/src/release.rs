@@ -159,9 +159,15 @@ pub fn plan(
             .map(|one| edition::titled(&one.name))
             .collect()
     };
+    let mut chosen = Vec::new();
+    if platforms.contains(&"ios") {
+        chosen.push(Platform::Ios);
+    }
+    if platforms.contains(&"macos") {
+        chosen.push(Platform::Macos);
+    }
     let mut archives = Vec::new();
-    let chosen = [(Platform::Ios, "ios"), (Platform::Macos, "macos")];
-    for (platform, _) in chosen.iter().filter(|(_, named)| platforms.contains(named)) {
+    for platform in &chosen {
         for title in &titles {
             let scheme = platform.scheme(name, title);
             match target_bundle_id(project, &scheme) {
@@ -172,11 +178,7 @@ pub fn plan(
             }
         }
     }
-    if archives.is_empty()
-        && !platforms
-            .iter()
-            .any(|named| ["ios", "macos"].contains(named))
-    {
+    if chosen.is_empty() {
         faults.push(not_an_app(String::from(
             "has an agent-xcode.toml whose `platforms` names neither `ios` nor `macos`",
         )));

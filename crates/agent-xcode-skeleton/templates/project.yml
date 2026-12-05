@@ -95,7 +95,7 @@ targets:
       base:
         PRODUCT_BUNDLE_IDENTIFIER: {{edition_bundle_id}}.screenshots
 {{/appstore}}
-{{/editions}}
+{{/*editions}}
 {{/ios}}
 {{#macos}}
 {{*editions}}
@@ -135,7 +135,7 @@ targets:
     settings:
       base:
         PRODUCT_BUNDLE_IDENTIFIER: {{edition_bundle_id}}.mac-render-tests
-{{/editions}}
+{{/*editions}}
 {{/macos}}
 # One scheme per platform, its test action every test target the gate runs,
 # the package's too (`agent-xcode help shape`).
@@ -159,7 +159,7 @@ schemes:
       targets:
         - {{Name}}{{Edition}}Screenshots
 {{/appstore}}
-{{/editions}}
+{{/*editions}}
 {{/ios}}
 {{#macos}}
 {{*editions}}
@@ -171,5 +171,5 @@ schemes:
       targets:
         - {{Name}}{{Edition}}MacRenderTests
         - package: {{Name}}Kit/{{Name}}KitTests
-{{/editions}}
+{{/*editions}}
 {{/macos}}
