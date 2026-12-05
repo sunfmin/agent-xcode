@@ -31,23 +31,11 @@ cargo fmt --all --check
 
 cargo clippy --workspace --all-targets --quiet -- -D warnings
 
-# Every platform the cut builds besides macOS compiles, so a change that
-# breaks one (a `std::os::unix` use left unguarded, which Windows lacks) is red
-# here, not at the cut. The targets and the toolchain are release.sh's, read
-# from it; checked, not built, so neither zig nor cargo-xwin is needed. rustup
-# installs the toolchain and its targets when missing, as release.sh does.
-release_toolchain=$(sed -n 's/^TOOLCHAIN=\(.*\)$/\1/p' packaging/release.sh)
-release_targets=$(sed -n '/^target() {/,/^}/s/.*) echo \(.*\) ;;$/\1/p' packaging/release.sh)
-if [ -z "$release_toolchain" ] || [ -z "$release_targets" ]; then
-	echo "gate: packaging/release.sh names no TOOLCHAIN= or no target() targets: read how it now says them" >&2
-	exit 1
-fi
-# shellcheck disable=SC2046 # the --target flags are words
-rustup toolchain install "$release_toolchain" --no-self-update --profile minimal \
-	$(for t in $release_targets; do printf ' --target %s' "$t"; done) >/dev/null
-for t in $release_targets; do
-	RUSTUP_TOOLCHAIN=$release_toolchain cargo check --workspace --locked --quiet --target "$t"
-done
+# The workspace compiles for Linux and Windows, as the cut builds them, on
+# the release's own toolchain: this Mac builds only macOS above, and a use of
+# `std::os::unix` unguarded by `#[cfg(unix)]` would fail only the cut.
+# release.sh is the one home of the platforms and the toolchain.
+packaging/release.sh check >/dev/null
 
 # The documents: each registered under its kind, within its budget, and what
 # it points at there (`docfit check --help`).
