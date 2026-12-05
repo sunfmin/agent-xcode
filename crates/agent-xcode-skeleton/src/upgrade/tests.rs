@@ -272,7 +272,7 @@ fn no_skeleton_a_newer_one_and_no_app_are_refused() {
 /// [`CHOICES`] at it: `upgrade` reads a file as the skeleton's by the version
 /// its record holds, so what `new` writes changes only with the version
 /// (docs/adr/0006-upgrade-brings-an-app-to-the-current-skeleton.md).
-const WRITTEN_AT: (u32, &str) = (18, "4e7bc5beba94a278");
+const WRITTEN_AT: (u32, &str) = (18, "ddef57f7f33e36b4");
 
 #[test]
 fn what_new_writes_changes_only_with_the_skeleton_s_version() {

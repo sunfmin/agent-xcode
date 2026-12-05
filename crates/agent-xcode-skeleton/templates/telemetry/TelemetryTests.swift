@@ -56,14 +56,14 @@ func telemetry(
 }
 
 /// The JSON body of `request`.
-func body(_ request: URLRequest) -> [String: Any] {
+func sentBody(_ request: URLRequest) -> [String: Any] {
     (try? JSONSerialization.jsonObject(with: request.httpBody ?? Data())) as? [String: Any] ?? [:]
 }
 
 /// What each request sent: the names of its events, or `diagnostic`.
 func sentNames(_ network: FlakyNetwork) -> [[String]] {
     network.sent.map { request in
-        let sent = body(request)
+        let sent = sentBody(request)
         guard let events = sent["events"] as? [[String: Any]] else { return [sent["verb"] as? String ?? ""] }
         return events.map { $0["name"] as? String ?? "" }
     }
@@ -124,7 +124,7 @@ func sentNames(_ network: FlakyNetwork) -> [[String]] {
     await reporting.flush()
 
     #expect(sentNames(network) == [["a", "b"], ["c"], ["diagnostic"], ["d"]])
-    let diagnostic = body(network.sent[2])
+    let diagnostic = sentBody(network.sent[2])
     #expect(diagnostic["payload"] as? [String: [Int]] == ["crashDiagnostics": []])
 }
 
@@ -143,7 +143,7 @@ func sentNames(_ network: FlakyNetwork) -> [[String]] {
 
     let request = try #require(network.sent.first)
     #expect(request.url == telemetryURL && request.httpMethod == "POST")
-    let sent = body(request)
+    let sent = sentBody(request)
     #expect(sent["command"] as? String == "telemetry" && sent["verb"] as? String == "events")
     #expect(sent["edition"] as? String == "cn")
     #expect(sentNames(network) == [["counted", "here"]])
