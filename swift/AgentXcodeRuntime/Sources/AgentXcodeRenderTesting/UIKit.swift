@@ -80,6 +80,74 @@ final class UIKitSurface: Surface {
         }
     }
 
+    /// A keyboard's typing: the field becomes first responder and the text is inserted where its
+    /// cursor is, its end, as a key press inserts it (`UIKeyInput.insertText`).
+    func type(_ text: String, into element: String) -> Bool {
+        walk { object in
+            guard matches(object, element), let input = Self.input(in: object), input.becomeFirstResponder()
+            else { return false }
+            input.insertText(text)
+            return true
+        }
+    }
+
+    func perform(_ action: String, on element: String) -> Bool {
+        walk { object in
+            guard matches(object, element),
+                let found = object.accessibilityCustomActions?.first(where: { $0.name == action })
+            else { return false }
+            if let handler = found.actionHandler { return handler(found) }
+            guard let target = found.target as? NSObject else { return false }
+            _ = target.perform(found.selector, with: found)
+            return true
+        }
+    }
+
+    func actions(of element: String) -> [String]? {
+        var actions: [String]?
+        walk { object in
+            guard matches(object, element) else { return false }
+            actions = (object.accessibilityCustomActions ?? []).map(\.name)
+            return true
+        }
+        return actions
+    }
+
+    func adjust(_ element: String, up: Bool) -> Bool {
+        walk { object in
+            guard matches(object, element) else { return false }
+            if let stepper = object as? UIStepper { return step(stepper, up: up) }
+            guard object.accessibilityTraits.contains(.adjustable) else { return false }
+            if up { object.accessibilityIncrement() } else { object.accessibilityDecrement() }
+            return true
+        }
+    }
+
+    /// A stepper's step, as its button takes it: VoiceOver reads a `UIStepper` as two buttons, not
+    /// one adjustable element, so the value moves by its step within its bounds (or wraps), and the
+    /// stepper sends `valueChanged`.
+    private func step(_ stepper: UIStepper, up: Bool) -> Bool {
+        guard stepper.isEnabled else { return false }
+        var value = stepper.value + (up ? stepper.stepValue : -stepper.stepValue)
+        if value > stepper.maximumValue { value = stepper.wraps ? stepper.minimumValue : stepper.maximumValue }
+        if value < stepper.minimumValue { value = stepper.wraps ? stepper.maximumValue : stepper.minimumValue }
+        stepper.value = value
+        stepper.sendActions(for: .valueChanged)
+        return true
+    }
+
+    /// Whether `object` is the element named `element`: by its identifier, label, or value.
+    private func matches(_ object: NSObject, _ element: String) -> Bool {
+        [(object as AnyObject).accessibilityIdentifier ?? nil, object.accessibilityLabel, object.accessibilityValue]
+            .contains(element)
+    }
+
+    /// The text input `object` is, or the first one inside it.
+    private static func input(in object: NSObject) -> (UIResponder & UIKeyInput)? {
+        if let input = object as? UIResponder & UIKeyInput { return input }
+        return (object as? UIView)?.subviews.lazy.compactMap { input(in: $0) }.first
+    }
+
     func close() {
         window.isHidden = true
         window.rootViewController = nil
@@ -99,6 +167,9 @@ final class UIKitSurface: Surface {
         var seen: Set<ObjectIdentifier> = []
         func go(_ node: Any) -> Bool {
             guard let object = node as? NSObject, seen.insert(ObjectIdentifier(object)).inserted else { return false }
+            // What VoiceOver skips: a hidden view (a List keeps a deleted row's cell, hidden, for
+            // reuse) and whatever hides its elements.
+            if object.accessibilityElementsHidden || (object as? UIView)?.isHidden == true { return false }
             if visit(object) { return true }
             // An element is what VoiceOver reads whole: a button, not the label and image inside it.
             if object.isAccessibilityElement { return false }

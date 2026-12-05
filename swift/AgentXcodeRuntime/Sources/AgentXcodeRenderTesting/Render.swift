@@ -94,6 +94,61 @@ public final class Screen {
         return false
     }
 
+    /// Types `text` into the text input labelled or identified `element`, as a keyboard does: the
+    /// field takes focus and the text is inserted at its end (`insertText`), so the view's binding
+    /// hears it from the field, never set behind its back. Fails the test when nothing labelled or
+    /// identified so takes text.
+    @discardableResult
+    public func type(_ text: String, into element: String) -> Bool {
+        if surface.type(text, into: element) { return true }
+        Issue.record(
+            "nothing labelled or identified 「\(element)」 takes text; \(inventory)", sourceLocation: sourceLocation)
+        return false
+    }
+
+    /// Performs the custom accessibility action named `action` (`accessibilityCustomActions`, which a
+    /// swipe action or `.accessibilityAction(named:)` makes) of the element labelled or identified
+    /// `element`, as VoiceOver's actions rotor does. Fails the test when no such element has it.
+    @discardableResult
+    public func perform(_ action: String, on element: String) -> Bool {
+        if surface.perform(action, on: element) { return true }
+        let actions = surface.actions(of: element)
+        let has =
+            actions.map { "「\(element)」 has the actions: \($0.isEmpty ? "none" : $0.joined(separator: " | "))" }
+            ?? "nothing is labelled or identified 「\(element)」"
+        Issue.record(
+            "no custom action 「\(action)」 on 「\(element)」 could be performed; \(has); \(inventory)",
+            sourceLocation: sourceLocation)
+        return false
+    }
+
+    /// Increments the adjustable element labelled or identified `element` (a stepper, a slider), as
+    /// VoiceOver's swipe up does. Fails the test when nothing labelled or identified so takes it.
+    @discardableResult
+    public func increment(_ element: String) -> Bool { adjust(element, up: true) }
+
+    /// Decrements the adjustable element labelled or identified `element`, as VoiceOver's swipe down
+    /// does. Fails the test when nothing labelled or identified so takes it.
+    @discardableResult
+    public func decrement(_ element: String) -> Bool { adjust(element, up: false) }
+
+    private func adjust(_ element: String, up: Bool) -> Bool {
+        if surface.adjust(element, up: up) { return true }
+        Issue.record(
+            "nothing labelled or identified 「\(element)」 could be \(up ? "incremented" : "decremented"); \(inventory)",
+            sourceLocation: sourceLocation)
+        return false
+    }
+
+    /// What a failure names: each element on screen by its label and identifier, and every word.
+    private var inventory: String {
+        let read = surface.read()
+        let elements = read.identified.map { element in
+            [element.label.map { "「\($0)」" }, element.identifier.map { "#\($0)" }].compactMap(\.self).joined(separator: " ")
+        }
+        return "the screen has: \(elements.joined(separator: " | ")); it says: \(read.elements.map(\.text).joined(separator: " | "))"
+    }
+
     /// Waits until the screen has settled again, as `Settle` says.
     public func settle(_ settle: Settle = Settle()) async {
         let clock = ContinuousClock()
@@ -136,6 +191,14 @@ protocol Surface {
     func read() -> Accessibility
     func png() -> Data?
     func activate(_ label: String) -> Bool
+    /// Types into the text input labelled or identified `element`; whether one took it.
+    func type(_ text: String, into element: String) -> Bool
+    /// Performs `action` of the element labelled or identified `element`; whether one had it.
+    func perform(_ action: String, on element: String) -> Bool
+    /// The custom actions of the first element labelled or identified `element`; nil when none is.
+    func actions(of element: String) -> [String]?
+    /// Increments (`up`) or decrements the adjustable element labelled or identified `element`.
+    func adjust(_ element: String, up: Bool) -> Bool
     func close()
 }
 

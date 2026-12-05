@@ -587,7 +587,7 @@ The harness is agent-xcode's Swift runtime: the library `AgentXcodeRenderTesting
 - `render` puts the subject in a window of the stated size: on iOS a new `UIWindow` on the app's scene (real safe areas) holding a `UIHostingController` or the view controller, made key and visible; on macOS a borderless `NSWindow` holding an `NSHostingController` or the `NSViewController`, never ordered front. It turns animations off, waits until the screen has settled (Settling, below), lets the test interact, settles again, draws the window, writes `<name>.png` and `<name>.json` and hides or closes the window.
 - SwiftUI builds no accessibility tree unless something is listening. The harness switches it on through a private symbol (`_AXSSetAutomationEnabled` through `dlsym` on iOS, `AXEnhancedUserInterface` on macOS), which can vanish in any OS release. When the switch is not found it fails the test, never returning an empty word list that silently passes `#expect(!rendered.says(…))`.
 - Give each element a script or a test finds an `accessibilityIdentifier` (`.accessibilityIdentifier("counter.add")` in SwiftUI, the property on a native view), named `<screen>.<element>`: a script finds elements by it, so it outlives a change of words or language.
-- Interact through accessibility (`Screen.activate`), never by setting state behind the view's back.
+- Interact through accessibility (`Screen.activate`, `type`, `perform`, `increment`, `decrement`), never by setting state behind the view's back.
 - Suites are `@MainActor` and `.serialized`: one key window at a time.
 
 #### The harness's API
@@ -676,7 +676,7 @@ struct Rendered: Sendable {
 }
 ```
 
-What `render` answers: the screen as VoiceOver reads it when the picture was drawn, walked through views and accessibility elements together. An element VoiceOver reads whole (a button) is one element, not the label and image inside it.
+What `render` answers: the screen as VoiceOver reads it when the picture was drawn, walked through views and accessibility elements together. An element VoiceOver reads whole (a button) is one element, not the label and image inside it. A view VoiceOver skips is skipped: a hidden one (a `List` keeps a deleted row's cell, hidden, for reuse) and one whose elements are hidden.
 
 - `png`: where the picture was written, `<directory>/<name>.png`.
 - `elements`: each thing the screen says, an element's label and its value each one, with its frame.
@@ -727,6 +727,10 @@ When a screen counts as settled: two reads of its words in a row, 25 ms apart, a
 final class Screen {
     var words: [String]
     func activate(_ label: String) -> Bool
+    func type(_ text: String, into element: String) -> Bool
+    func perform(_ action: String, on element: String) -> Bool
+    func increment(_ element: String) -> Bool
+    func decrement(_ element: String) -> Bool
     func settle(_ settle: Settle = Settle()) async
 }
 ```
@@ -735,6 +739,10 @@ The screen while it is being rendered, handed to `render`'s `interact`: what a f
 
 - `words`: the words on screen now.
 - `activate(_:)` (`@discardableResult`): activates the element whose label is exactly `label` (no substring match, unlike `says`) through its accessibility action, the way VoiceOver does: `accessibilityActivate()` on iOS (a control that declines gets its `touchUpInside` actions, as VoiceOver's tap sends), `accessibilityPerformPress()` on macOS. Answers whether one took it. Fails the test with `nothing labelled 「<label>」 could be activated; the screen says: <word> | <word> | …`.
+- `type(_:into:)` (`@discardableResult`): types `text` into the text input (a `TextField`, a `UITextField`, an `NSTextField`) named `element`, as a keyboard does: the field becomes first responder and the text is inserted at its end (`insertText`), so its binding hears it from the field. Answers whether one took it. Fails the test with `nothing labelled or identified 「<element>」 takes text; the screen has: 「<label>」 #<identifier> | …; it says: <word> | …`.
+- `perform(_:on:)` (`@discardableResult`): performs the custom accessibility action named `action` of the element named `element`, as VoiceOver's actions rotor does: an action of `accessibilityCustomActions`, which `.accessibilityAction(named:)` and a row's swipe actions make (a row's 「Delete」, 「Edit」). Answers whether one had it. Fails the test with `no custom action 「<action>」 on 「<element>」 could be performed; 「<element>」 has the actions: <action> | … (or nothing is labelled or identified 「<element>」); the screen has: …; it says: …`.
+- `increment(_:)`, `decrement(_:)` (`@discardableResult`): adjust the adjustable element named `element` (a `Stepper`, a `Slider`) one step up or down, as VoiceOver's swipe up and down do: a stepper takes its own step (its value by its increment within its bounds, then its action), as its arrow does, on both platforms (iOS reads a `UIStepper` as two buttons, not one adjustable element); any other takes `accessibilityIncrement()` on iOS, `accessibilityPerformIncrement()` on macOS. Answers whether one took it. Fails the test with `nothing labelled or identified 「<element>」 could be incremented; the screen has: …; it says: …` (`decremented`).
+- `element`, for these three, is matched exactly against an element's accessibility identifier, label, or words (on macOS a static text's words are its value, and a control's identifier is on its cell): give the control an `accessibilityIdentifier` and name it by that, as a script does.
 - `settle(_:)`: waits until the screen has settled again, as `Settle` says. Call it after each `activate` with the condition the action brings about. Fails the test with `the screen did not settle in <limit>; it last said: <word> | <word> | …`, and returns.
 
 ```swift
@@ -742,6 +750,18 @@ let rendered = await render("counter-tapped", size: size, into: pictures, intera
     screen.activate("Add one")
     await screen.settle(Settle { $0.contains("Count: 1") })
 }) { CounterScreen() }
+```
+
+```swift
+let rendered = await render("list-added", size: size, into: pictures, interact: { screen in
+    screen.type("Buy milk", into: "list.title")
+    screen.activate("Add")
+    await screen.settle(Settle { $0.contains("Buy milk") })
+    screen.perform("Delete", on: "Buy milk")
+    await screen.settle(Settle { !$0.contains("Buy milk") })
+    screen.increment("list.priority")
+    await screen.settle(Settle { $0.contains("Priority: 2") })
+}) { ListScreen(model: ListModel()) }
 ```
 
 ##### The app's own helpers
