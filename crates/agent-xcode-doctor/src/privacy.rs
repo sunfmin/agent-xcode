@@ -477,14 +477,15 @@ pub(crate) fn overseas_sdk(repo: &Repo, table: &toml::Table) -> Vec<Drift> {
             ));
             continue;
         };
-        let linking: Vec<&str> = if app_editions.is_empty() {
-            vec!["the app"]
-        } else {
-            kept.iter()
-                .filter(|edition| sdk.editions.is_empty() || sdk.editions.contains(edition))
-                .map(String::as_str)
-                .collect()
-        };
+        let mut linking: Vec<&str> = Vec::new();
+        if app_editions.is_empty() {
+            linking.push("the app");
+        }
+        for edition in &kept {
+            if sdk.editions.is_empty() || sdk.editions.contains(edition) {
+                linking.push(edition);
+            }
+        }
         if linking.is_empty() {
             continue;
         }
