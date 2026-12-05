@@ -1,6 +1,6 @@
 use std::path::PathBuf;
 
-use agent_xcode_skeleton::Target;
+use agent_xcode_skeleton::{Place, Target};
 
 use super::{on_path, place, promises, run, target};
 
@@ -99,6 +99,14 @@ fn repository(test: &str) -> PathBuf {
 fn a_place_is_the_path_from_the_repository_s_root_even_before_it_exists() {
     let root = repository("place");
     std::fs::create_dir(root.join("apps")).unwrap();
+    // The repository's ADRs, wherever a `docs/adr` holds them, from its root.
+    for adr in ["docs/adr/0004-four.md", "server/docs/adr/0002-two.md"] {
+        let path = root.join(adr);
+        std::fs::create_dir_all(path.parent().unwrap()).unwrap();
+        std::fs::write(&path, "# A decision\n").unwrap();
+    }
+    std::fs::write(root.join("docs/notes.md"), "# Notes\n").unwrap();
+    run(&root, "git", &["add", "--all"], "").unwrap();
     let outside = scratch("place-outside");
     let found = (
         place(&root.join("apps")),
@@ -107,12 +115,16 @@ fn a_place_is_the_path_from_the_repository_s_root_even_before_it_exists() {
     );
     std::fs::remove_dir_all(&root).unwrap();
     std::fs::remove_dir_all(&outside).unwrap();
+    let adrs = vec![
+        String::from("docs/adr/0004-four.md"),
+        String::from("server/docs/adr/0002-two.md"),
+    ];
+    let at = |path: &str| Place {
+        path: String::from(path),
+        adrs: adrs.clone(),
+    };
     assert_eq!(
         found,
-        (
-            Some(String::from("apps")),
-            Some(String::from("apps/Tally/inner")),
-            None
-        )
+        (Some(at("apps")), Some(at("apps/Tally/inner")), None)
     );
 }

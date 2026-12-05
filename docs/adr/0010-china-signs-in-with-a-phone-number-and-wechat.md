@@ -16,4 +16,4 @@ The owner decided it (2026-12-04, for iMealAgent's production release): the Chin
 
 ## Consequences
 
-The skeleton is 13; an app without `auth-cn` is written as before but for the header. The slow gate's editions sample is made `--with l10n,consent,auth,auth-cn@cn`: both editions run the phone number's render tests, the cn one with the SDK linked, and only the cn edition's iOS archive holds WeChat's classes.
+The skeleton is 14: with `auth` alone, the account's initializer and the render tests' fake backend are reshaped to take `auth-cn`'s parts. The slow gate's editions sample is made `--with l10n,consent,auth,auth-cn@cn`: both editions run the phone number's render tests, the cn one with the SDK linked, and only the cn edition's iOS archive holds WeChat's classes.

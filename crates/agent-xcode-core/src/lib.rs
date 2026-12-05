@@ -19,7 +19,7 @@ agent_help::binary!(BINARY);
 /// The skeleton's version, recorded in each new app's `agent-xcode.toml`
 /// and in the header of each file that is the skeleton's: raised whenever a
 /// template changes what a new app gets.
-pub const SKELETON: u32 = 13;
+pub const SKELETON: u32 = 14;
 
 /// The header's words, before the version and the hash: a file headed by
 /// them is the skeleton's while the rest of it hashes as recorded.
@@ -53,6 +53,7 @@ pub enum Request {
 /// in App Store Connect.
 #[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
 pub struct Store {
+    #[serde(flatten)]
     pub action: StoreAction,
     /// The app's repository; `.` when not given.
     pub dir: Option<String>,
@@ -63,7 +64,7 @@ pub struct Store {
 
 /// An action of `agent-xcode store`.
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
-#[serde(tag = "action", rename_all = "snake_case")]
+#[serde(tag = "verb", rename_all = "snake_case")]
 pub enum StoreAction {
     /// `store push`: the listing and the screenshots App Store Connect
     /// holds made what the app's `store/` says; with `dry_run`, only how
@@ -97,7 +98,7 @@ pub struct Release {
 /// What `agent-xcode simulator` was asked for: one action on the pool of
 /// booted simulators gates lease.
 #[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
-#[serde(tag = "action", rename_all = "snake_case")]
+#[serde(tag = "verb", rename_all = "snake_case")]
 pub enum Simulator {
     /// `simulator lease`: a booted device of `runtime` and `device_type`,
     /// the newest iOS runtime and the first iPhone when not given, leased to

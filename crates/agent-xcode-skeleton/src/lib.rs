@@ -32,7 +32,7 @@ mod root;
 pub mod store;
 mod upgrade;
 
-pub use api::{Document, Pulled, pull, recorded_source};
+pub use api::{Document, Pulled, pull, recorded_source, unparsable};
 pub use edition::{OF_AN_EDITION, WHOLE_APP, quoted};
 pub use l10n::listed as listed_languages;
 pub use root::{ROLE, needs as root_needs};
@@ -139,7 +139,7 @@ const TEMPLATES: [(&str, &str, &[&str], Mode); 77] = templates![
     ("README.md", "docs/README.md", [], Seed),
     ("GLOSSARY.md", "docs/GLOSSARY.md", [], Seed),
     (
-        "docs/adr/0001-built-by-agent-xcode-rules.md",
+        "docs/adr/{{adr}}-built-by-agent-xcode-rules.md",
         "docs/adr-0001.md",
         [],
         Seed
@@ -550,6 +550,33 @@ const TEMPLATES: [(&str, &str, &[&str], Mode); 77] = templates![
     ),
 ];
 
+/// Where an app made `--in-repo` goes in the git repository it is in.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct Place {
+    /// Its directory, `/`-separated from the root.
+    pub path: String,
+    /// The repository's ADRs, each a path git tracks under a `docs/adr`,
+    /// from the root.
+    pub adrs: Vec<String>,
+}
+
+/// One past the highest number any of `adrs` starts its file name with, so
+/// a citation `ADR <n>` names one decision across the repository; 1 when
+/// none does.
+fn next_adr(adrs: &[String]) -> u32 {
+    let mut highest: u32 = 0;
+    for adr in adrs {
+        let name = adr.rsplit('/').next().unwrap_or_default();
+        let digits = name
+            .split(|character: char| !character.is_ascii_digit())
+            .next();
+        if let Some(number) = digits.and_then(number) {
+            highest = highest.max(number);
+        }
+    }
+    highest.saturating_add(1)
+}
+
 /// What the app chose, checked.
 #[derive(Clone, Debug, PartialEq, Eq)]
 struct Choices {
@@ -570,6 +597,9 @@ struct Choices {
     document: Option<Document>,
     /// Written into a subdirectory of an existing git repository.
     in_repo: bool,
+    /// Where it is in that repository; none for an app that is a
+    /// repository of its own.
+    place: Option<Place>,
     /// Its editions, in the order chosen; none for an app that is one
     /// edition, unnamed.
     editions: Vec<edition::Edition>,
@@ -578,16 +608,17 @@ struct Choices {
 /// What `agent-xcode new` asked for writes into `dir`, found as `target`,
 /// its runtime pinned to `runtime`, with the document `--openapi` named as
 /// the effect crate read it (none when not given) and, with `--in-repo`,
-/// `place`, `dir`'s path from the root of the git repository it is in (none
-/// when it is in none): the files, or every fault at once.
+/// `place`, where `dir` is in the git repository it is in (none when it is
+/// in none): the files, or every fault at once.
 pub fn plan(
     new: &New,
     dir: &str,
     target: Target,
     runtime: &str,
     openapi: Option<Result<Document, Fault>>,
-    place: Option<&str>,
+    place: Option<&Place>,
 ) -> Result<Vec<File>, Vec<Fault>> {
+    let place = place.filter(|_| new.in_repo);
     let mut faults = Vec::new();
     if !is_name(&new.name) {
         faults.push(fault(
@@ -673,6 +704,7 @@ pub fn plan(
         languages,
         document,
         in_repo: new.in_repo,
+        place: place.cloned(),
         editions,
     };
     Ok(files(&choices, runtime))
@@ -1328,7 +1360,7 @@ fn values(
     choices: &Choices,
     runtime: &str,
     on: &impl Fn(&str) -> bool,
-) -> [(&'static str, String); 21] {
+) -> [(&'static str, String); 23] {
     let both = choices.ios && choices.macos;
     // Each third-party package a capability chosen fetches, declared.
     let mut dependencies = String::new();
@@ -1371,6 +1403,24 @@ fn values(
     };
     [
         ("{{Name}}", choices.name.clone()),
+        (
+            "{{in_repo_path}}",
+            choices
+                .place
+                .as_ref()
+                .map(|place| format!("{}/", place.path))
+                .unwrap_or_default(),
+        ),
+        (
+            "{{adr}}",
+            format!(
+                "{:04}",
+                choices
+                    .place
+                    .as_ref()
+                    .map_or(1, |place| next_adr(&place.adrs))
+            ),
+        ),
         ("{{bundle_id_prefix}}", choices.bundle_id_prefix.clone()),
         (
             "{{editions_toml}}",

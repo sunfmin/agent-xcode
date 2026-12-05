@@ -10,12 +10,14 @@ The gate needs slimfit and docfit too, from the same tap.
 {{/in_repo}}
 
 The project is generated from `project.yml` and never committed: run `xcodegen generate`, then open `{{Name}}.xcodeproj` and run
+{{*editions}}
 {{#ios}}
-- the `{{Name}}` scheme on an iPhone or iPad simulator;
+- the `{{Name}}{{Edition}}` scheme on an iPhone or iPad simulator;
 {{/ios}}
 {{#macos}}
-- the `{{Name}}Mac` scheme on this Mac;
+- the `{{Name}}{{Edition}}Mac` scheme on this Mac;
 {{/macos}}
+{{/*editions}}
 
 ## Test
 

@@ -13,7 +13,7 @@ use std::{
 };
 
 use agent_xcode_core::{Answer, Finding, New};
-use agent_xcode_skeleton::{COMMIT, File, ROLE, Target, plan, root_needs};
+use agent_xcode_skeleton::{COMMIT, File, Place, ROLE, Target, plan, root_needs};
 
 use crate::resources;
 
@@ -78,8 +78,8 @@ pub fn new(new: &New) -> Answer {
         &dir.display().to_string(),
         target(&dir),
         COMMIT,
-        crate::api::given(&new.openapi),
-        place.as_deref(),
+        crate::api::given(&new.openapi, &dir),
+        place.as_ref(),
     ) {
         Ok(files) => files,
         Err(faults) => return Answer::refused(faults),
@@ -98,7 +98,7 @@ pub fn new(new: &New) -> Answer {
         });
     }
     if let Some(place) = &place {
-        findings.extend(root_needs(new, place));
+        findings.extend(root_needs(new, &place.path));
     }
     if new.dry_run {
         return Answer::New { written, findings };
@@ -133,15 +133,31 @@ pub fn new(new: &New) -> Answer {
 }
 
 /// Where `dir` is in the git repository it is in, `/`-separated from the
-/// root: read from its nearest directory that exists, since `new` may be
-/// about to make it. None when it is in none.
-fn place(dir: &Path) -> Option<String> {
+/// root, and the repository's ADRs, each `docs/adr/*.md` git tracks: read
+/// from its nearest directory that exists, since `new` may be about to make
+/// it. None when it is in none.
+fn place(dir: &Path) -> Option<Place> {
     let absolute = std::env::current_dir().ok()?.join(dir);
     let existing = absolute.ancestors().find(|ancestor| ancestor.is_dir())?;
     let missing = absolute.strip_prefix(existing).ok()?;
     let prefix = run(existing, "git", &["rev-parse", "--show-prefix"], "").ok()?;
     let place = Path::new(prefix.trim()).join(missing);
-    Some(place.to_string_lossy().trim_end_matches('/').to_owned())
+    let adrs = run(
+        existing,
+        "git",
+        &[
+            "ls-files",
+            "--full-name",
+            "--",
+            ":(top,glob)**/docs/adr/*.md",
+        ],
+        "",
+    )
+    .ok()?;
+    Some(Place {
+        path: place.to_string_lossy().trim_end_matches('/').to_owned(),
+        adrs: adrs.lines().map(String::from).collect(),
+    })
 }
 
 /// What is at `dir`.

@@ -13,8 +13,8 @@ use crate::{File, fault, hash, is_name, recorded_name, recorded_with};
 /// The backend's OpenAPI document, as the effect crate read and checked it.
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct Document {
-    /// Where it was read from, as the record keeps it: a URL as given, a
-    /// path absolute.
+    /// Where it was read from, as the record keeps it: a URL as given, an
+    /// absolute path made canonical, a relative one from the app's directory.
     pub source: String,
     /// Its `info.version`.
     pub version: String,
@@ -227,4 +227,79 @@ fn unquoted(value: &str) -> Option<String> {
         }
     }
     Some(text)
+}
+
+/// Where the OpenAPI document `document` holds a boolean schema, `true` or
+/// `false`, the first found, as `components.schemas.Answer.properties.tables`;
+/// none when it holds none. OpenAPI 3.1 allows one, but swift-openapi-generator
+/// parses none, so the package would not build. A schema is read where
+/// `components.schemas` and each `schema` keep one, and inside it under
+/// `properties`, `items`, `not`, `allOf`, `anyOf` and `oneOf`; never in an
+/// example, and never as `additionalProperties`, which the generator reads
+/// as a boolean too.
+pub fn unparsable(document: &serde_json::Value) -> Option<String> {
+    outside(document, "")
+}
+
+/// The first boolean schema in `value`, a part of the document at `at` that
+/// is no schema.
+fn outside(value: &serde_json::Value, at: &str) -> Option<String> {
+    match value {
+        serde_json::Value::Object(map) => map.iter().find_map(|(key, inner)| {
+            let here = joined(at, key);
+            match key.as_str() {
+                "example" | "examples" => None,
+                "schema" => schema(inner, &here),
+                "schemas" if at == "components" => schemas(inner, &here),
+                _ => outside(inner, &here),
+            }
+        }),
+        serde_json::Value::Array(list) => each(list, at, outside),
+        _ => None,
+    }
+}
+
+/// The first boolean schema in `value`, a schema at `at`: itself, or one
+/// under it.
+fn schema(value: &serde_json::Value, at: &str) -> Option<String> {
+    let Some(map) = value.as_object() else {
+        return value.is_boolean().then(|| String::from(at));
+    };
+    map.iter().find_map(|(key, inner)| {
+        let here = joined(at, key);
+        match key.as_str() {
+            "items" | "not" => schema(inner, &here),
+            "properties" => schemas(inner, &here),
+            "allOf" | "anyOf" | "oneOf" => each(inner.as_array()?, &here, schema),
+            _ => None,
+        }
+    })
+}
+
+/// The first place `find` answers in an item of `list`, a list at `at`.
+fn each(
+    list: &[serde_json::Value],
+    at: &str,
+    find: fn(&serde_json::Value, &str) -> Option<String>,
+) -> Option<String> {
+    list.iter()
+        .enumerate()
+        .find_map(|(index, inner)| find(inner, &format!("{at}[{index}]")))
+}
+
+/// The first boolean schema in `value`, a map of schemas by name at `at`.
+fn schemas(value: &serde_json::Value, at: &str) -> Option<String> {
+    value
+        .as_object()?
+        .iter()
+        .find_map(|(name, inner)| schema(inner, &joined(at, name)))
+}
+
+/// `key` under `at`, dot-separated.
+fn joined(at: &str, key: &str) -> String {
+    if at.is_empty() {
+        String::from(key)
+    } else {
+        format!("{at}.{key}")
+    }
 }
