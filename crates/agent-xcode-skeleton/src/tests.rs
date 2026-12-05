@@ -1165,7 +1165,7 @@ fn editions_make_an_app_target_per_edition_and_platform_sharing_the_package() {
         };
         for line in [
             format!("- Apps/Editions/{edition}\n"),
-            format!("- package: TallyKit\n"),
+            String::from("- package: TallyKit\n"),
             format!("PRODUCT_BUNDLE_IDENTIFIER: {bundle_id}\n"),
             format!("PRODUCT_MODULE_NAME: {module}\n"),
             format!("INFOPLIST_FILE: Apps/Editions/{edition}/Info.plist\n"),

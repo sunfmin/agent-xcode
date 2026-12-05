@@ -934,14 +934,8 @@ fn written(
     on: &impl Fn(&str) -> bool,
     each: &[edition::Each],
 ) -> Vec<File> {
-    let holds = |on: &dyn Fn(&str) -> bool| {
-        needs.iter().all(|need| match need.strip_prefix('^') {
-            Some(name) => !on(name),
-            None => on(need),
-        })
-    };
     if !path.contains("{{edition}}") {
-        return if holds(on) {
+        return if holds(needs, on) {
             vec![rendered(path, template, mode, values, on, each)]
         } else {
             Vec::new()
@@ -950,13 +944,21 @@ fn written(
     let mut files = Vec::new();
     for one in each {
         let on_one = |name: &str| one.on(name, on);
-        if holds(&on_one) {
+        if holds(needs, &on_one) {
             let mut filled = values.to_vec();
             filled.extend(one.filled());
             files.push(rendered(path, template, mode, &filled, &on_one, &[]));
         }
     }
     files
+}
+
+/// Whether each of `needs` holds as `on` says: `name`, chosen; `^name`, not.
+fn holds(needs: &[&str], on: &impl Fn(&str) -> bool) -> bool {
+    needs.iter().all(|need| match need.strip_prefix('^') {
+        Some(name) => !on(name),
+        None => on(need),
+    })
 }
 
 /// The bundle identifier of the app's first edition: `<prefix>.<name in
