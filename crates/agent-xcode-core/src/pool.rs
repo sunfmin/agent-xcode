@@ -10,6 +10,11 @@ use serde::{Deserialize, Serialize};
 /// and deleted, in seconds, when `release --idle` is not given: 10 minutes.
 pub const IDLE_SECONDS: u64 = 600;
 
+/// How long a lease waits for a device it created to finish booting
+/// (`simctl bootstatus -b`), in seconds, when `lease --boot-within` is not
+/// given: 5 minutes, room for a boot on a loaded host.
+pub const BOOT_WITHIN: u64 = 300;
+
 /// The pool: every device it holds, in the order they were created.
 #[derive(Clone, Debug, Default, PartialEq, Eq, Serialize, Deserialize)]
 pub struct Pool {

@@ -249,7 +249,7 @@ fn no_skeleton_a_newer_one_and_no_app_are_refused() {
 /// [`CHOICES`] at it: `upgrade` reads a file as the skeleton's by the version
 /// its record holds, so what `new` writes changes only with the version
 /// (docs/adr/0006-upgrade-brings-an-app-to-the-current-skeleton.md).
-const WRITTEN_AT: (u32, &str) = (8, "39901ab1f63c3ad9");
+const WRITTEN_AT: (u32, &str) = (9, "35c792cd0066970e");
 
 #[test]
 fn what_new_writes_changes_only_with_the_skeleton_s_version() {
@@ -263,6 +263,6 @@ fn what_new_writes_changes_only_with_the_skeleton_s_version() {
     assert_eq!(
         (now.0, now.1.as_str()),
         WRITTEN_AT,
-        "what `new` writes changed at skeleton {VERSION}: raise VERSION in lib.rs by one, then set WRITTEN_AT to the pair this test answers then"
+        "what `new` writes changed at skeleton {VERSION}: raise SKELETON in agent-xcode-core's lib.rs by one, then set WRITTEN_AT to the pair this test answers then"
     );
 }

@@ -14,7 +14,8 @@ use clap::{CommandFactory, FromArgMatches, Parser, Subcommand, error::ErrorKind}
 // Apart from the imports above, so its place does not hang on the name.
 use agent_xcode_core::{
     Add, Answer, Api, Doctor, Inventory, New, Refusal, Release, Request, Rule, Simulator, Store,
-    StoreAction, Upgrade, pool::IDLE_SECONDS,
+    StoreAction, Upgrade,
+    pool::{BOOT_WITHIN, IDLE_SECONDS},
 };
 #[cfg(feature = "local")]
 use agent_xcode_service as service;
@@ -320,7 +321,7 @@ enum Command {
 enum SimulatorCommand {
     /// Leases a booted simulator: answers `{"udid": "…"}`, a device of the runtime and the device type asked for, booted, answering, and leased to `--holder` until it is released.
     ///
-    /// It takes an idle device of the pool, else one whose holder no longer runs (reset first, as a release resets), else creates one (`xcrun simctl create`) and boots it. Before it answers it checks the device is booted and answers (`simctl getenv <udid> HOME`); a device that fails is deleted and replaced, once. It records the apps the device lists, so its release uninstalls each other one. It refuses: no iOS runtime or iPhone device type in this Xcode, or a `--runtime` or `--device-type` `simctl` does not list (`no_simulator`); and `simctl` failing twice to create, boot or check a device, naming what it said (`simulator_failed`).
+    /// It takes an idle device of the pool, else one whose holder no longer runs (reset first, as a release resets), else creates one (`xcrun simctl create`), boots it and waits until it has booted (`simctl bootstatus <udid> -b`), at most `--boot-within`, so a gate's `xcodebuild` never launches its app on a device still booting. Before it answers it checks the device is booted and answers (`simctl getenv <udid> HOME`); a device that fails is deleted and replaced, once. It records the apps the device lists, so its release uninstalls each other one. It refuses: no iOS runtime or iPhone device type in this Xcode, or a `--runtime` or `--device-type` `simctl` does not list (`no_simulator`); and `simctl` failing twice to create, boot or check a device, naming what it said, or a device twice not booted within `--boot-within` (`simulator_failed`).
     #[command(verbatim_doc_comment)]
     Lease {
         /// The runtime's identifier, as `xcrun simctl list runtimes available` lists it; the newest iOS runtime when not given.
@@ -332,6 +333,9 @@ enum SimulatorCommand {
         /// The process the device is leased to, a gate's `$$`; the process that ran this when not given, which in a pipeline or a `$( … | … )` is a subshell that ends at once, so a gate gives its own.
         #[arg(long, value_name = "PID", verbatim_doc_comment)]
         holder: Option<u32>,
+        /// How long a device it creates may take to finish booting, in seconds; past it the boot is stopped and the device deleted, as one that failed.
+        #[arg(long, value_name = "SECONDS", default_value_t = BOOT_WITHIN, verbatim_doc_comment)]
+        boot_within: u64,
     },
     /// Releases a leased simulator: resets it to what a fresh device has, then keeps it booted and idle for the next lease.
     ///
@@ -561,10 +565,12 @@ fn run(args: impl IntoIterator<Item = OsString>) -> Printed {
                 runtime,
                 device_type,
                 holder,
+                boot_within,
             } => Simulator::Lease {
                 runtime,
                 device_type,
                 holder,
+                boot_within,
             },
             SimulatorCommand::Release { udid, idle } => Simulator::Release { udid, idle },
             SimulatorCommand::Status => Simulator::Status,

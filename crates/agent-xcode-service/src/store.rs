@@ -716,6 +716,7 @@ fn take(
         runtime: None,
         device_type: Some(device_type),
         holder: Some(std::process::id()),
+        boot_within: agent_xcode_core::pool::BOOT_WITHIN,
     });
     let udid = match leased {
         Answer::Leased { udid } => udid,
