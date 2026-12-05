@@ -1,0 +1,33 @@
+{
+  "tip": "ea3520d1c79a0bd4179bc37398c12ae2cc546f29",
+  "from": "aa8115b8a4ec05b43d6438428b221f61e5abbfff",
+  "pool": 88,
+  "drawn": {
+    "rust": [
+      {
+        "name": "crates/agent-xcode-skeleton/src/compliance.rs:233:5: replace in_editions -> Vec<String> with vec![]",
+        "outcome": "killed"
+      },
+      {
+        "name": "crates/agent-xcode-skeleton/src/compliance.rs:94:5: replace taken -> bool with true",
+        "outcome": "killed"
+      },
+      {
+        "name": "crates/agent-xcode-skeleton/src/lib.rs:971:48: replace == with != in plan",
+        "outcome": "killed"
+      },
+      {
+        "name": "crates/agent-xcode-skeleton/src/lib.rs:1163:24: replace == with != in add",
+        "outcome": "killed"
+      },
+      {
+        "name": "crates/agent-xcode-skeleton/src/telemetry.rs:519:5: replace items -> Vec<Item> with vec![Default::default()]",
+        "outcome": "unviable"
+      },
+      {
+        "name": "crates/agent-xcode-skeleton/src/compliance.rs:174:69: replace == with != in inventoried",
+        "outcome": "killed"
+      }
+    ]
+  }
+}

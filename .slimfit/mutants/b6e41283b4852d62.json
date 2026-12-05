@@ -1,0 +1,40 @@
+{
+  "tree": "ea3520d1c79a0bd4179bc37398c12ae2cc546f29+1acb40e82d1ccc53",
+  "picker": "codex:01a24825-b814-7050-aa44-59922a2a830a:default",
+  "author": "claude-code:3d96c1f6-28b3-5678-85ed-4c86bde847b6:opus",
+  "picks": {
+    "rust": [
+      {
+        "name": "crates/agent-xcode-doctor/src/lib.rs:77:9: replace || with && in reads",
+        "why": "The new doctor unit test supplies file contents directly, so it can pass even if the CLI skips loading the SDK inventory.",
+        "outcome": "killed",
+        "first_outcome": "killed"
+      },
+      {
+        "name": "crates/agent-xcode-skeleton/src/lib.rs:1091:9: delete match arm \"editions\" in add",
+        "why": "The shown add compliance test uses an app with no editions and cannot catch edition-specific template sections being skipped.",
+        "outcome": "killed",
+        "first_outcome": "killed"
+      },
+      {
+        "name": "crates/agent-xcode-skeleton/src/compliance.rs:167:36: replace match guard !value.trim().is_empty() with true in inventoried",
+        "why": "The malformed SDK fixture omits a required field, so it can still pass when whitespace-only values are accepted.",
+        "outcome": "killed",
+        "first_outcome": "survived"
+      },
+      {
+        "name": "crates/agent-xcode-skeleton/src/compliance.rs:200:9: delete match arm \"developer\" in said",
+        "why": "The malformed SDK fixture checks the missing-version message and leaves the missing-developer message untested.",
+        "outcome": "killed",
+        "first_outcome": "survived"
+      },
+      {
+        "name": "crates/agent-xcode-skeleton/src/compliance.rs:245:30: replace match guard editions.contains(&edition) with false in in_editions",
+        "why": "The parser fixture checks an unknown edition and the Swift test constructs its SDK directly, leaving a valid YAML edition list untested.",
+        "outcome": "killed",
+        "first_outcome": "survived"
+      }
+    ]
+  },
+  "added_lines": 612
+}

@@ -331,3 +331,31 @@ fn a_broken_sdk_inventory_names_each_fault() {
     .unwrap_err();
     assert_eq!(codes(&faults), [Refusal::BadTrackingPlan]);
 }
+
+/// A value of blanks is no value: its fault names what the key holds. An
+/// SDK only some editions link names them, each one of the app's, and the
+/// declarations carry them.
+#[test]
+fn blanks_are_missing_and_named_editions_are_declared() {
+    let with = made("ios", WITH, "global,cn").unwrap();
+    let record = file(&with, "agent-xcode.toml");
+    let sdk = |developer: &str| {
+        format!(
+            "sdks:\n  - name: Maps\n    developer: '{developer}'\n    version: '1'\n    purpose: Shows maps.\n    collects: []\n    privacy_policy: https://maps.example\n    editions: [cn]\n"
+        )
+    };
+    let faults = declared(record, Some(&sdk("  ")), None).unwrap_err();
+    assert_eq!(
+        faults,
+        [
+            "sdk-inventory.yaml: sdks[0].developer: who makes it: the company the user's data goes to"
+        ]
+    );
+    let made = declared(record, Some(&sdk("Maps Inc.")), None).unwrap();
+    assert!(
+        made.contents.contains("developer: \"Maps Inc.\"")
+            && made.contents.contains("editions: [\"cn\"]"),
+        "{}",
+        made.contents
+    );
+}
