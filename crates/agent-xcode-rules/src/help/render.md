@@ -175,7 +175,7 @@ let rendered = await render("counter-tapped", size: size, into: pictures, intera
 
 ### The app's own helpers
 
-`agent-xcode new` writes these into the render test target, `Tests/Render/Layout/`, beside the tests; they are the app's code, kept as the skeleton writes them.
+`agent-xcode new` writes these into the render test target, `Tests/Render/Layout/`, beside the tests; they are the app's code, kept as the skeleton writes them, and `agent-xcode upgrade` rewrites them when the skeleton changes.
 
 ```swift
 func expectLaidOut(

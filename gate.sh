@@ -48,7 +48,8 @@ swift/test.sh
 # Two apps `agent-xcode new` makes, each green on its own gate (samples.sh):
 # `--with api`, its package's tests calling a backend served on loopback
 # through the client generated from its document; and one made `--in-repo` in
-# a subdirectory of a repository, whose root it leaves as it was. The other
+# a subdirectory of a repository, whose root it leaves as it was, put back at
+# skeleton 2 and brought to this one by `agent-xcode upgrade` before its gate. The other
 # five apps are the slow gate's (slow.sh), run at promotion. Each leases its
 # simulator from the pool swift/test.sh released it to, so the gate boots one
 # only when the pool has none idle.
@@ -76,7 +77,7 @@ if [ -z "$SAMPLE_BACKEND" ]; then
 fi
 export SAMPLE_BACKEND
 
-./samples.sh "$samples" "ios swiftui api" "ios swiftui in-repo"
+./samples.sh "$samples" "ios swiftui api" "ios swiftui in-repo upgraded"
 
 # The app's gate fails on what agent-xcode doctor finds, and says it: the
 # api app's screen given a NavigationView, its gate must stop on that line.

@@ -64,7 +64,7 @@ pub fn add(add: &Add) -> Answer {
 pub(crate) fn put_and_stage(dir: &Path, files: &[File], command: &str) -> Vec<Finding> {
     let mut findings = Vec::new();
     for file in files {
-        if let Err(error) = replace(dir, file) {
+        if let Err(error) = replace(dir, file, command) {
             findings.push(Finding {
                 finding: format!(
                     "{} could not be written: {error}",
@@ -86,9 +86,9 @@ pub(crate) fn put_and_stage(dir: &Path, files: &[File], command: &str) -> Vec<Fi
 
 /// Writes `file` into `dir` beside its place, then moves it there: a kill
 /// midway leaves the old file or the new one.
-fn replace(dir: &Path, file: &File) -> std::io::Result<()> {
+fn replace(dir: &Path, file: &File, command: &str) -> std::io::Result<()> {
     let beside = File {
-        path: format!("{}.agent-xcode-add-{}", file.path, std::process::id()),
+        path: format!("{}.agent-xcode-{command}-{}", file.path, std::process::id()),
         ..file.clone()
     };
     put(dir, &beside)?;
