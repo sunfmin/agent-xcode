@@ -329,19 +329,21 @@ pub struct Held {
 pub fn held(level: Level, answer: &str) -> Result<Vec<Held>, Fault> {
     let during = format!("reading the {}", level.kind());
     let listed = list(answer, &during)?;
-    Ok(listed
-        .iter()
-        .map(|each| Held {
+    let mut localizations = Vec::new();
+    for each in &listed {
+        let mut values = Vec::new();
+        for field in FIELDS {
+            if field.level() == level {
+                values.push((field, text(each, field.attribute())));
+            }
+        }
+        localizations.push(Held {
             id: id(each),
             locale: text(each, "locale").unwrap_or_default(),
-            values: FIELDS
-                .iter()
-                .filter_map(|field| {
-                    (field.level() == level).then(|| (*field, text(each, field.attribute())))
-                })
-                .collect(),
-        })
-        .collect())
+            values,
+        });
+    }
+    Ok(localizations)
 }
 
 /// What one localization needs written: its locale, its id when App Store
