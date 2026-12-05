@@ -33,10 +33,12 @@ pub fn simulator(asked: &Simulator) -> Answer {
             runtime,
             device_type,
             holder,
+            boot_within,
         } => lease(
             runtime.as_deref(),
             device_type.as_deref(),
             holder.unwrap_or_else(std::os::unix::process::parent_id),
+            *boot_within,
         ),
         Simulator::Release { udid, idle } => release(udid, *idle),
         Simulator::Status => locked(|pool| Ok(pool.clone())).map_or_else(
@@ -55,8 +57,14 @@ pub fn simulator(asked: &Simulator) -> Answer {
     }
 }
 
-/// Leases a booted device of `runtime` and `device_type` to `holder`.
-fn lease(runtime: Option<&str>, device_type: Option<&str>, holder: u32) -> Answer {
+/// Leases a booted device of `runtime` and `device_type` to `holder`, a
+/// device it creates booted within `boot_within` seconds.
+fn lease(
+    runtime: Option<&str>,
+    device_type: Option<&str>,
+    holder: u32,
+    boot_within: u64,
+) -> Answer {
     let (runtime, device_type) = match kind(runtime, device_type) {
         Ok(kind) => kind,
         Err(fault) => return Answer::refused(vec![fault]),
@@ -86,7 +94,7 @@ fn lease(runtime: Option<&str>, device_type: Option<&str>, holder: u32) -> Answe
         let ready = match lease {
             Lease::Ready(_) => simctl::answers(&udid),
             Lease::Reset { apps, .. } => reset(&udid, &apps).and_then(|_| simctl::answers(&udid)),
-            Lease::Create => simctl::boot(&udid).and_then(|()| simctl::answers(&udid)),
+            Lease::Create => simctl::boot(&udid, boot_within).and_then(|()| simctl::answers(&udid)),
         }
         .and_then(|()| simctl::apps(&udid));
         match ready {
@@ -114,7 +122,7 @@ fn lease(runtime: Option<&str>, device_type: Option<&str>, holder: u32) -> Answe
             "no device of the pool booted and answered: {}",
             said.join("; ")
         ),
-        "see that `xcrun simctl bootstatus <udid> -b` boots a simulator here; each device that failed is deleted",
+        "see that `xcrun simctl bootstatus <udid> -b` boots a simulator here; on a loaded host give a boot longer with `--boot-within <seconds>`; each device that failed is deleted",
     )])
 }
 

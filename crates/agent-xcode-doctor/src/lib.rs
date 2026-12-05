@@ -15,7 +15,7 @@
 extern crate flux_alloc;
 extern crate flux_core;
 
-use agent_xcode_core::{Drift, Rule};
+use agent_xcode_core::{Drift, MARK, Rule, SKELETON};
 use regex::Regex;
 use yaml_rust2::{Yaml, YamlLoader};
 
@@ -122,6 +122,7 @@ pub fn doctor(files: &[File]) -> Vec<Drift> {
     drifts.extend(gate::gate_isolation(&gate));
     drifts.extend(gate::gate_signing(&gate));
     drifts.extend(gate::gate_executable(&repo, &gate));
+    drifts.extend(skeleton_version(&repo));
     let remotes = dependency::remotes(&repo, &projects);
     drifts.extend(gate::snapshot_record(&gate, &remotes));
     let record = record(&repo);
@@ -257,6 +258,38 @@ fn at(rule: Rule, file: &str, line: Option<usize>, finding: String, fix: String)
         finding,
         fix,
     }
+}
+
+/// `skeleton_version`: each file headed as the skeleton's whose version is
+/// below the skeleton this agent-xcode writes, at its header's line.
+fn skeleton_version(repo: &Repo) -> Vec<Drift> {
+    let mut drifts = Vec::new();
+    for (path, text) in repo.read(|path| !vendored(path)) {
+        // The header is a script's second line at most, after its `#!`.
+        for (number, line) in numbered(text).take(2) {
+            let Some((_, after)) = line.split_once(MARK) else {
+                continue;
+            };
+            let digits: String = after.chars().take_while(char::is_ascii_digit).collect();
+            let Ok(version) = digits.parse::<u32>() else {
+                continue;
+            };
+            if version < SKELETON {
+                drifts.push(at(
+                    Rule::SkeletonVersion,
+                    path,
+                    Some(number),
+                    format!(
+                        "{path} is skeleton {version}'s, and this agent-xcode writes skeleton {SKELETON}: it lacks what the skeleton gained since"
+                    ),
+                    format!(
+                        "write {path} again as skeleton {SKELETON} writes it: run `agent-xcode new` with the name and the choices agent-xcode.toml records into an empty directory outside the repository, copy its {path} over this one, and set `skeleton = {SKELETON}` in agent-xcode.toml"
+                    ),
+                ));
+            }
+        }
+    }
+    drifts
 }
 
 /// `pbxproj`: each `project.pbxproj` committed beside a `project.yml`.

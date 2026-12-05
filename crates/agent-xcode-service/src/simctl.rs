@@ -2,8 +2,10 @@
 //! pool asks of a device, each call answering what it said when it fails.
 
 use std::{
-    io::Write,
+    io::{Read, Write},
     process::{Command, Output, Stdio},
+    thread,
+    time::{Duration, Instant},
 };
 
 /// What the newest iOS runtime's identifier matches: `iOS-<version>` and
@@ -103,9 +105,40 @@ pub(crate) fn create(name: &str, device_type: &str, runtime: &str) -> Result<Str
     Ok(udid)
 }
 
-/// Boots `udid` and waits until it has booted.
-pub(crate) fn boot(udid: &str) -> Result<(), String> {
-    simctl(&["bootstatus", udid, "-b"]).map(drop)
+/// Boots `udid` and waits until it has booted, at most `within` seconds:
+/// past them the wait is stopped, and answered as a failure that says it
+/// was the boot.
+pub(crate) fn boot(udid: &str, within: u64) -> Result<(), String> {
+    let line = format!("`xcrun simctl bootstatus {udid} -b`");
+    let mut child = Command::new("xcrun")
+        .args(["simctl", "bootstatus", udid, "-b"])
+        .stdin(Stdio::null())
+        .stdout(Stdio::null())
+        .stderr(Stdio::piped())
+        .spawn()
+        .map_err(|error| format!("{line} could not run: {error}"))?;
+    let deadline = Instant::now() + Duration::from_secs(within);
+    loop {
+        match child.try_wait() {
+            Ok(Some(status)) if status.success() => return Ok(()),
+            Ok(Some(_)) => {
+                let mut said = String::new();
+                if let Some(mut stderr) = child.stderr.take() {
+                    let _ = stderr.read_to_string(&mut said);
+                }
+                return Err(format!("{line} failed: {}", said.trim()));
+            }
+            Ok(None) if Instant::now() >= deadline => {
+                let _ = child.kill();
+                let _ = child.wait();
+                return Err(format!(
+                    "{udid} did not finish booting within {within}s ({line} was still waiting; a loaded host boots slowly)"
+                ));
+            }
+            Ok(None) => thread::sleep(Duration::from_millis(200)),
+            Err(error) => return Err(format!("{line} could not be waited on: {error}")),
+        }
+    }
 }
 
 /// Whether `udid` is booted and answers: its launchd tells its `HOME`.
