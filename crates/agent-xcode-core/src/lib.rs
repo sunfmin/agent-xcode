@@ -415,11 +415,11 @@ pub enum Refusal {
     NoRepository,
     /// `release`'s version is not one App Store Connect takes: one to three integers joined by `.`, such as `1.2.3`, with or without a leading `v`.
     BadRelease,
-    /// `release` without `--dry-run` lacks a credential it reads from the environment, each named: `ASC_KEY_ID`, `ASC_ISSUER_ID`, `ASC_PRIVATE_KEY_B64` (the App Store Connect API key's `.p8`, base64) and `APPLE_DEV_TEAM`; or the key is no `.p8` it could sign with.
+    /// `release` without `--dry-run`, or `store` but for `shots`, lacks a credential it reads from the environment, each named: `ASC_KEY_ID`, `ASC_ISSUER_ID`, `ASC_PRIVATE_KEY_B64` (the App Store Connect API key's `.p8`, base64) and, for `release`, `APPLE_DEV_TEAM`; or the key is no `.p8` it could sign with.
     NoCredentials,
     /// App Store Connect holds no app record with the app's bundle identifier: an app record is made only in App Store Connect, by a person, never through its API.
     NoAppRecord,
-    /// `xcodegen generate`, `xcodebuild archive` or `xcodebuild -exportArchive` failed: the message names the step and its last error, the fix where its whole log is.
+    /// `xcodegen generate`, `xcodebuild archive`, `xcodebuild -exportArchive` or `store shots`' `xcodebuild test` failed: the message names the step and its last error, the fix where its whole log is.
     BuildFailed,
     /// App Store Connect refused the upload, or failed to process the build, or did not finish within the time `release` waits: the message holds what it answered.
     UploadFailed,

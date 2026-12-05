@@ -1,0 +1,5 @@
+{
+  "mark": "promise",
+  "sentence": "`push` replaces a set only when its files' MD5s, in order, differ from what App Store Connect holds.",
+  "source": "docs/adr/0004-the-app-store-listing-through-app-store-connects-api.md:6"
+}
