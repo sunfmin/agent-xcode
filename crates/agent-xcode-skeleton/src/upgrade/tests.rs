@@ -9,8 +9,10 @@ use crate::{Document, File, MARK, Target, VERSION, hash, plan};
 type Tree = BTreeMap<String, String>;
 
 /// What `new` writes for `platforms`, `ui`, `with` and, when `in_repo`, into
-/// a subdirectory of a repository, its runtime at `abc123`.
+/// a subdirectory of a repository, its runtime at `abc123`; `with` may end
+/// in `|<editions>`, its `--editions`.
 fn made(platforms: &str, ui: &str, with: &str, in_repo: bool) -> Tree {
+    let (with, editions) = with.split_once('|').unwrap_or((with, ""));
     let asked = New {
         name: String::from("Tally"),
         dir: None,
@@ -20,6 +22,7 @@ fn made(platforms: &str, ui: &str, with: &str, in_repo: bool) -> Tree {
         min_macos: String::from("15.0"),
         bundle_id_prefix: String::from("com.example"),
         with: String::from(with),
+        editions: String::from(editions),
         languages: String::new(),
         openapi: String::new(),
         in_repo,
@@ -97,7 +100,7 @@ fn written(tree: &Tree, files: &[File]) -> Tree {
     tree
 }
 
-const CHOICES: [(&str, &str, &str, bool); 8] = [
+const CHOICES: [(&str, &str, &str, bool); 9] = [
     ("ios", "swiftui", "", false),
     ("macos", "swiftui", "", false),
     ("ios,macos", "native", "", false),
@@ -106,6 +109,7 @@ const CHOICES: [(&str, &str, &str, bool); 8] = [
     ("ios", "swiftui", "api", false),
     ("ios", "swiftui", "l10n", true),
     ("ios,macos", "swiftui", "appstore,l10n", false),
+    ("ios,macos", "native", "l10n,appstore@cn|global,cn", false),
 ];
 
 /// An app skeleton 2 made, upgraded, is file for file what `new` writes now,
@@ -249,7 +253,7 @@ fn no_skeleton_a_newer_one_and_no_app_are_refused() {
 /// [`CHOICES`] at it: `upgrade` reads a file as the skeleton's by the version
 /// its record holds, so what `new` writes changes only with the version
 /// (docs/adr/0006-upgrade-brings-an-app-to-the-current-skeleton.md).
-const WRITTEN_AT: (u32, &str) = (8, "39901ab1f63c3ad9");
+const WRITTEN_AT: (u32, &str) = (9, "333af19460991a17");
 
 #[test]
 fn what_new_writes_changes_only_with_the_skeleton_s_version() {

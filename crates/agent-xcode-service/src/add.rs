@@ -8,7 +8,7 @@ use std::{
 };
 
 use agent_xcode_core::{Add, Answer, Finding};
-use agent_xcode_skeleton::{Added, File, add as plan};
+use agent_xcode_skeleton::{Added, File, add as plan, add_edition};
 
 use crate::new::{put, run};
 
@@ -16,19 +16,40 @@ use crate::new::{put, run};
 pub fn add(add: &Add) -> Answer {
     let dir = PathBuf::from(add.dir.clone().unwrap_or_else(|| String::from(".")));
     let record = fs::read_to_string(dir.join("agent-xcode.toml")).ok();
+    let project = fs::read_to_string(dir.join("project.yml")).ok();
     let exists = |path: &str| dir.join(path).exists();
+    let shown = dir.display().to_string();
+    let edition = add.capability == "edition";
+    if !edition && !add.name.is_empty() {
+        return Answer::usage(format!(
+            "`add {}` takes no name; only `add edition <name>` does",
+            add.capability
+        ));
+    }
+    let planned = if edition {
+        add_edition(
+            &add.name,
+            &shown,
+            record.as_deref(),
+            project.as_deref(),
+            &exists,
+        )
+    } else {
+        plan(
+            &add.capability,
+            &add.languages,
+            crate::api::given(&add.openapi),
+            &shown,
+            record.as_deref(),
+            project.as_deref(),
+            &exists,
+        )
+    };
     let Added {
         files,
         kept,
         by_hand,
-    } = match plan(
-        &add.capability,
-        &add.languages,
-        crate::api::given(&add.openapi),
-        &dir.display().to_string(),
-        record.as_deref(),
-        &exists,
-    ) {
+    } = match planned {
         Ok(added) => added,
         Err(faults) => return Answer::refused(faults),
     };
@@ -45,8 +66,12 @@ pub fn add(add: &Add) -> Answer {
                 add.capability
             ),
             fix: format!(
-                "compare it with what `agent-xcode new --with {}` writes there, and take what it lacks by hand",
-                add.capability
+                "compare it with what `agent-xcode new {}` writes there, and take what it lacks by hand",
+                if edition {
+                    format!("--editions {}", add.name)
+                } else {
+                    format!("--with {}", add.capability)
+                }
             ),
         })
         .collect();

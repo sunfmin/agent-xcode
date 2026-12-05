@@ -1,0 +1,10 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
+<!--
+  What the edition {{edition}}'s Info.plist holds beyond what Xcode generates from project.yml's
+  INFOPLIST_KEY_ settings, merged into it at each build: an SDK's URL schemes and queried schemes,
+  a filing's text (`agent-xcode help platforms`).
+-->
+<plist version="1.0">
+<dict/>
+</plist>

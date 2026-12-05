@@ -8,9 +8,11 @@
 //! A template holds every choice's code in sections, each kept or dropped
 //! whole: a line ending in `{{#ios}}` opens one kept when the app chose iOS,
 //! and `{{/ios}}` closes it; `{{^ios}}` opens one kept when the app did not
-//! choose it. The names are `ios`, `macos`, `swiftui`, `native`, `in_repo`
-//! and each capability. Sections nest, and the marker lines are never
-//! written.
+//! choose it. The names are `ios`, `macos`, `swiftui`, `native`, `in_repo`,
+//! `editions` (the app chose some) and each capability. Sections nest, and
+//! the marker lines are never written. A block repeated per edition is
+//! [`edition`]'s, and a file whose path names `{{edition}}` is written once
+//! for each edition its needs hold in.
 
 // Flux's refinements of the standard library: without them a slice has no
 // length Flux knows of. Both are empty outside Flux.
@@ -21,6 +23,7 @@ use agent_xcode_core::{Deployment, Fault, Finding, MAX_NAME, New, Os, Refusal};
 
 mod api;
 pub mod connect;
+mod edition;
 mod l10n;
 pub mod release;
 mod root;
@@ -28,13 +31,14 @@ pub mod store;
 mod upgrade;
 
 pub use api::{Document, Pulled, pull, recorded_source};
+pub use edition::{OF_AN_EDITION, WHOLE_APP, quoted};
 pub use l10n::listed as listed_languages;
 pub use root::{ROLE, needs as root_needs};
 pub use upgrade::{Upgraded, upgrade};
 
 /// The skeleton's version, recorded in each new app's `agent-xcode.toml`:
 /// raised whenever a template changes what a new app gets.
-pub const VERSION: u32 = 8;
+pub const VERSION: u32 = 9;
 
 /// Each capability `new --with` and `add` take, as they name it.
 pub const CAPABILITIES: [&str; 4] = ["store", "l10n", "api", "appstore"];
@@ -126,7 +130,7 @@ macro_rules! templates {
     };
 }
 
-const TEMPLATES: [(&str, &str, &[&str], Mode); 40] = templates![
+const TEMPLATES: [(&str, &str, &[&str], Mode); 44] = templates![
     (".gitignore", "gitignore", [], Seed),
     ("agent-xcode.toml", "agent-xcode.toml", [], Seed),
     ("factorium.toml", "factorium.toml", ["^in_repo"], Seed),
@@ -176,6 +180,24 @@ const TEMPLATES: [(&str, &str, &[&str], Mode); 40] = templates![
         "Packages/{{Name}}Kit/Tests/{{Name}}KitTests/CountTests.swift",
         "kit/CountTests.swift",
         [],
+        Seed
+    ),
+    (
+        "Packages/{{Name}}Kit/Sources/{{Name}}Kit/Edition.swift",
+        "kit/Edition.swift",
+        ["editions"],
+        Seed
+    ),
+    (
+        "Apps/Editions/{{edition}}/AppEdition.swift",
+        "editions/AppEdition.swift",
+        ["editions"],
+        Seed
+    ),
+    (
+        "Apps/Editions/{{edition}}/Info.plist",
+        "editions/Info.plist",
+        ["editions"],
         Seed
     ),
     (
@@ -233,9 +255,15 @@ const TEMPLATES: [(&str, &str, &[&str], Mode); 40] = templates![
         Seed
     ),
     (
-        "store/main/en-US.toml",
+        "store/{{edition}}/en-US.toml",
         "appstore/listing.toml",
         ["appstore"],
+        Seed
+    ),
+    (
+        "store/{{edition}}/edition.toml",
+        "appstore/edition.toml",
+        ["appstore", "editions"],
         Seed
     ),
     (
@@ -344,6 +372,9 @@ struct Choices {
     document: Option<Document>,
     /// Written into a subdirectory of an existing git repository.
     in_repo: bool,
+    /// Its editions, in the order chosen; none for an app that is one
+    /// edition, unnamed.
+    editions: Vec<edition::Edition>,
 }
 
 /// What `agent-xcode new` asked for writes into `dir`, found as `target`,
@@ -395,7 +426,9 @@ pub fn plan(
             "give a reverse-DNS prefix such as `com.example`: two or more parts of letters, digits and `-`, each starting with a letter, joined by `.`",
         ));
     }
-    let with = capabilities(new.with.split(',').map(str::trim), &mut faults);
+    let (whole, alone) = edition::split(&new.with, &mut faults);
+    let with = capabilities(whole.into_iter(), &mut faults);
+    let editions = edition::chosen(&new.editions, &alone, &mut faults);
     let languages = l10n::languages(&new.languages, with.contains(&"l10n"), &mut faults);
     let document = api::chosen(with.contains(&"api"), openapi, &mut faults);
     match target {
@@ -433,6 +466,7 @@ pub fn plan(
         languages,
         document,
         in_repo: new.in_repo,
+        editions,
     };
     Ok(files(&choices, runtime))
 }
@@ -453,16 +487,17 @@ pub struct Added {
 }
 
 /// What `agent-xcode add <capability>` writes into the app at `dir`, whose
-/// `agent-xcode.toml` holds `record` (none when it has none), `exists`
-/// saying whether the app has a path, `languages` as `new --languages` and
-/// `openapi` as `plan`'s: what `new --with` it would have written, or every
-/// fault at once.
+/// `agent-xcode.toml` holds `record` and its `project.yml` `project` (none
+/// when it has none), `exists` saying whether the app has a path,
+/// `languages` as `new --languages` and `openapi` as `plan`'s: what `new
+/// --with` it would have written, or every fault at once.
 pub fn add(
     capability: &str,
     languages: &str,
     openapi: Option<Result<Document, Fault>>,
     dir: &str,
     record: Option<&str>,
+    project: Option<&str>,
     exists: &impl Fn(&str) -> bool,
 ) -> Result<Added, Vec<Fault>> {
     let mut faults = Vec::new();
@@ -483,6 +518,7 @@ pub fn add(
         return Err(faults);
     };
     let had = recorded_with(record);
+    let editions = edition::recorded(record);
     // A capability's files are filled from the app's name and, for the
     // catalog, its platforms and UI as recorded: the test that `add` writes
     // what `new --with` writes fails when one takes more.
@@ -491,21 +527,26 @@ pub fn add(
     let app = |choice: &str| match choice {
         "native" => native,
         "swiftui" => !native,
+        "editions" => !editions.is_empty(),
         _ => platforms.contains(&choice),
     };
     let catalog = l10n::catalog(name, &languages, &app);
     let values = [("{{Name}}", name), ("{{catalog}}", catalog.as_str())];
-    let on = |chosen: &str| chosen == *capability;
+    // The capability's own sections, and a need of its file the app's.
+    let on = |chosen: &str| chosen == *capability || app(chosen);
+    let each = edition::each(
+        project.and_then(release::bundle_id).unwrap_or_default(),
+        &[*capability],
+        &editions,
+    );
     let mut added = Added::default();
     // The capability's files, then the document it fetched: each written
-    // when the app lacks it.
+    // when the app lacks it. A file of the capability for a platform the app
+    // lacks is not its.
     let mut wanted = Vec::new();
     for (path, template, needs, mode) in TEMPLATES {
-        // A file of the capability for a platform the app lacks is not its.
-        let mine =
-            needs.contains(capability) && needs.iter().all(|need| need == capability || app(need));
-        if mine {
-            wanted.push(rendered(path, template, mode, &values, &on));
+        if needs.contains(capability) {
+            wanted.extend(written(path, template, needs, mode, &values, &on, &each));
         }
     }
     if let Some(document) = &document {
@@ -538,7 +579,7 @@ pub fn add(
         }
         let mut with = had;
         with.push(capability);
-        let mut contents = rerecorded(record, &with_toml(&with));
+        let mut contents = rerecorded(record, "with", &with_toml(&with, &editions));
         if let Some(document) = &document {
             contents = api::rerecorded(&contents, document);
         }
@@ -548,6 +589,108 @@ pub fn add(
             executable: false,
         });
     }
+    Ok(added)
+}
+
+/// What `agent-xcode add edition <name>` writes into the app at `dir`, its
+/// record, project and paths as [`add`]'s: the edition's own files, the
+/// package's `Edition` when the app had no editions, and the record listing
+/// it; what `new --editions` writes in the app's own files is left by hand.
+pub fn add_edition(
+    name: &str,
+    dir: &str,
+    record: Option<&str>,
+    project: Option<&str>,
+    exists: &impl Fn(&str) -> bool,
+) -> Result<Added, Vec<Fault>> {
+    let mut faults = Vec::new();
+    let app = record.and_then(recorded_name).filter(|app| is_name(app));
+    let mut editions = record.map(edition::recorded).unwrap_or_default();
+    if !edition::is_edition(name) {
+        faults.push(edition::bad_name(name));
+    } else if editions.iter().any(|edition| edition.name == name) {
+        faults.push(fault(
+            Refusal::BadEdition,
+            format!("{dir}/agent-xcode.toml lists the edition `{name}` already"),
+            "name an edition the app lacks; its editions are on the line `editions = [...]` of agent-xcode.toml",
+        ));
+    }
+    let (Some(app), Some(record), true) = (app, record, faults.is_empty()) else {
+        if app.is_none() {
+            faults.push(fault(
+                Refusal::NotAnApp,
+                format!("{dir} holds no agent-xcode.toml naming an app"),
+                "give --dir the repository of an app `agent-xcode new` made, where its agent-xcode.toml is",
+            ));
+        }
+        return Err(faults);
+    };
+    let first = editions.is_empty();
+    editions.push(edition::Edition {
+        name: String::from(name),
+        with: Vec::new(),
+    });
+    let bundle_id = project.and_then(release::bundle_id).unwrap_or_default();
+    let each = edition::each(bundle_id, &recorded_with(record), &editions);
+    let cases = edition::cases(&editions);
+    let values = [("{{Name}}", app), ("{{edition_cases}}", cases.as_str())];
+    let on = |chosen: &str| chosen == "editions";
+    let mut added = Added::default();
+    let mut wanted = Vec::new();
+    for (path, template, needs, mode) in TEMPLATES {
+        // The package's `Edition` is written only for the first edition: an
+        // app that has it adds a case by hand.
+        if needs == ["editions"] && (first || path.contains("{{edition}}")) {
+            let only = each.last().map(std::slice::from_ref).unwrap_or_default();
+            wanted.extend(written(path, template, needs, mode, &values, &on, only));
+        }
+    }
+    for file in wanted {
+        if exists(&file.path) {
+            added.kept.push(file.path);
+        } else {
+            added.files.push(file);
+        }
+    }
+    let target = |platform: &str| format!("{app}{}{platform}", edition::titled(name));
+    let mut targets = vec![target("")];
+    if recorded_list(record, "platforms").contains(&"macos") {
+        targets.push(target("Mac"));
+    }
+    added.by_hand.push(Finding {
+        finding: format!(
+            "project.yml builds no app of the edition {name} yet: {} is in no target",
+            edition::dir(name)
+        ),
+        fix: format!(
+            "in project.yml, add for each platform the edition's app target, its render-test target and its scheme ({}), each app target with `{}` in its sources and the settings `PRODUCT_BUNDLE_IDENTIFIER`, `PRODUCT_MODULE_NAME`, `INFOPLIST_FILE: {}/Info.plist` and `INFOPLIST_KEY_CFBundleDisplayName`, as `agent-xcode new --editions` writes them",
+            targets.join(", "),
+            edition::dir(name),
+            edition::dir(name)
+        ),
+    });
+    if first {
+        added.by_hand.push(Finding {
+            finding: String::from("the app had no editions, so its model takes no edition and its targets are named for the app alone"),
+            fix: format!("give `CounterModel` `edition: Edition`, passed `appEdition` wherever a screen, an entry or a render test makes it, and rename each app, render-test and scheme of project.yml to the edition's ({}), as `agent-xcode new --editions {name}` writes them", targets.join(", ")),
+        });
+    } else {
+        added.by_hand.push(Finding {
+            finding: format!("the package's `Edition` has no case `{name}` yet"),
+            fix: format!(
+                "add `case {name}` to `Edition` in Packages/{app}Kit/Sources/{app}Kit/Edition.swift"
+            ),
+        });
+    }
+    added.by_hand.push(Finding {
+        finding: format!("gate.sh does not run the render tests of the edition {name} yet"),
+        fix: String::from("run `agent-xcode upgrade`, which writes gate.sh whole for the editions agent-xcode.toml lists"),
+    });
+    added.files.push(File {
+        path: String::from("agent-xcode.toml"),
+        contents: rerecorded(record, "editions", &edition::editions_toml(&editions)),
+        executable: false,
+    });
     Ok(added)
 }
 
@@ -561,11 +704,7 @@ fn capabilities<'a>(
     for name in names.filter(|name| !name.is_empty()) {
         match CAPABILITIES.iter().find(|capability| **capability == name) {
             Some(capability) => chosen.push(capability),
-            None => faults.push(fault(
-                Refusal::UnknownCapability,
-                format!("`{name}` is no capability"),
-                &format!("choose from {}", listed()),
-            )),
+            None => faults.push(unknown_capability(name)),
         }
     }
     CAPABILITIES
@@ -574,14 +713,19 @@ fn capabilities<'a>(
         .collect()
 }
 
+/// The refusal of `name`, which is no capability.
+pub(crate) fn unknown_capability(name: &str) -> Fault {
+    fault(
+        Refusal::UnknownCapability,
+        format!("`{name}` is no capability"),
+        &format!("choose from {}", listed()),
+    )
+}
+
 /// [`CAPABILITIES`] as the manual and a fix write them: `` `store` ``,
 /// comma-separated.
 pub fn listed() -> String {
-    let quoted: Vec<String> = CAPABILITIES
-        .iter()
-        .map(|name| format!("`{name}`"))
-        .collect();
-    quoted.join(", ")
+    quoted(&CAPABILITIES)
 }
 
 /// The name a record gives its app: its line `name = "<name>"`.
@@ -604,7 +748,7 @@ pub(crate) fn recorded_with(record: &str) -> Vec<&'static str> {
 
 /// The strings a record lists on its line `<field> = [...]`, none when it
 /// has none.
-fn recorded_list<'a>(record: &'a str, field: &str) -> Vec<&'a str> {
+pub(crate) fn recorded_list<'a>(record: &'a str, field: &str) -> Vec<&'a str> {
     let opening = format!("{field} = [");
     record
         .lines()
@@ -617,22 +761,32 @@ fn recorded_list<'a>(record: &'a str, field: &str) -> Vec<&'a str> {
         .collect()
 }
 
-/// `with` as the record's list: `"store"`, comma-separated.
-fn with_toml(with: &[&str]) -> String {
-    let quoted: Vec<String> = with.iter().map(|name| format!("\"{name}\"")).collect();
+/// `with` as the record's list: `"store"`, comma-separated, then each
+/// capability an edition of `editions` takes alone, `"appstore@cn"`.
+fn with_toml(with: &[&str], editions: &[edition::Edition]) -> String {
+    let mut quoted: Vec<String> = with.iter().map(|name| format!("\"{name}\"")).collect();
+    quoted.extend(
+        edition::alone_toml(editions)
+            .iter()
+            .map(|name| format!("\"{name}\"")),
+    );
     quoted.join(", ")
 }
 
-/// `record` with its line `with = [...]` listing `listed`, before the line
-/// `skeleton = `, else last.
-fn rerecorded(record: &str, listed: &str) -> String {
-    let line = format!("with = [{listed}]\n");
+/// `record` with its line `<field> = [...]` listing `listed`: where the
+/// line was, else before the line `skeleton = `, else last.
+fn rerecorded(record: &str, field: &str, listed: &str) -> String {
+    let line = format!("{field} = [{listed}]\n");
+    let opening = format!("{field} = ");
+    let had = record.lines().any(|kept| kept.starts_with(&opening));
     let mut written = String::new();
     for kept in record.split_inclusive('\n') {
-        if kept.starts_with("skeleton = ") {
+        if kept.starts_with(&opening) {
             written.push_str(&line);
-        }
-        if !kept.starts_with("with = ") {
+        } else {
+            if !had && kept.starts_with("skeleton = ") {
+                written.push_str(&line);
+            }
             written.push_str(kept);
         }
     }
@@ -745,13 +899,15 @@ fn files(choices: &Choices, runtime: &str) -> Vec<File> {
 
 /// Each template the app chose written as `keep` takes, filled and headed.
 fn chosen(choices: &Choices, runtime: &str, keep: impl Fn(Mode) -> bool) -> Vec<File> {
+    let each = edition::each(&bundle_id(choices), &choices.with, &choices.editions);
     let on = |name: &str| match name {
         "ios" => choices.ios,
         "macos" => choices.macos,
         "native" => choices.native,
         "swiftui" => !choices.native,
         "in_repo" => choices.in_repo,
-        _ => choices.with.contains(&name),
+        "editions" => !choices.editions.is_empty(),
+        _ => choices.with.contains(&name) || each.iter().any(|one| one.on(name, &|_| false)),
     };
     let values = values(choices, runtime, &on);
     let values: Vec<(&str, &str)> = values
@@ -759,29 +915,73 @@ fn chosen(choices: &Choices, runtime: &str, keep: impl Fn(Mode) -> bool) -> Vec<
         .map(|(key, value)| (*key, value.as_str()))
         .collect();
     let mut files = Vec::new();
-    for (path, template, needs, mode) in TEMPLATES {
-        let chosen = |need: &&str| match need.strip_prefix('^') {
+    for (path, template, needs, mode) in TEMPLATES.into_iter().filter(|(.., mode)| keep(*mode)) {
+        files.extend(written(path, template, needs, mode, &values, &on, &each));
+    }
+    files
+}
+
+/// The template at `path` written as `needs` hold, `on` saying whether the
+/// app chose a name: once, or, when `path` names `{{edition}}`, once for
+/// each edition of `each` its needs hold in, filled with that edition's
+/// values too.
+fn written(
+    path: &str,
+    template: &str,
+    needs: &[&str],
+    mode: Mode,
+    values: &[(&str, &str)],
+    on: &impl Fn(&str) -> bool,
+    each: &[edition::Each],
+) -> Vec<File> {
+    let holds = |on: &dyn Fn(&str) -> bool| {
+        needs.iter().all(|need| match need.strip_prefix('^') {
             Some(name) => !on(name),
             None => on(need),
+        })
+    };
+    if !path.contains("{{edition}}") {
+        return if holds(on) {
+            vec![rendered(path, template, mode, values, on, each)]
+        } else {
+            Vec::new()
         };
-        if keep(mode) && needs.iter().all(chosen) {
-            files.push(rendered(path, template, mode, &values, &on));
+    }
+    let mut files = Vec::new();
+    for one in each {
+        let on_one = |name: &str| one.on(name, on);
+        if holds(&on_one) {
+            let mut filled = values.to_vec();
+            filled.extend(one.filled());
+            files.push(rendered(path, template, mode, &filled, &on_one, &[]));
         }
     }
     files
 }
 
-/// The file at `path` from `template`, filled with `values`, its sections
-/// kept as `on` says, and headed as `mode` says.
+/// The bundle identifier of the app's first edition: `<prefix>.<name in
+/// lowercase>`.
+fn bundle_id(choices: &Choices) -> String {
+    format!(
+        "{}.{}",
+        choices.bundle_id_prefix,
+        choices.name.to_ascii_lowercase()
+    )
+}
+
+/// The file at `path` from `template`, filled with `values`, each block of
+/// editions repeated for each of `each`, its sections kept as `on` says,
+/// and headed as `mode` says.
 fn rendered(
     path: &str,
     template: &str,
     mode: Mode,
     values: &[(&str, &str)],
     on: &impl Fn(&str) -> bool,
+    each: &[edition::Each],
 ) -> File {
     let path = fill(path, values);
-    let body = sections(&fill(template, values), on);
+    let body = sections(&edition::repeated(&fill(template, values), each, on), on);
     let contents = match mode {
         Mode::Seed => body,
         Mode::Skeleton | Mode::Executable => headed(&path, &body),
@@ -799,7 +999,7 @@ fn values(
     choices: &Choices,
     runtime: &str,
     on: &impl Fn(&str) -> bool,
-) -> [(&'static str, String); 16] {
+) -> [(&'static str, String); 19] {
     let both = choices.ios && choices.macos;
     let platforms_words = match (choices.ios, choices.macos) {
         (true, true) => "iOS, iPadOS and macOS",
@@ -824,15 +1024,23 @@ fn values(
         (true, false) => "\"ios\"",
         _ => "\"macos\"",
     };
-    let bundle_id = format!(
-        "{}.{}",
-        choices.bundle_id_prefix,
-        choices.name.to_ascii_lowercase()
-    );
+    let (model_args, kit_model_args) = match choices.editions.first() {
+        Some(first) => (
+            String::from("edition: appEdition"),
+            format!("edition: .{}", first.name),
+        ),
+        None => (String::new(), String::new()),
+    };
     [
         ("{{Name}}", choices.name.clone()),
         ("{{bundle_id_prefix}}", choices.bundle_id_prefix.clone()),
-        ("{{bundle_id}}", bundle_id),
+        (
+            "{{editions_toml}}",
+            edition::editions_toml(&choices.editions),
+        ),
+        ("{{edition_cases}}", edition::cases(&choices.editions)),
+        ("{{model_args}}", model_args),
+        ("{{kit_model_args}}", kit_model_args),
         ("{{min_ios}}", choices.min_ios.clone()),
         ("{{min_macos}}", choices.min_macos.clone()),
         ("{{runtime}}", String::from(runtime)),
@@ -849,7 +1057,7 @@ fn values(
         ("{{platforms_words}}", String::from(platforms_words)),
         ("{{platforms_versions}}", platforms_versions),
         ("{{ui_words}}", String::from(ui_words)),
-        ("{{with_toml}}", with_toml(&choices.with)),
+        ("{{with_toml}}", with_toml(&choices.with, &choices.editions)),
         (
             "{{development_language}}",
             String::from(choices.languages.first().copied().unwrap_or("en")),
@@ -901,7 +1109,7 @@ fn sections(template: &str, on: &impl Fn(&str) -> bool) -> String {
 
 /// What a line of a template is to its sections.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
-enum Line {
+pub(crate) enum Line {
     /// `{{#name}}`: opens a section, kept when `name` is chosen;
     /// `{{^name}}`, when it is not.
     Open { kept: bool },
@@ -913,7 +1121,7 @@ enum Line {
 
 /// What `line` is to its template's sections, `on` saying whether a name is
 /// chosen: one ending in `{{#name}}` opens one, `{{/name}}` closes one.
-fn marker(line: &str, on: &impl Fn(&str) -> bool) -> Line {
+pub(crate) fn marker(line: &str, on: &impl Fn(&str) -> bool) -> Line {
     let Some((_, inner)) = line.trim_end().rsplit_once("{{") else {
         return Line::Text;
     };

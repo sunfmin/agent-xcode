@@ -64,18 +64,18 @@ struct CounterScreenRenderTests {
             },
 {{#swiftui}}
 {{#l10n}}
-            of: { CounterScreen(model: CounterModel()).environment(\.locale, Locale(identifier: row.language)) })
+            of: { CounterScreen(model: CounterModel({{model_args}})).environment(\.locale, Locale(identifier: row.language)) })
 {{/l10n}}
 {{^l10n}}
-            of: { CounterScreen(model: CounterModel()) })
+            of: { CounterScreen(model: CounterModel({{model_args}})) })
 {{/l10n}}
 {{/swiftui}}
 {{#native}}
 {{#l10n}}
-            of: { CounterViewController(model: CounterModel(), locale: Locale(identifier: row.language)) })
+            of: { CounterViewController(model: CounterModel({{model_args}}), locale: Locale(identifier: row.language)) })
 {{/l10n}}
 {{^l10n}}
-            of: { CounterViewController(model: CounterModel()) })
+            of: { CounterViewController(model: CounterModel({{model_args}})) })
 {{/l10n}}
 {{/native}}
 

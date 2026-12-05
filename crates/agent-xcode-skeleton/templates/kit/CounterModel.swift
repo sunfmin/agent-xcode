@@ -6,10 +6,23 @@ import Observation
 @Observable
 public final class CounterModel {
     public private(set) var count: Count
+{{#editions}}
+
+    /// The edition this app is, which its entry passes in: what differs between editions is
+    /// decided by this value, never by `#if` (`agent-xcode help platforms`).
+    public let edition: Edition
+
+    public init(edition: Edition, count: Count = .zero) {
+        self.edition = edition
+        self.count = count
+    }
+{{/editions}}
+{{^editions}}
 
     public init(count: Count = .zero) {
         self.count = count
     }
+{{/editions}}
 
     public func add() { count = count.adding() }
 

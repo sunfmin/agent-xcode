@@ -37,12 +37,21 @@ targets:
 {{#ios}}
   # The iPad is a device family of this target, never a target of its own
   # (`agent-xcode help platforms`).
-  {{Name}}:
+{{#editions}}
+  # One app target per edition, each with its own bundle identifier, display
+  # name, Info.plist fragment and Apps/Editions/<edition>, all named the
+  # module {{Name}}, so the shared sources and tests build in each.
+{{/editions}}
+{{*editions}}
+  {{Name}}{{Edition}}:
     type: application
     platform: iOS
     sources:
       - Apps/iOS
       - Apps/Icon
+{{#editions}}
+      - Apps/Editions/{{edition}}
+{{/editions}}
 {{#l10n}}
       - Apps/Shared
 {{/l10n}}
@@ -50,45 +59,55 @@ targets:
       - package: {{Name}}Kit
     settings:
       base:
-        PRODUCT_BUNDLE_IDENTIFIER: {{bundle_id}}
+        PRODUCT_BUNDLE_IDENTIFIER: {{edition_bundle_id}}
+{{#editions}}
+        PRODUCT_MODULE_NAME: {{Name}}
+        INFOPLIST_FILE: Apps/Editions/{{edition}}/Info.plist
+        INFOPLIST_KEY_CFBundleDisplayName: {{Name}}
+{{/editions}}
         ASSETCATALOG_COMPILER_APPICON_NAME: AppIcon
         TARGETED_DEVICE_FAMILY: "1,2"
         INFOPLIST_KEY_UILaunchScreen_Generation: YES
         INFOPLIST_KEY_UIApplicationSceneManifest_Generation: YES
         INFOPLIST_KEY_UISupportedInterfaceOrientations: UIInterfaceOrientationPortrait UIInterfaceOrientationLandscapeLeft UIInterfaceOrientationLandscapeRight
         INFOPLIST_KEY_UISupportedInterfaceOrientations_iPad: UIInterfaceOrientationPortrait UIInterfaceOrientationPortraitUpsideDown UIInterfaceOrientationLandscapeLeft UIInterfaceOrientationLandscapeRight
-  {{Name}}RenderTests:
+  {{Name}}{{Edition}}RenderTests:
     type: bundle.unit-test
     platform: iOS
     sources: [Tests/Render/iOS, Tests/Render/Layout]
     dependencies:
-      - target: {{Name}}
+      - target: {{Name}}{{Edition}}
       - package: AgentXcodeRuntime
         product: AgentXcodeRenderTesting
     settings:
       base:
-        PRODUCT_BUNDLE_IDENTIFIER: {{bundle_id}}.render-tests
+        PRODUCT_BUNDLE_IDENTIFIER: {{edition_bundle_id}}.render-tests
 {{#appstore}}
   # The App Store's screenshots, taken by `agent-xcode store shots` in a
   # scheme of their own, which the gate does not run.
-  {{Name}}Screenshots:
+  {{Name}}{{Edition}}Screenshots:
     type: bundle.ui-testing
     platform: iOS
     sources: [Tests/Screenshots/iOS]
     dependencies:
-      - target: {{Name}}
+      - target: {{Name}}{{Edition}}
     settings:
       base:
-        PRODUCT_BUNDLE_IDENTIFIER: {{bundle_id}}.screenshots
+        PRODUCT_BUNDLE_IDENTIFIER: {{edition_bundle_id}}.screenshots
 {{/appstore}}
+{{/editions}}
 {{/ios}}
 {{#macos}}
-  {{Name}}Mac:
+{{*editions}}
+  {{Name}}{{Edition}}Mac:
     type: application
     platform: macOS
     sources:
       - Apps/macOS
       - Apps/Icon
+{{#editions}}
+      - Apps/Editions/{{edition}}
+{{/editions}}
 {{#l10n}}
       - Apps/Shared
 {{/l10n}}
@@ -96,51 +115,61 @@ targets:
       - package: {{Name}}Kit
     settings:
       base:
-        PRODUCT_BUNDLE_IDENTIFIER: {{bundle_id}}
+        PRODUCT_BUNDLE_IDENTIFIER: {{edition_bundle_id}}
+{{#editions}}
+        PRODUCT_MODULE_NAME: {{Name}}Mac
+        INFOPLIST_FILE: Apps/Editions/{{edition}}/Info.plist
+        INFOPLIST_KEY_CFBundleDisplayName: {{Name}}
+{{/editions}}
         ENABLE_APP_SANDBOX: YES
         ASSETCATALOG_COMPILER_APPICON_NAME: AppIcon
-  {{Name}}MacRenderTests:
+  {{Name}}{{Edition}}MacRenderTests:
     type: bundle.unit-test
     platform: macOS
     sources: [Tests/Render/macOS, Tests/Render/Layout]
     dependencies:
-      - target: {{Name}}Mac
+      - target: {{Name}}{{Edition}}Mac
       - package: {{Name}}Kit
       - package: AgentXcodeRuntime
         product: AgentXcodeRenderTesting
     settings:
       base:
-        PRODUCT_BUNDLE_IDENTIFIER: {{bundle_id}}.mac-render-tests
+        PRODUCT_BUNDLE_IDENTIFIER: {{edition_bundle_id}}.mac-render-tests
+{{/editions}}
 {{/macos}}
 # One scheme per platform, its test action every test target the gate runs,
 # the package's too (`agent-xcode help shape`).
 schemes:
 {{#ios}}
-  {{Name}}:
+{{*editions}}
+  {{Name}}{{Edition}}:
     build:
       targets:
-        {{Name}}: all
+        {{Name}}{{Edition}}: all
     test:
       targets:
-        - {{Name}}RenderTests
+        - {{Name}}{{Edition}}RenderTests
         - package: {{Name}}Kit/{{Name}}KitTests
 {{#appstore}}
-  {{Name}}Screenshots:
+  {{Name}}{{Edition}}Screenshots:
     build:
       targets:
-        {{Name}}: all
+        {{Name}}{{Edition}}: all
     test:
       targets:
-        - {{Name}}Screenshots
+        - {{Name}}{{Edition}}Screenshots
 {{/appstore}}
+{{/editions}}
 {{/ios}}
 {{#macos}}
-  {{Name}}Mac:
+{{*editions}}
+  {{Name}}{{Edition}}Mac:
     build:
       targets:
-        {{Name}}Mac: all
+        {{Name}}{{Edition}}Mac: all
     test:
       targets:
-        - {{Name}}MacRenderTests
+        - {{Name}}{{Edition}}MacRenderTests
         - package: {{Name}}Kit/{{Name}}KitTests
+{{/editions}}
 {{/macos}}

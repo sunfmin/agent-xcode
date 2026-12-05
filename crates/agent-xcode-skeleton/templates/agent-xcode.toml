@@ -4,6 +4,11 @@ name = "{{Name}}"
 platforms = [{{platforms_toml}}]
 ui = "{{ui}}"
 with = [{{with_toml}}]
+{{#editions}}
+# Its editions: an app target per platform each, sharing the package. What
+# one edition alone takes is `<capability>@<edition>` in `with`.
+editions = [{{editions_toml}}]
+{{/editions}}
 {{#in_repo}}
 # Made in a subdirectory of a repository, which keeps what a repository has
 # one of: its gate, factorium.toml, the fits' baselines and rolesmith.toml.

@@ -127,6 +127,7 @@ fn recorded_choices(record: &str) -> Option<Choices> {
         languages: Vec::new(),
         document: None,
         in_repo: record.lines().any(|line| line == "in_repo = true"),
+        editions: crate::edition::recorded(record),
     })
 }
 

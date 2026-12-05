@@ -35,14 +35,17 @@ pub const SHOTS_DIR: &str = ".build/store/shots";
 /// shots` checks it: `<display>/<locale>/<scene>.png` under it.
 pub const RAW_DIR: &str = ".build/store/raw";
 
-/// What `store` reads of the app: its name (its schemes'), its platforms
-/// as App Store Connect names them, and the bundle identifier of its
-/// `project.yml`, an edition's unless its `edition.toml` gives another.
+/// What `store` reads of the app: its name (its project's), its platforms
+/// as App Store Connect names them, the bundle identifier of its
+/// `project.yml`, an edition's unless its `edition.toml` gives another, and
+/// the scheme of its screenshot test: `<Name>Screenshots`, or, for an app
+/// with editions, the first edition's taking `appstore`.
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct App {
     pub name: String,
     pub platforms: Vec<&'static str>,
     pub bundle_id: Option<String>,
+    pub screenshots: String,
 }
 
 /// The app at `dir`, from its `agent-xcode.toml` (`record`) and its
@@ -64,10 +67,17 @@ pub fn app(dir: &str, record: Option<&str>, project: Option<&str>) -> Result<App
     if listed.contains(&"macos") {
         platforms.push(Platform::Macos.connect());
     }
+    let whole = crate::recorded_with(record.unwrap_or_default()).contains(&"appstore");
+    let shooting = crate::edition::recorded(record.unwrap_or_default())
+        .into_iter()
+        .find(|edition| whole || edition.with.contains(&"appstore"))
+        .map(|edition| crate::edition::titled(&edition.name))
+        .unwrap_or_default();
     Ok(App {
         name: String::from(name),
         platforms,
         bundle_id: project.and_then(bundle_id).map(String::from),
+        screenshots: format!("{name}{shooting}Screenshots"),
     })
 }
 

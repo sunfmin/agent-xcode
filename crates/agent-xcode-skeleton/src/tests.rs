@@ -16,6 +16,7 @@ fn new(name: &str, platforms: &str, ui: &str) -> New {
         min_macos: String::from("15.0"),
         bundle_id_prefix: String::from("com.example"),
         with: String::new(),
+        editions: String::new(),
         languages: String::new(),
         openapi: String::new(),
         in_repo: false,
@@ -392,7 +393,8 @@ fn add_store_writes_what_new_with_store_writes() {
     let plain = made("ios,macos", "swiftui");
     let record = file(&plain, "agent-xcode.toml");
     let none = |_: &str| false;
-    let Added { files, kept, .. } = add("store", "", None, "Tally", Some(record), &none).unwrap();
+    let Added { files, kept, .. } =
+        add("store", "", None, "Tally", Some(record), None, &none).unwrap();
     assert!(kept.is_empty(), "{kept:?}");
     let with = made_with("store");
     let mut paths: Vec<&str> = files.iter().map(|file| file.path.as_str()).collect();
@@ -406,7 +408,7 @@ fn add_store_writes_what_new_with_store_writes() {
     }
     let recorded = file(&with, "agent-xcode.toml");
     let all = |path: &str| STORE.contains(&path);
-    let again = add("store", "", None, "Tally", Some(recorded), &all).unwrap();
+    let again = add("store", "", None, "Tally", Some(recorded), None, &all).unwrap();
     assert_eq!(again, Added::default());
 }
 
@@ -416,7 +418,8 @@ fn add_store_writes_what_new_with_store_writes() {
 fn add_leaves_a_file_the_app_has_and_names_it() {
     let record = file(&made("ios", "swiftui"), "agent-xcode.toml").to_owned();
     let tests = |path: &str| path == STORE[3];
-    let Added { files, kept, .. } = add("store", "", None, "Tally", Some(&record), &tests).unwrap();
+    let Added { files, kept, .. } =
+        add("store", "", None, "Tally", Some(&record), None, &tests).unwrap();
     assert_eq!(kept, [STORE[3]]);
     assert!(files.iter().all(|file| file.path != STORE[3]));
 }
@@ -424,10 +427,19 @@ fn add_leaves_a_file_the_app_has_and_names_it() {
 #[test]
 fn add_refuses_a_directory_with_no_app_and_an_unknown_capability() {
     let none = |_: &str| false;
-    let faults = add("cloud", "", None, "here", None, &none).unwrap_err();
+    let faults = add("cloud", "", None, "here", None, None, &none).unwrap_err();
     let codes: Vec<Refusal> = faults.iter().map(|fault| fault.code).collect();
     assert_eq!(codes, [Refusal::UnknownCapability, Refusal::NotAnApp]);
-    let faults = add("store", "", None, "here", Some("ui = \"swiftui\"\n"), &none).unwrap_err();
+    let faults = add(
+        "store",
+        "",
+        None,
+        "here",
+        Some("ui = \"swiftui\"\n"),
+        None,
+        &none,
+    )
+    .unwrap_err();
     assert_eq!(faults[0].code, Refusal::NotAnApp);
 }
 
@@ -436,7 +448,7 @@ fn add_refuses_a_directory_with_no_app_and_an_unknown_capability() {
 fn add_records_the_capability_in_a_record_without_with() {
     let record = "name = \"Tally\"\nui = \"swiftui\"\nskeleton = 1\n";
     let none = |_: &str| false;
-    let Added { files, .. } = add("store", "", None, "Tally", Some(record), &none).unwrap();
+    let Added { files, .. } = add("store", "", None, "Tally", Some(record), None, &none).unwrap();
     let written = file(&files, "agent-xcode.toml");
     assert_eq!(
         written,
@@ -621,6 +633,7 @@ fn add_l10n_writes_what_new_with_l10n_writes_and_names_what_is_left() {
         None,
         "Tally",
         Some(file(&plain, "agent-xcode.toml")),
+        None,
         &none,
     )
     .unwrap();
@@ -643,6 +656,7 @@ fn add_l10n_writes_what_new_with_l10n_writes_and_names_what_is_left() {
         None,
         "Tally",
         Some(file(&plain, "agent-xcode.toml")),
+        None,
         &none,
     )
     .unwrap_err();
@@ -779,6 +793,7 @@ fn add_api_writes_what_new_with_api_writes_and_names_what_is_left() {
         given,
         "Tally",
         Some(file(&plain, "agent-xcode.toml")),
+        None,
         &none,
     )
     .unwrap();
@@ -810,6 +825,7 @@ fn add_api_writes_what_new_with_api_writes_and_names_what_is_left() {
         None,
         "Tally",
         Some(file(&plain, "agent-xcode.toml")),
+        None,
         &none,
     )
     .unwrap_err();
@@ -881,7 +897,12 @@ fn a_new_app_is_released_by_its_cut() {
         Some(file(&files, "project.yml")),
     )
     .unwrap();
-    assert_eq!(planned.bundle_id, "com.example.tally");
+    assert!(
+        planned
+            .archives
+            .iter()
+            .all(|a| a.bundle_id == "com.example.tally")
+    );
     let schemes: Vec<&str> = planned.archives.iter().map(|a| a.scheme.as_str()).collect();
     assert_eq!(schemes, ["Tally", "TallyMac"]);
     for scheme in schemes {
@@ -986,6 +1007,7 @@ fn add_appstore_writes_what_new_with_appstore_writes_and_names_the_project_by_ha
         None,
         "Tally",
         Some(file(&plain, "agent-xcode.toml")),
+        None,
         &none,
     )
     .unwrap();
@@ -1006,7 +1028,7 @@ fn add_appstore_writes_what_new_with_appstore_writes_and_names_the_project_by_ha
 
     let mac = file(&made("macos", "swiftui"), "agent-xcode.toml").to_owned();
     let Added { files, by_hand, .. } =
-        add("appstore", "", None, "Tally", Some(&mac), &none).unwrap();
+        add("appstore", "", None, "Tally", Some(&mac), None, &none).unwrap();
     assert!(!files.iter().any(|f| f.path == APPSTORE[2]));
     assert!(by_hand.is_empty());
 }
@@ -1097,4 +1119,341 @@ fn in_repo_names_what_the_root_needs() {
         .map(|finding| finding.fix)
         .collect();
     assert!(!mac.join("\n").contains("ios-simulator"));
+}
+
+/// What `new` writes for Tally on iOS and macOS with `--editions editions`
+/// and `--with with`.
+fn editioned(editions: &str, with: &str) -> Result<Vec<File>, Vec<Fault>> {
+    let mut asked = new("Tally", "ios,macos", "swiftui");
+    asked.editions = String::from(editions);
+    asked.with = String::from(with);
+    plan(&asked, "Tally", Target::Missing, "abc123", None, None)
+}
+
+/// The block of `project.yml` that declares `key`, at two spaces, up to the
+/// next such key.
+fn block<'a>(project: &'a str, key: &str) -> &'a str {
+    let (_, rest) = project
+        .split_once(&format!("\n  {key}:\n"))
+        .unwrap_or_else(|| panic!("project.yml declares no {key}"));
+    let end = rest
+        .match_indices("\n  ")
+        .find(|(at, _)| !rest[at + 3..].starts_with(' ') && !rest[at + 3..].starts_with('#'))
+        .map_or(rest.len(), |(at, _)| at);
+    &rest[..end]
+}
+
+/// Each edition is an app target per platform, with its render tests and
+/// scheme, its own bundle identifier, display name, Info.plist fragment and
+/// directory, all sharing the package, whose `Edition` the entry passes in;
+/// the gate runs every edition's render tests.
+#[test]
+fn editions_make_an_app_target_per_edition_and_platform_sharing_the_package() {
+    let files = editioned("global,cn", "").unwrap();
+    let project = file(&files, "project.yml");
+    for (target, bundle_id, module) in [
+        ("TallyGlobal", "com.example.tally", "Tally"),
+        ("TallyCn", "com.example.tally.cn", "Tally"),
+        ("TallyGlobalMac", "com.example.tally", "TallyMac"),
+        ("TallyCnMac", "com.example.tally.cn", "TallyMac"),
+    ] {
+        let declared = block(project, target);
+        let edition = if target.contains("Cn") {
+            "cn"
+        } else {
+            "global"
+        };
+        for line in [
+            format!("- Apps/Editions/{edition}\n"),
+            format!("- package: TallyKit\n"),
+            format!("PRODUCT_BUNDLE_IDENTIFIER: {bundle_id}\n"),
+            format!("PRODUCT_MODULE_NAME: {module}\n"),
+            format!("INFOPLIST_FILE: Apps/Editions/{edition}/Info.plist\n"),
+            String::from("INFOPLIST_KEY_CFBundleDisplayName: Tally"),
+        ] {
+            assert!(
+                declared.contains(&line),
+                "{target} lacks {line}: {declared}"
+            );
+        }
+        let tests = block(project, &format!("{target}RenderTests"));
+        assert!(tests.contains(&format!("- target: {target}\n")), "{tests}");
+        let scheme = project.rsplit_once(&format!("\n  {target}:\n")).unwrap().1;
+        assert!(
+            scheme.starts_with(&format!(
+                "    build:\n      targets:\n        {target}: all\n"
+            )),
+            "no scheme {target}"
+        );
+    }
+    assert!(!project.contains("\n  Tally:\n"), "{project}");
+    let gate = file(&files, "gate.sh");
+    for (scheme, tests) in [
+        ("TallyGlobal", "TallyGlobalRenderTests"),
+        ("TallyCn", "TallyCnRenderTests"),
+        ("TallyGlobalMac", "TallyGlobalMacRenderTests"),
+        ("TallyCnMac", "TallyCnMacRenderTests"),
+    ] {
+        assert!(
+            gate.contains(&format!("-scheme {scheme} \\\n"))
+                && gate.contains(&format!("-only-testing:{tests} \\\n")),
+            "gate.sh runs no {tests}: {gate}"
+        );
+    }
+    assert_eq!(
+        gate.matches("lease=$(agent-xcode simulator lease").count(),
+        1,
+        "{gate}"
+    );
+    let kit = "Packages/TallyKit/Sources/TallyKit";
+    assert!(file(&files, &format!("{kit}/Edition.swift")).contains(
+        "public enum Edition: String, CaseIterable, Sendable {\n    case global\n    case cn\n}\n"
+    ));
+    let model = file(&files, &format!("{kit}/CounterModel.swift"));
+    assert!(
+        model.contains("public init(edition: Edition, count: Count = .zero)"),
+        "{model}"
+    );
+    assert!(
+        !model
+            .lines()
+            .any(|line| line.trim_start().starts_with("#if")),
+        "{model}"
+    );
+    for edition in ["global", "cn"] {
+        let own = file(&files, &format!("Apps/Editions/{edition}/AppEdition.swift"));
+        assert!(
+            own.contains(&format!("let appEdition = Edition.{edition}\n")),
+            "{own}"
+        );
+        assert!(file(&files, &format!("Apps/Editions/{edition}/Info.plist")).contains("<dict/>"));
+    }
+    assert!(
+        file(&files, "Apps/macOS/TallyMacApp.swift").contains("CounterModel(edition: appEdition)")
+    );
+    assert!(
+        file(&files, "Apps/iOS/CounterScreen.swift").contains("CounterModel(edition: appEdition)")
+    );
+    assert!(
+        file(
+            &files,
+            "Packages/TallyKit/Tests/TallyKitTests/CountTests.swift"
+        )
+        .contains("CounterModel(edition: .global)")
+    );
+    let record = file(&files, "agent-xcode.toml");
+    assert!(
+        record.contains("\neditions = [\"global\", \"cn\"]\n"),
+        "{record}"
+    );
+    // Without editions, none of it: the app's targets are named for it alone.
+    let plain = made("ios,macos", "swiftui");
+    assert!(plain.iter().all(|file| !file.path.contains("Edition")));
+    assert!(!file(&plain, "agent-xcode.toml").contains("editions"));
+    assert!(file(&plain, "project.yml").contains("\n  Tally:\n    type: application\n"));
+    assert!(!file(&plain, "Apps/iOS/CounterScreen.swift").contains("edition"));
+}
+
+/// A capability one edition takes alone is in that edition's targets and
+/// listing only, never in another's.
+#[test]
+fn a_capability_only_cn_takes_is_in_no_target_of_global() {
+    let files = editioned("global,cn", "l10n,appstore@cn").unwrap();
+    let project = file(&files, "project.yml");
+    assert!(block(project, "TallyCnScreenshots").contains("- target: TallyCn\n"));
+    assert!(
+        !project.contains("TallyGlobalScreenshots"),
+        "global has cn's screenshot target: {project}"
+    );
+    for target in ["TallyGlobal", "TallyGlobalRenderTests", "TallyGlobalMac"] {
+        assert!(!block(project, target).contains("Screenshots"), "{target}");
+    }
+    // The whole app's capability is every edition's.
+    for target in ["TallyGlobal", "TallyCn"] {
+        assert!(
+            block(project, target).contains("- Apps/Shared\n"),
+            "{target}"
+        );
+    }
+    let paths: Vec<&str> = files.iter().map(|file| file.path.as_str()).collect();
+    assert!(paths.contains(&"store/cn/en-US.toml"), "{paths:?}");
+    assert!(
+        paths.iter().all(|path| !path.starts_with("store/global")),
+        "{paths:?}"
+    );
+    assert_eq!(
+        file(&files, "store/cn/edition.toml").lines().last(),
+        Some("bundle_id = \"com.example.tally.cn\"")
+    );
+    assert!(file(&files, "store/cn/en-US.toml").contains("edition cn:"));
+    assert!(file(&files, "agent-xcode.toml").contains("\nwith = [\"l10n\", \"appstore@cn\"]\n"));
+    // The store's screenshots are taken by cn's scheme; its release archives
+    // each edition to its own app.
+    let record = file(&files, "agent-xcode.toml");
+    let app = crate::store::app("Tally", Some(record), Some(project)).unwrap();
+    assert_eq!(app.screenshots, "TallyCnScreenshots");
+    let planned = crate::release::plan("1.0", "1", "Tally", Some(record), Some(project)).unwrap();
+    let archives: Vec<(&str, &str)> = planned
+        .archives
+        .iter()
+        .map(|a| (a.scheme.as_str(), a.bundle_id.as_str()))
+        .collect();
+    assert_eq!(
+        archives,
+        [
+            ("TallyGlobal", "com.example.tally"),
+            ("TallyCn", "com.example.tally.cn"),
+            ("TallyGlobalMac", "com.example.tally"),
+            ("TallyCnMac", "com.example.tally.cn"),
+        ]
+    );
+}
+
+#[test]
+fn a_bad_edition_twice_one_unnamed_and_the_package_s_capability_are_refused() {
+    let faults = editioned("Global,cn,cn,default", "store@cn,appstore@jp,cloud@cn").unwrap_err();
+    let codes: Vec<Refusal> = faults.iter().map(|fault| fault.code).collect();
+    assert_eq!(
+        codes,
+        [
+            Refusal::UnknownCapability,
+            Refusal::BadEdition,
+            Refusal::BadEdition,
+            Refusal::BadEdition,
+            Refusal::BadEdition,
+            Refusal::BadEdition,
+        ],
+        "{faults:?}"
+    );
+    assert!(faults[1].message.contains("`Global`"), "{faults:?}");
+    assert!(faults[2].message.contains("`cn` twice"), "{faults:?}");
+    assert!(faults[3].message.contains("`default`"), "{faults:?}");
+    assert!(
+        faults[4].message.contains("`store` is the package's"),
+        "{faults:?}"
+    );
+    assert!(faults[5].message.contains("no `jp`"), "{faults:?}");
+}
+
+#[test]
+fn a_block_repeats_once_per_edition_its_sections_as_each_chose() {
+    let editions = [
+        crate::edition::Edition {
+            name: String::from("global"),
+            with: Vec::new(),
+        },
+        crate::edition::Edition {
+            name: String::from("cn"),
+            with: vec!["appstore"],
+        },
+    ];
+    let each = crate::edition::each("com.example.tally", &[], &editions);
+    let template = "a\n{{*editions}}\nT{{Edition}} {{edition_bundle_id}}\n{{#appstore}}\nshots\n{{/appstore}}\n{{#ios}}\nios\n{{/ios}}\n{{/editions}}\nz\n";
+    let on = |name: &str| name == "ios";
+    assert_eq!(
+        crate::edition::repeated(template, &each, &on),
+        "a\nTGlobal com.example.tally\nios\nTCn com.example.tally.cn\nshots\nios\nz\n"
+    );
+    let unnamed = crate::edition::each("com.example.tally", &["appstore"], &[]);
+    assert_eq!(
+        crate::edition::repeated(template, &unnamed, &on),
+        "a\nT com.example.tally\nshots\nios\nz\n"
+    );
+}
+
+/// `add edition` writes the edition's own files and records it, and leaves
+/// what `new --editions` writes in the app's own files by hand.
+#[test]
+fn add_edition_writes_the_edition_s_files_and_records_it() {
+    let files = editioned("global", "").unwrap();
+    let record = file(&files, "agent-xcode.toml");
+    let project = file(&files, "project.yml");
+    let has = |path: &str| files.iter().any(|file| file.path == path);
+    let Added {
+        files: added,
+        kept,
+        by_hand,
+    } = crate::add_edition("cn", "Tally", Some(record), Some(project), &has).unwrap();
+    assert!(kept.is_empty(), "{kept:?}");
+    let both = editioned("global,cn", "").unwrap();
+    let paths: Vec<&str> = added.iter().map(|file| file.path.as_str()).collect();
+    assert_eq!(
+        paths,
+        [
+            "Apps/Editions/cn/AppEdition.swift",
+            "Apps/Editions/cn/Info.plist",
+            "agent-xcode.toml"
+        ]
+    );
+    for one in &added {
+        assert_eq!(one.contents, file(&both, &one.path), "{}", one.path);
+    }
+    let fixes: Vec<&str> = by_hand.iter().map(|finding| finding.fix.as_str()).collect();
+    assert!(fixes[0].contains("TallyCn, TallyCnMac"), "{fixes:?}");
+    assert!(fixes[1].contains("`case cn`"), "{fixes:?}");
+    assert!(fixes[2].contains("agent-xcode upgrade"), "{fixes:?}");
+    // Upgraded, its gate runs the new edition's render tests too.
+    let recorded = file(&both, "agent-xcode.toml");
+    let read = |path: &str| (path == "gate.sh").then(|| file(&files, "gate.sh").to_owned());
+    let upgraded = crate::upgrade("Tally", Some(recorded), Some("abc123"), &read).unwrap();
+    let gate = upgraded
+        .files
+        .iter()
+        .find(|file| file.path == "gate.sh")
+        .unwrap();
+    assert_eq!(gate.contents, file(&both, "gate.sh"));
+    // An app with no editions gets the package's `Edition` too.
+    let plain = made("ios", "swiftui");
+    let none = |_: &str| false;
+    let first = crate::add_edition(
+        "cn",
+        "Tally",
+        Some(file(&plain, "agent-xcode.toml")),
+        Some(file(&plain, "project.yml")),
+        &none,
+    )
+    .unwrap();
+    assert!(first.files.iter().any(
+        |f| f.path.ends_with("TallyKit/Edition.swift") && f.contents.contains("    case cn\n}")
+    ));
+    assert!(
+        first.by_hand[1].fix.contains("appEdition"),
+        "{:?}",
+        first.by_hand
+    );
+    let faults = crate::add_edition("global", "Tally", Some(record), None, &none).unwrap_err();
+    assert_eq!(faults[0].code, Refusal::BadEdition);
+    let faults = crate::add_edition("CN", "here", None, None, &none).unwrap_err();
+    let codes: Vec<Refusal> = faults.iter().map(|fault| fault.code).collect();
+    assert_eq!(codes, [Refusal::BadEdition, Refusal::NotAnApp]);
+}
+
+/// `add appstore` to an app with editions writes each edition's listing,
+/// with its bundle identifier from `project.yml`.
+#[test]
+fn add_appstore_to_editions_writes_each_edition_s_listing() {
+    let files = editioned("global,cn", "").unwrap();
+    let none = |_: &str| false;
+    let Added { files: added, .. } = add(
+        "appstore",
+        "",
+        None,
+        "Tally",
+        Some(file(&files, "agent-xcode.toml")),
+        Some(file(&files, "project.yml")),
+        &none,
+    )
+    .unwrap();
+    let with = editioned("global,cn", "appstore").unwrap();
+    for one in &added {
+        assert_eq!(one.contents, file(&with, &one.path), "{}", one.path);
+    }
+    let paths: Vec<&str> = added.iter().map(|file| file.path.as_str()).collect();
+    for path in [
+        "store/global/en-US.toml",
+        "store/cn/en-US.toml",
+        "store/cn/edition.toml",
+    ] {
+        assert!(paths.contains(&path), "{paths:?}");
+    }
 }

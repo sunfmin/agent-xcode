@@ -1,4 +1,4 @@
-# {{Name}}'s App Store listing in English, edition main: `agent-xcode store
+# {{Name}}'s App Store listing in English, edition {{edition}}: `agent-xcode store
 # push` makes App Store Connect hold it (`agent-xcode store --help`). A
 # field left out is App Store Connect's, never changed.
 name = "{{Name}}"

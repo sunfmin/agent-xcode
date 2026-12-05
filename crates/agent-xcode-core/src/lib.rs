@@ -149,8 +149,13 @@ pub struct New {
     pub min_macos: String,
     /// What its bundle identifier starts with.
     pub bundle_id_prefix: String,
-    /// The capabilities, comma-separated; none when empty.
+    /// The capabilities, comma-separated, each the whole app's or, as
+    /// `<capability>@<edition>`, one edition's; none when empty.
     pub with: String,
+    /// The editions, comma-separated: one app target per platform each,
+    /// sharing the package; none when empty, the app then being one
+    /// edition, unnamed.
+    pub editions: String,
     /// The languages `l10n` seeds its catalog with, comma-separated, the
     /// development language first; `en` when empty.
     pub languages: String,
@@ -167,8 +172,10 @@ pub struct New {
 /// What `agent-xcode add` was asked for, as given.
 #[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
 pub struct Add {
-    /// The capability to add.
+    /// The capability to add, or `edition`.
     pub capability: String,
+    /// For `edition`, the edition's name; empty for a capability.
+    pub name: String,
     /// The languages `l10n` seeds its catalog with, as `New`'s.
     pub languages: String,
     /// The backend's OpenAPI document `api` generates its client from, as
@@ -424,6 +431,8 @@ pub enum Refusal {
     UnknownCapability,
     /// `--languages` names a language agent-xcode has no words for (it seeds {const:LANGUAGES}), names one twice, or is given without `l10n` in `--with`.
     BadLanguages,
+    /// `--editions` or `add edition` names an edition that is no lowercase name (an ASCII letter, then lowercase letters and digits, at most 16, no Swift keyword), names one twice or one the app has already; or `--with <capability>@<edition>` names an edition `--editions` lacks, or a capability of the package ({const:WHOLE_APP}), which is the whole app's.
+    BadEdition,
     /// `--openapi` is missing with `api` in `--with` (or for `add api`), is given without it, or names a file or URL that could not be read or holds no OpenAPI 3 document: a JSON object whose `openapi` starts `3.` and which has `paths`, as an agent-cli tool's `help openapi` answers.
     BadOpenapi,
     /// `api`'s directory holds an app whose `agent-xcode.toml` lists no `api` in `with`: it has no client to generate again.

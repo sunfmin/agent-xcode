@@ -19,3 +19,4 @@ ignore = [
 "docs/adr/0004-an-app-in-a-product-repository.md" = "adr"
 "docs/adr/0005-the-app-store-listing-through-app-store-connects-api.md" = "adr"
 "docs/adr/0006-upgrade-brings-an-app-to-the-current-skeleton.md" = "adr"
+"docs/adr/0007-editions-an-app-target-each-sharing-the-package.md" = "adr"

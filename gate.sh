@@ -72,7 +72,7 @@ swift/test.sh
 # through the client generated from its document; and one made `--in-repo` in
 # a subdirectory of a repository, whose root it leaves as it was, put back at
 # skeleton 2 and brought to this one by `agent-xcode upgrade` before its gate. The other
-# five apps are the slow gate's (slow.sh), run at promotion. Each leases its
+# six apps are the slow gate's (slow.sh), run at promotion. Each leases its
 # simulator from the pool swift/test.sh released it to, so the gate boots one
 # only when the pool has none idle.
 samples=$(mktemp -d)

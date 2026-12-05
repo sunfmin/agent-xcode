@@ -3,7 +3,7 @@ import {{Name}}Kit
 
 @main
 struct {{Name}}MacApp: App {
-    @State private var model = CounterModel()
+    @State private var model = CounterModel({{model_args}})
 
     var body: some Scene {
         WindowGroup {
