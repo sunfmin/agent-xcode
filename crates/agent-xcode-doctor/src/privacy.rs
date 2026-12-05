@@ -105,16 +105,13 @@ fn test(path: &str) -> bool {
 /// embedded framework with no manifest of its own.
 pub(crate) fn required_reason(repo: &Repo) -> Vec<Drift> {
     let manifests = manifests(repo);
-    let declared: Vec<&str> = manifests
-        .iter()
-        .flat_map(|(_, plist)| accessed(plist))
-        .collect();
+    let mut declared: Vec<&str> = Vec::new();
+    for (_, plist) in &manifests {
+        declared.extend(accessed(plist));
+    }
     let mut drifts = Vec::new();
-    let shipped: Vec<(&str, &str)> = repo
-        .swift()
-        .into_iter()
-        .filter(|(path, _)| !test(path) && framework(path).is_none())
-        .collect();
+    let mut shipped: Vec<(&str, &str)> = repo.swift();
+    shipped.retain(|(path, _)| !test(path) && framework(path).is_none());
     for (category, calls) in CATEGORIES {
         let Ok(pattern) = Regex::new(calls) else {
             continue;
@@ -176,19 +173,21 @@ pub(crate) fn required_reason(repo: &Repo) -> Vec<Drift> {
 
 /// The required-reason categories `manifest` declares, each with a reason.
 fn accessed(manifest: &Plist) -> Vec<&str> {
-    items(manifest, "NSPrivacyAccessedAPITypes")
-        .iter()
-        .filter(|one| {
-            items(one, "NSPrivacyAccessedAPITypeReasons")
-                .iter()
-                .any(|reason| {
-                    reason
-                        .as_string()
-                        .is_some_and(|code| !code.trim().is_empty())
-                })
-        })
-        .filter_map(|one| get(one, "NSPrivacyAccessedAPIType").and_then(Plist::as_string))
-        .collect()
+    let mut declared = Vec::new();
+    for one in items(manifest, "NSPrivacyAccessedAPITypes") {
+        let mut reasoned = false;
+        for reason in items(one, "NSPrivacyAccessedAPITypeReasons") {
+            reasoned |= reason
+                .as_string()
+                .is_some_and(|code| !code.trim().is_empty());
+        }
+        if let Some(category) = get(one, "NSPrivacyAccessedAPIType").and_then(Plist::as_string)
+            && reasoned
+        {
+            declared.push(category);
+        }
+    }
+    declared
 }
 
 /// What the manifests `manifests` say the app collects, as the data
@@ -198,10 +197,12 @@ fn declared_collected(manifests: &[(&str, Plist)]) -> Vec<Collected> {
     for (_, manifest) in manifests {
         for one in items(manifest, "NSPrivacyCollectedDataTypes") {
             let flag = |key: &str| get(one, key).and_then(Plist::as_boolean).unwrap_or(false);
-            let mut purposes: Vec<String> = items(one, "NSPrivacyCollectedDataTypePurposes")
-                .iter()
-                .filter_map(|purpose| purpose.as_string().map(String::from))
-                .collect();
+            let mut purposes: Vec<String> = Vec::new();
+            for purpose in items(one, "NSPrivacyCollectedDataTypePurposes") {
+                if let Some(purpose) = purpose.as_string() {
+                    purposes.push(String::from(purpose));
+                }
+            }
             purposes.sort();
             let kind = get(one, "NSPrivacyCollectedDataType").and_then(Plist::as_string);
             kinds.push(Collected {
@@ -418,13 +419,17 @@ pub(crate) fn sdk_inventory(repo: &Repo) -> Vec<Drift> {
 
 /// The strings of the TOML list `value`, none of anything else.
 fn strings(value: Option<&toml::Value>) -> Vec<String> {
-    value
+    let mut found = Vec::new();
+    for one in value
         .and_then(toml::Value::as_array)
         .map(Vec::as_slice)
         .unwrap_or_default()
-        .iter()
-        .filter_map(|one| one.as_str().map(String::from))
-        .collect()
+    {
+        if let Some(one) = one.as_str() {
+            found.push(String::from(one));
+        }
+    }
+    found
 }
 
 /// `overseas_sdk`: each SDK `agent-xcode.toml`'s `[residency]` lists as
@@ -510,14 +515,10 @@ fn purpose_strings<'a>(
     for (path, text) in
         repo.read(|path| base(path) == "Info.plist" && !vendored(path) && framework(path).is_none())
     {
-        let Some(plist) = parse(text) else {
+        let Some(dict) = parse(text).and_then(Plist::into_dictionary) else {
             continue;
         };
-        for key in plist
-            .as_dictionary()
-            .into_iter()
-            .flat_map(|dict| dict.keys())
-        {
+        for key in dict.keys() {
             if wanted(key) {
                 found.push((
                     String::from(key),
@@ -548,18 +549,17 @@ fn catalog_languages(text: &str) -> Option<(String, Vec<String>)> {
     let catalog = serde_json::from_str::<Value>(text).ok()?;
     let source = String::from(catalog.get("sourceLanguage")?.as_str()?);
     let mut languages = Vec::new();
-    for string in catalog
+    let empty = serde_json::Map::new();
+    let strings = catalog
         .get("strings")
         .and_then(Value::as_object)
-        .into_iter()
-        .flat_map(|strings| strings.values())
-    {
-        for language in string
+        .unwrap_or(&empty);
+    for string in strings.values() {
+        let localized = string
             .get("localizations")
             .and_then(Value::as_object)
-            .into_iter()
-            .flat_map(|localized| localized.keys())
-        {
+            .unwrap_or(&empty);
+        for language in localized.keys() {
             if !languages.contains(language) {
                 languages.push(language.clone());
             }
@@ -624,11 +624,12 @@ pub(crate) fn usage_description(repo: &Repo) -> Vec<Drift> {
             }
         }
     }
-    let info_catalogs: Vec<Value> = repo
-        .read(|path| base(path) == "InfoPlist.xcstrings" && !vendored(path))
-        .into_iter()
-        .filter_map(|(_, text)| serde_json::from_str::<Value>(text).ok())
-        .collect();
+    let mut info_catalogs: Vec<Value> = Vec::new();
+    for (_, text) in repo.read(|path| base(path) == "InfoPlist.xcstrings" && !vendored(path)) {
+        if let Ok(catalog) = serde_json::from_str::<Value>(text) {
+            info_catalogs.push(catalog);
+        }
+    }
     let strings = repo.read(|path| base(path) == "InfoPlist.strings" && !vendored(path));
     let mut drifts = Vec::new();
     for (key, path, line) in purposes {
