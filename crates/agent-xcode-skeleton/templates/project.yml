@@ -112,19 +112,16 @@ targets:
   {{Name}}{{Edition}}RenderTests:
     type: bundle.unit-test
     platform: iOS
-{{#purchase}}
-    # With the StoreKit tests, which buy from Tests/StoreKit/{{Name}}.storekit with no account
-    # (`agent-xcode help purchases`).
     sources:
       - Tests/Render/iOS
       - Tests/Render/Layout
+{{#purchase}}
+      # The StoreKit tests, which buy from Tests/StoreKit/{{Name}}.storekit with no account
+      # (`agent-xcode help purchases`).
       - path: Tests/StoreKit
         excludes: ["*.storekit"]
       - path: Tests/StoreKit/{{Name}}.storekit
         buildPhase: resources
-{{/purchase}}
-{{^purchase}}
-    sources: [Tests/Render/iOS, Tests/Render/Layout]
 {{/purchase}}
     dependencies:
       - target: {{Name}}{{Edition}}

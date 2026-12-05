@@ -5,7 +5,6 @@ import StoreKit
 /// verifies with Apple and judges alone, and what the device read of it, to show meanwhile
 /// (`agent-xcode help purchases`).
 public struct PurchasedTransaction: Sendable {
-    public let id: UInt64
     public let productID: String
     /// The transaction as the App Store signed it: what the backend is sent.
     public let jws: String
@@ -19,10 +18,8 @@ public struct PurchasedTransaction: Sendable {
     public let finish: @Sendable () async -> Void
 
     public init(
-        id: UInt64, productID: String, jws: String, verified: Bool, revoked: Bool,
-        finish: @escaping @Sendable () async -> Void
+        productID: String, jws: String, verified: Bool, revoked: Bool, finish: @escaping @Sendable () async -> Void
     ) {
-        self.id = id
         self.productID = productID
         self.jws = jws
         self.verified = verified
@@ -106,8 +103,7 @@ public struct StoreKitPurchaseClient: PurchaseClient {
         let transaction = result.unsafePayloadValue
         let verified = if case .verified = result { true } else { false }
         return PurchasedTransaction(
-            id: transaction.id, productID: transaction.productID, jws: result.jwsRepresentation,
-            verified: verified, revoked: transaction.revocationDate != nil,
-            finish: { await transaction.finish() })
+            productID: transaction.productID, jws: result.jwsRepresentation, verified: verified,
+            revoked: transaction.revocationDate != nil, finish: { await transaction.finish() })
     }
 }

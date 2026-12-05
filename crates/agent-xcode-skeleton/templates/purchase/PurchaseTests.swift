@@ -27,7 +27,7 @@ final class FakeAppStore: PurchaseClient {
         -> PurchasedTransaction
     {
         PurchasedTransaction(
-            id: id, productID: product, jws: "jws-\(id)-\(product)\(revoked ? "-revoked" : "")",
+            productID: product, jws: "jws-\(id)-\(product)\(revoked ? "-revoked" : "")",
             verified: verified, revoked: revoked,
             finish: { self.state.withLock { $0.finished.append(id) } })
     }

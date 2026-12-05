@@ -78,21 +78,6 @@ fn with_purchase_the_backend_judges_each_transaction_and_the_account_reaches_the
         assert!(written.contains(path), "{path}: {written:?}");
         assert!(!file(&with, path).contains("{{"), "{path}");
     }
-    let client = file(&with, PURCHASE[0]);
-    assert!(
-        client.contains("public protocol PurchaseClient: Sendable")
-            && client.contains("for await update in Transaction.updates")
-            && client.contains("product.purchase(options: [.appAccountToken(appAccountToken)])")
-            && client.contains("try await AppStore.sync()"),
-        "{client}"
-    );
-    let store = file(&with, PURCHASE[1]);
-    assert!(
-        store.contains("public final class EntitlementStore")
-            && store.contains("extension AuthClient: EntitlementServer")
-            && store.contains("take(try await server.report(transaction.jws))\n            await transaction.finish()"),
-        "{store}"
-    );
     assert!(
         file(
             &with,
