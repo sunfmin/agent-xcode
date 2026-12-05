@@ -1,0 +1,16 @@
+{
+  "tree": "e5b1a9167c6021f2c4129683e085373052ce02b4+d1fba762150c532c",
+  "picker": "codex:01a2457b-cab1-7412-8740-b0927efc83e6:default",
+  "author": "claude-code:b011e22b-b6fd-5545-8e8b-147fc37791d6:opus",
+  "picks": {
+    "rust": [
+      {
+        "name": "crates/agent-xcode-skeleton/src/lib.rs:667:13: delete match arm \"consent\" in add",
+        "why": "The new tests cover prerequisite refusals for add auth, so dropping the consent arm could escape unless a test adds consent to an existing app without l10n or with native UI.",
+        "outcome": "killed",
+        "first_outcome": "killed"
+      }
+    ]
+  },
+  "added_lines": 420
+}

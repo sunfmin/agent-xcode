@@ -1,0 +1,29 @@
+{
+  "tip": "e5b1a9167c6021f2c4129683e085373052ce02b4",
+  "from": "5a2d5d853aab815f69fa6169c1cd7fa82079f37f",
+  "pool": 28,
+  "drawn": {
+    "rust": [
+      {
+        "name": "crates/agent-xcode-skeleton/src/lib.rs:1037:5: replace by_hand_findings -> Vec<Finding> with vec![]",
+        "outcome": "killed"
+      },
+      {
+        "name": "crates/agent-xcode-skeleton/src/l10n.rs:410:18: replace == with != in keys_of",
+        "outcome": "killed"
+      },
+      {
+        "name": "crates/agent-xcode-skeleton/src/l10n.rs:471:5: replace catalog -> String with String::new()",
+        "outcome": "killed"
+      },
+      {
+        "name": "crates/agent-xcode-skeleton/src/lib.rs:664:8: delete ! in add",
+        "outcome": "killed"
+      },
+      {
+        "name": "crates/agent-xcode-skeleton/src/lib.rs:989:12: delete ! in SwiftuiScreens::needs",
+        "outcome": "killed"
+      }
+    ]
+  }
+}
