@@ -113,7 +113,7 @@ macro_rules! templates {
     };
 }
 
-const TEMPLATES: [(&str, &str, &[&str], Mode); 35] = templates![
+const TEMPLATES: [(&str, &str, &[&str], Mode); 37] = templates![
     (".gitignore", "gitignore", [], Seed),
     ("agent-xcode.toml", "agent-xcode.toml", [], Seed),
     ("factorium.toml", "factorium.toml", [], Seed),
@@ -129,6 +129,18 @@ const TEMPLATES: [(&str, &str, &[&str], Mode); 35] = templates![
     ),
     ("gate.sh", "gate.sh", [], Executable),
     ("project.yml", "project.yml", [], Seed),
+    (
+        "Apps/Icon/AppIcon.icon/icon.json",
+        "icon/icon.json",
+        [],
+        Seed
+    ),
+    (
+        "Apps/Icon/AppIcon.icon/Assets/count.svg",
+        "icon/count.svg",
+        [],
+        Seed
+    ),
     (
         "Packages/{{Name}}Kit/Package.swift",
         "kit/Package.swift",

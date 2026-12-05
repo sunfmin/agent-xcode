@@ -86,7 +86,7 @@ for choice in "$@"; do
 	# A release, as far as it goes without an account (`agent-xcode release
 	# --help`): with no credentials in its environment, a dry run stamps the
 	# version and archives each platform's scheme with signing off, each
-	# archive holding its app at that version.
+	# archive holding its app at that version and its icon.
 	env -u ASC_KEY_ID -u ASC_ISSUER_ID -u ASC_PRIVATE_KEY_B64 -u APPLE_DEV_TEAM -u APPLE_DEV_P12_B64 -u APPLE_DEV_P12_PASSWORD \
 		target/debug/agent-xcode release v0.0.1 --dry-run --dir "$sample" >"$samples/release.json"
 	plists=
@@ -96,6 +96,11 @@ for choice in "$@"; do
 		plist="$sample/.build/release/$app"
 		if [ "$(/usr/libexec/PlistBuddy -c 'Print :CFBundleShortVersionString' "$plist" 2>/dev/null)" != 0.0.1 ]; then
 			echo "gate: agent-xcode release --dry-run left no archive at version 0.0.1 at $plist: $(cat "$samples/release.json")" >&2
+			exit 1
+		fi
+		# Its icon, which App Store Connect refuses a build without.
+		if [ "$(/usr/libexec/PlistBuddy -c 'Print :CFBundleIconName' "$plist" 2>/dev/null)" != AppIcon ]; then
+			echo "gate: the archive's app at $plist names no CFBundleIconName AppIcon, which App Store Connect refuses: see Apps/Icon in project.yml" >&2
 			exit 1
 		fi
 	done

@@ -863,3 +863,26 @@ fn a_new_app_is_released_by_its_cut() {
         "{declared}"
     );
 }
+
+/// Each app target builds its icon, an Icon Composer file, and names it, so
+/// the archive holds the icons and `CFBundleIconName` App Store Connect
+/// refuses a build without (its 90022, 90023 and 90713).
+#[test]
+fn every_app_target_builds_its_icon() {
+    for (platforms, targets) in [("ios", 1), ("macos", 1), ("ios,macos", 2)] {
+        let files = made(platforms, "swiftui");
+        let icon = file(&files, "Apps/Icon/AppIcon.icon/icon.json");
+        assert!(icon.contains("\"image-name\" : \"count.svg\""), "{icon}");
+        let glyph = file(&files, "Apps/Icon/AppIcon.icon/Assets/count.svg");
+        assert!(glyph.starts_with("<svg "), "{glyph}");
+        let project = file(&files, "project.yml");
+        assert_eq!(project.matches("      - Apps/Icon\n").count(), targets, "{project}");
+        assert_eq!(
+            project
+                .matches("        ASSETCATALOG_COMPILER_APPICON_NAME: AppIcon\n")
+                .count(),
+            targets,
+            "{project}"
+        );
+    }
+}
