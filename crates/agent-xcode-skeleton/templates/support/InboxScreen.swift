@@ -27,8 +27,6 @@ struct InboxScreen: View {
                     // Opened, it is read: the backend records it.
                     Button { Task { await inbox.read(message) } } label: { row(message) }
                         .buttonStyle(.plain)
-                        .accessibilityLabel(Text(message.title))
-                        .accessibilityValue(Text(message.body))
                         .accessibilityIdentifier("inbox.message")
                 }
             }

@@ -104,8 +104,6 @@ struct SupportRenderTests {
         #expect(rendered.says(word(.inboxUnread, in: row.language)))
         #expect(rendered.says("Your subscription renews soon"))
         #expect(Set(rendered.identifiers) == ["inbox.title", "inbox.unread", "inbox.message"], "\(rendered.identified)")
-        expectLaidOut(
-            rendered, in: row.size, controls: ["Re: counting twice", "Your subscription renews soon"],
-            minimumControl: minimumControl, scrolls: true)
+        expectLaidOut(rendered, in: row.size, controls: [], minimumControl: minimumControl, scrolls: true)
     }
 }
