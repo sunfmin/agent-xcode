@@ -326,7 +326,7 @@ pub fn build_state(answer: &str) -> State {
             state: named,
         },
         "PROCESSING" => State::Waiting(named),
-        "" => State::Failed(refused(during, &value)),
+        "" => State::Failed(refused(during, value)),
         _ => State::Failed(failed(during, &named, &Value::Null)),
     }
 }
