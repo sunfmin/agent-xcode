@@ -251,7 +251,7 @@ enum Command {
     ///
     /// It reads the repository at `--dir` and writes nothing, files no issue and runs nothing but `git ls-files`, and, where its `factorium.toml`'s `[gate] resources` holds a resource, `factorium settings --resource <name>`, which changes nothing: the files git tracks there, or, outside git, every file under it, each file's size and whether it is executable (git's mode where git tracks it), and the text of its Swift sources (`Package.swift` among them), shell scripts, `project.yml`, `project.pbxproj`, shared schemes, `agent-xcode.toml`, `factorium.toml`, `tracking-plan.yaml`, `data-inventory.yaml` and `sdk-inventory.yaml`. An app in a subdirectory of a larger repository, as `new --in-repo` makes one, is read by giving `--dir` that subdirectory: git lists only the files under it, each by its path from it, and its `gate.sh` and `agent-xcode.toml` are the ones there. A repository `agent-xcode new` made is read as one made by hand: its project from each `project.yml`, and from each `.xcodeproj` with none beside it; its logic packages, the local Swift packages inside the repository that project depends on. A rule the repository keeps otherwise is no finding once its `agent-xcode.toml` declares it, `[[departure]]` with `rule = "<rule>"` and `adr = "<the decision record's path>"`, a file of the repository.
     ///
-    /// It answers `{"findings": [{"rule": "…", "file": "…", "line": n, "finding": "…", "fix": "…"}]}`, `file` the path in the repository and `line` only where one line is the finding, an empty list when it finds nothing, and exits 0 whatever it finds. A finding fails the app's gate; debt, as `skeleton_version` says, fails none, and is written on stderr, one `{"debt": {…}}` line each, shaped as a finding. The rules:
+    /// It answers `{"findings": [{"rule": "…", "file": "…", "line": n, "finding": "…", "fix": "…"}]}`, `file` the path in the repository and `line` only where one line is the finding, an empty list when it finds nothing, and exits 0 whatever it finds. A finding fails the app's gate; debt fails none, and is written on stderr, one `{"debt": {…}}` line each, shaped as a finding. Debt is a file of an older skeleton, as `skeleton_version` says, and what a rule whose entry says `Brought by skeleton <n>` finds in an app whose `agent-xcode.toml` records a skeleton below `<n>`: a release that adds a rule turns no app's gate red, and once the app's record takes skeleton `<n>` (`agent-xcode upgrade`) the rule fails its gate. An app whose record records no skeleton is held to every rule. The rules:
     ///
     /// {table:rule}
     ///
@@ -262,7 +262,7 @@ enum Command {
         #[arg(long, value_name = "PATH", verbatim_doc_comment)]
         dir: Option<String>,
     },
-    /// Answers what `agent-xcode doctor` judges as tasks, in the form factorium's idle work files: its findings, and its debt, the files of an older skeleton.
+    /// Answers what `agent-xcode doctor` judges as tasks, in the form factorium's idle work files: its findings, and its debt, the files of an older skeleton and the drifts of a rule a newer skeleton brought.
     ///
     /// It reads what `doctor` reads and writes nothing; agent-xcode never files an issue itself. A task is one change that lands alone: one per finding, but the files of an older skeleton, findings or debt, which one `agent-xcode upgrade` rewrites, so they are one task, `drift-skeleton_version`. An app's `factorium.toml` runs `agent-xcode next --all` in its `[idle]`, so each skeleton agent-xcode raises reaches the app as an upgrade task rather than a red gate.
     ///
@@ -483,6 +483,7 @@ fn help() -> Help {
         .table::<Rule>("rule")
         .constant("SKELETON", agent_xcode_skeleton::VERSION)
         .constant("REQUIRED_SKELETON", agent_xcode_core::REQUIRED_SKELETON)
+        .constant("PRIVACY_SKELETON", agent_xcode_core::PRIVACY_SKELETON)
         .constant("MAX_NAME", agent_xcode_core::MAX_NAME)
         .constant("CAPABILITIES", agent_xcode_skeleton::listed())
         .constant(
