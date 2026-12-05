@@ -174,12 +174,7 @@ pub fn tasks(judged: &Judged) -> Vec<Task> {
                 summary: drift.finding.clone(),
                 files: vec![drift.file.clone()],
                 evidence: vec![drift.finding.clone()],
-                steps: match drift.rule {
-                    Rule::SkeletonVersion => String::from(
-                        "run `agent-xcode upgrade` in the app's directory, take each file it names by hand as its finding says, then run `./gate.sh` and commit",
-                    ),
-                    _ => format!("{}; then run `./gate.sh` and commit", drift.fix),
-                },
+                steps: format!("{}; then run `./gate.sh` and commit", drift.fix),
                 accept: format!(
                     "`agent-xcode doctor` answers no `{}` finding of these files, and writes no debt of them on stderr",
                     drift.rule.code()

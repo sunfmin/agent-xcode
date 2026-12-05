@@ -495,12 +495,38 @@ fn an_app_one_skeleton_behind_passes_doctor_with_its_debt_on_stderr_and_next_lis
         .env("PATH", "/usr/bin:/bin")
         .output()
         .unwrap();
-    let (next, code) = run({
-        let mut command = binary(&["next", "--all", "--dir", dir]);
+    let next_of = |args: &[&str]| {
+        let mut command = binary(args);
         command.env("PATH", "/usr/bin:/bin");
-        command
-    });
+        run(command)
+    };
+    let (next, code) = next_of(&["next", "--all", "--dir", dir]);
+    let (first, _) = next_of(&["next", "--dir", dir]);
+    let gate = root.join("gate.sh");
+    let behind = std::fs::read_to_string(&gate).unwrap();
+    std::fs::write(
+        &gate,
+        behind.replacen(
+            &format!("{MARK}{}, ", SKELETON - 1),
+            &format!("{MARK}{SKELETON}, "),
+            1,
+        ),
+    )
+    .unwrap();
+    let (current, _) = next_of(&["next", "--dir", dir]);
     std::fs::remove_dir_all(&root).unwrap();
+    let (refused, refused_code) = next_of(&["next", "--dir", "/no/such/repository"]);
+    assert_eq!(first["task"], next["tasks"][0], "{first}");
+    assert_eq!(
+        (&current["task"], &current["counts"]),
+        (&serde_json::Value::Null, &serde_json::json!({})),
+        "{current}"
+    );
+    assert!(current["next"].as_str().unwrap().starts_with("nothing"));
+    assert_eq!(
+        (refused["faults"][0]["code"].as_str(), refused_code),
+        (Some("no_repository"), 1)
+    );
     let stdout = String::from_utf8(doctor.stdout).unwrap();
     let stderr = String::from_utf8(doctor.stderr).unwrap();
     assert_eq!(
