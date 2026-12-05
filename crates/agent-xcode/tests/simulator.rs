@@ -1,0 +1,270 @@
+//! `agent-xcode simulator`, the real binary on a stand-in `xcrun`
+//! (tests/fake/xcrun): the pool's leases, releases and reaps, each test on
+//! a pool and a stand-in of its own. A real device's reset is held by
+//! tests/simulator_device.rs.
+
+use std::{
+    fs,
+    path::{Path, PathBuf},
+    process::{Command, Stdio},
+    thread,
+    time::{Duration, Instant},
+};
+
+/// The binary cargo built for these tests.
+const BINARY: &str = env!("CARGO_BIN_EXE_agent-xcode");
+
+/// The runtime and the device type a lease takes when given none: the
+/// newest plain iOS runtime and the first iPhone the stand-in lists.
+const RUNTIME: &str = "com.apple.CoreSimulator.SimRuntime.iOS-27-2";
+const IPHONE: &str = "com.apple.CoreSimulator.SimDeviceType.iPhone-18-Pro";
+
+/// A pool and a stand-in of one test's own, under the system's temporary
+/// directory.
+struct Host {
+    dir: PathBuf,
+}
+
+impl Host {
+    fn new(test: &str) -> Host {
+        let dir = std::env::temp_dir().join(format!(
+            "agent-xcode-simulator-{test}-{}",
+            std::process::id()
+        ));
+        let _ = fs::remove_dir_all(&dir);
+        fs::create_dir_all(dir.join("bin")).unwrap();
+        let fake = Path::new(env!("CARGO_MANIFEST_DIR")).join("tests/fake/xcrun");
+        std::os::unix::fs::symlink(fake, dir.join("bin/xcrun")).unwrap();
+        Host { dir }
+    }
+
+    /// The binary with `args`, on this host's pool and stand-in.
+    fn command(&self, args: &[&str]) -> Command {
+        let mut command = Command::new(BINARY);
+        command
+            .args(args)
+            .env_clear()
+            .env("HOME", &self.dir)
+            .env("XDG_CACHE_HOME", self.dir.join("cache"))
+            .env("FAKE_XCRUN_STATE", self.dir.join("xcrun"))
+            .env(
+                "PATH",
+                format!("{}:/usr/bin:/bin", self.dir.join("bin").display()),
+            );
+        command
+    }
+
+    /// Runs the binary with `args`: its answer and its exit code.
+    fn run(&self, args: &[&str]) -> (serde_json::Value, i32) {
+        answer(self.command(args))
+    }
+
+    /// Leases a device: its udid.
+    fn lease(&self) -> String {
+        let (answer, code) = self.run(&["simulator", "lease"]);
+        assert_eq!(code, 0, "{answer}");
+        answer["udid"].as_str().unwrap().to_owned()
+    }
+
+    /// Each call the stand-in recorded that starts with `what`.
+    fn calls(&self, what: &str) -> Vec<String> {
+        fs::read_to_string(self.dir.join("xcrun/calls"))
+            .unwrap_or_default()
+            .lines()
+            .filter(|line| line.starts_with(what))
+            .map(String::from)
+            .collect()
+    }
+
+    /// The stand-in's device `udid`.
+    fn device(&self, udid: &str) -> PathBuf {
+        self.dir.join("xcrun/devices").join(udid)
+    }
+
+    /// The pool's file, read as it is, by no command of the binary.
+    fn pool(&self) -> serde_json::Value {
+        let file = self.dir.join("cache/agent-xcode/simulators.json");
+        serde_json::from_str(&fs::read_to_string(file).unwrap()).unwrap()
+    }
+
+    /// Waits, at most `seconds`, until the pool's file holds no device.
+    fn drained(&self, seconds: u64) -> bool {
+        let start = Instant::now();
+        while start.elapsed() < Duration::from_secs(seconds) {
+            if self.pool()["devices"].as_array().is_some_and(Vec::is_empty) {
+                return true;
+            }
+            thread::sleep(Duration::from_millis(200));
+        }
+        false
+    }
+
+    /// Releases `udid` with an idle time of one second, waits until the
+    /// reaper has deleted it, and removes this host.
+    fn end(self, udid: &str) {
+        let (answer, code) = self.run(&["simulator", "release", udid, "--idle", "1"]);
+        assert_eq!(code, 0, "{answer}");
+        assert!(self.drained(20), "the pool still holds {}", self.pool());
+        fs::remove_dir_all(&self.dir).unwrap();
+    }
+}
+
+/// Runs `command`: its stdout, as JSON, and its exit code.
+fn answer(mut command: Command) -> (serde_json::Value, i32) {
+    let output = command.output().expect("the binary runs");
+    let stdout = String::from_utf8(output.stdout).expect("stdout is UTF-8");
+    let answer = serde_json::from_str(&stdout)
+        .unwrap_or_else(|_| panic!("one JSON object: {stdout:?}"));
+    (answer, output.status.code().expect("the binary exits"))
+}
+
+#[test]
+fn two_leases_at_once_get_two_devices() {
+    let host = Host::new("two");
+    let leases: Vec<_> = (0..2)
+        .map(|_| {
+            let mut command = host.command(&["simulator", "lease"]);
+            command.env("FAKE_XCRUN_BOOT_SECONDS", "1");
+            command.stdout(Stdio::piped()).spawn().unwrap()
+        })
+        .collect();
+    let udids: Vec<String> = leases
+        .into_iter()
+        .map(|lease| {
+            let output = lease.wait_with_output().unwrap();
+            let answer: serde_json::Value = serde_json::from_slice(&output.stdout).unwrap();
+            answer["udid"].as_str().unwrap().to_owned()
+        })
+        .collect();
+    assert_ne!(udids[0], udids[1]);
+    assert_eq!(host.calls("create").len(), 2);
+    let (status, _) = host.run(&["simulator", "status"]);
+    let devices = status["devices"].as_array().unwrap();
+    assert_eq!(devices.len(), 2, "{status}");
+    for device in devices {
+        assert_eq!(device["state"], "leased");
+        assert_eq!(device["runtime"], RUNTIME);
+        assert_eq!(device["device_type"], IPHONE);
+        assert_eq!(device["leased_by"], std::process::id());
+    }
+    let (answer, code) = host.run(&["simulator", "release", &udids[0], "--idle", "1"]);
+    assert_eq!(code, 0, "{answer}");
+    host.end(&udids[1]);
+}
+
+#[test]
+fn a_released_device_is_reset_and_leased_again_without_a_boot() {
+    let host = Host::new("again");
+    let udid = host.lease();
+    // What the lease installed: the stand-in's app, beside the one the
+    // device listed at its lease.
+    fs::write(host.device(&udid).join("apps/com.example.tally"), "").unwrap();
+    let (answer, code) = host.run(&["simulator", "release", &udid, "--idle", "5"]);
+    assert_eq!(code, 0, "{answer}");
+    assert_eq!(
+        answer,
+        serde_json::json!({"released": udid, "uninstalled": ["com.example.tally"]})
+    );
+    assert!(host.device(&udid).join("apps/com.apple.mobilesafari").exists());
+    for reset in [
+        format!("privacy {udid} reset all"),
+        format!("keychain {udid} reset"),
+        format!("ui {udid} appearance light"),
+        format!("pbcopy {udid}"),
+    ] {
+        assert_eq!(host.calls(&reset).len(), 1, "{reset}: {:?}", host.calls(""));
+    }
+    let (status, _) = host.run(&["simulator", "status"]);
+    assert_eq!(status["devices"][0]["state"], "idle", "{status}");
+    assert_eq!(status["devices"][0]["idle_for"], 5, "{status}");
+    assert_eq!(host.lease(), udid);
+    assert_eq!(host.calls("create").len(), 1);
+    assert_eq!(host.calls("boot").len(), 1);
+    host.end(&udid);
+}
+
+#[test]
+fn a_dead_holders_lease_is_reset_and_leased_again() {
+    let host = Host::new("dead");
+    let mut gone = Command::new("/usr/bin/true").spawn().unwrap();
+    let holder = gone.id().to_string();
+    gone.wait().unwrap();
+    let (answer, code) = host.run(&["simulator", "lease", "--holder", &holder]);
+    assert_eq!(code, 0, "{answer}");
+    let udid = answer["udid"].as_str().unwrap().to_owned();
+    fs::write(host.device(&udid).join("apps/com.example.tally"), "").unwrap();
+    assert_eq!(host.lease(), udid);
+    assert_eq!(host.calls("create").len(), 1);
+    assert_eq!(
+        host.calls("uninstall"),
+        [format!("uninstall {udid} com.example.tally")]
+    );
+    assert_eq!(host.calls(&format!("privacy {udid} reset all")).len(), 1);
+    let (status, _) = host.run(&["simulator", "status"]);
+    assert_eq!(status["devices"][0]["leased_by"], std::process::id());
+    host.end(&udid);
+}
+
+#[test]
+fn a_device_idle_past_its_time_is_deleted_with_no_command_run() {
+    let host = Host::new("idle");
+    let udid = host.lease();
+    let (answer, code) = host.run(&["simulator", "release", &udid, "--idle", "1"]);
+    assert_eq!(code, 0, "{answer}");
+    // Only the pool's file and the stand-in's state are read from here: the
+    // reaper the release started deletes the device.
+    assert!(host.drained(20), "the pool still holds {}", host.pool());
+    assert!(!host.device(&udid).exists());
+    assert_eq!(host.calls("delete"), [format!("delete {udid}")]);
+    fs::remove_dir_all(&host.dir).unwrap();
+}
+
+#[test]
+fn a_device_that_no_longer_answers_is_deleted_and_replaced() {
+    let host = Host::new("broken");
+    let udid = host.lease();
+    let (answer, code) = host.run(&["simulator", "release", &udid, "--idle", "30"]);
+    assert_eq!(code, 0, "{answer}");
+    fs::write(host.device(&udid).join("state"), "Shutdown\n").unwrap();
+    let replaced = host.lease();
+    assert_ne!(replaced, udid);
+    assert!(!host.device(&udid).exists());
+    let (status, _) = host.run(&["simulator", "status"]);
+    assert_eq!(status["devices"].as_array().unwrap().len(), 1, "{status}");
+    host.end(&replaced);
+}
+
+#[test]
+fn a_release_of_a_device_not_leased_is_refused_with_its_fix() {
+    let host = Host::new("unleased");
+    let (answer, code) = host.run(&["simulator", "release", "0000-NOT-LEASED"]);
+    assert_eq!(code, 1, "{answer}");
+    assert_eq!(answer["faults"][0]["code"], "not_leased");
+    assert!(
+        answer["faults"][0]["fix"]
+            .as_str()
+            .unwrap()
+            .contains("simulator lease"),
+        "{answer}"
+    );
+    fs::remove_dir_all(&host.dir).unwrap();
+}
+
+#[test]
+fn a_lease_with_no_ios_runtime_is_refused_with_its_fix() {
+    let host = Host::new("none");
+    let mut command = host.command(&["simulator", "lease"]);
+    command.env("FAKE_XCRUN_NO_RUNTIMES", "1");
+    let (answer, code) = answer(command);
+    assert_eq!(code, 1, "{answer}");
+    assert_eq!(answer["faults"][0]["code"], "no_simulator");
+    assert!(
+        answer["faults"][0]["fix"]
+            .as_str()
+            .unwrap()
+            .contains("xcodebuild -downloadPlatform iOS"),
+        "{answer}"
+    );
+    assert!(host.calls("create").is_empty());
+    fs::remove_dir_all(&host.dir).unwrap();
+}

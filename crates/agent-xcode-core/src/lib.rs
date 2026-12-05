@@ -9,6 +9,8 @@ extern crate flux_core;
 
 use serde::{Deserialize, Serialize};
 
+pub mod pool;
+
 /// The binary's name, as its messages write it.
 pub const BINARY: &str = "agent-xcode";
 
@@ -28,6 +30,30 @@ pub enum Request {
     Inventory(Inventory),
     /// `agent-xcode api`.
     Api(Api),
+    /// `agent-xcode simulator`.
+    Simulator(Simulator),
+}
+
+/// What `agent-xcode simulator` was asked for: one action on the pool of
+/// booted simulators gates lease.
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(tag = "action", rename_all = "snake_case")]
+pub enum Simulator {
+    /// `simulator lease`: a booted device of `runtime` and `device_type`,
+    /// the newest iOS runtime and the first iPhone when not given, leased to
+    /// `holder`, the process that called it when not given.
+    Lease {
+        runtime: Option<String>,
+        device_type: Option<String>,
+        holder: Option<u32>,
+    },
+    /// `simulator release`: `udid` reset, then idle for `idle` seconds.
+    Release { udid: String, idle: u64 },
+    /// `simulator status`: every device of the pool.
+    Status,
+    /// `simulator reap`: after `after` seconds, each device idle past its
+    /// time shut down and deleted.
+    Reap { after: u64 },
 }
 
 /// What `agent-xcode api` was asked for.
@@ -114,6 +140,18 @@ pub enum Answer {
     Doctor { findings: Vec<Drift> },
     /// `inventory`'s answer: each screen the render tests drew.
     Inventory { screens: Vec<Screen> },
+    /// `simulator lease`'s answer: the device leased.
+    Leased { udid: String },
+    /// `simulator release`'s answer: the device released, and each app its
+    /// lease installed, uninstalled.
+    Released {
+        released: String,
+        uninstalled: Vec<String>,
+    },
+    /// `simulator status`'s answer: every device of the pool.
+    Pool { devices: Vec<pool::Device> },
+    /// `simulator reap`'s answer: each device shut down and deleted.
+    Reaped { reaped: Vec<String> },
     /// A refused command: what went wrong, every fault at once.
     Refused { error: String, faults: Vec<Fault> },
 }
@@ -246,6 +284,12 @@ pub enum Refusal {
     NotAnApp,
     /// `doctor --dir` or `inventory --dir` names no directory.
     NoRepository,
+    /// `simulator lease` found no iOS runtime or iPhone device type in this Xcode, or none of the `--runtime` or `--device-type` given.
+    NoSimulator,
+    /// `simctl` failed on a device of the pool: its create, its boot, its check that it answers or its reset, twice for a lease; the message says what it said, and a device that failed is deleted.
+    SimulatorFailed,
+    /// `simulator release` names a device the pool holds no lease of: it was never leased, was released already, or was reaped.
+    NotLeased,
     /// `inventory --dir` holds no render test's output, no `<name>.json` beside a `<name>.png`: its render tests have not run on the iOS simulator, or ran on a runtime that writes no `<name>.json`.
     NotRendered,
 }

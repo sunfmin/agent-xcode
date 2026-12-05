@@ -1,0 +1,189 @@
+//! `xcrun simctl`, the one place that builds its command lines: what the
+//! pool asks of a device, each call answering what it said when it fails.
+
+use std::{
+    io::Write,
+    process::{Command, Output, Stdio},
+};
+
+/// What the newest iOS runtime's identifier matches: `iOS-<version>` and
+/// nothing after it, so a runtime for one device (`…-iPhone19-4`) is passed
+/// over, as the gates' own pick did.
+fn plain_ios(identifier: &str) -> bool {
+    identifier
+        .strip_prefix("com.apple.CoreSimulator.SimRuntime.iOS-")
+        .is_some_and(|version| {
+            !version.is_empty() && version.chars().all(|c| c.is_ascii_digit() || c == '-')
+        })
+}
+
+/// Runs `xcrun simctl <args>`: its output, or what it said when it failed.
+fn simctl(args: &[&str]) -> Result<Output, String> {
+    let output = Command::new("xcrun")
+        .arg("simctl")
+        .args(args)
+        .stdin(Stdio::null())
+        .output()
+        .map_err(|error| format!("`xcrun simctl {}` could not run: {error}", args.join(" ")))?;
+    if output.status.success() {
+        return Ok(output);
+    }
+    let said = String::from_utf8_lossy(&output.stderr);
+    Err(format!(
+        "`xcrun simctl {}` failed: {}",
+        args.join(" "),
+        said.trim()
+    ))
+}
+
+/// `xcrun simctl list -j <what>`, read as JSON.
+fn listed(what: &[&str]) -> Result<serde_json::Value, String> {
+    let mut args = vec!["list", "-j"];
+    args.extend(what);
+    let output = simctl(&args)?;
+    serde_json::from_slice(&output.stdout)
+        .map_err(|error| format!("`xcrun simctl list -j {}` is not JSON: {error}", what.join(" ")))
+}
+
+/// The newest available iOS runtime, the last `simctl` lists.
+pub(crate) fn newest_ios() -> Result<Option<String>, String> {
+    let listed = listed(&["runtimes", "available"])?;
+    let runtimes = listed["runtimes"].as_array().cloned().unwrap_or_default();
+    Ok(runtimes
+        .iter()
+        .filter_map(|runtime| runtime["identifier"].as_str())
+        .filter(|identifier| plain_ios(identifier))
+        .last()
+        .map(String::from))
+}
+
+/// The first iPhone device type `simctl` lists.
+pub(crate) fn first_iphone() -> Result<Option<String>, String> {
+    let listed = listed(&["devicetypes"])?;
+    let types = listed["devicetypes"].as_array().cloned().unwrap_or_default();
+    Ok(types
+        .iter()
+        .find(|kind| kind["name"].as_str().is_some_and(|name| name.starts_with("iPhone")))
+        .and_then(|kind| kind["identifier"].as_str())
+        .map(String::from))
+}
+
+/// Whether `simctl` lists `identifier` among its available runtimes or its
+/// device types.
+pub(crate) fn knows(identifier: &str) -> Result<bool, String> {
+    let runtimes = listed(&["runtimes", "available"])?;
+    let types = listed(&["devicetypes"])?;
+    let named = |list: &serde_json::Value, key: &str| {
+        list[key].as_array().is_some_and(|items| {
+            items
+                .iter()
+                .any(|item| item["identifier"].as_str() == Some(identifier))
+        })
+    };
+    Ok(named(&runtimes, "runtimes") || named(&types, "devicetypes"))
+}
+
+/// Creates a device named `name`: its udid.
+pub(crate) fn create(name: &str, device_type: &str, runtime: &str) -> Result<String, String> {
+    let output = simctl(&["create", name, device_type, runtime])?;
+    let udid = String::from_utf8_lossy(&output.stdout).trim().to_owned();
+    if udid.is_empty() {
+        return Err(String::from("`xcrun simctl create` answered no udid"));
+    }
+    Ok(udid)
+}
+
+/// Boots `udid` and waits until it has booted.
+pub(crate) fn boot(udid: &str) -> Result<(), String> {
+    simctl(&["bootstatus", udid, "-b"]).map(drop)
+}
+
+/// Whether `udid` is booted and answers: its launchd tells its `HOME`.
+pub(crate) fn answers(udid: &str) -> Result<(), String> {
+    simctl(&["getenv", udid, "HOME"]).map(drop)
+}
+
+/// The bundle identifiers of the apps `udid` lists, its system's among them.
+pub(crate) fn apps(udid: &str) -> Result<Vec<String>, String> {
+    let listed = simctl(&["listapps", udid])?;
+    // listapps answers an old-style property list; plutil reads it as JSON.
+    let mut plutil = Command::new("plutil")
+        .args(["-convert", "json", "-o", "-", "-"])
+        .stdin(Stdio::piped())
+        .stdout(Stdio::piped())
+        .stderr(Stdio::piped())
+        .spawn()
+        .map_err(|error| format!("`plutil` could not run: {error}"))?;
+    if let Some(mut stdin) = plutil.stdin.take() {
+        stdin
+            .write_all(&listed.stdout)
+            .map_err(|error| format!("`plutil` read no apps: {error}"))?;
+    }
+    let output = plutil
+        .wait_with_output()
+        .map_err(|error| format!("`plutil` could not run: {error}"))?;
+    let apps: serde_json::Value = serde_json::from_slice(&output.stdout).map_err(|error| {
+        format!(
+            "`xcrun simctl listapps {udid}` answered no property list: {error}: {}",
+            String::from_utf8_lossy(&output.stderr).trim()
+        )
+    })?;
+    let mut ids: Vec<String> = apps
+        .as_object()
+        .map(|apps| apps.keys().cloned().collect())
+        .unwrap_or_default();
+    ids.sort();
+    Ok(ids)
+}
+
+/// Uninstalls the app `bundle` from `udid`.
+pub(crate) fn uninstall(udid: &str, bundle: &str) -> Result<(), String> {
+    simctl(&["uninstall", udid, bundle]).map(drop)
+}
+
+/// The rest of a reset, what a fresh device has: every privacy grant
+/// revoked, the keychain emptied, the light appearance, the default text
+/// size, no increased contrast, no status bar override, no simulated
+/// location and an empty pasteboard. The record of why is
+/// docs/adr/0003-a-pool-of-booted-simulators.md.
+pub(crate) fn reset(udid: &str) -> Result<(), String> {
+    for args in [
+        &["privacy", udid, "reset", "all"][..],
+        &["keychain", udid, "reset"],
+        &["ui", udid, "appearance", "light"],
+        &["ui", udid, "content_size", "large"],
+        &["ui", udid, "increase_contrast", "disabled"],
+        &["status_bar", udid, "clear"],
+        &["location", udid, "clear"],
+    ] {
+        simctl(args)?;
+    }
+    // pbcopy reads the pasteboard's new contents on stdin: none.
+    let status = Command::new("xcrun")
+        .args(["simctl", "pbcopy", udid])
+        .stdin(Stdio::null())
+        .status()
+        .map_err(|error| format!("`xcrun simctl pbcopy {udid}` could not run: {error}"))?;
+    if !status.success() {
+        return Err(format!("`xcrun simctl pbcopy {udid}` failed"));
+    }
+    Ok(())
+}
+
+/// Shuts `udid` down, if it runs, and deletes it.
+pub(crate) fn delete(udid: &str) -> Result<(), String> {
+    let _ = simctl(&["shutdown", udid]);
+    simctl(&["delete", udid]).map(drop)
+}
+
+#[cfg(test)]
+mod tests {
+    #[test]
+    fn only_a_plain_ios_runtime_is_the_newest() {
+        assert!(super::plain_ios("com.apple.CoreSimulator.SimRuntime.iOS-27-2"));
+        assert!(!super::plain_ios(
+            "com.apple.CoreSimulator.SimRuntime.iOS-27-2-iPhone19-4"
+        ));
+        assert!(!super::plain_ios("com.apple.CoreSimulator.SimRuntime.watchOS-12-0"));
+    }
+}

@@ -12,7 +12,9 @@ use agent_help::{DryRun, Help};
 use clap::{CommandFactory, FromArgMatches, Parser, Subcommand, error::ErrorKind};
 
 // Apart from the imports above, so its place does not hang on the name.
-use agent_xcode_core::{Add, Answer, Api, Doctor, Inventory, New, Refusal, Request, Rule};
+use agent_xcode_core::{
+    Add, Answer, Api, Doctor, Inventory, New, Refusal, Request, Rule, Simulator, pool::IDLE_SECONDS,
+};
 #[cfg(feature = "local")]
 use agent_xcode_service as service;
 
@@ -223,6 +225,23 @@ enum Command {
         #[arg(long, value_name = "PATH", verbatim_doc_comment)]
         dir: Option<String>,
     },
+    /// Leases and releases the booted iOS simulators a gate runs its tests on, from a pool this user's gates share: a boot is paid once, not once per run.
+    ///
+    /// A gate leases a device, runs on it by `-destination id=<udid>`, and releases it in its `trap … EXIT`; the release resets the device to what a fresh one has, so no run sees another's apps, keychain or grants ([build-and-test](help:build-and-test)):
+    ///
+    /// ```sh
+    /// udid=
+    /// trap '[ -z "$udid" ] || agent-xcode simulator release "$udid" >/dev/null' EXIT
+    /// lease=$(agent-xcode simulator lease --holder $$)
+    /// udid=$(printf '%s' "$lease" | sed -n 's/^{"udid":"\([^"]*\)"}$/\1/p')
+    /// ```
+    ///
+    /// The pool is one file, `agent-xcode/simulators.json` under the user's cache directory (`XDG_CACHE_HOME`, else `~/Library/Caches`), each change made under the lock of `simulators.lock` beside it, so leases at once each get a device of their own. It runs no daemon: each `lease` and `release` first shuts down and deletes every device idle past its time, and each `release` starts a detached `simulator reap` that does so when the device's idle time has passed. A device leased to a process that no longer runs (a gate killed before its trap) is reset and leased again as an idle one. The pool holds no more devices than it has leased at once, and sizes itself no further: factorium's host resource `ios-simulator` bounds how many gates lease at once. Every device it creates is named `agent-xcode pool <holder>`, and only those it deletes.
+    #[command(next_help_heading = "Run by the agent", verbatim_doc_comment)]
+    Simulator {
+        #[command(subcommand)]
+        action: SimulatorCommand,
+    },
     /// Shows one topic of this manual, or all of it.
     ///
     /// `agent-xcode help all` shows the whole manual. With no topic it answers what `agent-xcode --help` does.
@@ -231,6 +250,47 @@ enum Command {
         /// The topic, or `all`.
         #[arg(verbatim_doc_comment)]
         topic: Option<String>,
+    },
+}
+
+#[derive(Subcommand)]
+enum SimulatorCommand {
+    /// Leases a booted simulator: answers `{"udid": "…"}`, a device of the runtime and the device type asked for, booted, answering, and leased to `--holder` until it is released.
+    ///
+    /// It takes an idle device of the pool, else one whose holder no longer runs (reset first, as a release resets), else creates one (`xcrun simctl create`) and boots it. Before it answers it checks the device is booted and answers (`simctl getenv <udid> HOME`); a device that fails is deleted and replaced, once. It records the apps the device lists, so its release uninstalls each other one. It refuses: no iOS runtime or iPhone device type in this Xcode, or a `--runtime` or `--device-type` `simctl` does not list (`no_simulator`); and `simctl` failing twice to create, boot or check a device, naming what it said (`simulator_failed`).
+    #[command(verbatim_doc_comment)]
+    Lease {
+        /// The runtime's identifier, as `xcrun simctl list runtimes available` lists it; the newest iOS runtime when not given.
+        #[arg(long, value_name = "ID", verbatim_doc_comment)]
+        runtime: Option<String>,
+        /// The device type's identifier, as `xcrun simctl list devicetypes` lists it; the first iPhone when not given.
+        #[arg(long, value_name = "ID", verbatim_doc_comment)]
+        device_type: Option<String>,
+        /// The process the device is leased to, a gate's `$$`; the process that ran this when not given, which in a pipeline or a `$( … | … )` is a subshell that ends at once, so a gate gives its own.
+        #[arg(long, value_name = "PID", verbatim_doc_comment)]
+        holder: Option<u32>,
+    },
+    /// Releases a leased simulator: resets it to what a fresh device has, then keeps it booted and idle for the next lease.
+    ///
+    /// The reset uninstalls each app the device lists that it did not list at its lease, revokes every privacy grant (`simctl privacy <udid> reset all`), empties its keychain (`simctl keychain <udid> reset`), and sets the light appearance, the default text size and no increased contrast, clears any status bar override and simulated location, and empties the pasteboard. Then it starts a detached `agent-xcode simulator reap --after <idle>`, which shuts the device down and deletes it if it is still idle then. It answers `{"released": "<udid>", "uninstalled": ["<bundle id>", …]}`. It refuses a udid the pool holds no lease of (`not_leased`), and a reset `simctl` fails, deleting the device (`simulator_failed`).
+    #[command(verbatim_doc_comment)]
+    Release {
+        /// The udid `simulator lease` answered.
+        #[arg(verbatim_doc_comment)]
+        udid: String,
+        /// How long the device stays booted and idle before it is shut down and deleted, in seconds.
+        #[arg(long, value_name = "SECONDS", default_value_t = IDLE_SECONDS, verbatim_doc_comment)]
+        idle: u64,
+    },
+    /// Lists the pool: `{"devices": [{"udid", "runtime", "device_type", "state", "leased_by", "idle_since", "idle_for", "apps"}]}`, `state` one of `booting`, `leased`, `idle` and `stale` (its holder died before releasing it), `leased_by` the holder's process while booting or leased, `idle_since` when it became idle or stale, in seconds since the epoch. It reads the pool and changes nothing.
+    #[command(verbatim_doc_comment)]
+    Status,
+    /// Waits `--after` seconds, then shuts down and deletes each device of the pool idle past its time, and each booting for a holder that no longer runs: answers `{"reaped": ["<udid>", …]}`. `release` starts one, detached; run by hand it reaps at once.
+    #[command(verbatim_doc_comment)]
+    Reap {
+        /// How long to wait first, in seconds.
+        #[arg(long, value_name = "SECONDS", default_value_t = 0, verbatim_doc_comment)]
+        after: u64,
     },
 }
 
@@ -344,6 +404,20 @@ fn run(args: impl IntoIterator<Item = OsString>) -> Printed {
         Command::Api { dir, openapi } => Request::Api(Api { dir, openapi }),
         Command::Doctor { dir } => Request::Doctor(Doctor { dir }),
         Command::Inventory { dir } => Request::Inventory(Inventory { dir }),
+        Command::Simulator { action } => Request::Simulator(match action {
+            SimulatorCommand::Lease {
+                runtime,
+                device_type,
+                holder,
+            } => Simulator::Lease {
+                runtime,
+                device_type,
+                holder,
+            },
+            SimulatorCommand::Release { udid, idle } => Simulator::Release { udid, idle },
+            SimulatorCommand::Status => Simulator::Status,
+            SimulatorCommand::Reap { after } => Simulator::Reap { after },
+        }),
     };
     Printed::Answer(transport(request))
 }
