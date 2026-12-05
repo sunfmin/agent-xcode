@@ -33,6 +33,8 @@ pub enum Request {
     New(New),
     /// `agent-xcode add`.
     Add(Add),
+    /// `agent-xcode upgrade`.
+    Upgrade(Upgrade),
     /// `agent-xcode doctor`.
     Doctor(Doctor),
     /// `agent-xcode inventory`.
@@ -190,11 +192,21 @@ pub struct Add {
     pub dry_run: bool,
 }
 
+/// What `agent-xcode upgrade` was asked for, as given.
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
+pub struct Upgrade {
+    /// The app's repository, or its subdirectory for an app made
+    /// `--in-repo`; `.` when not given.
+    pub dir: Option<String>,
+    /// Write nothing; answer what would be written.
+    pub dry_run: bool,
+}
+
 /// What a command answers: the one JSON object it prints.
 #[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(untagged)]
 pub enum Answer {
-    /// `new`'s answer, and `add`'s: every file it wrote (or would write),
+    /// `new`'s answer, and `add`'s and `upgrade`'s: every file it wrote (or would write),
     /// and what the app still lacks, each with its fix.
     New {
         written: Vec<String>,
@@ -430,8 +442,12 @@ pub enum Refusal {
     BadOpenapi,
     /// `api`'s directory holds an app whose `agent-xcode.toml` lists no `api` in `with`: it has no client to generate again.
     NoApi,
-    /// `add`'s or `release`'s directory holds no app `agent-xcode new` made: it has no `agent-xcode.toml`, or one that names no app, or, for `release`, no `project.yml` with `MARKETING_VERSION`, `CURRENT_PROJECT_VERSION` and the app's `PRODUCT_BUNDLE_IDENTIFIER`.
+    /// `add`'s, `upgrade`'s or `release`'s directory holds no app `agent-xcode new` made: it has no `agent-xcode.toml`, or one that names no app, or, for `release`, no `project.yml` with `MARKETING_VERSION`, `CURRENT_PROJECT_VERSION` and the app's `PRODUCT_BUNDLE_IDENTIFIER`.
     NotAnApp,
+    /// `upgrade`'s directory holds no `agent-xcode.toml` recording a `skeleton`: it rewrites only what `agent-xcode new` wrote, and `agent-xcode doctor` answers how an app made by hand drifts from the rules.
+    NoSkeleton,
+    /// `agent-xcode.toml` records a skeleton newer than this agent-xcode's, {const:SKELETON}: upgrade agent-xcode first.
+    NewerSkeleton,
     /// `doctor --dir` or `inventory --dir` names no directory.
     NoRepository,
     /// `release`'s version is not one App Store Connect takes: one to three integers joined by `.`, such as `1.2.3`, with or without a leading `v`.

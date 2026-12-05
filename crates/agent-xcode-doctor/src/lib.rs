@@ -283,7 +283,7 @@ fn skeleton_version(repo: &Repo) -> Vec<Drift> {
                         "{path} is skeleton {version}'s, and this agent-xcode writes skeleton {SKELETON}: it lacks what the skeleton gained since"
                     ),
                     format!(
-                        "write {path} again as skeleton {SKELETON} writes it: run `agent-xcode new` with the name and the choices agent-xcode.toml records into an empty directory outside the repository, copy its {path} over this one, and set `skeleton = {SKELETON}` in agent-xcode.toml"
+                        "run `agent-xcode upgrade` in the app's directory: it writes {path} as skeleton {SKELETON} writes it, unless the app edited it under its header, which it names"
                     ),
                 ));
             }

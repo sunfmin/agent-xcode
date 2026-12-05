@@ -195,7 +195,7 @@ let rendered = await render("list-added", size: size, into: pictures, interact: 
 
 ### The app's own helpers
 
-`agent-xcode new` writes these into the render test target, `Tests/Render/Layout/`, beside the tests; they are the app's code, kept as the skeleton writes them.
+`agent-xcode new` writes these into the render test target, `Tests/Render/Layout/`, beside the tests; they are the app's code, kept as the skeleton writes them, and `agent-xcode upgrade` rewrites them when the skeleton changes.
 
 ```swift
 func expectLaidOut(

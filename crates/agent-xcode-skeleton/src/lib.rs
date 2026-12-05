@@ -25,10 +25,12 @@ mod l10n;
 pub mod release;
 mod root;
 pub mod store;
+mod upgrade;
 
 pub use api::{Document, Pulled, pull, recorded_source};
 pub use l10n::listed as listed_languages;
 pub use root::{ROLE, needs as root_needs};
+pub use upgrade::{Upgraded, upgrade};
 
 /// The skeleton's version: its home is `agent_xcode_core::SKELETON`, which
 /// doctor reads too.
@@ -725,6 +727,20 @@ fn is_bundle_id_prefix(prefix: &str) -> bool {
 
 /// Every file of the skeleton the app chose, filled and headed.
 fn files(choices: &Choices, runtime: &str) -> Vec<File> {
+    let mut files = chosen(choices, runtime, |_| true);
+    if let Some(document) = &choices.document {
+        for file in &mut files {
+            if file.path == "agent-xcode.toml" {
+                file.contents = api::rerecorded(&file.contents, document);
+            }
+        }
+        files.push(api::file(&choices.name, document));
+    }
+    files
+}
+
+/// Each template the app chose written as `keep` takes, filled and headed.
+fn chosen(choices: &Choices, runtime: &str, keep: impl Fn(Mode) -> bool) -> Vec<File> {
     let on = |name: &str| match name {
         "ios" => choices.ios,
         "macos" => choices.macos,
@@ -744,17 +760,9 @@ fn files(choices: &Choices, runtime: &str) -> Vec<File> {
             Some(name) => !on(name),
             None => on(need),
         };
-        if needs.iter().all(chosen) {
+        if keep(mode) && needs.iter().all(chosen) {
             files.push(rendered(path, template, mode, &values, &on));
         }
-    }
-    if let Some(document) = &choices.document {
-        for file in &mut files {
-            if file.path == "agent-xcode.toml" {
-                file.contents = api::rerecorded(&file.contents, document);
-            }
-        }
-        files.push(api::file(&choices.name, document));
     }
     files
 }

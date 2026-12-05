@@ -1,9 +1,11 @@
 #!/usr/bin/env bash
 # Apps `agent-xcode new` makes, each green on its own gate:
 # `./samples.sh <dir> <choice>...`, a choice "<platforms> <ui> [<with>]
-# [in-repo]" as `agent-xcode new` takes them, each app made in <dir>; with
-# `in-repo`, made `--in-repo` in `apps/` of a git repository of its own, whose
-# root nothing but the app's directory may change. gate.sh runs one app
+# [in-repo] [upgraded]" as `agent-xcode new` takes them, each app made in
+# <dir>; with `in-repo`, made `--in-repo` in `apps/` of a git repository of its
+# own, whose root nothing but the app's directory may change; with `upgraded`,
+# put back at skeleton 2 and brought to this one by `agent-xcode upgrade`,
+# which must write back what `new` wrote. gate.sh runs one app
 # with it, slow.sh the others: the one copy of how a sample is run.
 #
 # Each app takes the runtime from this tree, pinned in project.yml to the
@@ -22,7 +24,11 @@ set -euo pipefail
 cd "$(dirname "$0")"
 samples=$1
 shift
-cargo build --quiet -p agent-xcode
+# The binary is built at this tree's commit (the caller's AGENT_XCODE_COMMIT,
+# as gate.sh exports it for every build, else HEAD), named rather than left to
+# what its build script last found, so each sample pins the runtime to it.
+commit=${AGENT_XCODE_COMMIT:-$(git rev-parse HEAD)}
+AGENT_XCODE_COMMIT=$commit cargo build --quiet -p agent-xcode
 # Each sample takes this tree as its runtime by a path whose last part is
 # agent-xcode, the identity SwiftPM gives the pinned URL, so the products the
 # sample's package names by it resolve.
@@ -30,6 +36,8 @@ cargo build --quiet -p agent-xcode
 
 pinned='^    url: https://github.com/sunfmin/agent-xcode$'
 for choice in "$@"; do
+	upgraded=
+	case " $choice " in *" upgraded "*) upgraded=upgraded choice=${choice% upgraded} ;; esac
 	in_repo=
 	case " $choice " in *" in-repo "*) in_repo=in-repo choice=${choice% in-repo} ;; esac
 	set -- $choice
@@ -58,9 +66,32 @@ for choice in "$@"; do
 	if [ -n "$openapi" ]; then
 		undone=$(printf '%s\n' "$undone" | grep -v '^`slimfit init` failed in' || true)
 	fi
+	if grep -q 'built outside git' "$samples/new.json"; then
+		echo "gate: agent-xcode new pinned the runtime to no commit, though built at $commit: $(cat "$samples/new.json")" >&2
+		exit 1
+	fi
 	if [ -n "$undone" ]; then
 		echo "gate: agent-xcode new left a program's run undone: $(cat "$samples/new.json")" >&2
 		exit 1
+	fi
+	# An app made from skeleton 2, as far as upgrade reads it: its record and
+	# its headers at 2, its runtime pinned to another commit, and a headed
+	# file gone. The header's hash covers only what it heads, so each stays
+	# the skeleton's. upgrade must write back what new wrote, and no finding.
+	if [ -n "$upgraded" ]; then
+		cp -R "$sample" "$samples/made"
+		skeleton=$(sed -n 's/^skeleton = //p' "$sample/agent-xcode.toml")
+		grep -rl --exclude-dir=.git "do not edit: skeleton $skeleton, " "$sample" |
+			xargs perl -pi -e "s/(do not edit: skeleton )$skeleton, /\${1}2, /"
+		perl -pi -e "s/^skeleton = $skeleton\$/skeleton = 2/" "$sample/agent-xcode.toml"
+		perl -pi -e 's/^    revision: .*/    revision: 0000000/' "$sample/project.yml"
+		rm "$sample/Tests/Render/Layout/Layout.swift"
+		target/debug/agent-xcode upgrade --dir "$sample" >"$samples/upgrade.json"
+		if ! grep -q '"findings":\[\]' "$samples/upgrade.json" || ! diff -r -x .git "$samples/made" "$sample" >"$samples/upgrade.diff"; then
+			echo "gate: agent-xcode upgrade of an app put back at skeleton 2 answered findings or wrote other than new: $(cat "$samples/upgrade.json") $(cat "$samples/upgrade.diff")" >&2
+			exit 1
+		fi
+		rm -rf "$samples/made"
 	fi
 	if ! grep -q "$pinned" "$sample/project.yml"; then
 		echo "gate: the sample's project.yml pins the runtime by no line matching $pinned: say here how the sample takes this tree's runtime" >&2
