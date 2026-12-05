@@ -887,14 +887,8 @@ fn a_file_of_an_older_skeleton_drifts_and_one_of_this_skeleton_does_not() {
         ]
     );
     let found = doctor(&files);
-    assert!(
-        found[1]
-            .finding
-            .contains(&format!("skeleton {}", SKELETON - 1)),
-        "{found:?}"
-    );
-    assert!(
-        found[1].finding.contains(&format!("skeleton {SKELETON}")),
-        "{found:?}"
-    );
+    for version in [SKELETON - 1, SKELETON] {
+        let said = format!("skeleton {version}");
+        assert!(found[1].finding.contains(&said), "{found:?}");
+    }
 }

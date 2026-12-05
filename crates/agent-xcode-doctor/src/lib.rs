@@ -267,14 +267,14 @@ fn skeleton_version(repo: &Repo) -> Vec<Drift> {
     for (path, text) in repo.read(|path| !vendored(path)) {
         // The header is a script's second line at most, after its `#!`.
         for (number, line) in numbered(text).take(2) {
-            let Some((_, after)) = line.split_once(MARK) else {
-                continue;
-            };
-            let digits: String = after.chars().take_while(char::is_ascii_digit).collect();
-            let Ok(version) = digits.parse::<u32>() else {
-                continue;
-            };
-            if version < SKELETON {
+            if let Some((_, after)) = line.split_once(MARK)
+                && let Ok(version) = after
+                    .chars()
+                    .take_while(char::is_ascii_digit)
+                    .collect::<String>()
+                    .parse::<u32>()
+                && version < SKELETON
+            {
                 drifts.push(at(
                     Rule::SkeletonVersion,
                     path,
