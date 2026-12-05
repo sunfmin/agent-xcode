@@ -105,6 +105,74 @@ final class AppKitSurface: Surface {
         }
     }
 
+    /// A keyboard's typing: the field becomes first responder and its field editor inserts the
+    /// text at the end, which tells the field it changed, as a key press does.
+    func type(_ text: String, into element: String) -> Bool {
+        walk { object in
+            guard matches(object, element),
+                let field = (object as? NSTextField) ?? ((object as? NSCell)?.controlView as? NSTextField),
+                field.isEditable, window.makeFirstResponder(field),
+                let editor = field.currentEditor() as? NSTextView
+            else { return false }
+            editor.insertText(text, replacementRange: NSRange(location: (editor.string as NSString).length, length: 0))
+            return true
+        }
+    }
+
+    func perform(_ action: String, on element: String) -> Bool {
+        walk { object in
+            guard matches(object, element),
+                let found = array(object, "accessibilityCustomActions").lazy
+                    .compactMap({ $0 as? NSAccessibilityCustomAction }).first(where: { $0.name == action })
+            else { return false }
+            if let handler = found.handler { return handler() }
+            guard let target = found.target as? NSObject, let selector = found.selector else { return false }
+            _ = target.perform(selector, with: found)
+            return true
+        }
+    }
+
+    func actions(of element: String) -> [String]? {
+        var actions: [String]?
+        walk { object in
+            guard matches(object, element) else { return false }
+            actions = array(object, "accessibilityCustomActions").compactMap { ($0 as? NSObject)?.value(forKey: "name") as? String }
+            return true
+        }
+        return actions
+    }
+
+    func adjust(_ element: String, up: Bool) -> Bool {
+        walk { object in
+            guard matches(object, element) else { return false }
+            if let stepper = object as? NSStepperCell { return step(stepper, up: up) }
+            let adjusted = up ? object.accessibilityPerformIncrement?() : object.accessibilityPerformDecrement?()
+            return adjusted ?? false
+        }
+    }
+
+    /// A stepper's step, as its arrow takes it: the value moves by its increment within its bounds
+    /// (or wraps), and the cell sends its action. Not by `accessibilityPerformIncrement`, whose step
+    /// flashes the arrow in an event loop of its own, which runs the main queue's pending blocks,
+    /// Swift's stop of the main run loop among them: the test process exits mid-test.
+    private func step(_ stepper: NSStepperCell, up: Bool) -> Bool {
+        guard stepper.isEnabled, let control = stepper.controlView as? NSControl else { return false }
+        var value = stepper.doubleValue + (up ? stepper.increment : -stepper.increment)
+        if value > stepper.maxValue { value = stepper.valueWraps ? stepper.minValue : stepper.maxValue }
+        if value < stepper.minValue { value = stepper.valueWraps ? stepper.maxValue : stepper.minValue }
+        stepper.doubleValue = value
+        control.sendAction(stepper.action, to: stepper.target)
+        return true
+    }
+
+    /// Whether `object` is the element named `element`: by its identifier, label, title, or words
+    /// (a static text's are its value). A control's identifier may be on its cell, so cells count.
+    private func matches(_ object: AnyObject, _ element: String) -> Bool {
+        let value = (object.accessibilityValue as (() -> Any?)?)?() as? String
+        return [object.accessibilityIdentifier?(), object.accessibilityLabel?(), object.accessibilityTitle?(), value]
+            .contains(element)
+    }
+
     func close() {
         window.contentViewController = nil
         window.close()
@@ -118,6 +186,16 @@ final class AppKitSurface: Surface {
         return CGRect(x: inWindow.minX, y: height - inWindow.maxY, width: inWindow.width, height: inWindow.height)
     }
 
+    /// What `object` answers to the getter `selector`, an array, untyped: SwiftUI's arrays (a
+    /// `List`'s rows, its custom actions) hold objects that are not what the declared element type
+    /// says, and a typed read of them traps.
+    private func array(_ object: AnyObject, _ selector: String) -> [Any] {
+        let selector = NSSelectorFromString(selector)
+        guard object.responds(to: selector), let array = object.perform(selector)?.takeUnretainedValue() as? NSArray
+        else { return [] }
+        return array as [AnyObject]
+    }
+
     /// Visits the accessibility tree from the content view; stops at the first visit that
     /// answers true.
     @discardableResult
@@ -129,8 +207,7 @@ final class AppKitSurface: Surface {
             let object: AnyObject = element
             if visit(object) { return true }
             // SwiftUI hands its nodes out in navigation order only; AppKit views, as children.
-            let navigation = (object.accessibilityChildrenInNavigationOrder?() ?? []) as [Any]
-            for child in navigation + (object.accessibilityChildren?() ?? [])
+            for child in array(object, "accessibilityChildrenInNavigationOrder") + array(object, "accessibilityChildren")
             where go(child) { return true }
             if let view = element as? NSView {
                 for child in view.subviews where go(child) { return true }
