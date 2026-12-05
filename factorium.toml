@@ -10,12 +10,10 @@ fast_limit = 450
 # What gate.sh lacks, run at promotion: the other five apps `agent-xcode new`
 # makes, each booting a simulator of its own (slow.sh).
 slow = "./slow.sh"
-# A promotion runs gate.sh then slow.sh within this one limit: all six apps,
-# as gate.sh ran them before the split, in 411s and 440s on this host's
-# landing gates (2026-12-05). Twice that, and the binary slow.sh builds again.
-# slow.sh alone is untimed green here yet: time it, and set this to twice
-# gate.sh's and slow.sh's times together.
-slow_limit = 1200
+# A promotion runs gate.sh then slow.sh within this one limit, so it is about
+# twice the two together: slow.sh took 256s on this host (2026-12-05), and
+# gate.sh at most 225s.
+slow_limit = 1000
 # swift/test.sh and each app's gate run iOS tests on a simulator, a device
 # the host shares: the gate, fast or slow, holds the host resource
 # ios-simulator (declared in the host's settings) while it runs, so its wait
