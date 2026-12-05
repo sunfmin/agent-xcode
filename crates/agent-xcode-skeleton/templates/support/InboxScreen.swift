@@ -14,6 +14,7 @@ struct InboxScreen: View {
             if inbox.messages.isEmpty {
                 Text(.inboxEmpty)
                     .foregroundStyle(.secondary)
+                    .frame(maxWidth: .infinity, alignment: .leading)
                     .accessibilityIdentifier("inbox.empty")
             }
             ForEach(inbox.messages) { message in
