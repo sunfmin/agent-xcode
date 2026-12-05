@@ -1,0 +1,40 @@
+{
+  "tree": "3e8f72f76ca8ce28cf97135f543c8937c6edb501+3e012ea916c67ad1",
+  "picker": "codex:01a2475f-9805-7b93-a88f-3fdf0628c90e:default",
+  "author": "claude-code:cef193e3-d560-5203-bbb2-17506b7b2bba:opus",
+  "picks": {
+    "rust": [
+      {
+        "name": "crates/agent-xcode-doctor/src/lib.rs:76:9: replace || with && in reads",
+        "why": "This excludes both YAML inputs from the repository scan, while the doctor unit tests pass file contents directly.",
+        "outcome": "killed",
+        "first_outcome": "killed"
+      },
+      {
+        "name": "crates/agent-xcode-skeleton/src/telemetry.rs:445:23: replace match guard !text.trim().is_empty() with true in described",
+        "why": "Whitespace-only event and property descriptions would pass validation, and the fixtures never exercise them.",
+        "outcome": "killed",
+        "first_outcome": "survived"
+      },
+      {
+        "name": "crates/agent-xcode-skeleton/src/telemetry.rs:520:25: replace match guard !listed.is_empty() with true in listed",
+        "why": "An inventory item could declare zero purposes, while the invalid fixture supplies a nonempty list with an unknown purpose.",
+        "outcome": "killed",
+        "first_outcome": "survived"
+      },
+      {
+        "name": "crates/agent-xcode-skeleton/src/telemetry.rs:535:16: delete ! in listed",
+        "why": "A scalar purposes value would lose its diagnostic, and an omitted purposes key would receive an extra fault. The fixtures use lists throughout.",
+        "outcome": "killed",
+        "first_outcome": "survived"
+      },
+      {
+        "name": "crates/agent-xcode-skeleton/src/telemetry.rs:625:17: replace && with || in is_snake",
+        "why": "A name like app__opened would pass because the character check succeeds on an empty segment. The malformed-name fixture starts with an uppercase letter and still fails.",
+        "outcome": "killed",
+        "first_outcome": "survived"
+      }
+    ]
+  },
+  "added_lines": 825
+}

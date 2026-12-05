@@ -352,6 +352,43 @@ fn a_plan_or_inventory_that_breaks_its_format_names_each_place() {
     );
 }
 
+/// A name with an empty word, a description of blanks, and an item whose
+/// purposes are an empty list, no list or missing are each refused, once.
+#[test]
+fn an_empty_word_a_blank_description_or_purposes_not_listed_are_refused_once() {
+    let plan = "events:
+  app__opened:
+    description: Opened.
+  closed:
+    description: '  '
+    properties:
+      count:
+        type: int
+        description: ' '
+        personal: false
+";
+    let item = "    category: product_interaction\n    linked_to_user: false\n    tracking: false\n    retention_days: 30\n";
+    let inventory = format!(
+        "data:\n  - name: none\n    purposes: []\n{item}  - name: one\n    purposes: analytics\n{item}  - name: missing\n{item}"
+    );
+    let faults = events(plan, &inventory, &[]).unwrap_err();
+    let expected = [
+        "tracking-plan.yaml: events.app__opened: an event's name is lowercase words",
+        "tracking-plan.yaml: events.closed.description: say what it means",
+        "tracking-plan.yaml: events.closed.properties.count.description: say what it means",
+        "data-inventory.yaml: data[0].purposes: a list of one or more of",
+        "data-inventory.yaml: data[1].purposes: a list of one or more of",
+        "data-inventory.yaml: data[2]: it lacks `purposes`",
+    ];
+    for expected in expected {
+        assert!(
+            faults.iter().any(|fault| fault.starts_with(expected)),
+            "{expected}: {faults:#?}"
+        );
+    }
+    assert_eq!(faults.len(), expected.len(), "{faults:#?}");
+}
+
 /// `agent-xcode telemetry` generates the events of an app made with
 /// telemetry from its plan; an app without telemetry, or without its plan,
 /// is refused.
