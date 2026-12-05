@@ -45,29 +45,65 @@ slimfit check
 # of their own (swift/test.sh).
 swift/test.sh
 
-# Five apps `agent-xcode new` makes, each green on its own gate: the last two
-# `--with l10n` in three languages (its tests every key translated into each
-# and no view writing words as a literal, its render rows one per language),
-# one of them `--with store` too (its tests a round trip through a file and
-# one in memory):
+# Six apps `agent-xcode new` makes, each green on its own gate: the fourth and
+# fifth `--with l10n` in three languages (its tests every key translated into
+# each and no view writing words as a literal, its render rows one per
+# language), one of them `--with store` too (its tests a round trip through a
+# file and one in memory); the sixth `--with api`, its package's tests calling
+# a backend served on loopback through the client generated from its document:
 # their render tests take the runtime from this tree, pinned in project.yml to
 # the commit
 # this binary was built from, which may not be pushed yet; their
 # `agent-xcode doctor`, the binary built here. Each app's gate makes and
 # deletes its own simulator, under the same ios-simulator resource.
 samples=$(mktemp -d)
-trap 'rm -rf "$samples"' EXIT
+backend_pid=
+trap '[ -z "$backend_pid" ] || kill "$backend_pid" 2>/dev/null; rm -rf "$samples"' EXIT
 cargo build --quiet -p agent-xcode
+# Each sample takes this tree as its runtime by a path whose last part is
+# agent-xcode, the identity SwiftPM gives the pinned URL, so the products the
+# sample's package names by it resolve.
+ln -s "$PWD" "$samples/agent-xcode"
+
+# The sixth app's backend, `--with api`: an agent-cli tool made `--with
+# serve`, served on loopback, its `help openapi` the document the app's
+# client is generated from (`agent-xcode help backend`).
+backend="$samples/backend"
+agent-cli new backend --dir "$backend" --with serve --no-release >"$samples/backend.json"
+(cd "$backend" && cargo build --quiet -p backend --features serve)
+"$backend/target/debug/backend" help openapi >"$samples/openapi.json"
+"$backend/target/debug/backend" serve --listen 127.0.0.1:0 >"$samples/serving.json" &
+backend_pid=$!
+for _ in $(seq 50); do
+	grep -q serving "$samples/serving.json" && break
+	sleep 0.1
+done
+SAMPLE_BACKEND=$(sed -n 's/^{"serving":"\(http:[^"]*\)"}$/\1/p' "$samples/serving.json")
+if [ -z "$SAMPLE_BACKEND" ]; then
+	echo "gate: the sample backend printed no {\"serving\": …} within 5s: $(cat "$samples/serving.json")" >&2
+	exit 1
+fi
+export SAMPLE_BACKEND
+
 pinned='^    url: https://github.com/sunfmin/agent-xcode$'
-for choice in "ios swiftui" "ios,macos swiftui" "ios,macos native" "ios,macos swiftui store,l10n" "ios,macos native l10n"; do
+for choice in "ios swiftui" "ios,macos swiftui" "ios,macos native" "ios,macos swiftui store,l10n" "ios,macos native l10n" "ios swiftui api"; do
 	set -- $choice
 	with=${3:-}
 	languages=
 	case $with in *l10n*) languages=en,zh-Hans,de ;; esac
+	openapi=
+	case $with in *api*) openapi=$samples/openapi.json ;; esac
 	sample="$samples/Sample-${1/,/-}-$2${with:+-${with/,/-}}"
-	target/debug/agent-xcode new Sample --dir "$sample" --platforms "$1" --ui "$2" --with "$with" --languages "$languages" >"$samples/new.json"
-	# Each program it runs ran: a run that failed is a finding naming it.
-	if grep -q 'failed in' "$samples/new.json"; then
+	target/debug/agent-xcode new Sample --dir "$sample" --platforms "$1" --ui "$2" --with "$with" --languages "$languages" --openapi "$openapi" >"$samples/new.json"
+	# Each program it runs ran: a run that failed is a finding naming it. With
+	# api, the package fetches the runtime at this binary's commit, which may
+	# not be pushed yet, so its `slimfit init` fails here and runs again below
+	# on this tree's runtime.
+	undone=$(grep -o '`[^`]*` failed in' "$samples/new.json" || true)
+	if [ -n "$openapi" ]; then
+		undone=$(printf '%s\n' "$undone" | grep -v '^`slimfit init` failed in' || true)
+	fi
+	if [ -n "$undone" ]; then
 		echo "gate: agent-xcode new left a program's run undone: $(cat "$samples/new.json")" >&2
 		exit 1
 	fi
@@ -75,8 +111,31 @@ for choice in "ios swiftui" "ios,macos swiftui" "ios,macos native" "ios,macos sw
 		echo "gate: the sample's project.yml pins the runtime by no line matching $pinned: say here how the sample takes this tree's runtime" >&2
 		exit 1
 	fi
-	sed -i.pinned -e "s|$pinned|    path: $PWD|" -e '/^    revision: /d' "$sample/project.yml"
+	sed -i.pinned -e "s|$pinned|    path: $samples/agent-xcode|" -e '/^    revision: /d' "$sample/project.yml"
+	if [ -n "$openapi" ]; then
+		kit="$sample/Packages/SampleKit"
+		sed -i.pinned 's|\.package(url: "https://github.com/sunfmin/agent-xcode", revision: "[^"]*")|.package(path: "'"$samples/agent-xcode"'")|' "$kit/Package.swift"
+		if ! grep -q "package(path: \"$samples/agent-xcode\")" "$kit/Package.swift"; then
+			echo "gate: the sample's Package.swift pins the runtime by no .package(url: …, revision: …) of agent-xcode: say here how its package takes this tree's runtime" >&2
+			exit 1
+		fi
+		# The app's side: its package's tests call the served backend and
+		# read its answer and a refusal (swift/ApiSample).
+		cp swift/ApiSample/BackendTests.swift "$kit/Tests/SampleKitTests/"
+		(cd "$sample" && slimfit init >"$samples/slimfit.json")
+		git -C "$sample" add --all
+	fi
 	PATH="$PWD/target/debug:$PATH" "$sample/gate.sh"
+	# With api, the package's tests called the served backend: its answer
+	# read, and a refusal thrown as Refused with the backend's code.
+	if [ -n "$openapi" ]; then
+		for test in callsTheBackendAndReadsItsAnswer aRefusalIsRefusedWithTheBackendsCode; do
+			if ! grep -q "Test $test() passed" "$sample/.slimfit/out/kit/test.log"; then
+				echo "gate: the api sample's test $test did not pass in its gate: see $sample/.slimfit/out/kit/test.log" >&2
+				exit 1
+			fi
+		done
+	fi
 	# What its render tests wrote, read back as `agent-xcode inventory`
 	# answers it: the counter's screens, each with its identifiers.
 	target/debug/agent-xcode inventory --dir "$sample" >"$samples/inventory.json"
@@ -85,6 +144,18 @@ for choice in "ios swiftui" "ios,macos swiftui" "ios,macos native" "ios,macos sw
 		exit 1
 	fi
 done
+
+# The contract has one home, the backend's types: the backend renames its
+# answer's field, `agent-xcode api` fetches its document again, and the app's
+# package, reading the old name, no longer builds, which its answer names.
+perl -pi -e 's/\bfindings\b/notes/g' "$backend/crates/backend-core/src/lib.rs" "$backend/crates/backend-service/src/lib.rs"
+(cd "$backend" && cargo build --quiet -p backend --features serve)
+"$backend/target/debug/backend" help openapi >"$samples/openapi-renamed.json"
+target/debug/agent-xcode api --dir "$samples/Sample-ios-swiftui-api" --openapi "$samples/openapi-renamed.json" >"$samples/api.json"
+if ! grep -q "no longer builds against the backend's document: .*BackendTests.swift:[0-9]*:[0-9]*: error: .*findings" "$samples/api.json"; then
+	echo "gate: after the backend renamed findings, agent-xcode api answered no failed build naming it: $(cat "$samples/api.json")" >&2
+	exit 1
+fi
 
 # The app's gate fails on what agent-xcode doctor finds, and says it: the
 # first app's screen given a NavigationView, its gate must stop on that line.

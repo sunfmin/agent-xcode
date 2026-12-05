@@ -24,6 +24,7 @@ pub fn add(add: &Add) -> Answer {
     } = match plan(
         &add.capability,
         &add.languages,
+        crate::api::given(&add.openapi),
         &dir.display().to_string(),
         record.as_deref(),
         &exists,
@@ -53,25 +54,34 @@ pub fn add(add: &Add) -> Answer {
     if add.dry_run {
         return Answer::New { written, findings };
     }
-    for file in &files {
-        if let Err(error) = replace(&dir, file) {
+    findings.extend(put_and_stage(&dir, &files, "add"));
+    Answer::New { written, findings }
+}
+
+/// Writes each of `files` into `dir` in its place, then stages them: a
+/// finding for each that could not be written, naming `command` to run
+/// again, and for a failed `git add`.
+pub(crate) fn put_and_stage(dir: &Path, files: &[File], command: &str) -> Vec<Finding> {
+    let mut findings = Vec::new();
+    for file in files {
+        if let Err(error) = replace(dir, file) {
             findings.push(Finding {
                 finding: format!(
                     "{} could not be written: {error}",
                     dir.join(&file.path).display()
                 ),
-                fix: String::from("make it writable, then run `agent-xcode add` again"),
+                fix: format!("make it writable, then run `agent-xcode {command}` again"),
             });
         }
     }
     if !files.is_empty() {
         let mut args = vec!["add", "--"];
         args.extend(files.iter().map(|file| file.path.as_str()));
-        if let Err(finding) = run(&dir, "git", &args, "run `git add --all`") {
+        if let Err(finding) = run(dir, "git", &args, "run `git add --all`") {
             findings.push(finding);
         }
     }
-    Answer::New { written, findings }
+    findings
 }
 
 /// Writes `file` into `dir` beside its place, then moves it there: a kill

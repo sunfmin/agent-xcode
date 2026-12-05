@@ -20,8 +20,10 @@ This manual is the rules, and their only copy: each topic below is one part of t
 - `bad_bundle_id_prefix`: `--bundle-id-prefix` is not a reverse-DNS prefix such as `com.example`: two or more parts of letters, digits and `-`, each starting with a letter, joined by `.`.
 - `not_empty`: The target directory exists and holds something: `new` writes only into a directory that is missing or empty, so it never overwrites anything.
 - `not_a_directory`: The target is a file, not a directory.
-- `unknown_capability`: `--with` or `add` names a capability there is not: the capabilities are `store`, `l10n`.
+- `unknown_capability`: `--with` or `add` names a capability there is not: the capabilities are `store`, `l10n`, `api`.
 - `bad_languages`: `--languages` names a language agent-xcode has no words for (it seeds `en`, `de`, `es`, `fr`, `it`, `ja`, `ko`, `ms`, `zh-Hans`, `zh-Hant`), names one twice, or is given without `l10n` in `--with`.
+- `bad_openapi`: `--openapi` is missing with `api` in `--with` (or for `add api`), is given without it, or names a file or URL that could not be read or holds no OpenAPI 3 document: a JSON object whose `openapi` starts `3.` and which has `paths`, as an agent-cli tool's `help openapi` answers.
+- `no_api`: `api`'s directory holds an app whose `agent-xcode.toml` lists no `api` in `with`: it has no client to generate again.
 - `not_an_app`: `add`'s directory holds no app `agent-xcode new` made: it has no `agent-xcode.toml`, or one that names no app.
 - `no_repository`: `doctor --dir` or `inventory --dir` names no directory.
 - `not_rendered`: `inventory --dir` holds no render test's output, no `<name>.json` beside a `<name>.png`: its render tests have not run on the iOS simulator, or ran on a runtime that writes no `<name>.json`.
@@ -42,7 +44,7 @@ agent-xcode <COMMAND>
 
 Writes a new app's repository: an Xcode project generated from `project.yml`, its logic in a package, its screen held by render tests, and a `./gate.sh` that is green as written.
 
-Run it once per app, before any of its code. It reads whether `--dir` exists and what it holds, and writes there, from skeleton 5:
+Run it once per app, before any of its code. It reads whether `--dir` exists and what it holds, and writes there, from skeleton 6:
 
 - `project.yml`, for XcodeGen: one app target per platform, `<Name>` for iOS (iPhone and iPad, `TARGETED_DEVICE_FAMILY` `1,2`) and `<Name>Mac` for macOS, each with a render-test target, `<Name>RenderTests` and `<Name>MacRenderTests`, hosted by its app; one scheme per platform, whose test action lists every test target, the package's too; Swift 6 with complete concurrency checking; the deployment targets of `--min-ios` and `--min-macos`; and agent-xcode's Swift runtime, pinned to the commit this binary was built from. The `.xcodeproj` it generates is in `.gitignore` ([shape](help:shape), [platforms](help:platforms)).
 - `Packages/<Name>Kit`, the app's logic: a Swift package for iOS and macOS that imports no SwiftUI, UIKit or AppKit, holding an example rule, `Count`, never below zero, and the screen's `@Observable` model, with Swift Testing tests run on the host ([beliefs](help:beliefs), [shape](help:shape)).
@@ -51,6 +53,7 @@ Run it once per app, before any of its code. It reads whether `--dir` exists and
 - `gate.sh`: `xcodegen generate`, `docfit check`, `truefit contract`, `slimfit check` (the package's `swift test`, on the host), then each platform's render tests through `xcodebuild test` with `CODE_SIGNING_ALLOWED=NO` and a DerivedData of its own, the iOS ones on a simulator it makes and deletes ([build-and-test](help:build-and-test), [hand-in](help:hand-in)).
 - With `--with store`, the store, in `Packages/<Name>Kit/Sources/<Name>Kit/Store`: SwiftData, versioned from its first release, `StoreSchemaV1` (a `VersionedSchema` holding an example model, `SavedCount`) and `StoreMigrationPlan` (a `SchemaMigrationPlan` with that one version and no stage); `Store.open(.memory)` and `Store.open(.file(url))`, one path for tests, previews and the app; and `StoreTests`, a count saved in memory and read back, and a store written to a file and read back when opened again. `Store`'s comment says how a changed model becomes a new version with its migration and its test ([shape](help:shape)).
 - With `--with l10n`, the app's words in a String Catalog, `Apps/Shared/Localizable.xcstrings`, which every app target builds, seeded with a key for each word the skeleton's screens show, translated into each of `--languages` (the first the catalog's sourceLanguage and `project.yml`'s `developmentLanguage`); `STRING_CATALOG_GENERATE_SYMBOLS` in `project.yml`, so the views name their words by the symbols Xcode generates, `Text(.addOne)`, never a literal; `LocalizationTests` in the package, holding every key translated into every language the catalog has, and no Swift file under `Apps/` writing words as a literal, each fault named by its key, or its file and line; and `Tests/Render/Layout/Languages.swift`, which adds to each platform's render matrix a row for each language the app ships and one for the longest ([l10n](help:l10n)).
+- With `--with api`, the backend's client: the OpenAPI document `--openapi` names, a path or an `http(s)` URL, as a backend agent-cli tool's `help openapi` answers it, in `Packages/<Name>Kit/Sources/<Name>Kit/openapi.json` beside `openapi-generator-config.yaml`, from which swift-openapi-generator's plugin generates the client at each build; the package depending on it and on agent-xcode's runtime at the same commit as `project.yml`, whose `AgentXcodeHTTP` is the transport; `Backend.swift`, which builds the `Client` on it; `agent-xcode.toml`'s `[api]`, recording where the document came from, its version and its hash, for `agent-xcode api`; and `-skipPackagePluginValidation` on each `xcodebuild` of `gate.sh` ([backend](help:backend)).
 - Seeds, the app's own from the start: `agent-xcode.toml`, recording the name, the platforms, the UI, the capabilities and the skeleton's version; `factorium.toml`, whose `[gate]` runs `./gate.sh` (holding the host's `ios-simulator` for an iOS app) and whose `[idle]` runs the fits' tasks; `slimfit.toml`, with the package as its suite; `truefit.toml`; `README.md`; `GLOSSARY.md`; and `docs/adr/0001-built-by-agent-xcode-rules.md`.
 
 `gate.sh`, `Tests/Render/Layout/Layout.swift` and, with `l10n`, `Tests/Render/Layout/Languages.swift` are the skeleton's: each is headed `generated by agent-xcode, do not edit`, with the skeleton's version and the hash of what it holds. Every other file is the app's own from the start.
@@ -59,7 +62,7 @@ Then, in `--dir`, it runs `git init` (branch `main`); `rolesmith use felix/ios-a
 
 It answers `{"written": ["<dir>/project.yml", …], "findings": [{"finding": "…", "fix": "…"}]}`: every file it wrote, and what the new app still lacks, each with its fix: each program its setup or gate runs that is not on the PATH, each program that failed, and each promise truefit finds to mark. With `--dry-run` it writes nothing and runs nothing, and answers the same: what it would write, and what this machine lacks. Files are written beside `--dir`, then moved there whole, so a kill midway leaves it as it was.
 
-It refuses, naming every fault at once, writing nothing and exiting 1: a bad name (`bad_name`), a platform (`unknown_platform`), a UI (`unknown_ui`) or a capability (`unknown_capability`) there is not, a language agent-xcode has no words for or `--languages` without `l10n` (`bad_languages`), a version below the runtime's lowest (`bad_version`), a bundle identifier's prefix that is not reverse DNS (`bad_bundle_id_prefix`), and a `--dir` that holds something (`not_empty`) or is a file (`not_a_directory`).
+It refuses, naming every fault at once, writing nothing and exiting 1: a bad name (`bad_name`), a platform (`unknown_platform`), a UI (`unknown_ui`) or a capability (`unknown_capability`) there is not, a language agent-xcode has no words for or `--languages` without `l10n` (`bad_languages`), `api` without `--openapi`, `--openapi` without `api` or naming no OpenAPI 3 document it could read (`bad_openapi`), a version below the runtime's lowest (`bad_version`), a bundle identifier's prefix that is not reverse DNS (`bad_bundle_id_prefix`), and a `--dir` that holds something (`not_empty`) or is a file (`not_a_directory`).
 
 ##### Usage
 
@@ -81,9 +84,11 @@ agent-xcode new [OPTIONS] <NAME>
   - Default: `15.0`
 - `--bundle-id-prefix <PREFIX>`: What its bundle identifier starts with, reverse DNS: the app's is `<prefix>.<name in lowercase>`.
   - Default: `com.example`
-- `--with <CAPABILITY,…>`: The capabilities, comma-separated: `store`, `l10n`; none when not given.
+- `--with <CAPABILITY,…>`: The capabilities, comma-separated: `store`, `l10n`, `api`; none when not given.
   - Default: ``
 - `--languages <LANGUAGE,…>`: With `l10n`, the languages its catalog is seeded in, comma-separated, the development language first: `en`, `de`, `es`, `fr`, `it`, `ja`, `ko`, `ms`, `zh-Hans`, `zh-Hant`; `en` when not given.
+  - Default: ``
+- `--openapi <PATH-OR-URL>`: With `api`, the backend's OpenAPI document, a path or an `http(s)` URL, such as the file `<tool> help openapi > openapi.json` writes.
   - Default: ``
 - `--dry-run`: Writes nothing: decides as the command would, and answers what it would write.
 
@@ -91,9 +96,9 @@ agent-xcode new [OPTIONS] <NAME>
 
 Adds one capability to an app `agent-xcode new` made: the files `new --with` it writes.
 
-It reads the app's `agent-xcode.toml` at `--dir`, `.` when not given, for its name and its capabilities, and whether each of the capability's files is there. It writes each one the app lacks as `new --with` the capability writes it, beside its place then moved there, adds the capability to `with` in `agent-xcode.toml`, and stages what it wrote with `git add`. A file the app has is never written: when `agent-xcode.toml` does not list the capability yet, each is a finding naming it, to compare by hand. Run again, it writes nothing more. A capability's files are new files, so no file the app has changes: `store`'s are in the package, and `xcodegen generate` and the package's tests take them as they are. What a capability needs changed in the app's own files is a finding with its fix: for `l10n`, `project.yml` building the catalog, and the views' literals and the render tests, which its `LocalizationTests` name.
+It reads the app's `agent-xcode.toml` at `--dir`, `.` when not given, for its name and its capabilities, and whether each of the capability's files is there. It writes each one the app lacks as `new --with` the capability writes it, beside its place then moved there, adds the capability to `with` in `agent-xcode.toml`, and stages what it wrote with `git add`. A file the app has is never written: when `agent-xcode.toml` does not list the capability yet, each is a finding naming it, to compare by hand. Run again, it writes nothing more. A capability's files are new files, so no file the app has changes: `store`'s are in the package, and `xcodegen generate` and the package's tests take them as they are. What a capability needs changed in the app's own files is a finding with its fix: for `l10n`, `project.yml` building the catalog, and the views' literals and the render tests, which its `LocalizationTests` name; for `api`, `Package.swift` depending on the generator, its runtime and the transport, and `gate.sh`'s `xcodebuild` runs taking `-skipPackagePluginValidation`.
 
-It answers as `new` does, `{"written": […], "findings": […]}`; with `--dry-run` it writes nothing and answers what it would write. It refuses, naming every fault at once and writing nothing: a capability there is not (`unknown_capability`), a language agent-xcode has no words for or `--languages` without `l10n` (`bad_languages`), and a `--dir` holding no app `new` made (`not_an_app`).
+It answers as `new` does, `{"written": […], "findings": […]}`; with `--dry-run` it writes nothing and answers what it would write. It refuses, naming every fault at once and writing nothing: a capability there is not (`unknown_capability`), a language agent-xcode has no words for or `--languages` without `l10n` (`bad_languages`), `api` without an `--openapi` it could read or `--openapi` with another capability (`bad_openapi`), and a `--dir` holding no app `new` made (`not_an_app`).
 
 ##### Usage
 
@@ -103,11 +108,33 @@ agent-xcode add [OPTIONS] <CAPABILITY>
 
 ##### Arguments
 
-- `<CAPABILITY>`: The capability: `store`, `l10n`.
+- `<CAPABILITY>`: The capability: `store`, `l10n`, `api`.
 - `--dir <PATH>`: The app's repository; `.` when not given.
 - `--languages <LANGUAGE,…>`: For `l10n`, the languages its catalog is seeded in, as `new --languages`; `en` when not given.
   - Default: ``
+- `--openapi <PATH-OR-URL>`: For `api`, the backend's OpenAPI document, as `new --openapi`.
+  - Default: ``
 - `--dry-run`: Writes nothing: decides as the command would, and answers what it would write.
+
+#### `agent-xcode api`
+
+Fetches the backend's OpenAPI document again into an app made `--with api`, and builds its package, which generates the client from it.
+
+It reads the app's `agent-xcode.toml` at `--dir`, `.` when not given, for its name, its capabilities and its `[api]` table; fetches the document from `--openapi` when given, else from the `openapi` that table records, a path or an `http(s)` URL (through `curl`, at most 30 s); and checks it is an OpenAPI 3 document. It writes it to `Packages/<Name>Kit/Sources/<Name>Kit/openapi.json` and records in `[api]` where it came from, its `info.version` and its hash, each written beside its place then moved there, and stages both with `git add`. Then it runs `swift build --build-tests --package-path Packages/<Name>Kit`, in which swift-openapi-generator's plugin generates the client from the document again: a field the backend renamed or removed fails that build wherever the app reads it ([backend](help:backend)).
+
+It answers as `new` does, `{"written": […], "findings": […]}`: the two files, and the finding that the package no longer builds, naming the compiler's first error, with its fix: change the app's code, never the document. It refuses, naming every fault at once and writing nothing: a `--dir` holding no app `new` made (`not_an_app`), an app whose `with` lists no `api` (`no_api`), and a document it could not fetch or that is no OpenAPI 3 document, or none named (`bad_openapi`).
+
+##### Usage
+
+```
+agent-xcode api [OPTIONS]
+```
+
+##### Arguments
+
+- `--dir <PATH>`: The app's repository; `.` when not given.
+- `--openapi <PATH-OR-URL>`: Where to fetch the document from, which it then records; the `openapi` of `agent-xcode.toml`'s `[api]` when not given.
+  - Default: ``
 
 #### `agent-xcode doctor`
 
@@ -512,6 +539,28 @@ The package's tests hold both, on the host, so `./gate.sh` fails before any buil
 #### Rendering each language
 
 [render](help:render)'s matrix gets a row for each language the catalog has, at the smallest size, and one more for the longest (the language whose words, summed over every key, are longest) at the hardest row: the accessibility text size on iOS, the dark appearance on the Mac. The rows read the languages from what the app ships (`Bundle.main.localizations`), so a language added to the catalog is drawn with no change to the tests. A SwiftUI screen is drawn in a language with `.environment(\.locale, Locale(identifier:))`; a native one takes the locale in its initializer, `.current` by default, and resolves each word with it. The test asserts what the screen says in that language, resolving the same keys: `String(localized:)` of the symbol with its `locale` set.
+
+### `agent-xcode help backend`
+
+How an app talks to its backend: an agent-cli tool's `serve`, through a client generated from that tool's `help openapi`, never written by hand. Use it before an app calls a server, and before a backend's command changes.
+
+#### The contract
+
+- The backend is an agent-cli tool with `serve` (`agent-cli help serve`): each command one `POST /<command>`, its body the tool's `Request`, its answer the tool's `Answer`, a refusal its `{"error", "faults"}` with a status from 400 up. Its `help openapi` derives an OpenAPI 3.1 document from those types each time it is asked. The backend's types are the contract's one home; the app keeps no second copy of them.
+- The app holds the document it fetched, `Packages/<Name>Kit/Sources/<Name>Kit/openapi.json`, and `agent-xcode.toml` records it under `[api]`: `openapi`, where it came from (a URL as given, a path made absolute), `version`, its `info.version`, and `fnv`, the hash of what was fetched. `agent-xcode new --with api --openapi <path-or-url>` and `agent-xcode add api --openapi <path-or-url>` write both.
+- swift-openapi-generator's plugin makes the client from that document at each build of the package (`openapi-generator-config.yaml` beside it: types and client, public); the generated Swift is never committed and never edited. Each command is a method of `Client` named by its path, `_sol_doctor` for `POST /doctor`, taking the `Request`'s case and answering `Operations.<command>.Output`, whose `.ok.body.json` is the `Answer`.
+- `agent-xcode api` fetches the document again from where `[api]` records it (or from `--openapi`, which it then records), rewrites `openapi.json` and the record, and builds the package with its tests, `swift build --build-tests`: the client is generated again, and a field the backend renamed or removed fails that build wherever the app reads it, which the answer names. Fix the app's code, never the document.
+
+#### The transport
+
+- The client calls through agent-xcode's runtime, its product `AgentXcodeHTTP`, pinned by the package to the commit `project.yml` pins: `Backend.client(server:token:)` in the package builds a `Client` on its `Transport`. No app writes its own `URLSession` code for its backend.
+- `Transport` sends `Authorization: Bearer <token>` when the app's token closure answers one, asked again for each request; names each request by an `X-Request-ID` of its own, the same on its retries; gives up on a request its server leaves waiting past its `timeout` (30 s unless given); and sends an idempotent request (GET, HEAD, OPTIONS, PUT, DELETE, TRACE) again, up to `retries` more times (2 unless given), when the network failed or the server answered 502, 503 or 504. A `POST`, which every agent-cli command is, is sent once: it may have been done.
+- A refusal is a Swift error: `Transport` throws `Refused`, its `status`, `error`, `requestID`, and `faults`, each with the backend's `code`, `message` and `fix`. The generated client wraps it in its `ClientError`; `Refused(error)` finds it there, and is nil for any other failure. The app decides what a refusal shows by its code, never by its message.
+
+#### Tests
+
+- The package's tests may call the backend for real, on loopback, the way the app's gate starts it: its server's URL from the environment, never a host on the network. A test of what a screen does with an answer builds the `Answer` value itself, as the generated types allow.
+- `gate.sh` passes `-skipPackagePluginValidation` to each `xcodebuild`, so the generator's plugin runs unattended.
 
 ### `agent-xcode help hand-in`
 
