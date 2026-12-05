@@ -15,4 +15,4 @@ export PATH RUSTUP_TOOLCHAIN
 
 samples=$(mktemp -d)
 trap 'rm -rf "$samples"' EXIT
-./samples.sh "$samples" "ios swiftui" "ios,macos swiftui" "ios,macos native" "ios,macos swiftui store,l10n" "ios,macos native l10n"
+./samples.sh "$samples" "ios swiftui appstore" "ios,macos swiftui" "ios,macos native" "ios,macos swiftui store,l10n" "ios,macos native l10n"

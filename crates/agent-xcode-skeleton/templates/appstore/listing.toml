@@ -1,0 +1,7 @@
+# {{Name}}'s App Store listing in English, edition main: `agent-xcode store
+# push` makes App Store Connect hold it (`agent-xcode store --help`). A
+# field left out is App Store Connect's, never changed.
+name = "{{Name}}"
+subtitle = "Counts what you count"
+description = "{{Name}} counts: add one, remove one, and see the count."
+keywords = "count,counter,tally"

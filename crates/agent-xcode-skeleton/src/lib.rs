@@ -32,7 +32,7 @@ pub use l10n::listed as listed_languages;
 pub const VERSION: u32 = 7;
 
 /// Each capability `new --with` and `add` take, as they name it.
-pub const CAPABILITIES: [&str; 3] = ["store", "l10n", "api"];
+pub const CAPABILITIES: [&str; 4] = ["store", "l10n", "api", "appstore"];
 
 /// What `add l10n` leaves to be done by hand, since it writes only files the
 /// app lacks: the finding, and its fix.
@@ -46,6 +46,12 @@ const L10N_BY_HAND: [(&str, &str); 2] = [
         "run the package's tests: LocalizationTests names each literal by file and line; give each a key in the catalog and write `Text(.key)` (`String(localized: .key)` in UIKit and AppKit), then compare the render tests with what `agent-xcode new --with l10n` writes",
     ),
 ];
+
+/// What `add appstore` leaves to be done by hand: the finding, and its fix.
+const APPSTORE_BY_HAND: (&str, &str) = (
+    "project.yml has no screenshot test yet: Tests/Screenshots/iOS is in no target, and no scheme runs it",
+    "in project.yml, add the target `<Name>Screenshots` (`type: bundle.ui-testing`, `platform: iOS`, `sources: [Tests/Screenshots/iOS]`, depending on the iOS app) and the scheme `<Name>Screenshots` testing it, as `agent-xcode new --with appstore` writes them",
+);
 
 /// The agent-xcode commit this binary was built from: a new app's Swift
 /// runtime package is pinned to it.
@@ -114,7 +120,7 @@ macro_rules! templates {
     };
 }
 
-const TEMPLATES: [(&str, &str, &[&str], Mode); 37] = templates![
+const TEMPLATES: [(&str, &str, &[&str], Mode); 40] = templates![
     (".gitignore", "gitignore", [], Seed),
     ("agent-xcode.toml", "agent-xcode.toml", [], Seed),
     ("factorium.toml", "factorium.toml", [], Seed),
@@ -212,6 +218,14 @@ const TEMPLATES: [(&str, &str, &[&str], Mode); 37] = templates![
         "Packages/{{Name}}Kit/Sources/{{Name}}Kit/Backend.swift",
         "kit/api/Backend.swift",
         ["api"],
+        Seed
+    ),
+    ("store/screenshots.toml", "appstore/screenshots.toml", ["appstore"], Seed),
+    ("store/main/en-US.toml", "appstore/listing.toml", ["appstore"], Seed),
+    (
+        "Tests/Screenshots/iOS/StoreScreenshots.swift",
+        "appstore/StoreScreenshots.swift",
+        ["appstore", "ios"],
         Seed
     ),
     (
@@ -459,7 +473,10 @@ pub fn add(
     // when the app lacks it.
     let mut wanted = Vec::new();
     for (path, template, needs, mode) in TEMPLATES {
-        if needs.contains(capability) {
+        // A file of the capability for a platform the app lacks is not its.
+        let mine = needs.contains(capability)
+            && needs.iter().filter(|need| *need != capability).all(|need| app(need));
+        if mine {
             wanted.push(rendered(path, template, mode, &values, &on));
         }
     }
@@ -484,6 +501,12 @@ pub fn add(
         }
         if *capability == "api" {
             added.by_hand.extend(api::by_hand(name));
+        }
+        if *capability == "appstore" && platforms.contains(&"ios") {
+            added.by_hand.push(Finding {
+                finding: String::from(APPSTORE_BY_HAND.0),
+                fix: String::from(APPSTORE_BY_HAND.1),
+            });
         }
         let mut with = had;
         with.push(capability);
