@@ -36,7 +36,7 @@ list)
 		fi
 		;;
 	"-j devicetypes")
-		echo '{"devicetypes":[{"identifier":"com.apple.CoreSimulator.SimDeviceType.iPad-Pro-13-inch-M5","name":"iPad Pro 13-inch (M5)"},{"identifier":"com.apple.CoreSimulator.SimDeviceType.iPhone-18-Pro","name":"iPhone 18 Pro"},{"identifier":"com.apple.CoreSimulator.SimDeviceType.iPhone-17","name":"iPhone 17"}]}'
+		echo '{"devicetypes":[{"identifier":"com.apple.CoreSimulator.SimDeviceType.iPad-Pro-13-inch-M5","name":"iPad Pro 13-inch (M5)"},{"identifier":"com.apple.CoreSimulator.SimDeviceType.iPhone-18-Pro","name":"iPhone 18 Pro"},{"identifier":"com.apple.CoreSimulator.SimDeviceType.iPhone-18-Pro-Max","name":"iPhone 18 Pro Max"},{"identifier":"com.apple.CoreSimulator.SimDeviceType.iPhone-17","name":"iPhone 17"}]}'
 		;;
 	*) echo "xcrun simctl list: not here: $*" >&2; exit 2 ;;
 	esac
