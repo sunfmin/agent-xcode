@@ -844,3 +844,131 @@ fn doctor_reads_an_app_in_a_subdirectory_of_a_repository_as_its_own() {
         .collect();
     assert_eq!(swiftui, ["Screen.swift"], "{answer}");
 }
+
+/// A `bin` directory under `root` for the `PATH` of one run: holding, with
+/// `declared`, a stand-in for factorium that answers its question of the
+/// resources the host declares, `declared` their JSON; without, nothing.
+fn host(root: &std::path::Path, declared: Option<&str>) -> std::path::PathBuf {
+    let bin = root.join("bin");
+    std::fs::create_dir_all(&bin).unwrap();
+    if let Some(declared) = declared {
+        let path = bin.join(concat!("factor", "ium"));
+        let script = format!(
+            "#!/bin/sh\n[ \"$1 $2\" = \"settings --resource\" ] || exit 1\necho '{{\"resources\": {declared}}}'\n"
+        );
+        std::fs::write(&path, script).unwrap();
+        #[cfg(unix)]
+        {
+            use std::os::unix::fs::PermissionsExt;
+            std::fs::set_permissions(&path, std::fs::Permissions::from_mode(0o755)).unwrap();
+        }
+    }
+    bin
+}
+
+/// Whether `findings` name the resource ios-simulator undeclared.
+fn undeclared(findings: &serde_json::Value) -> bool {
+    findings.as_array().unwrap().iter().any(|finding| {
+        finding["finding"]
+            .as_str()
+            .unwrap()
+            .contains("declares no resource ios-simulator")
+            && finding["fix"].as_str().unwrap().contains(concat!(
+                "`factor",
+                "ium settings --resource ios-simulator --slots 1"
+            ))
+    })
+}
+
+#[cfg(unix)]
+#[test]
+fn new_and_doctor_name_a_resource_the_gate_holds_that_the_hosts_factorium_declares_not() {
+    let declared = r#"{"ios-simulator": {"slots": 1}}"#;
+    let mut found = Vec::new();
+    for (case, answer) in [
+        ("none", None),
+        ("empty", Some("{}")),
+        ("declared", Some(declared)),
+    ] {
+        let root = scratch(&format!("resource-{case}"));
+        let bin = host(&root, answer);
+        let dir = root.join("Tally");
+        let mut new = binary(&[
+            "new",
+            "Tally",
+            "--dir",
+            dir.to_str().unwrap(),
+            "--platforms",
+            "ios",
+            "--ui",
+            "native",
+            "--dry-run",
+        ]);
+        new.env("PATH", &bin);
+        let (new, _) = run(new);
+        let app = root.join("app");
+        std::fs::create_dir_all(&app).unwrap();
+        std::fs::write(
+            app.join("factorium.toml"),
+            "[gate]\nfast = \"./gate.sh\"\nresources = [\"ios-simulator\"]\n",
+        )
+        .unwrap();
+        let mut doctor = binary(&["doctor", "--dir", app.to_str().unwrap()]);
+        doctor.env("PATH", &bin);
+        let (doctor, _) = run(doctor);
+        std::fs::remove_dir_all(&root).unwrap();
+        let drift = doctor["findings"]
+            .as_array()
+            .unwrap()
+            .iter()
+            .find(|drift| drift["rule"] == "gate_resource");
+        if let Some(drift) = drift {
+            assert_eq!(drift["file"], "factorium.toml", "{drift}");
+            assert_eq!(drift["line"], 3, "{drift}");
+        }
+        found.push((
+            case,
+            undeclared(&new["findings"]),
+            undeclared(&doctor["findings"]),
+        ));
+    }
+    assert_eq!(
+        found,
+        [
+            ("none", false, false),
+            ("empty", true, true),
+            ("declared", false, false)
+        ]
+    );
+}
+
+#[cfg(unix)]
+#[test]
+fn a_gate_holding_only_the_host_nothing_or_no_toml_is_no_resource_finding() {
+    let root = scratch("resource-host");
+    let bin = host(&root, Some("{}"));
+    let mut found = Vec::new();
+    for (case, toml) in [
+        ("host", "[gate]\nresources = [\"host\"]\n"),
+        ("nothing", "[gate]\nfast = \"./gate.sh\"\n"),
+        ("no-toml", "not toml ["),
+    ] {
+        let app = root.join(case);
+        std::fs::create_dir_all(&app).unwrap();
+        std::fs::write(app.join("factorium.toml"), toml).unwrap();
+        let mut doctor = binary(&["doctor", "--dir", app.to_str().unwrap()]);
+        doctor.env("PATH", &bin);
+        let (doctor, _) = run(doctor);
+        let named = doctor["findings"]
+            .as_array()
+            .unwrap()
+            .iter()
+            .any(|drift| drift["rule"] == "gate_resource");
+        found.push((case, named));
+    }
+    std::fs::remove_dir_all(&root).unwrap();
+    assert_eq!(
+        found,
+        [("host", false), ("nothing", false), ("no-toml", false)]
+    );
+}

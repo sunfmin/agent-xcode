@@ -15,6 +15,8 @@ use std::{
 use agent_xcode_core::{Answer, Finding, New};
 use agent_xcode_skeleton::{COMMIT, File, ROLE, Target, plan, root_needs};
 
+use crate::resources;
+
 /// What a run of a program does to set the app up: the program, its
 /// arguments, and how to do it by hand.
 type Step = (&'static str, &'static [&'static str], &'static str);
@@ -88,6 +90,7 @@ pub fn new(new: &New) -> Answer {
         .collect();
     let steps: &[Step] = if new.in_repo { &[] } else { &STEPS };
     let mut findings = missing(steps);
+    findings.extend(undeclared(&files));
     if COMMIT.starts_with("unpinned") {
         findings.push(Finding {
             finding: String::from("this agent-xcode was built outside git, so project.yml pins the runtime to no commit"),
@@ -176,6 +179,21 @@ fn missing(steps: &[Step]) -> Vec<Finding> {
         }
     }
     findings
+}
+
+/// Each resource the gate of the `factorium.toml` among `files` holds that
+/// this host's factorium declares none of.
+fn undeclared(files: &[File]) -> Vec<Finding> {
+    let Some(file) = files.iter().find(|file| file.path == resources::FILE) else {
+        return Vec::new();
+    };
+    resources::undeclared(&file.contents)
+        .into_iter()
+        .map(|undeclared| Finding {
+            finding: undeclared.finding,
+            fix: undeclared.fix,
+        })
+        .collect()
 }
 
 /// Whether `program` is a file in a directory of the `PATH`.
