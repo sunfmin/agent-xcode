@@ -13,19 +13,17 @@ use agent_xcode_core::{Fault, Refusal};
 /// from (`--with`, or the app's record): `consent`, whose gate registration
 /// goes through, and `auth`, whose signed-in user the token is registered for.
 pub(crate) fn needs(consent: bool, auth: bool, given: &str) -> Vec<Fault> {
-    let lacks: Vec<&str> = [("consent", consent), ("auth", auth)]
-        .into_iter()
-        .filter(|(_, has)| !has)
-        .map(|(name, _)| name)
-        .collect();
-    if lacks.is_empty() {
-        return Vec::new();
-    }
+    let lacks = match (consent, auth) {
+        (true, true) => return Vec::new(),
+        (false, true) => "consent",
+        (true, false) => "auth",
+        (false, false) => "consent` or `auth",
+    };
     vec![crate::fault(
         Refusal::BadPush,
         format!(
             "{given} has `push` but no `{}`: the device's token is registered only once the user agreed to reporting, for the signed-in user, through their client",
-            lacks.join("` or `")
+            lacks
         ),
         "add `consent` and `auth` to --with (`--with l10n,consent,auth,push`), or `agent-xcode add` each first",
     )]

@@ -40,23 +40,19 @@ extension AuthClient: PushServer {
     /// The backend's `push register`, with the access token: `replaces` only when the device had
     /// another token before.
     public func register(_ token: DeviceToken, replacing: DeviceToken?) async throws {
-        var fields = pushFields("register", token)
-        fields["replaces"] = replacing?.token
-        try await pushCommand("push/register", fields)
+        try await push("register", token, replaces: replacing)
     }
 
     /// The backend's `push unregister`, with the access token.
     public func unregister(_ token: DeviceToken) async throws {
-        try await pushCommand("push/unregister", pushFields("unregister", token))
+        try await push("unregister", token)
     }
 
-    private func pushFields(_ verb: String, _ token: DeviceToken) -> [String: String] {
-        ["command": "push", "verb": verb, "token": token.token, "topic": token.topic, "environment": token.environment]
-    }
-
-    /// Sends `fields` to `path`, a refusal thrown.
-    private func pushCommand(_ path: String, _ fields: [String: String]) async throws {
-        let (data, response) = try await send(commandRequest(backend, path, fields))
+    /// Sends the backend's `push <verb>` of `token`, a refusal thrown.
+    private func push(_ verb: String, _ token: DeviceToken, replaces: DeviceToken? = nil) async throws {
+        var fields = ["command": "push", "verb": verb, "token": token.token, "topic": token.topic, "environment": token.environment]
+        fields["replaces"] = replaces?.token
+        let (data, response) = try await send(commandRequest(backend, "push/\(verb)", fields))
         try Self.expectOK(data, response)
     }
 }

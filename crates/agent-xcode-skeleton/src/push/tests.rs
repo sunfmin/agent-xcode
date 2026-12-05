@@ -64,8 +64,9 @@ fn with_push_the_device_registers_once_agreed_and_signs_out_unregistered() {
     let server = file(&with, PUSH[0]);
     assert!(
         server.contains("extension AuthClient: PushServer")
-            && server.contains("\"push/register\"")
-            && server.contains("\"push/unregister\""),
+            && server.contains("commandRequest(backend, \"push/\\(verb)\"")
+            && server.contains("push(\"register\"")
+            && server.contains("push(\"unregister\""),
         "{server}"
     );
     assert!(
@@ -81,20 +82,22 @@ fn with_push_the_device_registers_once_agreed_and_signs_out_unregistered() {
     ] {
         assert!(project.contains(setting), "{setting}: {project}");
     }
-    let ios = file(&with, "Apps/iOS/TallyApp.swift");
-    assert!(
-        ios.contains("@UIApplicationDelegateAdaptor(PushDelegate.self) private var delegate")
-            && ios.contains(".task { delegate.push.start(for: account, consent: consent) }")
-            && ios.contains(".environment(delegate.push)"),
-        "{ios}"
-    );
-    let macos = file(&with, "Apps/macOS/TallyMacApp.swift");
-    assert!(
-        macos.contains("@NSApplicationDelegateAdaptor(PushDelegate.self) private var delegate")
-            && macos.contains(".task { delegate.push.start(for: account, consent: consent) }")
-            && macos.contains(".environment(delegate.push)"),
-        "{macos}"
-    );
+    for (entry, adaptor) in [
+        ("Apps/iOS/TallyApp.swift", "UIApplicationDelegateAdaptor"),
+        (
+            "Apps/macOS/TallyMacApp.swift",
+            "NSApplicationDelegateAdaptor",
+        ),
+    ] {
+        let entry = file(&with, entry);
+        assert!(
+            entry.contains(&format!(
+                "@{adaptor}(PushDelegate.self) private var delegate"
+            )) && entry.contains(".task { delegate.push.start(for: account, consent: consent) }")
+                && entry.contains(".environment(delegate.push)"),
+            "{entry}"
+        );
+    }
     assert!(file(&with, "Apps/Shared/AccountScreen.swift").contains("await push.signOut(account)"));
     assert!(
         file(&with, "agent-xcode.toml")

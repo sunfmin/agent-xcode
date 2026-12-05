@@ -1,0 +1,10 @@
+{
+  "tree": "e0ae7a2fec99497bac3bcfa65271fde181d5c521+afbaa09485c1f2c0",
+  "lines": 68,
+  "serves": "agent-xcode#31",
+  "considered": "reused AuthClient's send and expectOK, commandRequest, Consent.whenAllowed and the capability machinery (needs, by_hand_findings, TEMPLATES) as support does; no screen, catalog keys or render tests of its own; one entitlements file per app with the key as a build setting rather than a file per platform",
+  "reviewer": "codex:01a247a6-fa5e-7461-82a8-b18f5180b598:default",
+  "author": "claude-code:51adfd64-3d55-580e-ab72-91787e89205d:opus",
+  "cut": "Render one entitlement template for both `templates/auth/App.entitlements` and `templates/auth-cn/App.entitlements`, keeping the existing output paths and WeChat conditions while sharing the plist, Sign in with Apple, and APS entries. In `templates/push/PushServer.swift`, fold `pushFields` and `pushCommand` into one sender that builds the endpoint and body from the verb and includes `replaces` only when supplied. In `src/push/tests.rs`, check both platform entries in one loop, varying only the entry path and delegate adaptor.",
+  "answer": "Folded pushFields and pushCommand into one push(verb, token, replaces:) sender; the two entries checked in one loop. Not merged the two entitlement templates: their duplication predates this change, and one template for both would rewrite auth-cn's entitlements (its comment, its WeChat conditions per edition) for every app, a change of its own outside this issue; push adds the same four lines to each."
+}
