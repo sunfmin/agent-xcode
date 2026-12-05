@@ -24,6 +24,7 @@ mod dependency;
 mod gate;
 mod project;
 mod settings;
+mod stored;
 #[cfg(test)]
 mod tests;
 mod written;
@@ -101,6 +102,8 @@ pub fn doctor(files: &[File]) -> Vec<Drift> {
         "SwiftUI|UIKit|AppKit",
         Rule::UiImport,
     ));
+    drifts.extend(stored::swiftdata_version(&repo));
+    drifts.extend(stored::sqlite_version(&repo));
     drifts.extend(unsafe_concurrency(&repo));
     drifts.extend(written::gcd(&repo));
     drifts.extend(current_swiftui(&repo));
