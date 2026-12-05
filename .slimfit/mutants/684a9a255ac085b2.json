@@ -1,0 +1,7 @@
+{
+  "tree": "1905b42acdae78bbd33459daab248d58a2ec685e+d1fba762150c532c",
+  "picker": "codex:01a247ce-acfc-7543-954e-24af4c402307:default",
+  "author": "claude-code:248139da-4dac-5c65-8952-efc1bb98743a:opus",
+  "none": "The tests already require generated files from `plan`, a `BadPush` refusal from `new` and `add` when a prerequisite is missing, and both manual findings from a successful `add push`, so every buildable candidate should be caught.",
+  "added_lines": 73
+}
