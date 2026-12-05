@@ -81,8 +81,8 @@ for choice in "$@"; do
 		git -C "$sample" add --all
 	fi
 	PATH="$PWD/target/debug:$PATH" "$sample/gate.sh"
-	# In a repository, the app wrote nothing outside its directory, and none
-	# of what the root keeps: release and inventory read the app's directory
+	# In a repository, the app wrote nothing outside its directory (what the
+	# root keeps, the binary's tests hold): release and inventory read the app's directory
 	# as they read a repository of its own, so they are not run again here.
 	if [ -n "$repo" ]; then
 		outside=$(git -C "$repo" status --porcelain --untracked-files=all | grep -v '^.. apps/' || true)
@@ -90,12 +90,6 @@ for choice in "$@"; do
 			echo "gate: agent-xcode new --in-repo or the app's gate changed the repository outside apps/: $outside" >&2
 			exit 1
 		fi
-		for kept in .git factorium.toml slimfit.toml rolesmith.toml; do
-			if [ -e "$sample/$kept" ]; then
-				echo "gate: agent-xcode new --in-repo wrote apps/$kept, which is the repository root's" >&2
-				exit 1
-			fi
-		done
 		continue
 	fi
 	# With api, the package's tests called the served backend: its answer

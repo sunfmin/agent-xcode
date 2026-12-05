@@ -134,20 +134,11 @@ pub fn new(new: &New) -> Answer {
 /// about to make it. None when it is in none.
 fn place(dir: &Path) -> Option<String> {
     let absolute = std::env::current_dir().ok()?.join(dir);
-    let mut existing = absolute.as_path();
-    let mut missing = Vec::new();
-    while !existing.is_dir() {
-        missing.push(existing.file_name()?.to_string_lossy().into_owned());
-        existing = existing.parent()?;
-    }
+    let existing = absolute.ancestors().find(|ancestor| ancestor.is_dir())?;
+    let missing = absolute.strip_prefix(existing).ok()?;
     let prefix = run(existing, "git", &["rev-parse", "--show-prefix"], "").ok()?;
-    let mut parts: Vec<&str> = prefix
-        .trim()
-        .split('/')
-        .filter(|part| !part.is_empty())
-        .collect();
-    parts.extend(missing.iter().rev().map(String::as_str));
-    Some(parts.join("/"))
+    let place = Path::new(prefix.trim()).join(missing);
+    Some(place.to_string_lossy().trim_end_matches('/').to_owned())
 }
 
 /// What is at `dir`.
