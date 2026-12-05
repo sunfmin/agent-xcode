@@ -908,6 +908,62 @@ fn a_dry_run_without_credentials_archives_each_scheme_unsigned() {
     );
 }
 
+/// A dry run, finished or refused, leaves the app's tree as `git status`
+/// found it: `project.yml` unstamped, each `Package.resolved` the build
+/// rewrote or made put back, what it built only where `.gitignore` leaves out.
+#[test]
+fn a_dry_run_leaves_git_status_clean_whether_it_ends_or_is_refused() {
+    for (test, archive_exit) in [("release-dry-clean", 0), ("release-dry-refused", 1)] {
+        let (root, app) = releasable(test);
+        std::fs::write(app.join(".gitignore"), ".build/\n").unwrap();
+        let kit = app.join("Packages/TallyKit");
+        std::fs::create_dir_all(&kit).unwrap();
+        std::fs::write(kit.join("Package.resolved"), "{\"pins\": []}\n").unwrap();
+        git(&app, &["add", "."]);
+        git(&app, &["commit", "--quiet", "-m", "app"]);
+        let bin = root.join("bin");
+        std::fs::create_dir_all(&bin).unwrap();
+        let scripts = [
+            ("xcodegen", String::from("echo generated\n")),
+            (
+                "xcodebuild",
+                format!(
+                    "echo '{{\"pins\": [1]}}' > Packages/TallyKit/Package.resolved\necho '{{}}' > Package.resolved\nexit {archive_exit}\n"
+                ),
+            ),
+        ];
+        for (program, body) in scripts {
+            let path = bin.join(program);
+            std::fs::write(&path, format!("#!/bin/sh\n{body}")).unwrap();
+            std::fs::set_permissions(&path, std::os::unix::fs::PermissionsExt::from_mode(0o755))
+                .unwrap();
+        }
+        let mut command = binary(&[
+            "release",
+            "v1.2.3",
+            "--dry-run",
+            "--dir",
+            app.to_str().unwrap(),
+        ]);
+        command.env("PATH", &bin);
+        for name in [
+            "ASC_KEY_ID",
+            "ASC_ISSUER_ID",
+            "ASC_PRIVATE_KEY_B64",
+            "APPLE_DEV_TEAM",
+            "APPLE_DEV_P12_B64",
+            "APPLE_DEV_P12_PASSWORD",
+        ] {
+            command.env_remove(name);
+        }
+        let (answer, code) = run(command);
+        let status = git(&app, &["status", "--porcelain", "--untracked-files=all"]);
+        std::fs::remove_dir_all(&root).unwrap();
+        assert_eq!(code, archive_exit, "{answer}");
+        assert_eq!(status, "", "{test}: the dry run left {status}");
+    }
+}
+
 /// A version App Store Connect does not take, in a directory with no app:
 /// both faults at once.
 #[test]

@@ -2,8 +2,9 @@
 //! app's `project.yml`, generates the project, archives and exports each
 //! platform for App Store Connect, signed in a keychain of the run's own, then
 //! uploads each package through App Store Connect's API and waits until
-//! TestFlight has processed it. With `--dry-run` and no credentials it
-//! archives with signing off and stops there.
+//! TestFlight has processed it. With `--dry-run` it uploads nothing, and puts
+//! back `project.yml` and each `Package.resolved` when it ends; with no
+//! credentials too, it archives with signing off and stops there.
 
 use std::{
     env, fs,
@@ -86,6 +87,9 @@ pub fn release(asked: &Release) -> Answer {
             }]);
         }
     };
+    // A dry run writes nothing the app's tree tracks: what it stamps and
+    // what its build resolves are put back when it ends, refused or not.
+    let _kept = asked.dry_run.then(|| Kept::now(&dir));
     if let Err(fault) = put(&dir.join("project.yml"), &plan.project) {
         return Answer::refused(vec![fault]);
     }
@@ -432,6 +436,62 @@ fn put(path: &Path, contents: &str) -> Result<(), Fault> {
             message: format!("{} could not be written: {error}", path.display()),
             fix: String::from("give `release` an app repository it may write"),
         })
+}
+
+/// The files a dry run puts back as they were when it ends: `project.yml`,
+/// which it stamps, and each `Package.resolved`, which its build resolves,
+/// those it made removed.
+struct Kept {
+    dir: PathBuf,
+    files: Vec<(PathBuf, Vec<u8>)>,
+}
+
+impl Kept {
+    /// The files under `dir` it puts back, as they are now.
+    fn now(dir: &Path) -> Kept {
+        let files = kept(dir)
+            .into_iter()
+            .filter_map(|path| fs::read(&path).ok().map(|bytes| (path, bytes)))
+            .collect();
+        Kept {
+            dir: dir.to_path_buf(),
+            files,
+        }
+    }
+}
+
+impl Drop for Kept {
+    /// Each file as it was, each it did not hold removed.
+    fn drop(&mut self) {
+        for path in kept(&self.dir) {
+            if !self.files.iter().any(|(held, _)| *held == path) {
+                let _ = fs::remove_file(path);
+            }
+        }
+        for (path, bytes) in &self.files {
+            let _ = fs::write(path, bytes);
+        }
+    }
+}
+
+/// `dir`'s `project.yml` and each `Package.resolved` under it, outside what
+/// a build writes (`.build`, `.swiftpm`, the generated `.xcodeproj`).
+fn kept(dir: &Path) -> Vec<PathBuf> {
+    let mut found = vec![dir.join("project.yml")];
+    let mut pending = vec![dir.to_path_buf()];
+    while let Some(at) = pending.pop() {
+        for entry in fs::read_dir(&at).into_iter().flatten().flatten() {
+            let name = entry.file_name().to_string_lossy().into_owned();
+            let path = entry.path();
+            let skipped = name.starts_with('.') || name.ends_with(".xcodeproj");
+            match entry.file_type() {
+                Ok(kind) if kind.is_dir() && !skipped => pending.push(path),
+                Ok(kind) if kind.is_file() && name == "Package.resolved" => found.push(path),
+                _ => {}
+            }
+        }
+    }
+    found
 }
 
 /// The refusal that the upload failed.
