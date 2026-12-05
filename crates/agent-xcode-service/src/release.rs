@@ -89,7 +89,13 @@ pub fn release(asked: &Release) -> Answer {
     };
     // A dry run writes nothing the app's tree tracks: what it stamps and
     // what its build resolves are put back when it ends, refused or not.
-    let _kept = asked.dry_run.then(|| Kept::now(&dir));
+    let _kept = asked.dry_run.then(|| Kept {
+        dir: &dir,
+        files: kept(&dir)
+            .into_iter()
+            .filter_map(|path| fs::read(&path).ok().map(|bytes| (path, bytes)))
+            .collect(),
+    });
     if let Err(fault) = put(&dir.join("project.yml"), &plan.project) {
         return Answer::refused(vec![fault]);
     }
@@ -441,29 +447,15 @@ fn put(path: &Path, contents: &str) -> Result<(), Fault> {
 /// The files a dry run puts back as they were when it ends: `project.yml`,
 /// which it stamps, and each `Package.resolved`, which its build resolves,
 /// those it made removed.
-struct Kept {
-    dir: PathBuf,
+struct Kept<'a> {
+    dir: &'a Path,
     files: Vec<(PathBuf, Vec<u8>)>,
 }
 
-impl Kept {
-    /// The files under `dir` it puts back, as they are now.
-    fn now(dir: &Path) -> Kept {
-        let files = kept(dir)
-            .into_iter()
-            .filter_map(|path| fs::read(&path).ok().map(|bytes| (path, bytes)))
-            .collect();
-        Kept {
-            dir: dir.to_path_buf(),
-            files,
-        }
-    }
-}
-
-impl Drop for Kept {
+impl Drop for Kept<'_> {
     /// Each file as it was, each it did not hold removed.
     fn drop(&mut self) {
-        for path in kept(&self.dir) {
+        for path in kept(self.dir) {
             if !self.files.iter().any(|(held, _)| *held == path) {
                 let _ = fs::remove_file(path);
             }
