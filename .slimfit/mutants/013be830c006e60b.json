@@ -1,0 +1,39 @@
+{
+  "tree": "449f4ffb523774f6bf7523e0d0f22e0a81411739+76a44f747e01b438",
+  "picker": "codex:01a246d2-84a5-7081-b652-d30b6a243b1d:default",
+  "author": "claude-code:e0bffea4-1bb7-5dd0-90aa-ce4beb0ac486:opus",
+  "picks": {
+    "rust": [
+      {
+        "name": "crates/agent-xcode-doctor/src/lib.rs:162:62: replace && with || in tasks",
+        "why": "The new tests use only skeleton drifts, so they can miss an upgrade merging into an unrelated task when both are present.",
+        "outcome": "killed",
+        "first_outcome": "survived"
+      },
+      {
+        "name": "crates/agent-xcode-doctor/src/lib.rs:143:25: delete ! in doctor",
+        "why": "The debt fixtures declare no departures, so they cannot verify that a declared skeleton departure suppresses debt.",
+        "outcome": "killed",
+        "first_outcome": "killed"
+      },
+      {
+        "name": "crates/agent-xcode-doctor/src/lib.rs:235:5: replace vendored -> bool with false",
+        "why": "The removed test and its replacements age app-owned files, so they can miss a vendored skeleton header generating an upgrade task.",
+        "outcome": "killed",
+        "first_outcome": "killed"
+      },
+      {
+        "name": "crates/agent-xcode-skeleton/src/root.rs:14:5: replace needs -> Vec<Finding> with vec![]",
+        "why": "The new CLI test uses a standalone app and can miss the loss of root setup advice that schedules upgrades for apps created with --in-repo.",
+        "outcome": "killed",
+        "first_outcome": "killed"
+      }
+    ]
+  },
+  "removed_tests": {
+    "rust": [
+      "crates/agent-xcode-doctor/src/tests.rs:880: a_file_of_an_older_skeleton_drifts_and_one_of_this_skeleton_does_not"
+    ]
+  },
+  "added_lines": 174
+}
