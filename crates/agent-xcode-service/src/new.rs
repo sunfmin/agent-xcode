@@ -115,11 +115,12 @@ pub fn new(new: &New) -> Answer {
             findings,
         };
     }
-    let mut runs: Vec<Step> = steps.iter().flat_map(|step| [*step, STAGE]).collect();
-    if runs.is_empty() {
-        runs.push(STAGE);
-    }
-    for (program, args, fix) in runs {
+    let staged_alone = steps.is_empty().then_some(STAGE);
+    for (program, args, fix) in steps
+        .iter()
+        .flat_map(|step| [*step, STAGE])
+        .chain(staged_alone)
+    {
         if let Err(finding) = run(&dir, program, args, fix) {
             findings.push(finding);
         }
@@ -139,16 +140,13 @@ fn place(dir: &Path) -> Option<String> {
         missing.push(existing.file_name()?.to_string_lossy().into_owned());
         existing = existing.parent()?;
     }
-    let root = run(existing, "git", &["rev-parse", "--show-toplevel"], "").ok()?;
-    let root = fs::canonicalize(root.trim()).ok()?;
-    let inside = fs::canonicalize(existing).ok()?;
-    let mut parts: Vec<String> = inside
-        .strip_prefix(&root)
-        .ok()?
-        .components()
-        .map(|part| part.as_os_str().to_string_lossy().into_owned())
+    let prefix = run(existing, "git", &["rev-parse", "--show-prefix"], "").ok()?;
+    let mut parts: Vec<&str> = prefix
+        .trim()
+        .split('/')
+        .filter(|part| !part.is_empty())
         .collect();
-    parts.extend(missing.into_iter().rev());
+    parts.extend(missing.iter().rev().map(String::as_str));
     Some(parts.join("/"))
 }
 
