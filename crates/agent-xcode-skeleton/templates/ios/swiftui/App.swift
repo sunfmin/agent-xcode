@@ -12,15 +12,14 @@ struct {{Name}}App: App {
     /// The user's account: until they sign in, the sign-in screen (`agent-xcode help accounts`).
 {{#auth-cn}}
     /// Then, while it has no phone number and the edition requires one, the binding.
+{{/auth-cn}}
     @State private var account = Account(
         backend: appBackend, store: KeychainTokenStore(service: Bundle.main.bundleIdentifier ?? "{{Name}}"),
-        attestor: AppAttestor(backend: appBackend), requiresPhone: appRequiresPhone)
+        attestor: AppAttestor(backend: appBackend),
+{{#auth-cn}}
+        requiresPhone: appRequiresPhone,
 {{/auth-cn}}
-{{^auth-cn}}
-    @State private var account = Account(
-        backend: appBackend, store: KeychainTokenStore(service: Bundle.main.bundleIdentifier ?? "{{Name}}"),
-        attestor: AppAttestor(backend: appBackend))
-{{/auth-cn}}
+    )
 {{/auth}}
 {{#consent}}
 

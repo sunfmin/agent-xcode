@@ -11,19 +11,45 @@ import {{Name}}Kit
 @testable import {{Name}}Mac
 #endif
 
-/// A backend on no network that signs anyone in and deletes any account, keeping the paths it was
-/// sent.
+/// A backend on no network that signs anyone in and deletes any account, keeping the paths and
+/// bodies it was sent.
+{{#auth-cn}}
+/// It texts any code and binds any number; its logins answer the number `bound`, or none.
+{{/auth-cn}}
 final class FakeAuthBackend: Sendable {
-    private let sent = Mutex<[String]>([])
+    private let sent = Mutex<[(path: String, body: [String: String])]>([])
+{{#auth-cn}}
+    private let bound: String?
 
-    var paths: [String] { sent.withLock { $0 } }
+    init(bound: String? = nil) {
+        self.bound = bound
+    }
+{{/auth-cn}}
+
+    var paths: [String] { sent.withLock { $0.map(\.path) } }
+    func body(of path: String) -> [String: String]? { sent.withLock { $0.first { $0.path == path }?.body } }
 
     var network: Network {
         { request in
-            self.sent.withLock { $0.append(request.url?.path() ?? "") }
+            let path = request.url?.path() ?? ""
+            let body = (try? JSONDecoder().decode([String: String].self, from: request.httpBody ?? Data())) ?? [:]
+            self.sent.withLock { $0.append((path, body)) }
+{{#auth-cn}}
+            let phone = self.bound.map { #""\#($0)""# } ?? "null"
+            let session = #"{"user":"u1","access":"a1","access_expires":1,"refresh":"r1","refresh_expires":2,"phone":\#(phone)}"#
+            let answer =
+                switch path {
+                case "/sms/send": #"{"retry_after":60}"#
+                case "/account/phone": #"{"phone":"\#(body["phone"] ?? "")"}"#
+                default: path.hasPrefix("/auth/") ? session : "{}"
+                }
+{{/auth-cn}}
+{{^auth-cn}}
             let session = #"{"user":"u1","access":"a1","access_expires":1,"refresh":"r1","refresh_expires":2}"#
+            let answer = path.hasPrefix("/auth/") ? session : "{}"
+{{/auth-cn}}
             let response = HTTPURLResponse(url: request.url!, statusCode: 200, httpVersion: nil, headerFields: nil)!
-            return (Data(request.url?.path().hasPrefix("/auth/") == true ? session.utf8 : "{}".utf8), response)
+            return (Data(answer.utf8), response)
         }
     }
 }

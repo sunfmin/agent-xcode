@@ -441,7 +441,7 @@ fn with_auth_cn_of_one_edition_only_it_links_wechat_and_requires_a_phone() {
     );
     let ios = file(&made, "Apps/iOS/TallyApp.swift");
     assert!(
-        ios.contains("requiresPhone: appRequiresPhone)")
+        ios.contains("requiresPhone: appRequiresPhone,\n    )")
             && ios.contains("} else if account.state.needsPhone {\n                BindPhoneScreen(account: account)\n"),
         "{ios}"
     );

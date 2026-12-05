@@ -11,37 +11,6 @@ import {{Name}}Kit
 @testable import {{Name}}Mac
 #endif
 
-/// A backend on no network for the phone number: it texts any code, signs in with any, binds any,
-/// keeping the paths and bodies it was sent. Its logins answer `phone` bound or not.
-final class FakePhoneBackend: Sendable {
-    private let sent = Mutex<[(path: String, body: [String: String])]>([])
-    private let bound: String?
-
-    init(bound: String?) {
-        self.bound = bound
-    }
-
-    var paths: [String] { sent.withLock { $0.map(\.path) } }
-    func body(of path: String) -> [String: String]? { sent.withLock { $0.first { $0.path == path }?.body } }
-
-    var network: Network {
-        { request in
-            let path = request.url?.path() ?? ""
-            let body = (try? JSONDecoder().decode([String: String].self, from: request.httpBody ?? Data())) ?? [:]
-            self.sent.withLock { $0.append((path, body)) }
-            let phone = self.bound.map { #""\#($0)""# } ?? "null"
-            let answer =
-                switch path {
-                case "/sms/send": #"{"retry_after":60}"#
-                case "/account/phone": #"{"phone":"\#(body["phone"] ?? "")"}"#
-                default: #"{"user":"u1","access":"a1","access_expires":1,"refresh":"r1","refresh_expires":2,"phone":\#(phone)}"#
-                }
-            let response = HTTPURLResponse(url: request.url!, statusCode: 200, httpVersion: nil, headerFields: nil)!
-            return (Data(answer.utf8), response)
-        }
-    }
-}
-
 /// WeChat installed, as a test has it, signing in with a code.
 struct InstalledWeChat: WeChatLogin {
     let name = "wechat"
@@ -55,6 +24,18 @@ struct InstalledWeChat: WeChatLogin {
 let typedNumber = "13800000000"
 let typedCode = "123456"
 
+/// The number typed into `form`'s field, its code asked for, then typed, and `confirm` tapped.
+@MainActor
+func enterPhone(on screen: Screen, form: String, confirm: String, backend: FakeAuthBackend, in row: Case) async {
+    screen.type(typedNumber, into: "\(form).phone")
+    await screen.settle()
+    screen.activate(word(.phoneSendCode, in: row.language))
+    await screen.settle(Settle { _ in backend.paths.contains("/sms/send") })
+    screen.type(typedCode, into: "\(form).code")
+    await screen.settle()
+    screen.activate(confirm)
+}
+
 /// The China edition's sign-in (a phone number and its code, WeChat where installed, Sign in with
 /// Apple) and the binding of a phone number, across `agent-xcode help render`'s matrix, the
 /// counter's rows, on each platform (`agent-xcode help accounts`).
@@ -63,18 +44,13 @@ let typedCode = "123456"
 struct AuthCnRenderTests {
     @Test(arguments: Case.all)
     func thePhoneNumberSignsInWithTheCodeTextedToIt(_ row: Case) async {
-        let backend = FakePhoneBackend(bound: typedNumber)
+        let backend = FakeAuthBackend(bound: typedNumber)
         let account = Account(backend: appBackend, store: MemoryTokenStore(), network: backend.network, requiresPhone: true)
         let rendered = await render(
             "signin-phone-\(row.name)", size: row.size, style: row.style, into: pictures,
             interact: { screen in
-                screen.type(typedNumber, into: "signIn.phone")
-                await screen.settle()
-                screen.activate(word(.phoneSendCode, in: row.language))
-                await screen.settle(Settle { _ in backend.paths.contains("/sms/send") })
-                screen.type(typedCode, into: "signIn.code")
-                await screen.settle()
-                screen.activate(word(.phoneSignIn, in: row.language))
+                await enterPhone(
+                    on: screen, form: "signIn", confirm: word(.phoneSignIn, in: row.language), backend: backend, in: row)
                 await screen.settle(Settle { _ in account.state != .signedOut })
             },
             of: { shown(SignInScreen(account: account, methods: [.phone, .wechat, .apple], wechat: nil), in: row) })
@@ -96,20 +72,15 @@ struct AuthCnRenderTests {
 
     @Test(arguments: Case.all)
     func anAccountWithoutItsPhoneNumberBindsOneBeforeAnythingElse(_ row: Case) async {
-        let backend = FakePhoneBackend(bound: nil)
+        let backend = FakeAuthBackend()
         let account = Account(backend: appBackend, store: MemoryTokenStore(), network: backend.network, requiresPhone: true)
         await account.signIn(with: InstalledWeChat())
         #expect(account.state == .mustBindPhone(user: "u1", provider: "wechat"))
         let rendered = await render(
             "bind-phone-\(row.name)", size: row.size, style: row.style, into: pictures,
             interact: { screen in
-                screen.type(typedNumber, into: "bindPhone.phone")
-                await screen.settle()
-                screen.activate(word(.phoneSendCode, in: row.language))
-                await screen.settle(Settle { _ in backend.paths.contains("/sms/send") })
-                screen.type(typedCode, into: "bindPhone.code")
-                await screen.settle()
-                screen.activate(word(.bindPhone, in: row.language))
+                await enterPhone(
+                    on: screen, form: "bindPhone", confirm: word(.bindPhone, in: row.language), backend: backend, in: row)
                 await screen.settle(Settle { _ in !account.state.needsPhone })
             },
             of: { shown(BindPhoneScreen(account: account), in: row) })
@@ -131,7 +102,7 @@ struct AuthCnRenderTests {
 
     @Test(arguments: Case.all)
     func withoutWeChatInstalledTheSignInScreenOffersNone(_ row: Case) async {
-        let account = Account(backend: appBackend, store: MemoryTokenStore(), network: FakePhoneBackend(bound: nil).network)
+        let account = Account(backend: appBackend, store: MemoryTokenStore(), network: FakeAuthBackend().network)
         // This edition's WeChat, if it links one, asked of the device: no simulator and no test
         // Mac has WeChat installed.
         #expect(appWeChat?.isInstalled != true)

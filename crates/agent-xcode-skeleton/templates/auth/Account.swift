@@ -37,7 +37,7 @@ public enum DeletionStep: Equatable, Sendable {
 @MainActor
 @Observable
 public final class Account {
-    public private(set) var state: AccountState
+    public private(set) var state: AccountState = .signedOut
     /// The deletion under way; nil while none is.
     public private(set) var deletion: DeletionStep?
     /// Why the last sign-in failed; nil after one that did not.
@@ -53,36 +53,30 @@ public final class Account {
     /// request attested by `attestor` when given.
 {{#auth-cn}}
     /// With `requiresPhone`, an account without a phone number must bind one first.
+{{/auth-cn}}
     public init(
         backend: URL, store: any TokenStore, attestor: (any Attestor)? = nil,
-        network: @escaping Network = AuthClient.urlSession, requiresPhone: Bool = false
+        network: @escaping Network = AuthClient.urlSession,
+{{#auth-cn}}
+        requiresPhone: Bool = false,
+{{/auth-cn}}
     ) {
+{{#auth-cn}}
         client = AuthClient(
             backend: backend, store: store, attestor: attestor, network: network, requiresPhone: requiresPhone)
         self.requiresPhone = requiresPhone
-        state = Self.state(of: try? store.load(), requiresPhone: requiresPhone)
-    }
 {{/auth-cn}}
 {{^auth-cn}}
-    public init(
-        backend: URL, store: any TokenStore, attestor: (any Attestor)? = nil,
-        network: @escaping Network = AuthClient.urlSession
-    ) {
         client = AuthClient(backend: backend, store: store, attestor: attestor, network: network)
-        state = Self.state(of: try? store.load())
-    }
 {{/auth-cn}}
+        state = state(of: try? store.load())
+    }
 
     /// Gets `provider`'s credential on the device and signs in with it at the backend.
     public func signIn(with provider: some AuthProvider) async {
         do {
             let credential = try await provider.credential()
-{{#auth-cn}}
-            state = Self.state(of: try await client.signIn(credential), requiresPhone: requiresPhone)
-{{/auth-cn}}
-{{^auth-cn}}
-            state = Self.state(of: try await client.signIn(credential))
-{{/auth-cn}}
+            state = state(of: try await client.signIn(credential))
             failure = nil
         } catch {
             failure = error
@@ -95,7 +89,7 @@ public final class Account {
     public func bindPhone(with phone: PhoneOTPProvider) async {
         do {
             try await client.bindPhone(phone.phone, code: phone.code)
-            state = Self.state(of: await client.session, requiresPhone: requiresPhone)
+            state = state(of: await client.session)
             failure = nil
         } catch {
             failure = error
@@ -136,19 +130,13 @@ public final class Account {
         deletion = nil
     }
 
+    private func state(of session: AuthSession?) -> AccountState {
+        guard let session else { return .signedOut }
 {{#auth-cn}}
-    private static func state(of session: AuthSession?, requiresPhone: Bool) -> AccountState {
-        guard let session else { return .signedOut }
         if requiresPhone, session.phone == nil { return .mustBindPhone(user: session.user, provider: session.provider) }
+{{/auth-cn}}
         return .signedIn(user: session.user, provider: session.provider)
     }
-{{/auth-cn}}
-{{^auth-cn}}
-    private static func state(of session: AuthSession?) -> AccountState {
-        guard let session else { return .signedOut }
-        return .signedIn(user: session.user, provider: session.provider)
-    }
-{{/auth-cn}}
 }
 
 /// An account of this device alone, with no provider (App Review lets an app be used without

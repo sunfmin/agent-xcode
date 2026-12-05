@@ -15,23 +15,19 @@ enum SignInMethod: String, CaseIterable, Sendable {
     /// The provider of a way signed in with at a tap; none for the phone number and WeChat, whose
     /// providers the screen holds.
     var provider: (any AuthProvider)? {
-        switch self {
-        case .apple: SignInWithAppleProvider()
-        case .google: GoogleProvider()
-        case .anonymous: AnonymousProvider()
-        case .phone, .wechat: nil
-        }
-    }
 {{/auth-cn}}
 {{^auth-cn}}
     var provider: any AuthProvider {
+{{/auth-cn}}
         switch self {
         case .apple: SignInWithAppleProvider()
         case .google: GoogleProvider()
         case .anonymous: AnonymousProvider()
+{{#auth-cn}}
+        case .phone, .wechat: nil
+{{/auth-cn}}
         }
     }
-{{/auth-cn}}
 }
 
 /// Shown while the user is signed out: a button for each way `methods` lists, Sign in with Apple
