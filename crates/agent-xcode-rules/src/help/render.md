@@ -135,7 +135,7 @@ struct Identified: Codable, Equatable, Sendable {
 }
 ```
 
-One accessibility element as the screen's inventory lists it: `identifier`, the `accessibilityIdentifier` a script finds it by, and `label`, what VoiceOver reads. An empty one is nil; an element with neither is not listed. A test makes none (its initializer is the package's): it reads them, `#expect(rendered.identified.contains { $0.identifier == "list.add" && $0.label == "Add item" })`.
+One accessibility element as the screen's inventory lists it: `identifier`, the `accessibilityIdentifier` a script finds it by, and `label`, what VoiceOver reads. An empty one is nil; an element with neither is not listed. On macOS a static `Text`'s words are its accessibility value, not its label, so it is listed with its identifier and no label (on iOS its words are its label): hold an element's words with `says` and `frames(of:)`, its presence with `identifiers`. A test makes none (its initializer is the package's): it reads them, `#expect(rendered.identified.contains { $0.identifier == "list.add" && $0.label == "Add item" })`.
 
 ### Settle
 
@@ -211,7 +211,7 @@ func word(_ key: LocalizedStringResource, in language: String) -> String
 
 ### A new screen's test
 
-A screen `ListScreen` with its model, in an iOS app made with SwiftUI; the `Case` rows and `pictures` are the ones `agent-xcode new` wrote in `Tests/Render/`:
+A screen `ListScreen` with its model, in an iOS app `Todo` made with SwiftUI. `Case` (the matrix's rows) and `pictures` (where the PNGs go) are file-level declarations of the counter's render test that `agent-xcode new` wrote, `Tests/Render/iOS/CounterScreenRenderTests.swift` (`Tests/Render/macOS/` on the Mac): the test target shares them, so keep them when that test goes, moving them to a file of their own. `@testable import` names the app target's module as `project.yml` names it: `<Name>` on iOS, `<Name>Mac` on macOS. On the Mac, `Case` has no `text` (the rows differ in size and appearance) and controls keep the system's sizes, so drop `.dynamicTypeSize(row.text)` and pass `minimumControl: nil`. A state before an interaction and the state after are two `render` calls in one test, each with its own name: the first without `interact`.
 
 ```swift
 import AgentXcodeRenderTesting
@@ -224,7 +224,12 @@ import Testing
 @Suite(.serialized)
 struct ListScreenRenderTests {
     @Test(arguments: Case.all)
-    func anAddedItemIsListed(_ row: Case) async {
+    func anEmptyListSaysSoThenListsAnAddedItem(_ row: Case) async {
+        let empty = await render(
+            "list-empty-\(row.name)", size: row.size, style: row.style, into: pictures,
+            of: { ListScreen(model: ListModel()).dynamicTypeSize(row.text) })
+        #expect(empty.says("No items yet"))
+
         let rendered = await render(
             "list-added-\(row.name)", size: row.size, style: row.style, into: pictures,
             interact: { screen in
@@ -278,7 +283,7 @@ On the Mac and on a device the test bundle runs in the app's sandbox, so it cann
 - writes each PNG under `URL.temporaryDirectory`, so its own file checks still hold;
 - records each PNG as a Swift Testing attachment: `Attachment.record(pngData, named: "<name>.png")`, with `pngData` as `Data` and `import Foundation` in the file. Attaching the `UIImage` compiles, but off the simulator the bundle then fails to load (`Symbol not found … AttachableAsImage … _Testing_UIKit`).
 
-The pictures then leave through the result bundle: `xcrun xcresulttool export attachments --path <bundle> --output-path <dir>`.
+The pictures then leave through the result bundle: `xcrun xcresulttool export attachments --path <bundle> --output-path <dir>`. The files it writes are named by UUID; its `manifest.json` maps each to its `suggestedHumanReadableName`, `<name>.png` with a suffix. `xcrun xcresulttool get test-results summary --path <bundle>` answers what passed and failed, which a `-quiet` xcodebuild does not print.
 
 ## In the gate
 
