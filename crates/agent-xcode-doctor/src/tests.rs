@@ -32,16 +32,27 @@ fn made_in(platforms: &str, ui: &str, with: &str, place: Option<&str>) -> Vec<Fi
         in_repo: place.is_some(),
         dry_run: true,
     };
-    plan(&new, "Tally", Target::Missing, "0123456", None, place)
-        .unwrap()
-        .into_iter()
-        .map(|file| File {
-            path: file.path,
-            size: file.contents.len() as u64,
-            text: Some(file.contents),
-            executable: file.executable,
-        })
-        .collect()
+    let place = place.map(|path| agent_xcode_skeleton::Place {
+        path: String::from(path),
+        adrs: Vec::new(),
+    });
+    plan(
+        &new,
+        "Tally",
+        Target::Missing,
+        "0123456",
+        None,
+        place.as_ref(),
+    )
+    .unwrap()
+    .into_iter()
+    .map(|file| File {
+        path: file.path,
+        size: file.contents.len() as u64,
+        text: Some(file.contents),
+        executable: file.executable,
+    })
+    .collect()
 }
 
 /// The iOS app `new` writes by default.
