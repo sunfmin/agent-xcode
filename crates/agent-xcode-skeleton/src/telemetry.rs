@@ -153,13 +153,12 @@ pub fn tracked_events(
 /// the app whose `agent-xcode.toml` holds `record`: none when either is
 /// missing, or breaks its format.
 pub(crate) fn generated(files: &[File], record: &str) -> Option<File> {
-    let text = |path: &str| {
-        files
-            .iter()
-            .find(|file| file.path == path)
-            .map(|file| file.contents.as_str())
-    };
-    tracked_events(record, text(PLAN), text(INVENTORY)).ok()
+    tracked_events(
+        record,
+        crate::text_of(files, PLAN),
+        crate::text_of(files, INVENTORY),
+    )
+    .ok()
 }
 
 /// What `agent-xcode telemetry` writes into the app at `dir`, whose
@@ -462,15 +461,16 @@ fn described(value: &Yaml, at: &str, faults: &mut Vec<String>) -> String {
 
 /// The inventory `text` checked, against the plan's `events`: each personal
 /// property is in an item's `fields`, and each field is a property.
-fn inventoried(text: &str, events: &[Event], faults: &mut Vec<String>) {
+fn inventoried(text: &str, events: &[Event], faults: &mut Vec<String>) -> Vec<Item> {
+    let mut kept = Vec::new();
     let Some(root) = document(text, INVENTORY, faults) else {
-        return;
+        return kept;
     };
     let Some(items) = root["data"].as_vec() else {
         faults.push(format!(
             "{INVENTORY}: `data` is missing or no list of what the app collects"
         ));
-        return;
+        return kept;
     };
     let mut names: Vec<&str> = Vec::new();
     let mut fields: Vec<&str> = Vec::new();
@@ -488,6 +488,7 @@ fn inventoried(text: &str, events: &[Event], faults: &mut Vec<String>) {
         }
         listed(item, &at, faults);
         fields.extend(item_fields(item, events, &at, faults));
+        kept.extend(shown_item(item));
     }
     for event in events {
         for property in &event.properties {
@@ -500,6 +501,37 @@ fn inventoried(text: &str, events: &[Event], faults: &mut Vec<String>) {
             }
         }
     }
+    kept
+}
+
+/// An item of the data inventory, as the compliance page shows it.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub(crate) struct Item {
+    pub(crate) name: String,
+    pub(crate) description: String,
+    pub(crate) purposes: Vec<String>,
+    pub(crate) retention_days: i64,
+}
+
+/// Each item of the data inventory `text` that has what the page shows, in
+/// its order: its faults are telemetry's to report, so they are not kept.
+pub(crate) fn items(text: &str) -> Vec<Item> {
+    inventoried(text, &[], &mut Vec::new())
+}
+
+/// `item` as the page shows it: none when it lacks its name, its purposes
+/// or how long it is kept.
+fn shown_item(item: &Yaml) -> Option<Item> {
+    Some(Item {
+        name: String::from(item["name"].as_str()?),
+        description: String::from(item["description"].as_str().unwrap_or_default().trim()),
+        purposes: item["purposes"]
+            .as_vec()?
+            .iter()
+            .filter_map(|purpose| purpose.as_str().map(String::from))
+            .collect(),
+        retention_days: item["retention_days"].as_i64()?,
+    })
 }
 
 /// The faults of the inventory's item `item`, at `at`, but its name and its

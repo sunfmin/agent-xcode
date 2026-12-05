@@ -38,9 +38,7 @@ mod telemetry;
 mod upgrade;
 
 pub use api::{Document, Pulled, pull, recorded_source, unparsable};
-pub use compliance::{
-    HEADER as COMPLIANCE_HEADER, SDKS as SDK_INVENTORY, declared, taken as takes_compliance,
-};
+pub use compliance::{SDKS as SDK_INVENTORY, declared, taken as takes_compliance};
 pub use edition::{OF_AN_EDITION, WHOLE_APP, quoted};
 pub use l10n::listed as listed_languages;
 pub use root::{ROLE, needs as root_needs};
@@ -1325,6 +1323,14 @@ pub(crate) fn unknown_capability(name: &str) -> Fault {
 /// comma-separated.
 pub fn listed() -> String {
     quoted(&CAPABILITIES)
+}
+
+/// The text of the file at `path` among `files`, none when it is not there.
+pub(crate) fn text_of<'a>(files: &'a [File], path: &str) -> Option<&'a str> {
+    files
+        .iter()
+        .find(|file| file.path == path)
+        .map(|file| file.contents.as_str())
 }
 
 /// The name a record gives its app: its line `name = "<name>"`.
