@@ -28,6 +28,7 @@ mod consent;
 mod edition;
 mod l10n;
 mod purchase;
+mod push;
 pub mod release;
 mod root;
 pub mod store;
@@ -50,7 +51,7 @@ pub use upgrade::{Upgraded, upgrade};
 pub use agent_xcode_core::{MARK, SKELETON as VERSION};
 
 /// Each capability `new --with` and `add` take, as they name it.
-pub const CAPABILITIES: [&str; 10] = [
+pub const CAPABILITIES: [&str; 11] = [
     "store",
     "l10n",
     "api",
@@ -61,6 +62,7 @@ pub const CAPABILITIES: [&str; 10] = [
     "purchase",
     "telemetry",
     "support",
+    "push",
 ];
 
 /// What `add l10n` leaves to be done by hand, since it writes only files the
@@ -87,7 +89,7 @@ const APPSTORE_BY_HAND: (&str, &str) = (
 pub const COMMIT: &str = env!("AGENT_XCODE_COMMIT");
 
 /// Modules a new app imports: an app of one of these names would shadow it.
-const IMPORTED: [&str; 20] = [
+const IMPORTED: [&str; 21] = [
     "AgentXcodeHTTP",
     "AgentXcodeRenderTesting",
     "AppKit",
@@ -107,6 +109,7 @@ const IMPORTED: [&str; 20] = [
     "Synchronization",
     "Testing",
     "UIKit",
+    "UserNotifications",
     "XCTest",
 ];
 
@@ -152,7 +155,7 @@ macro_rules! templates {
     };
 }
 
-const TEMPLATES: [(&str, &str, &[&str], Mode); 105] = templates![
+const TEMPLATES: [(&str, &str, &[&str], Mode); 109] = templates![
     (".gitignore", "gitignore", [], Seed),
     ("agent-xcode.toml", "agent-xcode.toml", [], Seed),
     ("factorium.toml", "factorium.toml", ["^in_repo"], Seed),
@@ -637,6 +640,30 @@ const TEMPLATES: [(&str, &str, &[&str], Mode); 105] = templates![
         Seed
     ),
     (
+        "Packages/{{Name}}Kit/Sources/{{Name}}Kit/Push/PushServer.swift",
+        "push/PushServer.swift",
+        ["push"],
+        Seed
+    ),
+    (
+        "Packages/{{Name}}Kit/Sources/{{Name}}Kit/Push/PushNotifications.swift",
+        "push/PushNotifications.swift",
+        ["push"],
+        Seed
+    ),
+    (
+        "Packages/{{Name}}Kit/Tests/{{Name}}KitTests/PushTests.swift",
+        "push/PushTests.swift",
+        ["push"],
+        Seed
+    ),
+    (
+        "Apps/Shared/PushDelegate.swift",
+        "push/PushDelegate.swift",
+        ["push"],
+        Seed
+    ),
+    (
         "store/screenshots.toml",
         "appstore/screenshots.toml",
         ["appstore"],
@@ -868,6 +895,13 @@ pub fn plan(
     if with.contains(&"support") {
         faults.extend(support::needs(with.contains(&"auth"), "--with"));
     }
+    if with.contains(&"push") {
+        faults.extend(push::needs(
+            with.contains(&"consent"),
+            with.contains(&"auth"),
+            "--with",
+        ));
+    }
     match target {
         Target::Missing | Target::Empty => {}
         Target::NotEmpty => faults.push(fault(
@@ -966,6 +1000,7 @@ pub fn add(
             "purchase" => purchase::needs(had.contains(&"auth"), given),
             "telemetry" => telemetry::needs(had.contains(&"consent"), given),
             "support" => support::needs(had.contains(&"auth"), given),
+            "push" => push::needs(had.contains(&"consent"), had.contains(&"auth"), given),
             _ => Vec::new(),
         };
         if !faults.is_empty() {
@@ -1043,6 +1078,9 @@ pub fn add(
         }
         if *capability == "support" {
             added.by_hand.extend(support::SCREENS.by_hand());
+        }
+        if *capability == "push" {
+            added.by_hand.extend(by_hand_findings(&push::BY_HAND));
         }
         if *capability == "appstore" && platforms.contains(&"ios") {
             added.by_hand.push(Finding {

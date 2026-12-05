@@ -17,6 +17,10 @@ struct AccountScreen: View {
     @Environment(EntitlementStore.self) private var entitlements: EntitlementStore?
     @State private var showsPaywall = false
 {{/purchase}}
+{{#push}}
+    /// The notifications, whose device token the backend forgets before the user signs out.
+    @Environment(PushNotifications.self) private var push: PushNotifications?
+{{/push}}
 
     var body: some View {
         AuthPage {
@@ -43,7 +47,12 @@ struct AccountScreen: View {
                 SupportSection(account: account, log: nil)
 {{/telemetry}}
 {{/support}}
+{{#push}}
+                Button { Task { if let push { await push.signOut(account) } else { await account.signOut() } } } label: {
+{{/push}}
+{{^push}}
                 Button { Task { await account.signOut() } } label: {
+{{/push}}
                     Text(.signOut).frame(maxWidth: .infinity, minHeight: 44)
                 }
                 .buttonStyle(.bordered)

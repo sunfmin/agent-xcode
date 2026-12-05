@@ -10,6 +10,11 @@ struct FeedbackScreen: View {
     let server: any SupportServer
     @State private var picked: PhotosPickerItem?
     @Environment(\.dismiss) private var dismiss
+{{#push}}
+    /// The notifications: the feedback sent, the user is asked to let its answer through, the context
+    /// the system's prompt waits for (`agent-xcode help push`).
+    @Environment(PushNotifications.self) private var push: PushNotifications?
+{{/push}}
 
     var body: some View {
         AuthPage {
@@ -20,6 +25,9 @@ struct FeedbackScreen: View {
             case .sent:
                 Text(.feedbackSent)
                     .accessibilityIdentifier("feedback.sent")
+{{#push}}
+                    .task { await push?.ask() }
+{{/push}}
                 Button { dismiss() } label: {
                     Text(.done).frame(maxWidth: .infinity, minHeight: 44)
                 }

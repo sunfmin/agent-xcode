@@ -6,7 +6,7 @@ How an app gives its users support: a feedback form whose attachments go only wh
 - The package's `SupportServer` (`agent-xcode new --with support` writes it) is the backend as support sees it: `submit(_:)`, `inbox()` and `markRead(_:)`. `AuthClient` is the device's; a test's is a fake.
 - `FeedbackForm`, `@Observable`, is what the feedback screen reads: the user's `text`, the `screenshot` they picked, which ticks `attachesScreenshot`, and `log`, the app's redacted log (with `telemetry`, `LogBuffer`'s lines, [telemetry](help:telemetry)), attached only once the user ticks `attachesLog`. `feedback` is exactly what `send(to:)` would send, each attachment there only while its box is ticked; refused, the form stays, to be sent again.
 - `Inbox`, `@Observable`, holds the user's messages, newest first, and `unread`. `start(for: account)` keeps them while its task runs (the entry's `.task` on the signed-in screen, so signing out forgets them), asked again every five minutes. The backend holds whether each was read: `read(_:)` marks it only once the backend recorded it, so the count is the same on each device.
-- A push of a new message is the backend's to send; the inbox shows it at its next refresh.
+- A push of a new message is the backend's to send, its `route` `inbox` ([push](help:push)); the inbox shows it at its next refresh.
 
 ## The screens
 
