@@ -9,24 +9,15 @@ use std::collections::BTreeSet;
 use agent_xcode_core::{Drift, Rule};
 use regex::Regex;
 
-use crate::{Repo, at, code, line_of, parent, swift_lines};
+use crate::{Repo, at, code, line_of, parent, swift_comment};
 
 /// The code of the Swift `text`, its lines kept in place: a comment's line
 /// is empty, and a `//` comment after code is cut.
 fn code_of(text: &str) -> String {
-    let kept = swift_lines(text);
-    let mut out = String::new();
-    let mut next = 1_usize;
-    for (number, line) in kept {
-        while next < number {
-            out.push('\n');
-            next = next.saturating_add(1);
-        }
-        out.push_str(code(line));
-        out.push('\n');
-        next = number.saturating_add(1);
-    }
-    out
+    let code = text
+        .lines()
+        .map(|line| if swift_comment(line) { "" } else { code(line) });
+    code.collect::<Vec<_>>().join("\n")
 }
 
 /// The text from `open`, the byte after a `(`, to its matching `)`: the rest
@@ -148,22 +139,13 @@ pub(crate) fn swiftdata_version(repo: &Repo) -> Vec<Drift> {
 /// The module the Swift file at `path` is in: the directory under a
 /// `Sources` (`Packages/TallyKit/Sources/TallyKit`), else its first
 /// directory (`Apps`), else the repository's root.
-fn module(path: &str) -> &str {
-    let dir = parent(path);
-    let mut offset = 0_usize;
-    let mut parts = dir.split('/');
-    while let Some(part) = parts.next() {
-        offset = offset.saturating_add(part.len());
-        if part == "Sources"
-            && let Some(name) = parts.next()
-        {
-            return dir
-                .get(..offset.saturating_add(1).saturating_add(name.len()))
-                .unwrap_or(dir);
-        }
-        offset = offset.saturating_add(1);
-    }
-    dir.split('/').next().unwrap_or_default()
+fn module(path: &str) -> String {
+    let parts: Vec<&str> = parent(path).split('/').collect();
+    let end = parts
+        .iter()
+        .position(|part| *part == "Sources")
+        .map_or(1, |at| at.saturating_add(2));
+    parts.get(..end).unwrap_or(&parts).join("/")
 }
 
 /// Whether `path` is test code: under a directory named `Tests` or ending in
@@ -183,8 +165,8 @@ pub(crate) fn sqlite_version(repo: &Repo) -> Vec<Drift> {
     ) else {
         return Vec::new();
     };
-    let mut opened: Vec<(&str, &str, usize)> = Vec::new();
-    let mut versioned: BTreeSet<&str> = BTreeSet::new();
+    let mut opened: Vec<(String, &str, usize)> = Vec::new();
+    let mut versioned: BTreeSet<String> = BTreeSet::new();
     for (path, text) in repo.swift() {
         if test(path) {
             continue;
@@ -192,7 +174,7 @@ pub(crate) fn sqlite_version(repo: &Repo) -> Vec<Drift> {
         let text = code_of(text);
         let module = module(path);
         if version.is_match(&text) {
-            versioned.insert(module);
+            versioned.insert(module.clone());
         }
         if let Some(found) = open.find(&text)
             && !opened.iter().any(|(seen, _, _)| *seen == module)
@@ -202,8 +184,8 @@ pub(crate) fn sqlite_version(repo: &Repo) -> Vec<Drift> {
     }
     let mut drifts = Vec::new();
     for (module, path, line) in opened {
-        if !versioned.contains(module) {
-            let name = if module.is_empty() { "." } else { module };
+        if !versioned.contains(&module) {
+            let name = if module.is_empty() { "." } else { &module };
             drifts.push(at(
                 Rule::SqliteVersion,
                 path,
