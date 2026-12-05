@@ -135,7 +135,9 @@ fn with_support_a_notification_opens_the_inbox_and_feedback_asks() {
             "{entry}"
         );
     }
-    assert!(file(&with, "Apps/Shared/FeedbackScreen.swift").contains(".task { await push?.ask() }"));
+    assert!(
+        file(&with, "Apps/Shared/FeedbackScreen.swift").contains(".task { await push?.ask() }")
+    );
 
     let alone = made("ios", "l10n,consent,auth,push", "").unwrap();
     assert!(!file(&alone, PUSH[1]).contains("inbox"));
