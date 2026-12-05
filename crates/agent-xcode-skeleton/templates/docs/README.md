@@ -22,7 +22,7 @@ The project is generated from `project.yml` and never committed: run `xcodegen g
 ## Test
 
 - The package's tests, on this Mac: `swift test --package-path Packages/{{Name}}Kit`.
-- The render tests: each screen drawn across `agent-xcode help render`'s matrix, as `./gate.sh` runs them with `xcodebuild test -only-testing:<the platform's render target>`; their pictures are in `Tests/Render/out/` on the simulator, and in the result bundle under `.build/gate/` on the Mac.
+- The render tests: each screen drawn across `agent-xcode help render`'s matrix, as `./gate.sh` runs them with `xcodebuild test -only-testing:<the platform's render target>`; their pictures are in `Tests/Render/out/` on the simulator, and in the result bundle under `.build/gate/` on the Mac. When `lightbox` is on the PATH the gate adds them all to it, the Mac's exported into `Tests/Render/out/macOS`: look at them, every version of each, on lightbox's pages (`agent-xcode help render`).
 {{^in_repo}}
 - `./gate.sh` is the definition of "may land": the same for a person and for factorium.
 - A version reaches TestFlight only through factorium's cut, `factorium.toml`'s `[cut]`, which runs `agent-xcode release`; review and the App Store are a person's to click in App Store Connect.
