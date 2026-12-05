@@ -203,11 +203,12 @@ func expectLaidOut(
     in size: CGSize,
     controls: [String],
     minimumControl: CGFloat?,
+    scrolls: Bool = false,
     sourceLocation: SourceLocation = #_sourceLocation
 )
 ```
 
-`Layout.swift`: what What to assert, below, holds of every screen's layout, from the frames of what it says. Every element is inside the `size` window (to within a point), no two elements overlap by a point or more both ways, and each word in `controls` is on screen and, when `minimumControl` is given, at least that many points both ways: 44 on iOS, nil on macOS, whose controls keep the system's sizes. Each failure is its own expectation: `「<text>」 at <frame> is outside the window <window>`, `「<one>」 <frame> overlaps 「<other>」 <frame>`, `no 「<control>」 on screen`, `「<control>」 is <size>, under <n>×<n> pt`.
+`Layout.swift`: what What to assert, below, holds of every screen's layout, from the frames of what it says. Every element is inside the `size` window (to within a point), no two elements overlap by a point or more both ways, and each word in `controls` is on screen and, when `minimumControl` is given, at least that many points both ways: 44 on iOS, nil on macOS, whose controls keep the system's sizes. A screen whose content scrolls vertically (`scrolls: true`), such as one of long text at an accessibility size, may hold elements above or below the window, never beside it; hide its scroll indicators (`.scrollIndicators(.hidden)`), whose bar and percentage are elements that overlap the content. Each failure is its own expectation: `「<text>」 at <frame> is outside the window <window>`, `「<one>」 <frame> overlaps 「<other>」 <frame>`, `no 「<control>」 on screen`, `「<control>」 is <size>, under <n>×<n> pt`.
 
 ```swift
 expectLaidOut(rendered, in: row.size, controls: [add, remove], minimumControl: 44)

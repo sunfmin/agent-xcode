@@ -23,6 +23,7 @@ use agent_xcode_core::{Deployment, Fault, Finding, MAX_NAME, New, Os, Refusal};
 
 mod api;
 pub mod connect;
+mod consent;
 mod edition;
 mod l10n;
 pub mod release;
@@ -41,7 +42,7 @@ pub use upgrade::{Upgraded, upgrade};
 pub use agent_xcode_core::{MARK, SKELETON as VERSION};
 
 /// Each capability `new --with` and `add` take, as they name it.
-pub const CAPABILITIES: [&str; 4] = ["store", "l10n", "api", "appstore"];
+pub const CAPABILITIES: [&str; 5] = ["store", "l10n", "api", "appstore", "consent"];
 
 /// What `add l10n` leaves to be done by hand, since it writes only files the
 /// app lacks: the finding, and its fix.
@@ -126,7 +127,7 @@ macro_rules! templates {
     };
 }
 
-const TEMPLATES: [(&str, &str, &[&str], Mode); 44] = templates![
+const TEMPLATES: [(&str, &str, &[&str], Mode); 52] = templates![
     (".gitignore", "gitignore", [], Seed),
     ("agent-xcode.toml", "agent-xcode.toml", [], Seed),
     ("factorium.toml", "factorium.toml", ["^in_repo"], Seed),
@@ -242,6 +243,54 @@ const TEMPLATES: [(&str, &str, &[&str], Mode); 44] = templates![
         "Packages/{{Name}}Kit/Sources/{{Name}}Kit/Backend.swift",
         "kit/api/Backend.swift",
         ["api"],
+        Seed
+    ),
+    (
+        "Packages/{{Name}}Kit/Sources/{{Name}}Kit/Consent.swift",
+        "consent/Consent.swift",
+        ["consent"],
+        Seed
+    ),
+    (
+        "Packages/{{Name}}Kit/Tests/{{Name}}KitTests/ConsentTests.swift",
+        "consent/ConsentTests.swift",
+        ["consent"],
+        Seed
+    ),
+    (
+        "Apps/Shared/AppTerms.swift",
+        "consent/AppTerms.swift",
+        ["consent", "^editions"],
+        Seed
+    ),
+    (
+        "Apps/Editions/{{edition}}/AppTerms.swift",
+        "consent/AppTerms.swift",
+        ["consent", "editions"],
+        Seed
+    ),
+    (
+        "Apps/Shared/ConsentScreen.swift",
+        "consent/ConsentScreen.swift",
+        ["consent"],
+        Seed
+    ),
+    (
+        "Apps/Shared/PrivacySettings.swift",
+        "consent/PrivacySettings.swift",
+        ["consent"],
+        Seed
+    ),
+    (
+        "Tests/Render/iOS/ConsentScreenRenderTests.swift",
+        "consent/iOSRenderTests.swift",
+        ["consent", "ios"],
+        Seed
+    ),
+    (
+        "Tests/Render/macOS/ConsentScreenRenderTests.swift",
+        "consent/macOSRenderTests.swift",
+        ["consent", "macos"],
         Seed
     ),
     (
@@ -427,6 +476,9 @@ pub fn plan(
     let editions = edition::chosen(&new.editions, &alone, &mut faults);
     let languages = l10n::languages(&new.languages, with.contains(&"l10n"), &mut faults);
     let document = api::chosen(with.contains(&"api"), openapi, &mut faults);
+    if with.contains(&"consent") {
+        faults.extend(consent::needs(with.contains(&"l10n"), native, "--with"));
+    }
     match target {
         Target::Missing | Target::Empty => {}
         Target::NotEmpty => faults.push(fault(
@@ -514,12 +566,18 @@ pub fn add(
         return Err(faults);
     };
     let had = recorded_with(record);
+    let native = record.lines().any(|line| line == "ui = \"native\"");
+    if *capability == "consent" && !had.contains(capability) {
+        let faults = consent::needs(had.contains(&"l10n"), native, "the app's agent-xcode.toml");
+        if !faults.is_empty() {
+            return Err(faults);
+        }
+    }
     let editions = edition::recorded(record);
     // A capability's files are filled from the app's name and, for the
     // catalog, its platforms and UI as recorded: the test that `add` writes
     // what `new --with` writes fails when one takes more.
     let platforms = recorded_list(record, "platforms");
-    let native = record.lines().any(|line| line == "ui = \"native\"");
     let app = |choice: &str| match choice {
         "native" => native,
         "swiftui" => !native,
@@ -566,6 +624,9 @@ pub fn add(
         }
         if *capability == "api" {
             added.by_hand.extend(api::by_hand(name));
+        }
+        if *capability == "consent" {
+            added.by_hand.extend(consent::by_hand());
         }
         if *capability == "appstore" && platforms.contains(&"ios") {
             added.by_hand.push(Finding {

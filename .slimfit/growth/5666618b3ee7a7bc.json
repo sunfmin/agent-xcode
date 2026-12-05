@@ -1,0 +1,10 @@
+{
+  "tree": "ff9762fe1c6118a9339d2060a3116cfb36361f3b+da31304fd8fe9e58",
+  "lines": 231,
+  "serves": "agent-xcode#25",
+  "considered": "the l10n capability's catalog (consent's words added as keys there, no catalog of its own), edition.rs's per-edition paths (AppTerms written through {{edition}}, no new mechanism), Layout.swift's expectLaidOut (extended with scrolls:, not a second helper), the existing add/by_hand pattern (consent::by_hand like l10n's), and api's Backend client (the consent record a closure, no second client)",
+  "reviewer": "codex:01a244fb-4959-7f23-819c-aba3c35d68f7:default",
+  "author": "claude-code:09a6300f-7c8a-5356-99ff-075574cb1efb:opus",
+  "cut": "In templates/consent/iOSRenderTests.swift and macOSRenderTests.swift, use one template for both existing output paths and share the cases, interactions and assertions, with platform branches for the app import, sizing, Dynamic Type and control minimum. In templates/consent/ConsentScreen.swift and PrivacySettings.swift, share the scroll container and its padding, width and indicator settings. In templates/macos/swiftui/App.swift, render the counter and its minimum frame once by putting only the consent branch and its surrounding conditional braces behind template guards. In src/consent.rs and src/lib.rs, pass the existing l10n membership check to consent validation so add can drop the temporary concatenated capability list.",
+  "answer": "Done: PrivacyPage is the one scroll container of both screens; macOS App.swift writes the counter once with only the consent branch guarded; consent::needs takes l10n and native as booleans, no concatenated list. Not done: one render-test template for both platforms, since a template's sections follow the app's choices, not the output path, so an app on both platforms would need #if os() in the test, and the rules keep platform code apart by file (help platforms); the two files are the per-platform pair the counter's render tests already are."
+}

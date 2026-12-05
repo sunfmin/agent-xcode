@@ -45,6 +45,7 @@ topics! {
     Render "render",
     L10n "l10n",
     Backend "backend",
+    Privacy "privacy",
     HandIn "hand-in",
     Prohibitions "prohibitions",
 }

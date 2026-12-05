@@ -4,11 +4,25 @@ import {{Name}}Kit
 @main
 struct {{Name}}MacApp: App {
     @State private var model = CounterModel({{model_args}})
+{{#consent}}
+    /// The user's consent: until they answer, the consent screen, and nothing that reports starts
+    /// (`agent-xcode help privacy`).
+    @State private var consent = Consent(terms: appTerms)
+{{/consent}}
 
     var body: some Scene {
         WindowGroup {
+{{#consent}}
+            if consent.state == .undecided {
+                ConsentScreen(consent: consent)
+                    .frame(minWidth: ConsentScreen.minimumSize.width, minHeight: ConsentScreen.minimumSize.height)
+            } else {
+{{/consent}}
             CounterScreen(model: model)
                 .frame(minWidth: CounterScreen.minimumSize.width, minHeight: CounterScreen.minimumSize.height)
+{{#consent}}
+            }
+{{/consent}}
         }
         .defaultSize(width: 480, height: 320)
         .commands {
@@ -25,5 +39,9 @@ struct {{Name}}MacApp: App {
             }
 {{/l10n}}
         }
+{{#consent}}
+        // The privacy settings, in the app's Settings window (`agent-xcode help privacy`).
+        Settings { PrivacySettings(consent: consent).frame(minWidth: 420, minHeight: 280) }
+{{/consent}}
     }
 }

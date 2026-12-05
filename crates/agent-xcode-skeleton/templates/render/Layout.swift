@@ -5,12 +5,15 @@ import Testing
 /// What `agent-xcode help render` holds of every screen's layout, from the frames of what it
 /// says: each element inside the window, no two overlapping, and each control at least
 /// `minimumControl` points both ways (44 on iOS; nil on macOS, whose controls keep the system's
-/// sizes).
+/// sizes). A screen that `scrolls` vertically may hold elements above or below the window, never
+/// beside it.
 func expectLaidOut(
     _ rendered: Rendered, in size: CGSize, controls: [String], minimumControl: CGFloat?,
-    sourceLocation: SourceLocation = #_sourceLocation
+    scrolls: Bool = false, sourceLocation: SourceLocation = #_sourceLocation
 ) {
-    let window = CGRect(origin: .zero, size: size)
+    let window = CGRect(
+        x: 0, y: scrolls ? -CGFloat.greatestFiniteMagnitude / 2 : 0, width: size.width,
+        height: scrolls ? CGFloat.greatestFiniteMagnitude : size.height)
     for element in rendered.elements {
         #expect(
             window.contains(element.frame.integral.insetBy(dx: 1, dy: 1)),

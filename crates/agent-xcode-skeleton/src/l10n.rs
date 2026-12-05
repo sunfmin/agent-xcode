@@ -10,12 +10,21 @@ use crate::fault;
 /// Each key of the seeded catalog the languages translate, and the choices
 /// it is written for (all of them): the views name each by the symbol Xcode
 /// generates from it, `.addOne`.
-const KEYS: [(&str, &[&str]); 5] = [
+const KEYS: [(&str, &[&str]); 14] = [
     ("addOne", &[]),
     ("count", &[]),
     ("countMenu", &["macos"]),
     ("quit", &["macos", "native"]),
     ("removeOne", &[]),
+    ("agree", &["consent"]),
+    ("consentAI", &["consent"]),
+    ("consentBody", &["consent"]),
+    ("consentTitle", &["consent"]),
+    ("decline", &["consent"]),
+    ("privacy", &["consent"]),
+    ("privacyPolicy", &["consent"]),
+    ("terms", &["consent"]),
+    ("withdraw", &["consent"]),
 ];
 
 /// The key holding the app's name, the same in each language, and the
@@ -24,10 +33,25 @@ const NAME: (&str, &[&str]) = ("appName", &["macos", "native"]);
 
 /// Each language agent-xcode has the skeleton's words in, by the code
 /// Apple's platforms name it, and those words in [`KEYS`]' order.
-pub const LANGUAGES: [(&str, [&str; 5]); 10] = [
+pub const LANGUAGES: [(&str, [&str; 14]); 10] = [
     (
         "en",
-        ["Add one", "Count: %lld", "Count", "Quit %@", "Remove one"],
+        [
+            "Add one",
+            "Count: %lld",
+            "Count",
+            "Quit %@",
+            "Remove one",
+            "Agree and continue",
+            "Send the photos I choose to %@ for AI processing",
+            "Your counts stay on this device. If you agree, the app also sends diagnostics and usage data so that we can improve it.",
+            "Your privacy",
+            "Not now",
+            "Privacy",
+            "Privacy Policy",
+            "Terms of Use",
+            "Withdraw consent",
+        ],
     ),
     (
         "de",
@@ -37,6 +61,15 @@ pub const LANGUAGES: [(&str, [&str; 5]); 10] = [
             "Anzahl",
             "%@ beenden",
             "Eins entfernen",
+            "Zustimmen und fortfahren",
+            "Ausgewählte Fotos zur KI-Verarbeitung an %@ senden",
+            "Deine Zählungen bleiben auf diesem Gerät. Wenn du zustimmst, sendet die App außerdem Diagnose- und Nutzungsdaten, damit wir sie verbessern können.",
+            "Deine Privatsphäre",
+            "Jetzt nicht",
+            "Datenschutz",
+            "Datenschutzerklärung",
+            "Nutzungsbedingungen",
+            "Einwilligung widerrufen",
         ],
     ),
     (
@@ -47,6 +80,15 @@ pub const LANGUAGES: [(&str, [&str; 5]); 10] = [
             "Cantidad",
             "Salir de %@",
             "Quitar uno",
+            "Aceptar y continuar",
+            "Enviar las fotos que elija a %@ para procesarlas con IA",
+            "Tus recuentos se quedan en este dispositivo. Si aceptas, la app también envía datos de diagnóstico y de uso para que podamos mejorarla.",
+            "Tu privacidad",
+            "Ahora no",
+            "Privacidad",
+            "Política de privacidad",
+            "Condiciones de uso",
+            "Retirar el consentimiento",
         ],
     ),
     (
@@ -57,6 +99,15 @@ pub const LANGUAGES: [(&str, [&str; 5]); 10] = [
             "Nombre",
             "Quitter %@",
             "Retirer un",
+            "Accepter et continuer",
+            "Envoyer les photos choisies à %@ pour un traitement par IA",
+            "Vos comptes restent sur cet appareil. Si vous acceptez, l’app envoie aussi des données de diagnostic et d’utilisation pour que nous puissions l’améliorer.",
+            "Votre confidentialité",
+            "Pas maintenant",
+            "Confidentialité",
+            "Politique de confidentialité",
+            "Conditions d’utilisation",
+            "Retirer le consentement",
         ],
     ),
     (
@@ -67,6 +118,15 @@ pub const LANGUAGES: [(&str, [&str; 5]); 10] = [
             "Conteggio",
             "Esci da %@",
             "Rimuovi uno",
+            "Accetta e continua",
+            "Invia le foto che scelgo a %@ per l’elaborazione con IA",
+            "I tuoi conteggi restano su questo dispositivo. Se accetti, l’app invia anche dati di diagnostica e di utilizzo per permetterci di migliorarla.",
+            "La tua privacy",
+            "Non ora",
+            "Privacy",
+            "Informativa sulla privacy",
+            "Condizioni d’uso",
+            "Revoca il consenso",
         ],
     ),
     (
@@ -77,11 +137,35 @@ pub const LANGUAGES: [(&str, [&str; 5]); 10] = [
             "カウント",
             "%@を終了",
             "1つ削除",
+            "同意して続ける",
+            "選んだ写真を AI 処理のために %@ に送信する",
+            "カウントはこのデバイスに保存されます。同意すると、改善のために診断データと使用状況データも送信されます。",
+            "あなたのプライバシー",
+            "今はしない",
+            "プライバシー",
+            "プライバシーポリシー",
+            "利用規約",
+            "同意を撤回",
         ],
     ),
     (
         "ko",
-        ["하나 추가", "개수: %lld", "개수", "%@ 종료", "하나 제거"],
+        [
+            "하나 추가",
+            "개수: %lld",
+            "개수",
+            "%@ 종료",
+            "하나 제거",
+            "동의하고 계속",
+            "선택한 사진을 AI 처리를 위해 %@(으)로 전송",
+            "개수는 이 기기에만 저장됩니다. 동의하면 앱 개선을 위해 진단 및 사용 데이터도 전송됩니다.",
+            "개인정보 보호",
+            "나중에",
+            "개인정보",
+            "개인정보 처리방침",
+            "이용약관",
+            "동의 철회",
+        ],
     ),
     (
         "ms",
@@ -91,10 +175,55 @@ pub const LANGUAGES: [(&str, [&str; 5]); 10] = [
             "Kiraan",
             "Keluar dari %@",
             "Buang satu",
+            "Setuju dan teruskan",
+            "Hantar foto yang saya pilih kepada %@ untuk pemprosesan AI",
+            "Kiraan anda kekal pada peranti ini. Jika anda setuju, apl juga menghantar data diagnostik dan penggunaan supaya kami dapat memperbaikinya.",
+            "Privasi anda",
+            "Bukan sekarang",
+            "Privasi",
+            "Dasar Privasi",
+            "Terma Penggunaan",
+            "Tarik balik persetujuan",
         ],
     ),
-    ("zh-Hans", ["加一", "计数：%lld", "计数", "退出 %@", "减一"]),
-    ("zh-Hant", ["加一", "計數：%lld", "計數", "結束 %@", "減一"]),
+    (
+        "zh-Hans",
+        [
+            "加一",
+            "计数：%lld",
+            "计数",
+            "退出 %@",
+            "减一",
+            "同意并继续",
+            "将我选择的照片发送给 %@ 进行 AI 处理",
+            "你的计数只保存在本设备上。如果你同意，App 还会发送诊断和使用数据，以便我们改进它。",
+            "你的隐私",
+            "暂不同意",
+            "隐私",
+            "隐私政策",
+            "用户协议",
+            "撤回同意",
+        ],
+    ),
+    (
+        "zh-Hant",
+        [
+            "加一",
+            "計數：%lld",
+            "計數",
+            "結束 %@",
+            "減一",
+            "同意並繼續",
+            "將我選擇的照片傳送給 %@ 進行 AI 處理",
+            "你的計數只儲存在本裝置上。如果你同意，App 也會傳送診斷和使用資料，以便我們改進它。",
+            "你的隱私",
+            "暫不同意",
+            "隱私",
+            "隱私權政策",
+            "使用條款",
+            "撤回同意",
+        ],
+    ),
 ];
 
 /// [`LANGUAGES`]' codes as the manual and a fix write them: `` `en` ``,
@@ -152,7 +281,7 @@ pub(crate) fn languages(list: &str, chosen: bool, faults: &mut Vec<Fault>) -> Ve
 /// changes nothing.
 pub(crate) fn catalog(name: &str, languages: &[&str], on: &impl Fn(&str) -> bool) -> String {
     let source = languages.first().copied().unwrap_or("en");
-    let mut rows: Vec<&(&str, [&str; 5])> = LANGUAGES
+    let mut rows: Vec<&(&str, [&str; 14])> = LANGUAGES
         .iter()
         .filter(|(code, _)| languages.contains(code))
         .collect();

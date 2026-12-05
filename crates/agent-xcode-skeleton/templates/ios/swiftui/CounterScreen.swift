@@ -5,6 +5,10 @@ import {{Name}}Kit
 /// (`agent-xcode help shape`).
 struct CounterScreen: View {
     @State private var model = CounterModel({{model_args}})
+{{#consent}}
+    let consent: Consent
+    @State private var showsPrivacy = false
+{{/consent}}
     @Environment(\.dynamicTypeSize) private var textSize
 
     var body: some View {
@@ -38,10 +42,26 @@ struct CounterScreen: View {
             .labelStyle(.titleAndIcon)
             .buttonStyle(.borderedProminent)
             .controlSize(.large)
+{{#consent}}
+            // The privacy settings: the terms, the privacy policy and the consent withdrawn
+            // (`agent-xcode help privacy`).
+            Button(.privacy, systemImage: "hand.raised") { showsPrivacy = true }
+                .buttonStyle(.bordered)
+                .controlSize(.large)
+                .accessibilityIdentifier("counter.privacy")
+{{/consent}}
         }
         .padding()
         .frame(maxWidth: .infinity, maxHeight: .infinity)
+{{#consent}}
+        .sheet(isPresented: $showsPrivacy) { PrivacySettings(consent: consent) }
+{{/consent}}
     }
 }
 
+{{#consent}}
+#Preview { CounterScreen(consent: Consent(terms: appTerms)) }
+{{/consent}}
+{{^consent}}
 #Preview { CounterScreen() }
+{{/consent}}
