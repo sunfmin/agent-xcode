@@ -484,11 +484,8 @@ pub fn add(
     let mut wanted = Vec::new();
     for (path, template, needs, mode) in TEMPLATES {
         // A file of the capability for a platform the app lacks is not its.
-        let mine = needs.contains(capability)
-            && needs
-                .iter()
-                .filter(|need| *need != capability)
-                .all(|need| app(need));
+        let mine =
+            needs.contains(capability) && needs.iter().all(|need| need == capability || app(need));
         if mine {
             wanted.push(rendered(path, template, mode, &values, &on));
         }

@@ -336,8 +336,9 @@ pub fn held(level: Level, answer: &str) -> Result<Vec<Held>, Fault> {
             locale: text(each, "locale").unwrap_or_default(),
             values: FIELDS
                 .iter()
-                .filter(|field| field.level() == level)
-                .map(|field| (*field, text(each, field.attribute())))
+                .filter_map(|field| {
+                    (field.level() == level).then(|| (*field, text(each, field.attribute())))
+                })
                 .collect(),
         })
         .collect())
@@ -363,8 +364,10 @@ pub fn writes(level: Level, listings: &[Listing], held: &[Held]) -> Vec<Write> {
         let fields: Vec<(Field, Option<String>, String)> = listing
             .values
             .iter()
-            .filter(|(field, _)| field.level() == level)
             .filter_map(|(field, now)| {
+                if field.level() != level {
+                    return None;
+                }
                 let was = there.and_then(|h| {
                     h.values
                         .iter()
