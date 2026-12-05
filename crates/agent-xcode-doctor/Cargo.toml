@@ -7,14 +7,12 @@ publish.workspace = true
 
 [dependencies]
 agent-xcode-core = { path = "../agent-xcode-core" }
+agent-xcode-skeleton = { path = "../agent-xcode-skeleton" }
 flux-alloc.workspace = true
 flux-core.workspace = true
 regex = "1.12"
 toml = "0.9"
 yaml-rust2 = "0.13.2"
-
-[dev-dependencies]
-agent-xcode-skeleton = { path = "../agent-xcode-skeleton" }
 
 # `cargo flux` (through ../../verify.sh) checks every function of this crate,
 # and ../../gate.sh fails unless none is trusted or ignored.

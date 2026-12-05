@@ -1,0 +1,20 @@
+# What {{Name}} collects and sends off the device, and why: the one record its App Store privacy
+# answers and its privacy policy are written from, and how long the backend keeps each. Each
+# property of tracking-plan.yaml that holds personal information is in an item's `fields`
+# (`agent-xcode help telemetry`).
+data:
+  - name: usage
+    description: The events of tracking-plan.yaml, sent once the user agreed.
+    category: product_interaction
+    purposes: [analytics]
+    linked_to_user: false
+    tracking: false
+    retention_days: 365
+    fields: [app_opened.platform]
+  - name: diagnostics
+    description: MetricKit's reports of crashes, hangs and exceeded resources, sent once the user agreed.
+    category: crash_data
+    purposes: [app_functionality]
+    linked_to_user: false
+    tracking: false
+    retention_days: 90

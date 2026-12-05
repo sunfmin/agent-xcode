@@ -17,6 +17,7 @@ mod resources;
 mod simctl;
 mod simulator;
 mod store;
+mod telemetry;
 mod upgrade;
 mod walk;
 
@@ -33,6 +34,7 @@ pub fn handle(request: Request) -> Answer {
         Request::Release(asked) => release::release(&asked),
         Request::Simulator(asked) => simulator::simulator(&asked),
         Request::Store(asked) => store::store(&asked),
+        Request::Telemetry(asked) => telemetry::telemetry(&asked),
     }
 }
 

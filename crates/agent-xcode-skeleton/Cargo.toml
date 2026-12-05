@@ -12,6 +12,7 @@ flux-alloc.workspace = true
 flux-core.workspace = true
 serde_json.workspace = true
 toml = "0.9"
+yaml-rust2 = "0.13.2"
 
 # `cargo flux` (through ../../verify.sh) checks every function of this crate,
 # and ../../gate.sh fails unless none is trusted or ignored.

@@ -101,6 +101,7 @@ dependencies = [
  "flux-core",
  "serde_json",
  "toml",
+ "yaml-rust2",
 ]
 
 [[package]]

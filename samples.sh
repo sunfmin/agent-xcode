@@ -180,6 +180,49 @@ STANDIN
 		done
 		;;
 	esac
+	# With telemetry (`agent-xcode help telemetry`), the package's host tests
+	# held it to the consent and to the network coming back; an event the
+	# tracking plan lacks does not compile; and a plan changed without
+	# `agent-xcode telemetry` is doctor's finding until it runs, after which
+	# the new event compiles.
+	case $with in *telemetry*)
+		kit="$sample/Packages/SampleKit"
+		for test in beforeTheUserAgreesNothingIsCollectedOrSent whatWasMadeOfflineIsKeptAcrossLaunchesAndSentInOrderOnceTheNetworkIsBack; do
+			if ! grep -q "Test $test() passed" "$sample/.slimfit/out/kit/test.log"; then
+				echo "gate: the telemetry sample's test $test did not pass in its gate: see $sample/.slimfit/out/kit/test.log" >&2
+				exit 1
+			fi
+		done
+		printf 'let unplanned = TrackedEvent.notInThePlan()\n' >"$kit/Sources/SampleKit/Unplanned.swift"
+		if swift build --quiet --package-path "$kit" >"$samples/unplanned.log" 2>&1; then
+			echo "gate: the telemetry sample's package built with an event its tracking plan lacks: TrackedEvent must be made only by the functions generated from the plan" >&2
+			exit 1
+		fi
+		if ! grep -q "has no member 'notInThePlan'" "$samples/unplanned.log"; then
+			echo "gate: the telemetry sample's package failed with an unplanned event, but not naming it: $(cat "$samples/unplanned.log")" >&2
+			exit 1
+		fi
+		rm "$kit/Sources/SampleKit/Unplanned.swift"
+		printf '  photo_logged:\n    description: The user logged a photo.\n' >>"$sample/tracking-plan.yaml"
+		target/debug/agent-xcode doctor --dir "$sample" >"$samples/drifted.json" 2>/dev/null
+		if ! grep -q '"rule":"telemetry_plan","file":"Packages/SampleKit/Sources/SampleKit/Telemetry/TrackedEvents.swift"' "$samples/drifted.json"; then
+			echo "gate: a tracking plan changed without agent-xcode telemetry is no telemetry_plan finding of doctor: $(cat "$samples/drifted.json")" >&2
+			exit 1
+		fi
+		target/debug/agent-xcode telemetry --dir "$sample" >"$samples/telemetry.json"
+		target/debug/agent-xcode doctor --dir "$sample" >"$samples/regenerated.json" 2>/dev/null
+		if [ "$(cat "$samples/regenerated.json")" != '{"findings":[]}' ]; then
+			echo "gate: after agent-xcode telemetry, doctor still finds: $(cat "$samples/telemetry.json") $(cat "$samples/regenerated.json")" >&2
+			exit 1
+		fi
+		printf 'let planned = TrackedEvent.photoLogged()\n' >"$kit/Sources/SampleKit/Planned.swift"
+		if ! swift build --quiet --package-path "$kit" >"$samples/planned.log" 2>&1; then
+			echo "gate: the event agent-xcode telemetry generated from the plan does not compile: $(cat "$samples/planned.log")" >&2
+			exit 1
+		fi
+		rm "$kit/Sources/SampleKit/Planned.swift"
+		;;
+	esac
 	# In a repository, the app wrote nothing outside its directory (what the
 	# root keeps, the binary's tests hold): release and inventory read the app's directory
 	# as they read a repository of its own, so they are not run again here.

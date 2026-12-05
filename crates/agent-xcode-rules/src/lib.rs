@@ -48,6 +48,7 @@ topics! {
     Privacy "privacy",
     Accounts "accounts",
     Purchases "purchases",
+    Telemetry "telemetry",
     HandIn "hand-in",
     Prohibitions "prohibitions",
 }
