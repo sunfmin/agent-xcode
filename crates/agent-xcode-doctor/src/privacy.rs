@@ -567,6 +567,41 @@ fn catalog_languages(text: &str) -> Option<(String, Vec<String>)> {
     Some((source, languages))
 }
 
+/// Whether the purpose string `key` is translated into `language` in one
+/// of the String Catalogs `catalogs` or of the `InfoPlist.strings` files
+/// `strings`.
+fn translated(key: &str, language: &str, catalogs: &[Value], strings: &[(&str, &str)]) -> bool {
+    for catalog in catalogs {
+        if catalog.get("sourceLanguage").and_then(Value::as_str) == Some(language) {
+            return true;
+        }
+        let localized = catalog
+            .get("strings")
+            .and_then(|strings| strings.get(key))
+            .and_then(|string| string.get("localizations"));
+        if localized
+            .and_then(|localized| localized.get(language))
+            .is_some()
+        {
+            return true;
+        }
+    }
+    let lproj = format!("{language}.lproj");
+    let quoted = format!("\"{key}\"");
+    let bare = format!("{key} ");
+    for (path, text) in strings {
+        if path.split('/').any(|part| part == lproj)
+            && text
+                .lines()
+                .map(str::trim_start)
+                .any(|line| line.starts_with(&quoted) || line.starts_with(&bare))
+        {
+            return true;
+        }
+    }
+    false
+}
+
 /// `usage_description`: each permission's purpose string with no
 /// translation in a language of the app's String Catalog.
 pub(crate) fn usage_description(repo: &Repo) -> Vec<Drift> {
@@ -596,32 +631,14 @@ pub(crate) fn usage_description(repo: &Repo) -> Vec<Drift> {
     let strings = repo.read(|path| base(path) == "InfoPlist.strings" && !vendored(path));
     let mut drifts = Vec::new();
     for (key, path, line) in purposes {
-        let missing: Vec<&str> = languages
-            .iter()
-            .map(String::as_str)
-            .filter(|language| Some(*language) != source.as_deref())
-            .filter(|language| {
-                let in_catalog = info_catalogs.iter().any(|catalog| {
-                    catalog.get("sourceLanguage").and_then(Value::as_str) == Some(*language)
-                        || catalog
-                            .get("strings")
-                            .and_then(|strings| strings.get(&key))
-                            .and_then(|string| string.get("localizations"))
-                            .and_then(|localized| localized.get(*language))
-                            .is_some()
-                });
-                let lproj = format!("{language}.lproj");
-                let in_strings = strings.iter().any(|(path, text)| {
-                    path.split('/').any(|part| part == lproj)
-                        && text.lines().any(|line| {
-                            let line = line.trim_start();
-                            line.starts_with(&format!("\"{key}\""))
-                                || line.starts_with(&format!("{key} "))
-                        })
-                });
-                !in_catalog && !in_strings
-            })
-            .collect();
+        let mut missing: Vec<&str> = Vec::new();
+        for language in &languages {
+            if Some(language) != source.as_ref()
+                && !translated(&key, language, &info_catalogs, &strings)
+            {
+                missing.push(language);
+            }
+        }
         if missing.is_empty() {
             continue;
         }
