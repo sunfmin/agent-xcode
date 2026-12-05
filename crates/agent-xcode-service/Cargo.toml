@@ -12,3 +12,4 @@ agent-xcode-skeleton = { path = "../agent-xcode-skeleton" }
 png = "0.18.1"
 serde.workspace = true
 serde_json.workspace = true
+toml = "0.9"

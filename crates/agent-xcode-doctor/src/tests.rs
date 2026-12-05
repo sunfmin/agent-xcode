@@ -12,6 +12,11 @@ use crate::{File, doctor};
 /// --with <with>`
 /// writes.
 fn made(platforms: &str, ui: &str, with: &str) -> Vec<File> {
+    made_in(platforms, ui, with, None)
+}
+
+/// The same, made `--in-repo` at `place` of a repository when one is given.
+fn made_in(platforms: &str, ui: &str, with: &str, place: Option<&str>) -> Vec<File> {
     let new = New {
         name: String::from("Tally"),
         dir: None,
@@ -23,9 +28,10 @@ fn made(platforms: &str, ui: &str, with: &str) -> Vec<File> {
         with: String::from(with),
         languages: String::new(),
         openapi: String::new(),
+        in_repo: place.is_some(),
         dry_run: true,
     };
-    plan(&new, "Tally", Target::Missing, "0123456", None)
+    plan(&new, "Tally", Target::Missing, "0123456", None, place)
         .unwrap()
         .into_iter()
         .map(|file| File {
@@ -95,6 +101,11 @@ fn every_app_new_writes_keeps_every_rule() {
     ] {
         let app = made(platforms, ui, with);
         assert_eq!(doctor(&app), vec![], "{platforms} {ui} {with}");
+    }
+    // Made `--in-repo`, read from its own directory.
+    for platforms in ["ios", "ios,macos"] {
+        let app = made_in(platforms, "swiftui", "", Some("apps"));
+        assert_eq!(doctor(&app), vec![], "{platforms} in a repository");
     }
 }
 

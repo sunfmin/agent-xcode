@@ -4,9 +4,9 @@
 fast = "./gate.sh"
 # About twice what `./gate.sh` takes on this host: 208s from an empty target,
 # 225s again on a built one (2026-12-05, swift/test.sh's simulator and the
-# api app's, the one app it makes). Time it again when it changes, and set it
-# so.
-fast_limit = 450
+# api app's), and 45s more for the app it makes `--in-repo` (timed alone,
+# 2026-12-05). Time it again when it changes, and set it so.
+fast_limit = 540
 # What gate.sh lacks, run at promotion: the other five apps `agent-xcode new`
 # makes, each leasing a simulator from the pool (slow.sh).
 slow = "./slow.sh"

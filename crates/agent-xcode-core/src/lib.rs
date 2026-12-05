@@ -155,6 +155,9 @@ pub struct New {
     /// With `api`, where to fetch the backend's OpenAPI document, a path or
     /// an `http(s)` URL; none when empty.
     pub openapi: String,
+    /// `dir` is a subdirectory of an existing git repository, which keeps
+    /// what a repository has one of.
+    pub in_repo: bool,
     /// Write nothing; answer what would be written.
     pub dry_run: bool,
 }
@@ -365,6 +368,8 @@ pub enum Rule {
     GateSigning,
     /// `gate.sh`, or a script it runs, is not executable (`100755`) ([hand-in](help:hand-in)).
     GateExecutable,
+    /// `factorium.toml`'s `[gate] resources` names a resource this host's factorium declares none of, so factorium refuses the gate before it runs a test; never on a host without factorium.
+    GateResource,
     /// The app depends on swift-snapshot-testing and its gate does not set `SNAPSHOT_TESTING_RECORD=never` ([render](help:render)).
     SnapshotRecord,
     /// A package from outside the repository that is neither Apple's nor agent-xcode's runtime has no `[[dependency]]` in `agent-xcode.toml` with its `name`, `why` and `license` ([beliefs](help:beliefs)).
@@ -401,6 +406,8 @@ pub enum Refusal {
     NotEmpty,
     /// The target is a file, not a directory.
     NotADirectory,
+    /// `new --in-repo`, and the target directory is in no git repository: `--in-repo` writes the app into a subdirectory of an existing one.
+    NotInRepo,
     /// `--with` or `add` names a capability there is not: the capabilities are {const:CAPABILITIES}.
     UnknownCapability,
     /// `--languages` names a language agent-xcode has no words for (it seeds {const:LANGUAGES}), names one twice, or is given without `l10n` in `--with`.

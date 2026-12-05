@@ -2,7 +2,7 @@ use agent_xcode_core::{Fault, New, Refusal};
 
 use super::{
     Added, Document, File, MARK, Pulled, Target, VERSION, add, hash, headed, plan, pull,
-    recorded_source, sections,
+    recorded_source, root_needs, sections,
 };
 
 /// A request for `name` on `platforms` with `ui`, the rest as `new`'s defaults.
@@ -18,6 +18,7 @@ fn new(name: &str, platforms: &str, ui: &str) -> New {
         with: String::new(),
         languages: String::new(),
         openapi: String::new(),
+        in_repo: false,
         dry_run: false,
     }
 }
@@ -28,6 +29,7 @@ fn made(platforms: &str, ui: &str) -> Vec<File> {
         "Tally",
         Target::Missing,
         "abc123",
+        None,
         None,
     )
     .unwrap()
@@ -47,7 +49,7 @@ fn every_fault_is_named_at_once() {
     asked.min_ios = String::from("17.0");
     asked.min_macos = String::from("fifteen");
     asked.bundle_id_prefix = String::from("example");
-    let faults = plan(&asked, "here", Target::NotEmpty, "abc123", None).unwrap_err();
+    let faults = plan(&asked, "here", Target::NotEmpty, "abc123", None, None).unwrap_err();
     let codes: Vec<Refusal> = faults.iter().map(|fault| fault.code).collect();
     assert_eq!(
         codes,
@@ -80,6 +82,7 @@ fn a_name_is_refused_when_it_is_no_swift_type_or_shadows_an_import() {
             Target::Missing,
             "c",
             None,
+            None,
         )
         .unwrap_err();
         assert_eq!(faults.len(), 1, "{name}");
@@ -87,7 +90,15 @@ fn a_name_is_refused_when_it_is_no_swift_type_or_shadows_an_import() {
     }
     for name in ["Tally", "notes2", &"A".repeat(40)] {
         assert!(
-            plan(&new(name, "ios", "swiftui"), "x", Target::Empty, "c", None).is_ok(),
+            plan(
+                &new(name, "ios", "swiftui"),
+                "x",
+                Target::Empty,
+                "c",
+                None,
+                None
+            )
+            .is_ok(),
             "{name}"
         );
     }
@@ -95,7 +106,15 @@ fn a_name_is_refused_when_it_is_no_swift_type_or_shadows_an_import() {
 
 #[test]
 fn no_platform_and_a_file_as_the_target_are_refused() {
-    let faults = plan(&new("Tally", "", "native"), "x", Target::File, "c", None).unwrap_err();
+    let faults = plan(
+        &new("Tally", "", "native"),
+        "x",
+        Target::File,
+        "c",
+        None,
+        None,
+    )
+    .unwrap_err();
     let codes: Vec<Refusal> = faults.iter().map(|fault| fault.code).collect();
     assert_eq!(codes, [Refusal::UnknownPlatform, Refusal::NotADirectory]);
 }
@@ -105,7 +124,7 @@ fn a_version_is_written_with_its_minor() {
     let mut asked = new("Tally", "ios,macos", "swiftui");
     asked.min_ios = String::from("26");
     asked.min_macos = String::from("15.4");
-    let files = plan(&asked, "x", Target::Missing, "c", None).unwrap();
+    let files = plan(&asked, "x", Target::Missing, "c", None, None).unwrap();
     let project = file(&files, "project.yml");
     assert!(
         project.contains("    iOS: \"26.0\"\n    macOS: \"15.4\"\n"),
@@ -279,13 +298,13 @@ fn a_bundle_id_prefix_is_refused_when_any_part_is_not_a_name() {
     ] {
         let mut asked = new("Tally", "ios", "swiftui");
         asked.bundle_id_prefix = String::from(prefix);
-        let faults = plan(&asked, "x", Target::Missing, "c", None).unwrap_err();
+        let faults = plan(&asked, "x", Target::Missing, "c", None, None).unwrap_err();
         let codes: Vec<Refusal> = faults.iter().map(|fault| fault.code).collect();
         assert_eq!(codes, [Refusal::BadBundleIdPrefix], "{prefix}");
     }
     let mut asked = new("Tally", "ios", "swiftui");
     asked.bundle_id_prefix = String::from("com.example-co.app9");
-    assert!(plan(&asked, "x", Target::Missing, "c", None).is_ok());
+    assert!(plan(&asked, "x", Target::Missing, "c", None, None).is_ok());
 }
 
 #[test]
@@ -313,7 +332,7 @@ const STORE: [&str; 4] = [
 fn made_with(with: &str) -> Vec<File> {
     let mut asked = new("Tally", "ios,macos", "swiftui");
     asked.with = String::from(with);
-    plan(&asked, "Tally", Target::Missing, "abc123", None).unwrap()
+    plan(&asked, "Tally", Target::Missing, "abc123", None, None).unwrap()
 }
 
 /// The store is SwiftData, versioned from its first release: a
@@ -356,7 +375,7 @@ fn with_store_writes_a_versioned_store_and_its_tests() {
 fn an_unknown_capability_is_refused_with_the_others() {
     let mut asked = new("Tally", "ios", "swiftui");
     asked.with = String::from("store,cloud");
-    let faults = plan(&asked, "x", Target::Missing, "c", None).unwrap_err();
+    let faults = plan(&asked, "x", Target::Missing, "c", None, None).unwrap_err();
     let codes: Vec<Refusal> = faults.iter().map(|fault| fault.code).collect();
     assert_eq!(codes, [Refusal::UnknownCapability]);
     assert!(
@@ -443,7 +462,7 @@ fn localized(platforms: &str, ui: &str, languages: &str) -> Vec<File> {
     let mut asked = new("Tally", platforms, ui);
     asked.with = String::from("l10n");
     asked.languages = String::from(languages);
-    plan(&asked, "Tally", Target::Missing, "abc123", None).unwrap()
+    plan(&asked, "Tally", Target::Missing, "abc123", None, None).unwrap()
 }
 
 /// The catalog's keys, and for each the languages it is translated into.
@@ -566,7 +585,7 @@ fn a_language_there_is_no_words_for_twice_or_without_l10n_is_refused() {
     let mut asked = new("Tally", "ios", "swiftui");
     asked.with = String::from("l10n");
     asked.languages = String::from("en,xx,en");
-    let faults = plan(&asked, "x", Target::Missing, "c", None).unwrap_err();
+    let faults = plan(&asked, "x", Target::Missing, "c", None, None).unwrap_err();
     let messages: Vec<&str> = faults.iter().map(|fault| fault.message.as_str()).collect();
     assert!(
         faults
@@ -581,7 +600,7 @@ fn a_language_there_is_no_words_for_twice_or_without_l10n_is_refused() {
     assert!(faults[0].fix.contains("`en`, `de`, "), "{}", faults[0].fix);
     asked.with = String::new();
     asked.languages = String::from("en");
-    let faults = plan(&asked, "x", Target::Missing, "c", None).unwrap_err();
+    let faults = plan(&asked, "x", Target::Missing, "c", None, None).unwrap_err();
     assert_eq!(faults[0].code, Refusal::BadLanguages);
 }
 
@@ -649,7 +668,15 @@ fn with_api(contents: &str) -> Vec<File> {
     let mut asked = new("Tally", "ios,macos", "swiftui");
     asked.with = String::from("api");
     let given = document("https://api.example/openapi.json", contents);
-    plan(&asked, "Tally", Target::Missing, "abc123", Some(Ok(given))).unwrap()
+    plan(
+        &asked,
+        "Tally",
+        Target::Missing,
+        "abc123",
+        Some(Ok(given)),
+        None,
+    )
+    .unwrap()
 }
 
 /// `--with api` keeps the document as fetched where the generator's plugin
@@ -710,18 +737,26 @@ fn with_api_keeps_the_document_and_generates_the_client_from_it() {
 fn api_without_a_document_a_document_without_api_and_an_unread_one_are_refused() {
     let mut asked = new("Tally", "ios", "swiftui");
     asked.with = String::from("api");
-    let faults = plan(&asked, "x", Target::Missing, "c", None).unwrap_err();
+    let faults = plan(&asked, "x", Target::Missing, "c", None, None).unwrap_err();
     assert_eq!(faults[0].code, Refusal::BadOpenapi);
     let unread = Fault {
         code: Refusal::BadOpenapi,
         message: String::from("--openapi `x.json` could not be read"),
         fix: String::from("give it a file"),
     };
-    let faults = plan(&asked, "x", Target::Missing, "c", Some(Err(unread.clone()))).unwrap_err();
+    let faults = plan(
+        &asked,
+        "x",
+        Target::Missing,
+        "c",
+        Some(Err(unread.clone())),
+        None,
+    )
+    .unwrap_err();
     assert_eq!(faults, [unread]);
     asked.with = String::from("store");
     let given = Some(Ok(document("/x.json", "{}")));
-    let faults = plan(&asked, "x", Target::Missing, "c", given).unwrap_err();
+    let faults = plan(&asked, "x", Target::Missing, "c", given, None).unwrap_err();
     assert_eq!(faults[0].code, Refusal::BadOpenapi);
     assert!(faults[0].message.contains("without `api`"), "{faults:?}");
 }
@@ -936,7 +971,7 @@ fn with_appstore_writes_the_listing_the_scenes_and_a_screenshot_scheme_of_its_ow
 
     let mut mac = new("Tally", "macos", "swiftui");
     mac.with = String::from("appstore");
-    let mac = plan(&mac, "Tally", Target::Missing, "abc123", None).unwrap();
+    let mac = plan(&mac, "Tally", Target::Missing, "abc123", None, None).unwrap();
     assert!(!mac.iter().any(|f| f.path == APPSTORE[2]));
     assert!(!file(&mac, "project.yml").contains("Screenshots"));
 }
@@ -974,4 +1009,92 @@ fn add_appstore_writes_what_new_with_appstore_writes_and_names_the_project_by_ha
         add("appstore", "", None, "Tally", Some(&mac), &none).unwrap();
     assert!(!files.iter().any(|f| f.path == APPSTORE[2]));
     assert!(by_hand.is_empty());
+}
+
+fn in_repo(platforms: &str, place: Option<&str>) -> Result<Vec<File>, Vec<Fault>> {
+    let mut asked = new("Tally", platforms, "swiftui");
+    asked.in_repo = true;
+    plan(&asked, "apps", Target::Missing, "abc123", None, place)
+}
+
+#[test]
+fn in_repo_writes_none_of_what_the_root_keeps_and_its_gate_runs_alone() {
+    let files = in_repo("ios", Some("apps")).unwrap();
+    let paths: Vec<&str> = files.iter().map(|file| file.path.as_str()).collect();
+    for root in ["factorium.toml", "slimfit.toml", "rolesmith.toml"] {
+        assert!(!paths.contains(&root), "{root} is the root's: {paths:?}");
+    }
+    for own in [
+        "project.yml",
+        "gate.sh",
+        "truefit.toml",
+        "README.md",
+        "Packages/TallyKit/Package.swift",
+        "Apps/iOS/CounterScreen.swift",
+        "Tests/Render/iOS/CounterScreenRenderTests.swift",
+    ] {
+        assert!(paths.contains(&own), "no {own}: {paths:?}");
+    }
+    assert!(file(&files, "agent-xcode.toml").contains("\nin_repo = true\n"));
+    let gate = file(&files, "gate.sh");
+    assert!(
+        gate.contains("\nswift test --quiet --package-path Packages/TallyKit\n"),
+        "{gate}"
+    );
+    for root in ["\nslimfit check\n", "\ndocfit check\n"] {
+        assert!(!gate.contains(root), "{root} is the root gate's: {gate}");
+    }
+    assert!(gate.contains("\ntruefit contract\n") && gate.contains("-scheme Tally "));
+    assert!(!file(&files, "README.md").contains("[cut]"));
+    let marked: Vec<&str> = files
+        .iter()
+        .filter(|file| file.contents.contains("in_repo}}"))
+        .map(|file| file.path.as_str())
+        .collect();
+    assert!(marked.is_empty(), "markers left in {marked:?}");
+
+    let alone = made("ios", "swiftui");
+    assert!(!file(&alone, "agent-xcode.toml").contains("in_repo"));
+    assert!(file(&alone, "gate.sh").contains("\nslimfit check\n"));
+    assert!(alone.iter().any(|file| file.path == "factorium.toml"));
+}
+
+#[test]
+fn in_repo_outside_a_git_repository_is_refused() {
+    let faults = in_repo("ios", None).unwrap_err();
+    let codes: Vec<Refusal> = faults.iter().map(|fault| fault.code).collect();
+    assert_eq!(codes, [Refusal::NotInRepo]);
+    assert!(
+        faults[0].message.contains("no git repository"),
+        "{}",
+        faults[0].message
+    );
+}
+
+#[test]
+fn in_repo_names_what_the_root_needs() {
+    let mut asked = new("Tally", "ios", "swiftui");
+    asked.in_repo = true;
+    let fixes: Vec<String> = root_needs(&asked, "apps")
+        .into_iter()
+        .map(|finding| finding.fix)
+        .collect();
+    let all = fixes.join("\n");
+    for needed in [
+        "`./apps/gate.sh`",
+        "root = \"apps/Packages/TallyKit\"",
+        "`docfit init`",
+        "\".slimfit/baseline.json\"",
+        "\"ios-simulator\"",
+        "(cd apps && truefit next --all)",
+        "rolesmith use felix/ios-app-coder --into claude-code",
+    ] {
+        assert!(all.contains(needed), "no {needed} in {all}");
+    }
+    asked.platforms = String::from("macos");
+    let mac: Vec<String> = root_needs(&asked, "apps")
+        .into_iter()
+        .map(|finding| finding.fix)
+        .collect();
+    assert!(!mac.join("\n").contains("ios-simulator"));
 }

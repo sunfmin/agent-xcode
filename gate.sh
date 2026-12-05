@@ -45,10 +45,11 @@ slimfit check
 # of their own (swift/test.sh).
 swift/test.sh
 
-# One app `agent-xcode new` makes, green on its own gate (samples.sh): `--with
-# api`, its package's tests calling a backend served on loopback through the
-# client generated from its document. The other five apps are the slow gate's
-# (slow.sh), run at promotion, so a landing runs one. Each leases its
+# Two apps `agent-xcode new` makes, each green on its own gate (samples.sh):
+# `--with api`, its package's tests calling a backend served on loopback
+# through the client generated from its document; and one made `--in-repo` in
+# a subdirectory of a repository, whose root it leaves as it was. The other
+# five apps are the slow gate's (slow.sh), run at promotion. Each leases its
 # simulator from the pool swift/test.sh released it to, so the gate boots one
 # only when the pool has none idle.
 samples=$(mktemp -d)
@@ -75,7 +76,7 @@ if [ -z "$SAMPLE_BACKEND" ]; then
 fi
 export SAMPLE_BACKEND
 
-./samples.sh "$samples" "ios swiftui api"
+./samples.sh "$samples" "ios swiftui api" "ios swiftui in-repo"
 
 # The app's gate fails on what agent-xcode doctor finds, and says it: the
 # api app's screen given a NavigationView, its gate must stop on that line.

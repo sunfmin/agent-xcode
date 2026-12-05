@@ -8,8 +8,9 @@
 //! A template holds every choice's code in sections, each kept or dropped
 //! whole: a line ending in `{{#ios}}` opens one kept when the app chose iOS,
 //! and `{{/ios}}` closes it; `{{^ios}}` opens one kept when the app did not
-//! choose it. The names are `ios`, `macos`, `swiftui`, `native` and each
-//! capability. Sections nest, and the marker lines are never written.
+//! choose it. The names are `ios`, `macos`, `swiftui`, `native`, `in_repo`
+//! and each capability. Sections nest, and the marker lines are never
+//! written.
 
 // Flux's refinements of the standard library: without them a slice has no
 // length Flux knows of. Both are empty outside Flux.
@@ -22,14 +23,16 @@ mod api;
 pub mod connect;
 mod l10n;
 pub mod release;
+mod root;
 pub mod store;
 
 pub use api::{Document, Pulled, pull, recorded_source};
 pub use l10n::listed as listed_languages;
+pub use root::{ROLE, needs as root_needs};
 
 /// The skeleton's version, recorded in each new app's `agent-xcode.toml`:
 /// raised whenever a template changes what a new app gets.
-pub const VERSION: u32 = 7;
+pub const VERSION: u32 = 8;
 
 /// Each capability `new --with` and `add` take, as they name it.
 pub const CAPABILITIES: [&str; 4] = ["store", "l10n", "api", "appstore"];
@@ -113,7 +116,8 @@ enum Mode {
 }
 
 /// Each file of the skeleton: where it goes, its template under
-/// `templates/`, the choices it is written for (all of them), and how.
+/// `templates/`, the choices it is written for (all of them; `^name`, one
+/// not chosen), and how.
 macro_rules! templates {
     ($(($path:literal, $template:literal, [$($needs:literal),*], $mode:ident)),* $(,)?) => {
         [$(($path, include_str!(concat!("../templates/", $template)), &[$($needs),*] as &[&str], Mode::$mode)),*]
@@ -123,8 +127,8 @@ macro_rules! templates {
 const TEMPLATES: [(&str, &str, &[&str], Mode); 40] = templates![
     (".gitignore", "gitignore", [], Seed),
     ("agent-xcode.toml", "agent-xcode.toml", [], Seed),
-    ("factorium.toml", "factorium.toml", [], Seed),
-    ("slimfit.toml", "slimfit.toml", [], Seed),
+    ("factorium.toml", "factorium.toml", ["^in_repo"], Seed),
+    ("slimfit.toml", "slimfit.toml", ["^in_repo"], Seed),
     ("truefit.toml", "truefit.toml", [], Seed),
     ("README.md", "docs/README.md", [], Seed),
     ("GLOSSARY.md", "docs/GLOSSARY.md", [], Seed),
@@ -336,18 +340,22 @@ struct Choices {
     /// The backend's document `api` generates its client from; none
     /// without `api`.
     document: Option<Document>,
+    /// Written into a subdirectory of an existing git repository.
+    in_repo: bool,
 }
 
 /// What `agent-xcode new` asked for writes into `dir`, found as `target`,
 /// its runtime pinned to `runtime`, with the document `--openapi` named as
-/// the effect crate read it (none when not given): the files, or every
-/// fault at once.
+/// the effect crate read it (none when not given) and, with `--in-repo`,
+/// `place`, `dir`'s path from the root of the git repository it is in (none
+/// when it is in none): the files, or every fault at once.
 pub fn plan(
     new: &New,
     dir: &str,
     target: Target,
     runtime: &str,
     openapi: Option<Result<Document, Fault>>,
+    place: Option<&str>,
 ) -> Result<Vec<File>, Vec<Fault>> {
     let mut faults = Vec::new();
     if !is_name(&new.name) {
@@ -401,6 +409,13 @@ pub fn plan(
             "give --dir a directory that is missing or empty",
         )),
     }
+    if new.in_repo && place.is_none() {
+        faults.push(fault(
+            Refusal::NotInRepo,
+            format!("{dir} is in no git repository, and --in-repo writes into a subdirectory of one"),
+            "give --dir a subdirectory of an existing git repository, such as a product repository's `apps/`, or leave out --in-repo to make the app a repository of its own",
+        ));
+    }
     if !faults.is_empty() {
         return Err(faults);
     }
@@ -415,6 +430,7 @@ pub fn plan(
         with,
         languages,
         document,
+        in_repo: new.in_repo,
     };
     Ok(files(&choices, runtime))
 }
@@ -718,6 +734,7 @@ fn files(choices: &Choices, runtime: &str) -> Vec<File> {
         "macos" => choices.macos,
         "native" => choices.native,
         "swiftui" => !choices.native,
+        "in_repo" => choices.in_repo,
         _ => choices.with.contains(&name),
     };
     let values = values(choices, runtime, &on);
@@ -727,7 +744,11 @@ fn files(choices: &Choices, runtime: &str) -> Vec<File> {
         .collect();
     let mut files = Vec::new();
     for (path, template, needs, mode) in TEMPLATES {
-        if needs.iter().all(|name| on(name)) {
+        let chosen = |need: &&str| match need.strip_prefix('^') {
+            Some(name) => !on(name),
+            None => on(need),
+        };
+        if needs.iter().all(chosen) {
             files.push(rendered(path, template, mode, &values, &on));
         }
     }

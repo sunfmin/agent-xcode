@@ -10,25 +10,265 @@ It keeps no reference image: one breaks on every simulator or Xcode update and d
 
 ## The harness
 
-The harness is agent-xcode's Swift runtime, the product `AgentXcodeRenderTesting` of the package at the root of agent-xcode's repository: an app depends on it in `project.yml`, pinned to a commit, as `agent-xcode new` writes it, rather than keep a copy.
+The harness is agent-xcode's Swift runtime: the library `AgentXcodeRenderTesting` of the Swift package `AgentXcodeRuntime`. An app depends on it in `project.yml`, pinned to a commit, as `agent-xcode new` writes it, rather than keep a copy. Its API is the next section, whole: a render test needs nothing else.
 
-- A unit-test target hosted by the app, using `@testable import` of the app, plus the package's test fakes for the edges (scripted engine, in-memory store, fixed clock).
-- `render(name, size:, style:, of:)`, where the subject is a SwiftUI view or a view controller:
-  - on iOS, puts it in a `UIHostingController` (or the view controller itself) in a new `UIWindow` on the app's scene (real safe areas), or in a window of a stated size;
-  - on macOS, puts it in an `NSHostingController` (or the `NSViewController`) as the content of a new `NSWindow` of the stated content size, ordered front;
-  - waits until the screen has settled (below);
-  - draws: `drawHierarchy(in:afterScreenUpdates: true)` into `UIGraphicsImageRenderer` on iOS, `cacheDisplay(in:to:)` into an `NSBitmapImageRep` of the content view on macOS;
-  - writes `<repo>/…/out/<name>.png` (git-ignored), and beside it `<name>.json`: the name, the test's file, and each accessibility element's identifier and label, which `agent-xcode inventory` reads;
-  - returns the PNG's URL, the words (the accessibility labels and values, walked through views and elements together), each word's frame, and the identifiers;
-  - closes or hides the window afterwards.
-- SwiftUI builds no accessibility tree on iOS unless something is listening. One way to switch it on is a private symbol (`_AXSSetAutomationEnabled`, through `dlsym`), which can vanish in any iOS release. A harness that uses it fails the test when the switch is not found, never returning an empty word list that silently passes `#expect(!says(…))`.
+- The render tests are a unit-test target hosted by the app (on iOS, UIKit's own views answer accessibility only in a test bundle an app hosts), using `@testable import` of the app, plus the package's test fakes for the edges (scripted engine, in-memory store, fixed clock).
+- `render` puts the subject in a window of the stated size: on iOS a new `UIWindow` on the app's scene (real safe areas) holding a `UIHostingController` or the view controller, made key and visible; on macOS a borderless `NSWindow` holding an `NSHostingController` or the `NSViewController`, never ordered front. It turns animations off, waits until the screen has settled (Settling, below), lets the test interact, settles again, draws the window, writes `<name>.png` and `<name>.json` and hides or closes the window.
+- SwiftUI builds no accessibility tree unless something is listening. The harness switches it on through a private symbol (`_AXSSetAutomationEnabled` through `dlsym` on iOS, `AXEnhancedUserInterface` on macOS), which can vanish in any OS release. When the switch is not found it fails the test, never returning an empty word list that silently passes `#expect(!rendered.says(…))`.
 - Give each element a script or a test finds an `accessibilityIdentifier` (`.accessibilityIdentifier("counter.add")` in SwiftUI, the property on a native view), named `<screen>.<element>`: a script finds elements by it, so it outlives a change of words or language.
-- Interact through accessibility (`accessibilityActivate()` on the element with that label, `accessibilityPerformPress()` on macOS), never by setting state behind the view's back.
+- Interact through accessibility (`Screen.activate`, `type`, `perform`, `increment`, `decrement`), never by setting state behind the view's back.
 - Suites are `@MainActor` and `.serialized`: one key window at a time.
+
+## The harness's API
+
+Everything below is `@MainActor` where it touches a window, and reports a failure as a Swift Testing issue at the line of the test that called it (`Issue.record`), then goes on: it throws nothing, so a test reads on to its other expectations. Each failure's message is quoted.
+
+### render
+
+```swift
+@MainActor
+func render(
+    _ name: String,
+    size: CGSize,
+    style: Appearance = .light,
+    into directory: URL,
+    settle: Settle = Settle(),
+    interact: ((Screen) async -> Void)? = nil,
+    sourceLocation: SourceLocation = #_sourceLocation,
+    of subject: () -> some View
+) async -> Rendered
+
+@MainActor
+func render(
+    _ name: String,
+    size: CGSize,
+    style: Appearance = .light,
+    into directory: URL,
+    settle: Settle = Settle(),
+    interact: ((Screen) async -> Void)? = nil,
+    sourceLocation: SourceLocation = #_sourceLocation,
+    of controller: () -> PlatformViewController
+) async -> Rendered
+```
+
+Draws one screen: a SwiftUI view (the first) or a native view controller (the second), in a window of `size` points in light or dark (`style`). It waits for the screen to settle as `settle` says, then, when `interact` is given, hands it the `Screen` and waits again with `Settle()`, and only then draws. It writes `<directory>/<name>.png`, and beside it `<name>.json` (the name, the test's file and each element's identifier and label, which `agent-xcode inventory` reads), creating `directory`; both are also recorded as attachments of the test, which is how they leave a simulator or the app's sandbox (Off the simulator, below). It answers what was on screen at the picture.
+
+- `name` is the picture's file name, without `.png`, unique per test row: `"counter-\(row.name)"`.
+- Text size, locale and any other environment are the subject's to set: `.dynamicTypeSize(row.text)` and `.environment(\.locale, Locale(identifier: row.language))` on a view; `traitOverrides.preferredContentSizeCategory` on a `UIViewController`.
+- A SwiftUI subject is rendered with animations disabled in its transaction; a native one with `UIView` animations (iOS) or the `NSAnimationContext`'s (macOS) off for the render.
+- `sourceLocation` is left to its default: a failure then points at the test's line.
+
+Fails the test with:
+
+- `<symbol> is not in <library>: nothing builds the accessibility tree, so no screen can say anything` (iOS), or `AXEnhancedUserInterface did not take: SwiftUI builds no accessibility tree, so no screen can say anything` (macOS): the OS took the switch away.
+- `<name> said nothing: no accessibility element on screen, so nothing about it can be checked`: the screen is blank, or none of it is accessible.
+- `<name>.png could not be written to <path>: <error>` (or `.json`).
+- the failures of `Screen.settle`, below.
+
+```swift
+let rendered = await render("list-empty", size: CGSize(width: 375, height: 667), style: .dark, into: pictures) {
+    ListScreen(model: ListModel(items: [])).dynamicTypeSize(.accessibility3)
+}
+#expect(rendered.says("No items yet"))
+```
+
+### PlatformViewController
+
+```swift
+typealias PlatformViewController = UIViewController   // iOS
+typealias PlatformViewController = NSViewController   // macOS
+```
+
+What a native screen is on the platform the test is built for: the type the second `render` takes.
+
+### Appearance
+
+```swift
+enum Appearance: Sendable {
+    case light, dark
+}
+```
+
+The window's appearance: `overrideUserInterfaceStyle` on the window and the controller on iOS, the window's `appearance` (`aqua` or `darkAqua`) on macOS.
+
+### Rendered
+
+```swift
+struct Rendered: Sendable {
+    let png: URL
+    let elements: [Element]
+    let identified: [Identified]
+    var identifiers: [String]
+    var words: [String]
+    func says(_ text: String) -> Bool
+    func frames(of text: String) -> [CGRect]
+}
+```
+
+What `render` answers: the screen as VoiceOver reads it when the picture was drawn, walked through views and accessibility elements together. An element VoiceOver reads whole (a button) is one element, not the label and image inside it. A view VoiceOver skips is skipped: a hidden one (a `List` keeps a deleted row's cell, hidden, for reuse) and one whose elements are hidden.
+
+- `png`: where the picture was written, `<directory>/<name>.png`.
+- `elements`: each thing the screen says, an element's label and its value each one, with its frame.
+- `identified`: each element with an accessibility identifier or a label, in the order walked, as written to `<name>.json`.
+- `identifiers`: every accessibility identifier on screen, in that order. `#expect(Set(rendered.identifiers) == ["list.add", "list.empty"])`.
+- `words`: the text of each of `elements`.
+- `says(_:)`: whether any word contains `text` (a substring match: `says("Count")` holds of "Count: 1"). `#expect(rendered.says("Count: 1"))`, `#expect(!rendered.says("Error"))`.
+- `frames(of:)`: the frame of each element whose word contains `text`; empty when none does. `#expect(rendered.frames(of: "Save").allSatisfy { $0.height >= 44 })`.
+
+### Element
+
+```swift
+struct Element: Equatable, Sendable {
+    let text: String
+    let frame: CGRect
+}
+```
+
+One thing the screen says: `text`, a label or a value, and `frame`, where it was drawn, in the window's points from its top left on every platform.
+
+### Identified
+
+```swift
+struct Identified: Codable, Equatable, Sendable {
+    let identifier: String?
+    let label: String?
+}
+```
+
+One accessibility element as the screen's inventory lists it: `identifier`, the `accessibilityIdentifier` a script finds it by, and `label`, what VoiceOver reads. An empty one is nil; an element with neither is not listed. On macOS a static `Text`'s words are its accessibility value, not its label, so it is listed with its identifier and no label (on iOS its words are its label): hold an element's words with `says` and `frames(of:)`, its presence with `identifiers`. A test makes none (its initializer is the package's): it reads them, `#expect(rendered.identified.contains { $0.identifier == "list.add" && $0.label == "Add item" })`.
+
+### Settle
+
+```swift
+struct Settle: Sendable {
+    var limit: Duration
+    var until: @MainActor @Sendable ([String]) -> Bool
+    init(limit: Duration = .seconds(5), until: @escaping @MainActor @Sendable ([String]) -> Bool = { _ in true })
+}
+```
+
+When a screen counts as settled: two reads of its words in a row, 25 ms apart, are the same, and `until` holds of them, within `limit`. `Settle()` waits only for the words to stop changing; give `until` the condition the test is waiting for, so it never counts sleeps: `Settle { $0.contains("Count: 1") }`, `Settle(limit: .seconds(10)) { !$0.contains("Loading…") }`. The default limit of 5 s is what SwiftUI's tree takes to follow a change (about 2 s) on a simulator's first run; raise it only for a wait the test's own fake makes longer.
+
+### Screen
+
+```swift
+@MainActor
+final class Screen {
+    var words: [String]
+    func activate(_ label: String) -> Bool
+    func type(_ text: String, into element: String) -> Bool
+    func perform(_ action: String, on element: String) -> Bool
+    func increment(_ element: String) -> Bool
+    func decrement(_ element: String) -> Bool
+    func settle(_ settle: Settle = Settle()) async
+}
+```
+
+The screen while it is being rendered, handed to `render`'s `interact`: what a finger, or VoiceOver, can do to it.
+
+- `words`: the words on screen now.
+- `activate(_:)` (`@discardableResult`): activates the element whose label is exactly `label` (no substring match, unlike `says`) through its accessibility action, the way VoiceOver does: `accessibilityActivate()` on iOS (a control that declines gets its `touchUpInside` actions, as VoiceOver's tap sends), `accessibilityPerformPress()` on macOS. Answers whether one took it. Fails the test with `nothing labelled 「<label>」 could be activated; the screen says: <word> | <word> | …`.
+- `type(_:into:)` (`@discardableResult`): types `text` into the text input (a `TextField`, a `UITextField`, an `NSTextField`) named `element`, as a keyboard does: the field becomes first responder and the text is inserted at its end (`insertText`), so its binding hears it from the field. Answers whether one took it. Fails the test with `nothing labelled or identified 「<element>」 takes text; the screen has: 「<label>」 #<identifier> | …; it says: <word> | …`.
+- `perform(_:on:)` (`@discardableResult`): performs the custom accessibility action named `action` of the element named `element`, as VoiceOver's actions rotor does: an action of `accessibilityCustomActions`, which `.accessibilityAction(named:)` and a row's swipe actions make (a row's 「Delete」, 「Edit」). Answers whether one had it. Fails the test with `no custom action 「<action>」 on 「<element>」 could be performed; 「<element>」 has the actions: <action> | … (or nothing is labelled or identified 「<element>」); the screen has: …; it says: …`.
+- `increment(_:)`, `decrement(_:)` (`@discardableResult`): adjust the adjustable element named `element` (a `Stepper`, a `Slider`) one step up or down, as VoiceOver's swipe up and down do: a stepper takes its own step (its value by its increment within its bounds, then its action), as its arrow does, on both platforms (iOS reads a `UIStepper` as two buttons, not one adjustable element); any other takes `accessibilityIncrement()` on iOS, `accessibilityPerformIncrement()` on macOS. Answers whether one took it. Fails the test with `nothing labelled or identified 「<element>」 could be incremented; the screen has: …; it says: …` (`decremented`).
+- `element`, for these three, is matched exactly against an element's accessibility identifier, label, or words (on macOS a static text's words are its value, and a control's identifier is on its cell): give the control an `accessibilityIdentifier` and name it by that, as a script does.
+- `settle(_:)`: waits until the screen has settled again, as `Settle` says. Call it after each `activate` with the condition the action brings about. Fails the test with `the screen did not settle in <limit>; it last said: <word> | <word> | …`, and returns.
+
+```swift
+let rendered = await render("counter-tapped", size: size, into: pictures, interact: { screen in
+    screen.activate("Add one")
+    await screen.settle(Settle { $0.contains("Count: 1") })
+}) { CounterScreen() }
+```
+
+```swift
+let rendered = await render("list-added", size: size, into: pictures, interact: { screen in
+    screen.type("Buy milk", into: "list.title")
+    screen.activate("Add")
+    await screen.settle(Settle { $0.contains("Buy milk") })
+    screen.perform("Delete", on: "Buy milk")
+    await screen.settle(Settle { !$0.contains("Buy milk") })
+    screen.increment("list.priority")
+    await screen.settle(Settle { $0.contains("Priority: 2") })
+}) { ListScreen(model: ListModel()) }
+```
+
+### The app's own helpers
+
+`agent-xcode new` writes these into the render test target, `Tests/Render/Layout/`, beside the tests; they are the app's code, kept as the skeleton writes them.
+
+```swift
+func expectLaidOut(
+    _ rendered: Rendered,
+    in size: CGSize,
+    controls: [String],
+    minimumControl: CGFloat?,
+    sourceLocation: SourceLocation = #_sourceLocation
+)
+```
+
+`Layout.swift`: what What to assert, below, holds of every screen's layout, from the frames of what it says. Every element is inside the `size` window (to within a point), no two elements overlap by a point or more both ways, and each word in `controls` is on screen and, when `minimumControl` is given, at least that many points both ways: 44 on iOS, nil on macOS, whose controls keep the system's sizes. Each failure is its own expectation: `「<text>」 at <frame> is outside the window <window>`, `「<one>」 <frame> overlaps 「<other>」 <frame>`, `no 「<control>」 on screen`, `「<control>」 is <size>, under <n>×<n> pt`.
+
+```swift
+expectLaidOut(rendered, in: row.size, controls: [add, remove], minimumControl: 44)
+```
+
+`Languages.swift`, written by `--with l10n` and `add l10n` ([l10n](help:l10n)): the languages of the matrix, read from the catalog as the app ships it.
+
+```swift
+let development
+let languages
+let longest
+func length(of language: String) -> Int
+func word(_ key: LocalizedStringResource, in language: String) -> String
+```
+
+- `let development`: the language the app is developed in (`Bundle.main.developmentLocalization`, else `"en"`); a row that names no language is drawn in it.
+- `let languages`: each language the app ships, sorted, without `Base`: one row each.
+- `let longest`: the language whose words, every key's together, are longest, the likeliest to break a layout: the row at the accessibility text size.
+- `length(of:)`: how many characters the catalog's words in `language` hold, every key's together; 0 for a language it lacks.
+- `word(_:in:)`: the catalog's words for `key` in `language`, as a screen drawn in it shows them: what a test expects and activates, never a literal. `screen.activate(word(.addOne, in: row.language))`.
+
+### A new screen's test
+
+A screen `ListScreen` with its model, in an iOS app `Todo` made with SwiftUI. `Case` (the matrix's rows) and `pictures` (where the PNGs go) are file-level declarations of the counter's render test that `agent-xcode new` wrote, `Tests/Render/iOS/CounterScreenRenderTests.swift` (`Tests/Render/macOS/` on the Mac): the test target shares them, so keep them when that test goes, moving them to a file of their own. `@testable import` names the app target's module as `project.yml` names it: `<Name>` on iOS, `<Name>Mac` on macOS. On the Mac, `Case` has no `text` (the rows differ in size and appearance) and controls keep the system's sizes, so drop `.dynamicTypeSize(row.text)` and pass `minimumControl: nil`. A state before an interaction and the state after are two `render` calls in one test, each with its own name: the first without `interact`.
+
+```swift
+import AgentXcodeRenderTesting
+import SwiftUI
+import Testing
+
+@testable import Todo
+
+@MainActor
+@Suite(.serialized)
+struct ListScreenRenderTests {
+    @Test(arguments: Case.all)
+    func anEmptyListSaysSoThenListsAnAddedItem(_ row: Case) async {
+        let empty = await render(
+            "list-empty-\(row.name)", size: row.size, style: row.style, into: pictures,
+            of: { ListScreen(model: ListModel()).dynamicTypeSize(row.text) })
+        #expect(empty.says("No items yet"))
+
+        let rendered = await render(
+            "list-added-\(row.name)", size: row.size, style: row.style, into: pictures,
+            interact: { screen in
+                screen.activate("Add item")
+                await screen.settle(Settle { $0.contains("Item 1") })
+            },
+            of: { ListScreen(model: ListModel()).dynamicTypeSize(row.text) })
+
+        #expect(rendered.says("Item 1"))
+        #expect(!rendered.says("No items yet"))
+        #expect(Set(rendered.identifiers).isSuperset(of: ["list.add", "list.item"]))
+        expectLaidOut(rendered, in: row.size, controls: ["Add item"], minimumControl: 44)
+    }
+}
+```
 
 ## Settling
 
-Wait for a condition, never a count of sleeps. For example: the model's state says the async answer has arrived, the expected word is present, or two successive renders give the same words. Bound the wait and fail with what was last seen. Turn animations off in the test (`.transaction { $0.animation = nil }` on a SwiftUI subject, `UIView.setAnimationsEnabled(false)`, or `NSAnimationContext` with a zero duration).
+Wait for a condition, never a count of sleeps. For example: the model's state says the async answer has arrived, the expected word is present, or two successive renders give the same words. Bound the wait and fail with what was last seen. `render` turns animations off itself, and `Settle` is how a test says what it waits for.
 
 ## The matrix
 
@@ -63,7 +303,7 @@ On the Mac and on a device the test bundle runs in the app's sandbox, so it cann
 - writes each PNG under `URL.temporaryDirectory`, so its own file checks still hold;
 - records each PNG as a Swift Testing attachment: `Attachment.record(pngData, named: "<name>.png")`, with `pngData` as `Data` and `import Foundation` in the file. Attaching the `UIImage` compiles, but off the simulator the bundle then fails to load (`Symbol not found … AttachableAsImage … _Testing_UIKit`).
 
-The pictures then leave through the result bundle: `xcrun xcresulttool export attachments --path <bundle> --output-path <dir>`.
+The pictures then leave through the result bundle: `xcrun xcresulttool export attachments --path <bundle> --output-path <dir>`. The files it writes are named by UUID; its `manifest.json` maps each to its `suggestedHumanReadableName`, `<name>.png` with a suffix. `xcrun xcresulttool get test-results summary --path <bundle>` answers what passed and failed, which a `-quiet` xcodebuild does not print.
 
 ## In the gate
 

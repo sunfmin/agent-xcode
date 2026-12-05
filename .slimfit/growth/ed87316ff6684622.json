@@ -1,0 +1,10 @@
+{
+  "tree": "2d2578d1167adc1c44657e72a9f263dee1d6348b+d1fba762150c532c",
+  "lines": 104,
+  "serves": "agent-xcode#45",
+  "considered": "reusing new.rs's missing() and the doctor crate's toml reading (neither asks the host; the doctor crate is pure and runs nothing), and putting the finding outside doctor's Drift list (it would change doctor's answer shape)",
+  "reviewer": "codex:01a2446f-e033-71e2-af39-0d952b165001:default",
+  "author": "claude-code:da856126-b1af-5dd3-bb2b-54f6da586e25:opus",
+  "cut": "In crates/agent-xcode-service/src/resources/tests.rs, delete the subprocess fixture and the missing, declared, and absent-factorium cases already covered by crates/agent-xcode/tests/binary.rs. Move the host-only, empty, and invalid TOML cases into that binary test using its existing factorium stub. In crates/agent-xcode-service/src/resources.rs, drop the test-only program override and query factorium directly, deduplicate borrowed resource names in input order, and check membership in the returned JSON resource object without cloning its keys into a BTreeSet. Remove the now-redundant program argument in crates/agent-xcode-service/src/new.rs and crates/agent-xcode-service/src/doctor.rs.",
+  "answer": "made every cut: resources/tests.rs deleted, its host-only, no-gate and bad-TOML cases moved into binary.rs on its stub; resources.rs asks factorium directly with no program argument, borrows the names and checks the JSON object; new.rs and doctor.rs pass only the text"
+}
