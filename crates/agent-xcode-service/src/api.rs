@@ -3,19 +3,24 @@
 //! and `add api`; `api` fetches it again into an app, then builds the app's
 //! package, where the client is generated from it.
 
-use std::{fs, path::PathBuf, process::Command};
+use std::{
+    fs,
+    path::{Component, Path, PathBuf},
+    process::Command,
+};
 
 use agent_xcode_core::{Answer, Api, Fault, Finding, Refusal};
-use agent_xcode_skeleton::{Document, Pulled, pull, recorded_source};
+use agent_xcode_skeleton::{Document, Pulled, pull, recorded_source, unparsable};
 
 use crate::add::put_and_stage;
 
 /// The longest a fetch of a URL may take, in seconds.
 const FETCH_SECONDS: &str = "30";
 
-/// The document at `source`, a path or an `http(s)` URL, checked; else the
-/// fault that names why it is none.
-pub(crate) fn fetch(source: &str) -> Result<Document, Fault> {
+/// The document at `source`, a path or an `http(s)` URL, checked, for the
+/// app at `app`: a relative path is read from the current directory and
+/// recorded from `app`'s. Else the fault that names why it is none.
+pub(crate) fn fetch(source: &str, app: &Path) -> Result<Document, Fault> {
     let unread = |why: String| Fault {
         code: Refusal::BadOpenapi,
         message: format!("--openapi `{source}` {why}"),
@@ -42,7 +47,14 @@ pub(crate) fn fetch(source: &str) -> Result<Document, Fault> {
             .map_err(|error| unread(format!("could not be read: {error}")))?;
         let contents = fs::read_to_string(&path)
             .map_err(|error| unread(format!("could not be read: {error}")))?;
-        (path.display().to_string(), contents)
+        let recorded = if Path::new(source).is_absolute() {
+            path.display().to_string()
+        } else {
+            let cwd = std::env::current_dir()
+                .map_err(|error| unread(format!("could not be read: {error}")))?;
+            recorded(&cwd, app, source)
+        };
+        (recorded, contents)
     };
     let value: serde_json::Value =
         serde_json::from_str(&contents).map_err(|error| unread(format!("is not JSON: {error}")))?;
@@ -53,6 +65,17 @@ pub(crate) fn fetch(source: &str) -> Result<Document, Fault> {
         return Err(unread(String::from(
             "is no OpenAPI 3 document: it lacks an `openapi` starting `3.` or its `paths`",
         )));
+    }
+    if let Some(at) = unparsable(&value) {
+        return Err(Fault {
+            code: Refusal::BadOpenapi,
+            message: format!(
+                "--openapi `{source}` holds a boolean schema at `{at}`, which swift-openapi-generator cannot parse: the app's package would not build"
+            ),
+            fix: String::from(
+                "have the backend write an object schema there, `{}` in place of `true` and `{\"not\": {}}` in place of `false`, then write its document again",
+            ),
+        });
     }
     let version = value["info"]["version"]
         .as_str()
@@ -65,20 +88,58 @@ pub(crate) fn fetch(source: &str) -> Result<Document, Fault> {
     })
 }
 
-/// The document `given` names, none when it is empty.
-pub(crate) fn given(openapi: &str) -> Option<Result<Document, Fault>> {
-    (!openapi.is_empty()).then(|| fetch(openapi))
+/// The document `given` names for the app at `app`, none when it is empty.
+pub(crate) fn given(openapi: &str, app: &Path) -> Option<Result<Document, Fault>> {
+    (!openapi.is_empty()).then(|| fetch(openapi, app))
+}
+
+/// `source`, a path relative to `cwd`, as a path relative to `app`, itself
+/// relative to `cwd` or absolute: read lexically, `/`-separated.
+fn recorded(cwd: &Path, app: &Path, source: &str) -> String {
+    let from = lexical(&cwd.join(app));
+    let to = lexical(&cwd.join(source));
+    let shared = from
+        .iter()
+        .zip(&to)
+        .take_while(|(one, other)| one == other)
+        .count();
+    let mut parts = vec![String::from(".."); from.len().saturating_sub(shared)];
+    parts.extend(to.into_iter().skip(shared));
+    parts.join("/")
+}
+
+/// The parts of `path` with each `.` dropped and each `..` taken back.
+fn lexical(path: &Path) -> Vec<String> {
+    let mut parts: Vec<String> = Vec::new();
+    for component in path.components() {
+        match component {
+            Component::CurDir => {}
+            Component::ParentDir => {
+                parts.pop();
+            }
+            other => parts.push(other.as_os_str().to_string_lossy().into_owned()),
+        }
+    }
+    parts
 }
 
 /// Answers `agent-xcode api`.
 pub fn api(asked: &Api) -> Answer {
     let dir = PathBuf::from(asked.dir.clone().unwrap_or_else(|| String::from(".")));
     let record = fs::read_to_string(dir.join("agent-xcode.toml")).ok();
+    // A path the record holds is relative to the app, and `fetch` reads a
+    // relative one from the current directory.
     let source = match asked.openapi.as_str() {
-        "" => record.as_deref().and_then(recorded_source),
+        "" => record.as_deref().and_then(recorded_source).map(|source| {
+            if source.contains("://") {
+                source
+            } else {
+                dir.join(source).display().to_string()
+            }
+        }),
         given => Some(String::from(given)),
     };
-    let fetched = source.as_deref().map(fetch);
+    let fetched = source.as_deref().map(|source| fetch(source, &dir));
     let Pulled { files, package } =
         match pull(&dir.display().to_string(), record.as_deref(), fetched) {
             Ok(pulled) => pulled,
@@ -192,7 +253,7 @@ mod tests {
         ] {
             let path = dir.join(name);
             std::fs::write(&path, contents).unwrap();
-            let fault = super::fetch(&path.display().to_string()).unwrap_err();
+            let fault = super::fetch(&path.display().to_string(), &dir).unwrap_err();
             assert!(
                 fault.message.contains("is no OpenAPI 3 document"),
                 "{name}: {}",
@@ -201,7 +262,62 @@ mod tests {
         }
         let path = dir.join("good.json");
         std::fs::write(&path, r#"{"openapi":"3.1.0","paths":{}}"#).unwrap();
-        assert!(super::fetch(&path.display().to_string()).is_ok());
+        let fetched = super::fetch(&path.display().to_string(), &dir).unwrap();
+        assert_eq!(
+            fetched.source,
+            path.canonicalize().unwrap().display().to_string()
+        );
         std::fs::remove_dir_all(&dir).unwrap();
+    }
+
+    /// A document holding a boolean schema, which the generator cannot
+    /// parse, is refused before anything is written, naming its place.
+    #[test]
+    fn a_document_the_generator_cannot_parse_is_refused_naming_its_place() {
+        let dir = std::env::temp_dir().join(format!(
+            "agent-xcode-service-boolean-{}",
+            std::process::id()
+        ));
+        std::fs::create_dir_all(&dir).unwrap();
+        let path = dir.join("openapi.json");
+        std::fs::write(
+            &path,
+            r#"{"openapi":"3.1.0","paths":{},"components":{"schemas":{"Answer":{"properties":{"tables":true}}}}}"#,
+        )
+        .unwrap();
+        let fault = super::fetch(&path.display().to_string(), &dir).unwrap_err();
+        assert_eq!(fault.code, agent_xcode_core::Refusal::BadOpenapi);
+        assert!(
+            fault
+                .message
+                .contains("`components.schemas.Answer.properties.tables`")
+                && fault.message.contains("swift-openapi-generator"),
+            "{}",
+            fault.message
+        );
+        std::fs::remove_dir_all(&dir).unwrap();
+    }
+
+    /// A relative path is recorded from the app's directory, so the record
+    /// holds in every checkout of the repository; an absolute one as it is.
+    #[test]
+    fn a_relative_path_is_recorded_from_the_app() {
+        use std::path::Path;
+        let cwd = Path::new("/work/repo");
+        let recorded = |app: &str, source: &str| super::recorded(cwd, Path::new(app), source);
+        assert_eq!(
+            recorded("apps", "server/target/openapi.json"),
+            "../server/target/openapi.json"
+        );
+        assert_eq!(
+            recorded("./apps/ios/", "./server/../server/openapi.json"),
+            "../../server/openapi.json"
+        );
+        assert_eq!(recorded(".", "openapi.json"), "openapi.json");
+        assert_eq!(recorded("apps", "apps/openapi.json"), "openapi.json");
+        assert_eq!(
+            recorded("/elsewhere/app", "openapi.json"),
+            "../../work/repo/openapi.json"
+        );
     }
 }

@@ -19,7 +19,7 @@ agent_help::binary!(BINARY);
 /// The skeleton's version, recorded in each new app's `agent-xcode.toml`
 /// and in the header of each file that is the skeleton's: raised whenever a
 /// template changes what a new app gets.
-pub const SKELETON: u32 = 11;
+pub const SKELETON: u32 = 12;
 
 /// The header's words, before the version and the hash: a file headed by
 /// them is the skeleton's while the rest of it hashes as recorded.

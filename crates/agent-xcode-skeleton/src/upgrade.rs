@@ -106,8 +106,8 @@ fn recorded_skeleton(record: &str) -> Option<u32> {
 
 /// What the app chose, as its record holds it: none when it names no app or
 /// no platform. What only its seeds take (the deployment targets, the bundle
-/// identifier, the languages and the backend's document) `upgrade` never
-/// writes, so it reads none of it.
+/// identifier, the languages, the backend's document and where the app is in
+/// its repository) `upgrade` never writes, so it reads none of it.
 fn recorded_choices(record: &str) -> Option<Choices> {
     let name = recorded_name(record).filter(|name| is_name(name))?;
     let platforms = recorded_list(record, "platforms");
@@ -127,6 +127,8 @@ fn recorded_choices(record: &str) -> Option<Choices> {
         languages: Vec::new(),
         document: None,
         in_repo: record.lines().any(|line| line == "in_repo = true"),
+        in_repo_path: String::new(),
+        adr: String::new(),
         editions: crate::edition::recorded(record),
     })
 }
