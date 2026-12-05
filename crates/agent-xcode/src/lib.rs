@@ -69,7 +69,9 @@ enum Command {
     ///
     /// It answers `{"written": ["<dir>/project.yml", …], "findings": [{"finding": "…", "fix": "…"}]}`: every file it wrote, and what the new app still lacks, each with its fix: each program its setup or gate runs that is not on the PATH, each program that failed, and each promise truefit finds to mark. With `--dry-run` it writes nothing and runs nothing, and answers the same: what it would write, and what this machine lacks. Files are written beside `--dir`, then moved there whole, so a kill midway leaves it as it was.
     ///
-    /// It refuses, naming every fault at once, writing nothing and exiting 1: a bad name (`bad_name`), a platform (`unknown_platform`), a UI (`unknown_ui`) or a capability (`unknown_capability`) there is not, a language agent-xcode has no words for or `--languages` without `l10n` (`bad_languages`), `api` without `--openapi`, `--openapi` without `api` or naming no OpenAPI 3 document it could read (`bad_openapi`), a version below the runtime's lowest (`bad_version`), a bundle identifier's prefix that is not reverse DNS (`bad_bundle_id_prefix`), and a `--dir` that holds something (`not_empty`) or is a file (`not_a_directory`).
+    /// With `--in-repo`, `--dir` is a subdirectory, missing or empty, of an existing git repository, such as a product repository's `apps/` beside a backend agent-cli made `--in-repo` in its `server/`. What a repository has one of stays the root's: it writes no `factorium.toml` and no `slimfit.toml`, and runs no `git init`, `rolesmith use`, `docfit init` or `slimfit init`, since factorium reads one record per repository and slimfit and docfit keep their configuration and baselines only at the root. It writes the rest as above; `agent-xcode.toml` records `in_repo = true`; its `gate.sh` runs alone in `--dir`, with `swift test --package-path Packages/<Name>Kit` in place of `slimfit check` and without `docfit check`, which the root's gate runs once for the whole repository. It runs `truefit promise` in `--dir`, stages only `--dir`'s files, writes nothing outside `--dir`, and answers as findings what the root needs: the line its `gate.sh` runs, the suite of its `slimfit.toml`, `docfit init`, what its `factorium.toml` gates with (the baselines it regenerates, `ios-simulator` for an iOS app, what its `[idle]` runs) and the role in its `rolesmith.toml`. No release is set up: a `[cut]` is the root's to add when the app ships.
+    ///
+    /// It refuses, naming every fault at once, writing nothing and exiting 1: a bad name (`bad_name`), a platform (`unknown_platform`), a UI (`unknown_ui`) or a capability (`unknown_capability`) there is not, a language agent-xcode has no words for or `--languages` without `l10n` (`bad_languages`), `api` without `--openapi`, `--openapi` without `api` or naming no OpenAPI 3 document it could read (`bad_openapi`), a version below the runtime's lowest (`bad_version`), a bundle identifier's prefix that is not reverse DNS (`bad_bundle_id_prefix`), a `--dir` that holds something (`not_empty`) or is a file (`not_a_directory`), and, with `--in-repo`, a `--dir` in no git repository (`not_in_repo`).
     #[command(next_help_heading = "Run by the agent", verbatim_doc_comment)]
     New {
         /// The app's name, such as `Tally`: its targets', its package's (`<Name>Kit`) and its types' prefix.
@@ -145,6 +147,9 @@ enum Command {
             verbatim_doc_comment
         )]
         openapi: String,
+        /// `--dir` is a subdirectory of an existing git repository, such as a product repository's `apps/`: it writes the app there and answers what the repository's root needs as findings, writing nothing outside `--dir`.
+        #[arg(long, verbatim_doc_comment)]
+        in_repo: bool,
         #[command(flatten)]
         dry_run: DryRun,
     },
@@ -201,7 +206,7 @@ enum Command {
     },
     /// Answers how an app's repository has drifted from these rules, each finding with its rule, where it is and its fix.
     ///
-    /// It reads the repository at `--dir` and writes nothing, files no issue and runs nothing but `git ls-files`: the files git tracks there, or, outside git, every file under it, each file's size and whether it is executable (git's mode where git tracks it), and the text of its Swift sources (`Package.swift` among them), shell scripts, `project.yml`, `project.pbxproj`, shared schemes and `agent-xcode.toml`. A repository `agent-xcode new` made is read as one made by hand: its project from each `project.yml`, and from each `.xcodeproj` with none beside it; its logic packages, the local Swift packages inside the repository that project depends on. A rule the repository keeps otherwise is no finding once its `agent-xcode.toml` declares it, `[[departure]]` with `rule = "<rule>"` and `adr = "<the decision record's path>"`, a file of the repository.
+    /// It reads the repository at `--dir` and writes nothing, files no issue and runs nothing but `git ls-files`: the files git tracks there, or, outside git, every file under it, each file's size and whether it is executable (git's mode where git tracks it), and the text of its Swift sources (`Package.swift` among them), shell scripts, `project.yml`, `project.pbxproj`, shared schemes and `agent-xcode.toml`. An app in a subdirectory of a larger repository, as `new --in-repo` makes one, is read by giving `--dir` that subdirectory: git lists only the files under it, each by its path from it, and its `gate.sh` and `agent-xcode.toml` are the ones there. A repository `agent-xcode new` made is read as one made by hand: its project from each `project.yml`, and from each `.xcodeproj` with none beside it; its logic packages, the local Swift packages inside the repository that project depends on. A rule the repository keeps otherwise is no finding once its `agent-xcode.toml` declares it, `[[departure]]` with `rule = "<rule>"` and `adr = "<the decision record's path>"`, a file of the repository.
     ///
     /// It answers `{"findings": [{"rule": "…", "file": "…", "line": n, "finding": "…", "fix": "…"}]}`, `file` the path in the repository and `line` only where one line is the finding, an empty list when it finds nothing, and exits 0 whatever it finds. The rules:
     ///
@@ -410,6 +415,7 @@ fn run(args: impl IntoIterator<Item = OsString>) -> Printed {
             with,
             languages,
             openapi,
+            in_repo,
             dry_run: DryRun { dry_run },
         } => Request::New(New {
             name,
@@ -422,6 +428,7 @@ fn run(args: impl IntoIterator<Item = OsString>) -> Printed {
             with,
             languages,
             openapi,
+            in_repo,
             dry_run,
         }),
         Command::Add {

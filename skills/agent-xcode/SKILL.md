@@ -20,6 +20,7 @@ This manual is the rules, and their only copy: each topic below is one part of t
 - `bad_bundle_id_prefix`: `--bundle-id-prefix` is not a reverse-DNS prefix such as `com.example`: two or more parts of letters, digits and `-`, each starting with a letter, joined by `.`.
 - `not_empty`: The target directory exists and holds something: `new` writes only into a directory that is missing or empty, so it never overwrites anything.
 - `not_a_directory`: The target is a file, not a directory.
+- `not_in_repo`: `new --in-repo`, and the target directory is in no git repository: `--in-repo` writes the app into a subdirectory of an existing one.
 - `unknown_capability`: `--with` or `add` names a capability there is not: the capabilities are `store`, `l10n`, `api`.
 - `bad_languages`: `--languages` names a language agent-xcode has no words for (it seeds `en`, `de`, `es`, `fr`, `it`, `ja`, `ko`, `ms`, `zh-Hans`, `zh-Hant`), names one twice, or is given without `l10n` in `--with`.
 - `bad_openapi`: `--openapi` is missing with `api` in `--with` (or for `add api`), is given without it, or names a file or URL that could not be read or holds no OpenAPI 3 document: a JSON object whose `openapi` starts `3.` and which has `paths`, as an agent-cli tool's `help openapi` answers.
@@ -52,7 +53,7 @@ agent-xcode <COMMAND>
 
 Writes a new app's repository: an Xcode project generated from `project.yml`, its logic in a package, its screen held by render tests, and a `./gate.sh` that is green as written.
 
-Run it once per app, before any of its code. It reads whether `--dir` exists and what it holds, and writes there, from skeleton 7:
+Run it once per app, before any of its code. It reads whether `--dir` exists and what it holds, and writes there, from skeleton 8:
 
 - `project.yml`, for XcodeGen: one app target per platform, `<Name>` for iOS (iPhone and iPad, `TARGETED_DEVICE_FAMILY` `1,2`) and `<Name>Mac` for macOS, each with a render-test target, `<Name>RenderTests` and `<Name>MacRenderTests`, hosted by its app; one scheme per platform, whose test action lists every test target, the package's too; Swift 6 with complete concurrency checking; the deployment targets of `--min-ios` and `--min-macos`; and agent-xcode's Swift runtime, pinned to the commit this binary was built from. The `.xcodeproj` it generates is in `.gitignore` ([shape](help:shape), [platforms](help:platforms)).
 - `Apps/Icon/AppIcon.icon`, the app's icon, an Icon Composer file (`icon.json` and an SVG glyph, a seed to redraw as the app's own) that every app target builds as `AppIcon`: App Store Connect refuses a build without its icons and `CFBundleIconName` ([beliefs](help:beliefs)).
@@ -71,7 +72,9 @@ Then, in `--dir`, it runs `git init` (branch `main`); `rolesmith use felix/ios-a
 
 It answers `{"written": ["<dir>/project.yml", …], "findings": [{"finding": "…", "fix": "…"}]}`: every file it wrote, and what the new app still lacks, each with its fix: each program its setup or gate runs that is not on the PATH, each program that failed, and each promise truefit finds to mark. With `--dry-run` it writes nothing and runs nothing, and answers the same: what it would write, and what this machine lacks. Files are written beside `--dir`, then moved there whole, so a kill midway leaves it as it was.
 
-It refuses, naming every fault at once, writing nothing and exiting 1: a bad name (`bad_name`), a platform (`unknown_platform`), a UI (`unknown_ui`) or a capability (`unknown_capability`) there is not, a language agent-xcode has no words for or `--languages` without `l10n` (`bad_languages`), `api` without `--openapi`, `--openapi` without `api` or naming no OpenAPI 3 document it could read (`bad_openapi`), a version below the runtime's lowest (`bad_version`), a bundle identifier's prefix that is not reverse DNS (`bad_bundle_id_prefix`), and a `--dir` that holds something (`not_empty`) or is a file (`not_a_directory`).
+With `--in-repo`, `--dir` is a subdirectory, missing or empty, of an existing git repository, such as a product repository's `apps/` beside a backend agent-cli made `--in-repo` in its `server/`. What a repository has one of stays the root's: it writes no `factorium.toml` and no `slimfit.toml`, and runs no `git init`, `rolesmith use`, `docfit init` or `slimfit init`, since factorium reads one record per repository and slimfit and docfit keep their configuration and baselines only at the root. It writes the rest as above; `agent-xcode.toml` records `in_repo = true`; its `gate.sh` runs alone in `--dir`, with `swift test --package-path Packages/<Name>Kit` in place of `slimfit check` and without `docfit check`, which the root's gate runs once for the whole repository. It runs `truefit promise` in `--dir`, stages only `--dir`'s files, writes nothing outside `--dir`, and answers as findings what the root needs: the line its `gate.sh` runs, the suite of its `slimfit.toml`, `docfit init`, what its `factorium.toml` gates with (the baselines it regenerates, `ios-simulator` for an iOS app, what its `[idle]` runs) and the role in its `rolesmith.toml`. No release is set up: a `[cut]` is the root's to add when the app ships.
+
+It refuses, naming every fault at once, writing nothing and exiting 1: a bad name (`bad_name`), a platform (`unknown_platform`), a UI (`unknown_ui`) or a capability (`unknown_capability`) there is not, a language agent-xcode has no words for or `--languages` without `l10n` (`bad_languages`), `api` without `--openapi`, `--openapi` without `api` or naming no OpenAPI 3 document it could read (`bad_openapi`), a version below the runtime's lowest (`bad_version`), a bundle identifier's prefix that is not reverse DNS (`bad_bundle_id_prefix`), a `--dir` that holds something (`not_empty`) or is a file (`not_a_directory`), and, with `--in-repo`, a `--dir` in no git repository (`not_in_repo`).
 
 ##### Usage
 
@@ -99,6 +102,7 @@ agent-xcode new [OPTIONS] <NAME>
   - Default: ``
 - `--openapi <PATH-OR-URL>`: With `api`, the backend's OpenAPI document, a path or an `http(s)` URL, such as the file `<tool> help openapi > openapi.json` writes.
   - Default: ``
+- `--in-repo`: `--dir` is a subdirectory of an existing git repository, such as a product repository's `apps/`: it writes the app there and answers what the repository's root needs as findings, writing nothing outside `--dir`.
 - `--dry-run`: Writes nothing: decides as the command would, and answers what it would write.
 
 #### `agent-xcode add`
@@ -149,7 +153,7 @@ agent-xcode api [OPTIONS]
 
 Answers how an app's repository has drifted from these rules, each finding with its rule, where it is and its fix.
 
-It reads the repository at `--dir` and writes nothing, files no issue and runs nothing but `git ls-files`: the files git tracks there, or, outside git, every file under it, each file's size and whether it is executable (git's mode where git tracks it), and the text of its Swift sources (`Package.swift` among them), shell scripts, `project.yml`, `project.pbxproj`, shared schemes and `agent-xcode.toml`. A repository `agent-xcode new` made is read as one made by hand: its project from each `project.yml`, and from each `.xcodeproj` with none beside it; its logic packages, the local Swift packages inside the repository that project depends on. A rule the repository keeps otherwise is no finding once its `agent-xcode.toml` declares it, `[[departure]]` with `rule = "<rule>"` and `adr = "<the decision record's path>"`, a file of the repository.
+It reads the repository at `--dir` and writes nothing, files no issue and runs nothing but `git ls-files`: the files git tracks there, or, outside git, every file under it, each file's size and whether it is executable (git's mode where git tracks it), and the text of its Swift sources (`Package.swift` among them), shell scripts, `project.yml`, `project.pbxproj`, shared schemes and `agent-xcode.toml`. An app in a subdirectory of a larger repository, as `new --in-repo` makes one, is read by giving `--dir` that subdirectory: git lists only the files under it, each by its path from it, and its `gate.sh` and `agent-xcode.toml` are the ones there. A repository `agent-xcode new` made is read as one made by hand: its project from each `project.yml`, and from each `.xcodeproj` with none beside it; its logic packages, the local Swift packages inside the repository that project depends on. A rule the repository keeps otherwise is no finding once its `agent-xcode.toml` declares it, `[[departure]]` with `rule = "<rule>"` and `adr = "<the decision record's path>"`, a file of the repository.
 
 It answers `{"findings": [{"rule": "…", "file": "…", "line": n, "finding": "…", "fix": "…"}]}`, `file` the path in the repository and `line` only where one line is the finding, an empty list when it finds nothing, and exits 0 whatever it finds. The rules:
 
