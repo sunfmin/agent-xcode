@@ -81,6 +81,24 @@ fn a_malformed_edition_names_every_fault_and_its_file() {
 }
 
 #[test]
+fn a_field_at_its_limit_is_taken_and_an_unknown_one_is_told_every_key() {
+    let name = "N".repeat(30);
+    let taken = edition(
+        "global",
+        &files(&[("en-US.toml", &format!("name = \"{name}\"\n"))]),
+    )
+    .unwrap();
+    assert_eq!(taken.listings[0].values, [(Field::NAME, name)]);
+    let faults = edition("global", &files(&[("en-US.toml", "colour = \"red\"\n")])).unwrap_err();
+    assert!(
+        faults[0].message.ends_with(
+            "strings named `name`, `subtitle`, `privacy_policy_url`, `description`, `keywords`, `support_url`"
+        ),
+        "{faults:?}"
+    );
+}
+
+#[test]
 fn scenes_are_named_in_order() {
     assert_eq!(
         scenes("scenes = [\"counter\", \"counted-3\"]").unwrap(),

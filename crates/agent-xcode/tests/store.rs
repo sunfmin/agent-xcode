@@ -366,6 +366,124 @@ fn screenshots_are_uploaded_in_order_and_replaced_only_when_they_differ() {
 }
 
 #[test]
+fn a_screenshot_of_a_language_no_listing_has_or_another_platform_s_display_is_not_uploaded() {
+    let host = Host::new("screenshot-elsewhere");
+    host.shot(
+        "fr-FR",
+        "APP_IPHONE_67",
+        "01-counter.png",
+        (1320, 2868),
+        "french",
+    );
+    host.shot(
+        "en-US",
+        "APP_DESKTOP",
+        "01-counter.png",
+        (2880, 1800),
+        "mac",
+    );
+    let (answer, code) = host.run(&["store", "push"]);
+    assert_eq!(code, 0, "{answer}");
+    assert!(
+        !changes(&answer).iter().any(|c| c.contains("screenshots")),
+        "{answer}"
+    );
+    assert!(
+        host.connect()
+            .get("appScreenshots")
+            .is_none_or(|shots| { shots.as_object().is_none_or(serde_json::Map::is_empty) })
+    );
+}
+
+#[test]
+fn shots_lease_a_simulator_of_the_newest_pro_max_and_run_the_test_on_it() {
+    let host = Host::new("shots-device");
+    fs::write(
+        host.app.join("store/screenshots.toml"),
+        "scenes = [\"counter\"]\n",
+    )
+    .unwrap();
+    let bin = host.root.join("bin");
+    let xcrun = Path::new(env!("CARGO_MANIFEST_DIR")).join("tests/fake/xcrun");
+    std::os::unix::fs::symlink(xcrun, bin.join("xcrun")).unwrap();
+    for program in ["xcodegen", "xcodebuild"] {
+        let path = bin.join(program);
+        fs::write(
+            &path,
+            format!(
+                "#!/bin/sh\necho \"$*\" >>'{}'\n",
+                host.root.join(program).display()
+            ),
+        )
+        .unwrap();
+        fs::set_permissions(&path, std::os::unix::fs::PermissionsExt::from_mode(0o755)).unwrap();
+    }
+    let mut shots = host.command(&["store", "shots"]);
+    shots
+        .env("FAKE_XCRUN_STATE", host.root.join("xcrun"))
+        .env("XDG_CACHE_HOME", host.root.join("cache"));
+    let (answer, code) = host.answer(shots);
+    assert_eq!(code, 1, "{answer}");
+    assert_eq!(answer["faults"][0]["code"], "bad_screenshot", "{answer}");
+    assert!(
+        answer["faults"][0]["message"].as_str().unwrap().ends_with(
+            "APP_IPHONE_67/de-DE/counter.png is missing: the screenshot test did not write it"
+        ),
+        "{answer}"
+    );
+    let kinds: Vec<String> = fs::read_dir(host.root.join("xcrun/devices"))
+        .unwrap()
+        .map(|device| fs::read_to_string(device.unwrap().path().join("kind")).unwrap())
+        .collect();
+    assert_eq!(kinds.len(), 1, "{kinds:?}");
+    assert!(
+        kinds[0].starts_with("com.apple.CoreSimulator.SimDeviceType.iPhone-18-Pro-Max "),
+        "{kinds:?}"
+    );
+    let tested = fs::read_to_string(host.root.join("xcodebuild")).unwrap();
+    assert!(
+        tested.contains("-scheme TallyScreenshots -destination id="),
+        "{tested}"
+    );
+}
+
+#[test]
+fn a_screenshot_whose_md5_openssl_fails_or_gives_short_is_refused() {
+    let host = Host::new("screenshot-md5");
+    host.shot(
+        "en-US",
+        "APP_IPHONE_67",
+        "01-counter.png",
+        (1320, 2868),
+        "first",
+    );
+    let real = Command::new("sh")
+        .args(["-c", "command -v openssl"])
+        .output()
+        .unwrap();
+    let real = String::from_utf8_lossy(&real.stdout).trim().to_owned();
+    let fake = host.root.join("bin/openssl");
+    fs::write(
+        &fake,
+        format!(
+            "#!/bin/sh\n[ \"$1 $2\" = \"dgst -md5\" ] || exec '{real}' \"$@\"\necho \"$FAKE_MD5 *$4\"\nexit $FAKE_MD5_EXIT\n"
+        ),
+    )
+    .unwrap();
+    fs::set_permissions(&fake, std::os::unix::fs::PermissionsExt::from_mode(0o755)).unwrap();
+    for (hash, exit) in [("0123456789abcdef0123456789abcdef", "1"), ("0123", "0")] {
+        let mut push = host.command(&["store", "push", "--dry-run"]);
+        push.env("FAKE_MD5", hash).env("FAKE_MD5_EXIT", exit);
+        let (answer, code) = host.answer(push);
+        assert_ne!(code, 0, "{hash} {exit}: {answer}");
+        assert!(
+            answer.to_string().contains("openssl gave no MD5"),
+            "{hash} {exit}: {answer}"
+        );
+    }
+}
+
+#[test]
 fn a_screenshot_of_a_size_its_display_does_not_take_is_refused_before_any_request() {
     let host = Host::new("screenshot-size");
     host.shot(

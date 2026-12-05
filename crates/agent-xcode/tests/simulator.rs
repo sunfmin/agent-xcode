@@ -341,3 +341,31 @@ fn an_empty_xdg_cache_home_keeps_the_pool_under_library_caches() {
     assert_eq!(host.pool()["devices"][0]["udid"], udid.as_str());
     host.end(&udid);
 }
+
+#[test]
+fn a_boot_slower_than_its_bound_is_refused_naming_the_boot() {
+    let host = Host::new("slowboot");
+    let mut command = host.command(&["simulator", "lease", "--boot-within", "1"]);
+    command.env("FAKE_XCRUN_BOOT_SECONDS", "30");
+    let start = Instant::now();
+    let (answer, code) = answer(command);
+    // Two tries, each stopped at its bound: far less than one boot.
+    assert!(start.elapsed() < Duration::from_secs(20), "{answer}");
+    assert_eq!(code, 1, "{answer}");
+    assert_eq!(answer["faults"][0]["code"], "simulator_failed");
+    let message = answer["faults"][0]["message"].as_str().unwrap();
+    assert!(
+        message.contains("did not finish booting within 1s"),
+        "{answer}"
+    );
+    assert!(
+        answer["faults"][0]["fix"]
+            .as_str()
+            .unwrap()
+            .contains("--boot-within"),
+        "{answer}"
+    );
+    assert_eq!(host.calls("delete").len(), 2, "{answer}");
+    assert!(host.drained(1), "the pool still holds {}", host.pool());
+    fs::remove_dir_all(&host.dir).unwrap();
+}

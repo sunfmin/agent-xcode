@@ -864,3 +864,32 @@ fn a_module_opening_sqlite_with_no_user_version_drifts_and_one_reading_it_does_n
         vec![]
     );
 }
+
+#[test]
+fn a_file_of_an_older_skeleton_drifts_and_one_of_this_skeleton_does_not() {
+    use agent_xcode_core::{MARK, SKELETON};
+    let files = app();
+    let current = format!("{MARK}{SKELETON}, ");
+    let gate = text(&files, "gate.sh");
+    assert!(gate.contains(&current), "{gate}");
+    let older = gate.replacen(&current, &format!("{MARK}{}, ", SKELETON - 1), 1);
+    let swift = files
+        .iter()
+        .find(|file| file.path.ends_with("Layout.swift"))
+        .map(|file| file.path.clone())
+        .unwrap();
+    let layout = text(&files, &swift).replacen(&current, &format!("{MARK}6, "), 1);
+    let files = with(with(files, "gate.sh", &older), &swift, &layout);
+    assert_eq!(
+        drifts(&files),
+        vec![
+            drift(Rule::SkeletonVersion, &swift, Some(1)),
+            drift(Rule::SkeletonVersion, "gate.sh", Some(2)),
+        ]
+    );
+    let found = doctor(&files);
+    for version in [SKELETON - 1, SKELETON] {
+        let said = format!("skeleton {version}");
+        assert!(found[1].finding.contains(&said), "{found:?}");
+    }
+}

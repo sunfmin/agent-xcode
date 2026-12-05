@@ -16,4 +16,4 @@ The owner decided it (2026-12-04, for iMealAgent's production release): one app 
 
 ## Consequences
 
-The skeleton is 9; an app without editions is written as before but for the header. An app of one edition, unnamed, keeps its targets named for the app alone and its listing `store/main/`. `store shots` takes its screenshots in the first edition taking `appstore`; editions with screens of their own in the listing would need shots per edition. The slow gate's editions sample (`--platforms ios,macos --with l10n`, `global,cn`) runs both editions' render tests and archives all four apps.
+The skeleton is 10; an app without editions is written as before but for the header. An app of one edition, unnamed, keeps its targets named for the app alone and its listing `store/main/`. `store shots` takes its screenshots in the first edition taking `appstore`; editions with screens of their own in the listing would need shots per edition. The slow gate's editions sample (`--platforms ios,macos --with l10n`, `global,cn`) runs both editions' render tests and archives all four apps.

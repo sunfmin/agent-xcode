@@ -875,7 +875,8 @@ fn undeclared(findings: &serde_json::Value) -> bool {
             .contains("declares no resource ios-simulator")
             && finding["fix"].as_str().unwrap().contains(concat!(
                 "`factor",
-                "ium settings --resource ios-simulator --slots 1"
+                "ium settings --resource ios-simulator --slots 1",
+                " --note \"the iOS simulator the app's render tests run on\"`"
             ))
     })
 }
@@ -939,6 +940,59 @@ fn new_and_doctor_name_a_resource_the_gate_holds_that_the_hosts_factorium_declar
             ("empty", true, true),
             ("declared", false, false)
         ]
+    );
+}
+
+#[test]
+fn new_names_each_program_its_setup_or_gate_runs_that_is_on_no_path_once() {
+    let root = scratch("missing-programs");
+    let bin = host(&root, None);
+    let dir = root.join("Tally");
+    let mut new = binary(&[
+        "new",
+        "Tally",
+        "--dir",
+        dir.to_str().unwrap(),
+        "--platforms",
+        "ios",
+        "--ui",
+        "native",
+        "--dry-run",
+    ]);
+    new.env("PATH", &bin);
+    let (new, _) = run(new);
+    std::fs::remove_dir_all(&root).unwrap();
+    let missing: Vec<(&str, &str)> = new["findings"]
+        .as_array()
+        .unwrap()
+        .iter()
+        .filter_map(|finding| {
+            let named = finding["finding"].as_str().unwrap();
+            let program =
+                named.strip_suffix("` is not on the PATH: the app's setup or its gate runs it")?;
+            Some((
+                program.trim_start_matches('`'),
+                finding["fix"].as_str().unwrap(),
+            ))
+        })
+        .collect();
+    let programs: Vec<&str> = missing.iter().map(|(program, _)| *program).collect();
+    assert_eq!(
+        programs,
+        [
+            "git",
+            "rolesmith",
+            "docfit",
+            "slimfit",
+            "xcodegen",
+            "xcodebuild",
+            "truefit"
+        ],
+        "{new}"
+    );
+    assert!(
+        missing.contains(&("xcodegen", "install XcodeGen: `brew install xcodegen`")),
+        "{missing:?}"
     );
 }
 

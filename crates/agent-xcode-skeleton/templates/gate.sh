@@ -76,7 +76,8 @@ xcodebuild test -quiet -project {{Name}}.xcodeproj -scheme {{Name}}{{Edition}}Ma
 # pool: booted once for this user's gates, the newest iOS runtime and the
 # first iPhone this Xcode has, and released when the run ends, which resets
 # it to what a fresh device has, so no run sees another's apps, keychain or
-# privacy grants (`agent-xcode simulator --help`).
+# privacy grants. The lease answers once the device has finished booting,
+# within 5 minutes by default (`agent-xcode simulator lease --help`).
 udid=
 trap '[ -z "$udid" ] || agent-xcode simulator release "$udid" >/dev/null' EXIT
 lease=$(agent-xcode simulator lease --holder $$)

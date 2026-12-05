@@ -1,0 +1,10 @@
+{
+  "tree": "9a64b9b2a6eabe29d60d9fe9664cfb3a375c1483+27e10a67cac1711d",
+  "lines": 75,
+  "serves": "agent-xcode#46",
+  "considered": "a bootstatus line in each app's gate.sh (rejected: the lease already boots, one home for the wait); reusing simctl() for the bounded boot (it waits without a deadline); doctor depending on the skeleton crate for MARK and VERSION (moved them to core instead)",
+  "reviewer": "codex:01a2448f-6a39-7203-9228-562903c0a763:default",
+  "author": "claude-code:a02c4b91-6459-55d3-a930-c25daed758ca:opus",
+  "cut": "In crates/agent-xcode-doctor/src/lib.rs, combine version parsing and the older-version comparison in one `if let` chain. In crates/agent-xcode-doctor/src/tests.rs, check both version numbers with one assertion loop. In crates/agent-xcode-skeleton/templates/gate.sh, state the readiness guarantee and five-minute default in one comment and point to the existing simulator help for timeout details.",
+  "answer": "made all three: one let-chain in skeleton_version, one loop over both versions in the test, the gate.sh comment shortened to two lines pointing at simulator lease --help"
+}
