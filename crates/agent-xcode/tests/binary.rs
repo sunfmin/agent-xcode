@@ -866,46 +866,63 @@ fn release_refuses_without_credentials_naming_each_and_stamps_nothing() {
 }
 
 /// With `--dry-run` and no credentials, a release stamps `project.yml`,
-/// generates the project and archives its scheme with signing off.
+/// generates the project and archives its scheme with signing off; when it
+/// ends, refused or not, `git status` shows nothing it did: `project.yml`
+/// unstamped, each `Package.resolved` its build rewrote or made put back.
 #[test]
-fn a_dry_run_without_credentials_archives_each_scheme_unsigned() {
-    let (root, app) = releasable("release-dry-run");
-    let bin = root.join("bin");
-    std::fs::create_dir_all(&bin).unwrap();
-    for program in ["xcodegen", "xcodebuild"] {
-        let path = bin.join(program);
-        std::fs::write(&path, "#!/bin/sh\necho \"$*\"\n").unwrap();
-        std::fs::set_permissions(&path, std::os::unix::fs::PermissionsExt::from_mode(0o755))
-            .unwrap();
+fn a_dry_run_without_credentials_archives_each_scheme_unsigned_and_leaves_git_clean() {
+    for (test, archive_exit) in [("release-dry-run", 0), ("release-dry-refused", 1)] {
+        let (root, app) = releasable(test);
+        std::fs::write(app.join(".gitignore"), ".build/\n").unwrap();
+        let kit = app.join("Packages/TallyKit");
+        std::fs::create_dir_all(&kit).unwrap();
+        std::fs::write(kit.join("Package.resolved"), "{\"pins\": []}\n").unwrap();
+        git(&app, &["add", "."]);
+        git(&app, &["commit", "--quiet", "-m", "app"]);
+        let bin = root.join("bin");
+        std::fs::create_dir_all(&bin).unwrap();
+        let resolves = format!(
+            "echo 1 > Packages/TallyKit/Package.resolved\necho 1 > Package.resolved\nexit {archive_exit}\n"
+        );
+        for (program, rest) in [("xcodegen", ""), ("xcodebuild", resolves.as_str())] {
+            let path = bin.join(program);
+            std::fs::write(&path, format!("#!/bin/sh\necho \"$*\"\n{rest}")).unwrap();
+            std::fs::set_permissions(&path, std::os::unix::fs::PermissionsExt::from_mode(0o755))
+                .unwrap();
+        }
+        let mut command = binary(&[
+            "release",
+            "v1.2.3",
+            "--dry-run",
+            "--dir",
+            app.to_str().unwrap(),
+        ]);
+        command.env("PATH", &bin);
+        for name in [
+            "ASC_KEY_ID",
+            "ASC_ISSUER_ID",
+            "ASC_PRIVATE_KEY_B64",
+            "APPLE_DEV_TEAM",
+            "APPLE_DEV_P12_B64",
+            "APPLE_DEV_P12_PASSWORD",
+        ] {
+            command.env_remove(name);
+        }
+        let (answer, code) = run(command);
+        let archived = std::fs::read_to_string(app.join(".build/release/archive-Tally.log"));
+        let status = git(&app, &["status", "--porcelain", "--untracked-files=all"]);
+        std::fs::remove_dir_all(&root).unwrap();
+        assert_eq!(code, archive_exit, "{answer}");
+        assert_eq!(status, "", "{test}: the dry run left {status}");
+        if archive_exit == 0 {
+            assert_eq!(answer["exported"], serde_json::json!([]), "{answer}");
+            let archived = archived.expect("release archived the scheme Tally");
+            assert!(
+                archived.starts_with("archive -project Tally.xcodeproj -scheme Tally "),
+                "{archived}"
+            );
+        }
     }
-    let mut command = binary(&[
-        "release",
-        "v1.2.3",
-        "--dry-run",
-        "--dir",
-        app.to_str().unwrap(),
-    ]);
-    command.env("PATH", &bin);
-    for name in [
-        "ASC_KEY_ID",
-        "ASC_ISSUER_ID",
-        "ASC_PRIVATE_KEY_B64",
-        "APPLE_DEV_TEAM",
-        "APPLE_DEV_P12_B64",
-        "APPLE_DEV_P12_PASSWORD",
-    ] {
-        command.env_remove(name);
-    }
-    let (answer, code) = run(command);
-    let archived = std::fs::read_to_string(app.join(".build/release/archive-Tally.log"));
-    std::fs::remove_dir_all(&root).unwrap();
-    assert_eq!(code, 0, "{answer}");
-    assert_eq!(answer["exported"], serde_json::json!([]), "{answer}");
-    let archived = archived.expect("release archived the scheme Tally");
-    assert!(
-        archived.starts_with("archive -project Tally.xcodeproj -scheme Tally "),
-        "{archived}"
-    );
 }
 
 /// A version App Store Connect does not take, in a directory with no app:

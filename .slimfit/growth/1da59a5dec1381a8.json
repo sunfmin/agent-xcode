@@ -1,0 +1,10 @@
+{
+  "tree": "e9b914b93a3b43464182db97190903aab57d0e09+372176072a6ca18d",
+  "lines": 40,
+  "serves": "agent-xcode#77",
+  "considered": "release.rs's put (writes project.yml; no restore), Signing's Drop (the same restore-on-end shape, reused as the pattern), restoring through git (refused: the app tree may not be a repo, and git checkout would drop the owner's own edits), and only rewording the help (refused: DryRun's shared 'writes nothing' line comes from agent-help, so the behaviour must match it)",
+  "reviewer": "codex:01a24841-9e57-78a1-92fa-8bb3a85c9e48:default",
+  "author": "claude-code:405ca818-c753-5ce4-afd8-638db98285d7:opus",
+  "cut": "In crates/agent-xcode-service/src/release.rs, construct the dry-run guard inside the existing `.then` closure and let it borrow `dir`, deleting `Kept::now` and the directory clone. In crates/agent-xcode/tests/binary.rs, extend the existing unsigned dry-run test with the lockfile mutations and clean-status check, sharing its command and tool setup across the successful and refused archive cases and keeping its unsigned-archive assertions on success.",
+  "answer": "made both: Kept is built inline in the .then closure borrowing dir (Kept::now and the clone gone); the new test is folded into the existing unsigned dry-run test, looping the successful and refused archive with one setup, its archive assertions kept on success"
+}
