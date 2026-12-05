@@ -1389,6 +1389,13 @@ fn add_edition_writes_the_edition_s_files_and_records_it() {
     }
     let fixes: Vec<&str> = by_hand.iter().map(|finding| finding.fix.as_str()).collect();
     assert!(fixes[0].contains("TallyCn, TallyCnMac"), "{fixes:?}");
+    assert!(
+        by_hand[0]
+            .finding
+            .ends_with("Apps/Editions/cn is in no target")
+            && fixes[0].contains("INFOPLIST_FILE: Apps/Editions/cn/Info.plist"),
+        "{by_hand:?}"
+    );
     assert!(fixes[1].contains("`case cn`"), "{fixes:?}");
     assert!(fixes[2].contains("agent-xcode upgrade"), "{fixes:?}");
     // Upgraded, its gate runs the new edition's render tests too.
