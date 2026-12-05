@@ -39,7 +39,7 @@ mod upgrade;
 
 pub use api::{Document, Pulled, pull, recorded_source, unparsable};
 pub use compliance::{
-    Linked, SDKS as SDK_INVENTORY, declared, linked as linked_sdks, taken as takes_compliance,
+    SDKS as SDK_INVENTORY, Sdk, declared, linked as linked_sdks, taken as takes_compliance,
 };
 pub use edition::{OF_AN_EDITION, WHOLE_APP, quoted};
 pub use l10n::listed as listed_languages;

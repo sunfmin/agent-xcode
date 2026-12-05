@@ -8,6 +8,8 @@
 //! schema and its reports.
 
 use agent_xcode_core::{Fault, Refusal};
+use std::collections::{BTreeMap, BTreeSet};
+
 use yaml_rust2::{Yaml, YamlLoader};
 
 use crate::{File, edition, fault, is_name, recorded_list, recorded_name, recorded_with};
@@ -560,56 +562,44 @@ pub struct Collected {
 /// inventory that does not parse, and no item of a kind or purpose that is
 /// none of App Store Connect's, whose faults are telemetry's.
 pub fn collected(text: &str) -> Vec<Collected> {
-    let mut kinds: Vec<Collected> = Vec::new();
+    let mut kinds: BTreeMap<String, (bool, bool, BTreeSet<String>)> = BTreeMap::new();
     let Some(root) = document(text, INVENTORY, &mut Vec::new()) else {
-        return kinds;
+        return Vec::new();
     };
     for item in root["data"].as_vec().map(Vec::as_slice).unwrap_or_default() {
         let Some(kind) = item["category"]
             .as_str()
             .and_then(|kind| named(&CATEGORIES, kind))
-            .map(|kind| format!("NSPrivacyCollectedDataType{kind}"))
         else {
             continue;
         };
-        let purposes = item["purposes"]
+        let (linked, tracking, purposes) = kinds
+            .entry(format!("NSPrivacyCollectedDataType{kind}"))
+            .or_default();
+        *linked |= item["linked_to_user"].as_bool().unwrap_or(false);
+        *tracking |= item["tracking"].as_bool().unwrap_or(false);
+        for purpose in item["purposes"]
             .as_vec()
             .map(Vec::as_slice)
-            .unwrap_or_default();
-        let purposes = purposes.iter().filter_map(|purpose| {
-            purpose
+            .unwrap_or_default()
+        {
+            if let Some(purpose) = purpose
                 .as_str()
                 .and_then(|purpose| named(&PURPOSES, purpose))
-                .map(|purpose| format!("NSPrivacyCollectedDataTypePurpose{purpose}"))
-        });
-        let index = match kinds.iter().position(|one| one.kind == kind) {
-            Some(index) => index,
-            None => {
-                kinds.push(Collected {
-                    kind: kind.clone(),
-                    linked: false,
-                    tracking: false,
-                    purposes: Vec::new(),
-                });
-                kinds.len().saturating_sub(1)
-            }
-        };
-        let Some(one) = kinds.get_mut(index) else {
-            continue;
-        };
-        one.linked |= item["linked_to_user"].as_bool().unwrap_or(false);
-        one.tracking |= item["tracking"].as_bool().unwrap_or(false);
-        for purpose in purposes {
-            if !one.purposes.contains(&purpose) {
-                one.purposes.push(purpose);
+            {
+                purposes.insert(format!("NSPrivacyCollectedDataTypePurpose{purpose}"));
             }
         }
     }
-    for one in &mut kinds {
-        one.purposes.sort();
-    }
-    kinds.sort();
     kinds
+        .into_iter()
+        .map(|(kind, (linked, tracking, purposes))| Collected {
+            kind,
+            linked,
+            tracking,
+            purposes: purposes.into_iter().collect(),
+        })
+        .collect()
 }
 
 /// `item` as the page shows it: none when it lacks its name, its purposes

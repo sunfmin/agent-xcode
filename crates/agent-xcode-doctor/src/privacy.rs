@@ -6,13 +6,13 @@
 
 use agent_xcode_core::{Drift, Rule};
 use agent_xcode_skeleton::{
-    Collected, DATA_INVENTORY, Linked, SDK_INVENTORY, collected, linked_sdks, takes_compliance,
+    Collected, DATA_INVENTORY, SDK_INVENTORY, Sdk, collected, linked_sdks, takes_compliance,
 };
 use regex::Regex;
 use serde_json::Value;
 
-use crate::plist::{Plist, parse};
 use crate::{RECORD, Repo, at, base, code, numbered, swift_comment, vendored};
+use plist::Value as Plist;
 
 /// The privacy manifest's name.
 const MANIFEST: &str = "PrivacyInfo.xcprivacy";
@@ -41,6 +41,25 @@ const CATEGORIES: [(&str, &str); 5] = [
         r"\bactiveInputModes\b",
     ),
 ];
+
+/// The property list `text` holds in XML: none when it holds none.
+fn parse(text: &str) -> Option<Plist> {
+    Plist::from_reader_xml(text.as_bytes()).ok()
+}
+
+/// The value of `key` in the dictionary `value`.
+fn get<'a>(value: &'a Plist, key: &str) -> Option<&'a Plist> {
+    value.as_dictionary()?.get(key)
+}
+
+/// The items of the array of `key` in the dictionary `value`, none when it
+/// has none.
+fn items<'a>(value: &'a Plist, key: &str) -> &'a [Plist] {
+    get(value, key)
+        .and_then(Plist::as_array)
+        .map(Vec::as_slice)
+        .unwrap_or_default()
+}
 
 /// The purpose string of the Info.plist that asks to track.
 const TRACKING: &str = "NSUserTrackingUsageDescription";
@@ -110,7 +129,7 @@ pub(crate) fn required_reason(repo: &Repo) -> Vec<Drift> {
         });
         if let Some((path, number, line)) = first {
             let declares = manifests.first().map_or_else(
-                || String::from("Apps/Shared/PrivacyInfo.xcprivacy, in every app target,"),
+                || format!("Apps/Shared/{MANIFEST}, in every app target"),
                 |(path, _)| String::from(*path),
             );
             drifts.push(at(
@@ -122,7 +141,7 @@ pub(crate) fn required_reason(repo: &Repo) -> Vec<Drift> {
                     line.trim()
                 ),
                 format!(
-                    "add to {declares}'s `NSPrivacyAccessedAPITypes` a dictionary with `NSPrivacyAccessedAPIType` {category} and `NSPrivacyAccessedAPITypeReasons`, the code of each reason Apple's list gives that is true of the app (`agent-xcode help privacy`)"
+                    "to `NSPrivacyAccessedAPITypes` of {declares}, add a dictionary with `NSPrivacyAccessedAPIType` {category} and `NSPrivacyAccessedAPITypeReasons`, the code of each reason Apple's list gives that is true of the app (`agent-xcode help privacy`)"
                 ),
             ));
         }
@@ -157,22 +176,18 @@ pub(crate) fn required_reason(repo: &Repo) -> Vec<Drift> {
 
 /// The required-reason categories `manifest` declares, each with a reason.
 fn accessed(manifest: &Plist) -> Vec<&str> {
-    let types = manifest
-        .get("NSPrivacyAccessedAPITypes")
-        .map(Plist::items)
-        .unwrap_or_default();
-    types
+    items(manifest, "NSPrivacyAccessedAPITypes")
         .iter()
         .filter(|one| {
-            one.get("NSPrivacyAccessedAPITypeReasons")
-                .is_some_and(|reasons| {
-                    reasons
-                        .items()
-                        .iter()
-                        .any(|reason| reason.text().is_some_and(|code| !code.trim().is_empty()))
+            items(one, "NSPrivacyAccessedAPITypeReasons")
+                .iter()
+                .any(|reason| {
+                    reason
+                        .as_string()
+                        .is_some_and(|code| !code.trim().is_empty())
                 })
         })
-        .filter_map(|one| one.get("NSPrivacyAccessedAPIType").and_then(Plist::text))
+        .filter_map(|one| get(one, "NSPrivacyAccessedAPIType").and_then(Plist::as_string))
         .collect()
 }
 
@@ -181,26 +196,16 @@ fn accessed(manifest: &Plist) -> Vec<&str> {
 fn declared_collected(manifests: &[(&str, Plist)]) -> Vec<Collected> {
     let mut kinds = Vec::new();
     for (_, manifest) in manifests {
-        let types = manifest
-            .get("NSPrivacyCollectedDataTypes")
-            .map(Plist::items)
-            .unwrap_or_default();
-        for one in types {
-            let flag = |key: &str| one.get(key).and_then(Plist::flag).unwrap_or(false);
-            let mut purposes: Vec<String> = one
-                .get("NSPrivacyCollectedDataTypePurposes")
-                .map(Plist::items)
-                .unwrap_or_default()
+        for one in items(manifest, "NSPrivacyCollectedDataTypes") {
+            let flag = |key: &str| get(one, key).and_then(Plist::as_boolean).unwrap_or(false);
+            let mut purposes: Vec<String> = items(one, "NSPrivacyCollectedDataTypePurposes")
                 .iter()
-                .filter_map(|purpose| purpose.text().map(String::from))
+                .filter_map(|purpose| purpose.as_string().map(String::from))
                 .collect();
             purposes.sort();
+            let kind = get(one, "NSPrivacyCollectedDataType").and_then(Plist::as_string);
             kinds.push(Collected {
-                kind: String::from(
-                    one.get("NSPrivacyCollectedDataType")
-                        .and_then(Plist::text)
-                        .unwrap_or_default(),
-                ),
+                kind: String::from(kind.unwrap_or_default()),
                 linked: flag("NSPrivacyCollectedDataTypeLinked"),
                 tracking: flag("NSPrivacyCollectedDataTypeTracking"),
                 purposes,
@@ -347,13 +352,13 @@ fn identity_of(url: &str) -> String {
 
 /// The SDKs of the app's inventory, for an app made `--with compliance`
 /// whose inventory keeps its format.
-fn sdks(repo: &Repo) -> Option<Vec<Linked>> {
+fn sdks(repo: &Repo) -> Option<Vec<Sdk>> {
     let record = repo.text(RECORD).unwrap_or_default();
     if !takes_compliance(record) {
         return None;
     }
     repo.text(SDK_INVENTORY)
-        .map(|text| linked_sdks(record, text))
+        .and_then(|text| linked_sdks(record, text))
 }
 
 /// `sdk_inventory`: each package a committed `Package.resolved` pins that is
@@ -411,22 +416,23 @@ pub(crate) fn sdk_inventory(repo: &Repo) -> Vec<Drift> {
     drifts
 }
 
+/// The strings of the TOML list `value`, none of anything else.
+fn strings(value: Option<&toml::Value>) -> Vec<String> {
+    value
+        .and_then(toml::Value::as_array)
+        .map(Vec::as_slice)
+        .unwrap_or_default()
+        .iter()
+        .filter_map(|one| one.as_str().map(String::from))
+        .collect()
+}
+
 /// `overseas_sdk`: each SDK `agent-xcode.toml`'s `[residency]` lists as
 /// `overseas` that an edition it keeps in the country links, and each name
 /// of it that is nothing.
 pub(crate) fn overseas_sdk(repo: &Repo, table: &toml::Table) -> Vec<Drift> {
     let Some(residency) = table.get("residency") else {
         return Vec::new();
-    };
-    let names = |key: &str| -> Vec<String> {
-        residency
-            .get(key)
-            .and_then(toml::Value::as_array)
-            .map(Vec::as_slice)
-            .unwrap_or_default()
-            .iter()
-            .filter_map(|one| one.as_str().map(String::from))
-            .collect()
     };
     let record = repo.text(RECORD).unwrap_or_default();
     let residency_line = line_with(record, "[residency]");
@@ -439,10 +445,7 @@ pub(crate) fn overseas_sdk(repo: &Repo, table: &toml::Table) -> Vec<Drift> {
             String::from(fix),
         )
     };
-    let Some(sdks) = repo
-        .text(SDK_INVENTORY)
-        .map(|text| linked_sdks(record, text))
-    else {
+    let Some(text) = repo.text(SDK_INVENTORY) else {
         return vec![wrong(
             format!(
                 "[residency] names what may not leave the country, and the app has no {SDK_INVENTORY} saying which SDKs each edition links"
@@ -450,15 +453,12 @@ pub(crate) fn overseas_sdk(repo: &Repo, table: &toml::Table) -> Vec<Drift> {
             "take `compliance` (`agent-xcode add compliance`) and list each SDK in sdk-inventory.yaml (`agent-xcode help compliance`)",
         )];
     };
-    let app_editions: Vec<String> = table
-        .get("editions")
-        .and_then(toml::Value::as_array)
-        .map(Vec::as_slice)
-        .unwrap_or_default()
-        .iter()
-        .filter_map(|one| one.as_str().map(String::from))
-        .collect();
-    let kept = names("editions");
+    // An inventory that breaks its format is compliance_declarations' finding.
+    let Some(sdks) = linked_sdks(record, text) else {
+        return Vec::new();
+    };
+    let app_editions = strings(table.get("editions"));
+    let kept = strings(residency.get("editions"));
     let mut drifts = Vec::new();
     for edition in &kept {
         if !app_editions.contains(edition) {
@@ -469,7 +469,7 @@ pub(crate) fn overseas_sdk(repo: &Repo, table: &toml::Table) -> Vec<Drift> {
         }
     }
     let inventory = repo.text(SDK_INVENTORY).unwrap_or_default();
-    for name in names("overseas") {
+    for name in strings(residency.get("overseas")) {
         let Some(sdk) = sdks.iter().find(|sdk| sdk.name.eq_ignore_ascii_case(&name)) else {
             drifts.push(wrong(
                 format!("[residency]'s overseas names {name}, which is no SDK of {SDK_INVENTORY}"),
@@ -500,8 +500,11 @@ pub(crate) fn overseas_sdk(repo: &Repo, table: &toml::Table) -> Vec<Drift> {
 }
 
 /// Each purpose string of the app's Info.plists and of `project.yml`'s
-/// `INFOPLIST_KEY_` settings named by `wanted`: its key, file and line.
-fn purpose_strings<'a>(repo: &'a Repo, wanted: &Regex) -> Vec<(String, &'a str, Option<usize>)> {
+/// `INFOPLIST_KEY_` settings whose key is `wanted`: its key, file and line.
+fn purpose_strings<'a>(
+    repo: &'a Repo,
+    wanted: impl Fn(&str) -> bool,
+) -> Vec<(String, &'a str, Option<usize>)> {
     let mut found = Vec::new();
     for (path, text) in
         repo.read(|path| base(path) == "Info.plist" && !vendored(path) && framework(path).is_none())
@@ -509,8 +512,12 @@ fn purpose_strings<'a>(repo: &'a Repo, wanted: &Regex) -> Vec<(String, &'a str, 
         let Some(plist) = parse(text) else {
             continue;
         };
-        for key in plist.keys() {
-            if wanted.is_match(key) {
+        for key in plist
+            .as_dictionary()
+            .into_iter()
+            .flat_map(|dict| dict.keys())
+        {
+            if wanted(key) {
                 found.push((
                     String::from(key),
                     path,
@@ -525,7 +532,7 @@ fn purpose_strings<'a>(repo: &'a Repo, wanted: &Regex) -> Vec<(String, &'a str, 
     for (path, text) in repo.read(|path| base(path) == "project.yml" && !vendored(path)) {
         for (number, line) in numbered(text) {
             if let Some(key) = setting.captures(line).and_then(|captures| captures.get(1))
-                && wanted.is_match(key.as_str())
+                && wanted(key.as_str())
             {
                 found.push((String::from(key.as_str()), path, Some(number)));
             }
@@ -563,10 +570,9 @@ fn catalog_languages(text: &str) -> Option<(String, Vec<String>)> {
 /// `usage_description`: each permission's purpose string with no
 /// translation in a language of the app's String Catalog.
 pub(crate) fn usage_description(repo: &Repo) -> Vec<Drift> {
-    let Ok(wanted) = Regex::new(r"^NS\w*UsageDescription$") else {
-        return Vec::new();
-    };
-    let purposes = purpose_strings(repo, &wanted);
+    let purposes = purpose_strings(repo, |key| {
+        key.starts_with("NS") && key.ends_with("UsageDescription")
+    });
     if purposes.is_empty() {
         return Vec::new();
     }
@@ -636,16 +642,13 @@ pub(crate) fn tracking_description(repo: &Repo) -> Vec<Drift> {
     let inventory_tracks = repo
         .text(DATA_INVENTORY)
         .is_some_and(|text| collected(text).iter().any(|kind| kind.tracking));
-    let manifest_tracks = manifests(repo)
-        .iter()
-        .any(|(_, manifest)| manifest.get("NSPrivacyTracking").and_then(Plist::flag) == Some(true));
+    let manifest_tracks = manifests(repo).iter().any(|(_, manifest)| {
+        get(manifest, "NSPrivacyTracking").and_then(Plist::as_boolean) == Some(true)
+    });
     if inventory_tracks || manifest_tracks {
         return Vec::new();
     }
-    let Ok(wanted) = Regex::new(&format!("^{TRACKING}$")) else {
-        return Vec::new();
-    };
-    purpose_strings(repo, &wanted)
+    purpose_strings(repo, |key| key == TRACKING)
         .into_iter()
         .map(|(_, path, line)| {
             at(

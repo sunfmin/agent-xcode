@@ -38,17 +38,19 @@ const SDK_KEYS: [&str; 8] = [
     "package",
 ];
 
-/// An SDK of the inventory, as the page shows it.
+/// An SDK of the inventory, as the page shows it; doctor reads its name,
+/// the editions that link it (none, every edition) and the package it
+/// comes in.
 #[derive(Clone, Debug, PartialEq, Eq)]
-struct Sdk {
-    name: String,
+pub struct Sdk {
+    pub name: String,
     developer: String,
     version: String,
     purpose: String,
     collects: Vec<String>,
     privacy_policy: String,
-    editions: Vec<String>,
-    package: Option<String>,
+    pub editions: Vec<String>,
+    pub package: Option<String>,
 }
 
 /// Where the Swift generated from the inventories is, in the app `name`.
@@ -93,33 +95,16 @@ pub(crate) fn generated(files: &[File], record: &str) -> Option<File> {
     .ok()
 }
 
-/// An SDK of the inventory as doctor reads it: its name, the identity of
-/// the package it comes in, and the editions that link it, none for every
-/// edition.
-#[derive(Clone, Debug, PartialEq, Eq)]
-pub struct Linked {
-    pub name: String,
-    pub package: Option<String>,
-    pub editions: Vec<String>,
-}
-
 /// The SDKs of the inventory `sdks`, for the app whose `agent-xcode.toml`
 /// holds `record`: none when it breaks its format, which
 /// [`declared`]'s faults say.
-pub fn linked(record: &str, sdks: &str) -> Vec<Linked> {
+pub fn linked(record: &str, sdks: &str) -> Option<Vec<Sdk>> {
     let mut faults = Vec::new();
     let listed = inventoried(sdks, &recorded_list(record, "editions"), &mut faults);
     if !faults.is_empty() {
-        return Vec::new();
+        return None;
     }
-    listed
-        .into_iter()
-        .map(|sdk| Linked {
-            name: sdk.name,
-            package: sdk.package,
-            editions: sdk.editions,
-        })
-        .collect()
+    Some(listed)
 }
 
 /// Whether the app whose `agent-xcode.toml` holds `record` takes

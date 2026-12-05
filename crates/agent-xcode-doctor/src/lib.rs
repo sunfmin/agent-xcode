@@ -22,7 +22,6 @@ use yaml_rust2::{Yaml, YamlLoader};
 mod committed;
 mod dependency;
 mod gate;
-mod plist;
 mod privacy;
 mod project;
 mod settings;
