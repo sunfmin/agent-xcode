@@ -9,6 +9,10 @@ struct CounterScreen: View {
     let consent: Consent
     @State private var showsPrivacy = false
 {{/consent}}
+{{#auth}}
+    @Environment(Account.self) private var account
+    @State private var showsAccount = false
+{{/auth}}
     @Environment(\.dynamicTypeSize) private var textSize
 
     var body: some View {
@@ -50,18 +54,33 @@ struct CounterScreen: View {
                 .controlSize(.large)
                 .accessibilityIdentifier("counter.privacy")
 {{/consent}}
+{{#auth}}
+            // The account: signing out, and deleting it (`agent-xcode help accounts`).
+            Button(.account, systemImage: "person.crop.circle") { showsAccount = true }
+                .buttonStyle(.bordered)
+                .controlSize(.large)
+                .accessibilityIdentifier("counter.account")
+{{/auth}}
         }
         .padding()
         .frame(maxWidth: .infinity, maxHeight: .infinity)
 {{#consent}}
         .sheet(isPresented: $showsPrivacy) { PrivacySettings(consent: consent) }
 {{/consent}}
+{{#auth}}
+        .sheet(isPresented: $showsAccount) { AccountScreen(account: account) }
+{{/auth}}
     }
 }
 
+#Preview {
 {{#consent}}
-#Preview { CounterScreen(consent: Consent(terms: appTerms)) }
+    CounterScreen(consent: Consent(terms: appTerms))
 {{/consent}}
 {{^consent}}
-#Preview { CounterScreen() }
+    CounterScreen()
 {{/consent}}
+{{#auth}}
+        .environment(Account(backend: appBackend, store: MemoryTokenStore()))
+{{/auth}}
+}

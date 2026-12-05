@@ -1,0 +1,10 @@
+{
+  "tree": "3961ca6d492134481f873f005bf236836a52e6f8+d1fba762150c532c",
+  "lines": 365,
+  "serves": "agent-xcode#26",
+  "considered": "consent's SwiftuiScreens check and by-hand findings (shared now, not copied), consent's PrivacyPage (kept apart: either capability stands alone), the runtime package for AuthClient (rejected in ADR 0009), the generated OpenAPI client for the session paths",
+  "reviewer": "codex:01a24553-0d37-7880-92c3-7805f1cbe037:default",
+  "author": "claude-code:4e833b1f-cd2f-54de-8e05-39e771110ec6:opus",
+  "cut": "In templates/auth/iOSRenderTests.swift and macOSRenderTests.swift, emit one shared template; in templates/ios/swiftui/App.swift and CounterScreen.swift emit the consent and sign-in checks in order with a single counter and preview; share JSON POST construction across AuthClient and AppAttest and drop the always-nil access argument; call the shared screen validator and finding converter directly; derive the add-auth catalog instructions from the auth key table.",
+  "answer": "Made every cut: one auth/RenderTests.swift with #if os(iOS) for the import, text size and minimum control; the iOS entry one if/else-if chain and the preview one CounterScreen with the account environment on its own line; commandRequest shared by AuthClient (post, deleteAccount) and AppAttestor, post without access; consent::SCREENS / auth::SCREENS .needs and .by_hand called from lib.rs, forwarding functions deleted; by_hand's catalog finding built from l10n::keys_of for both consent and auth. What remains is the capability itself (client, stores, account, attest, providers, screens, 16 keys in 10 languages)."
+}

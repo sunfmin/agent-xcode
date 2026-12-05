@@ -31,6 +31,12 @@ packages:
   AgentXcodeRuntime:
     url: {{runtime_url}}
     revision: {{runtime}}
+{{#auth}}
+  # Sign in with Google (`agent-xcode help accounts`).
+  GoogleSignIn:
+    url: https://github.com/google/GoogleSignIn-iOS
+    from: 9.2.0
+{{/auth}}
 targets:
 # Each app target's icon is Apps/Icon/AppIcon.icon, an Icon Composer file
 # Xcode compiles into the icons and CFBundleIconName App Store Connect asks for.
@@ -57,9 +63,19 @@ targets:
 {{/l10n}}
     dependencies:
       - package: {{Name}}Kit
+{{#auth}}
+      - package: GoogleSignIn
+{{/auth}}
     settings:
       base:
         PRODUCT_BUNDLE_IDENTIFIER: {{edition_bundle_id}}
+{{#auth}}
+        # Sign in with Apple (`agent-xcode help accounts`).
+        CODE_SIGN_ENTITLEMENTS: Apps/Shared/{{Name}}.entitlements
+{{^editions}}
+        INFOPLIST_FILE: Apps/Shared/Info.plist
+{{/editions}}
+{{/auth}}
 {{#editions}}
         PRODUCT_MODULE_NAME: {{Name}}
         INFOPLIST_FILE: Apps/Editions/{{edition}}/Info.plist
@@ -113,15 +129,29 @@ targets:
 {{/l10n}}
     dependencies:
       - package: {{Name}}Kit
+{{#auth}}
+      - package: GoogleSignIn
+{{/auth}}
     settings:
       base:
         PRODUCT_BUNDLE_IDENTIFIER: {{edition_bundle_id}}
+{{#auth}}
+        # Sign in with Apple (`agent-xcode help accounts`).
+        CODE_SIGN_ENTITLEMENTS: Apps/Shared/{{Name}}.entitlements
+{{^editions}}
+        INFOPLIST_FILE: Apps/Shared/Info.plist
+{{/editions}}
+{{/auth}}
 {{#editions}}
         PRODUCT_MODULE_NAME: {{Name}}Mac
         INFOPLIST_FILE: Apps/Editions/{{edition}}/Info.plist
         INFOPLIST_KEY_CFBundleDisplayName: {{Name}}
 {{/editions}}
         ENABLE_APP_SANDBOX: YES
+{{#auth}}
+        # The backend, signing the user in.
+        ENABLE_OUTGOING_NETWORK_CONNECTIONS: YES
+{{/auth}}
         ASSETCATALOG_COMPILER_APPICON_NAME: AppIcon
   {{Name}}{{Edition}}MacRenderTests:
     type: bundle.unit-test

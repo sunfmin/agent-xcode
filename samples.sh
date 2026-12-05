@@ -50,7 +50,7 @@ for choice in "$@"; do
 	case $with in *l10n*) languages=en,zh-Hans,de ;; esac
 	openapi=
 	case $with in *api*) openapi=$samples/openapi.json ;; esac
-	sample="$samples/Sample-${1/,/-}-$2${with:+-${with/,/-}}${editions:+-editions}"
+	sample="$samples/Sample-${1//,/-}-$2${with:+-${with//,/-}}${editions:+-editions}"
 	repo=
 	if [ -n "$in_repo" ]; then
 		repo="$sample-in-repo"

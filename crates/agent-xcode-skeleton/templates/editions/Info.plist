@@ -1,10 +1,34 @@
 <?xml version="1.0" encoding="UTF-8"?>
 <!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
 <!--
+{{#editions}}
   What the edition {{edition}}'s Info.plist holds beyond what Xcode generates from project.yml's
+{{/editions}}
+{{^editions}}
+  What the app's Info.plist holds beyond what Xcode generates from project.yml's
+{{/editions}}
   INFOPLIST_KEY_ settings, merged into it at each build: an SDK's URL schemes and queried schemes,
   a filing's text (`agent-xcode help platforms`).
 -->
 <plist version="1.0">
+{{#auth}}
+<dict>
+	<!-- Google's client ID, and the URL scheme its sign-in answers to, the ID reversed
+	     (`agent-xcode help accounts`). -->
+	<key>GIDClientID</key>
+	<string>000000000000-example.apps.googleusercontent.com</string>
+	<key>CFBundleURLTypes</key>
+	<array>
+		<dict>
+			<key>CFBundleURLSchemes</key>
+			<array>
+				<string>com.googleusercontent.apps.000000000000-example</string>
+			</array>
+		</dict>
+	</array>
+</dict>
+{{/auth}}
+{{^auth}}
 <dict/>
+{{/auth}}
 </plist>

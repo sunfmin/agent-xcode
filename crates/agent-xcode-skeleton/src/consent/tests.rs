@@ -119,7 +119,7 @@ fn with_consent_the_entry_asks_first_and_the_package_gates_what_is_sent() {
             && counter.contains(
                 "CounterScreen(consent: Consent(terms: appTerms, defaults: firstLaunch()))"
             )
-            && counter.contains("\"counter.add\", \"counter.privacy\"]"),
+            && counter.contains("\"counter.add\",\n                \"counter.privacy\",\n"),
         "{counter}"
     );
     for platform in ["iOS", "macOS"] {

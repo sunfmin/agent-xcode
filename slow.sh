@@ -3,8 +3,8 @@
 # (factorium.toml's [gate] slow). Six apps `agent-xcode new` makes, each green
 # on its own gate (samples.sh): `--platforms ios`, `ios,macos`, `ios,macos
 # --ui native`, `ios,macos --with store,l10n`, `ios,macos --ui native
-# --with l10n` and `ios,macos --with l10n,consent --editions global,cn`,
-# each edition's render tests run, its consent screens among them. gate.sh runs the seventh, `--with api`: each app's gate leases a
+# --with l10n` and `ios,macos --with l10n,consent,auth --editions global,cn`,
+# each edition's render tests run, its consent and sign-in screens among them. gate.sh runs the seventh, `--with api`: each app's gate leases a
 # simulator from the pool, so a landing runs one and a promotion the rest.
 set -euo pipefail
 cd "$(dirname "$0")"
@@ -16,4 +16,4 @@ export PATH RUSTUP_TOOLCHAIN
 
 samples=$(mktemp -d)
 trap 'rm -rf "$samples"' EXIT
-./samples.sh "$samples" "ios swiftui appstore" "ios,macos swiftui" "ios,macos native" "ios,macos swiftui store,l10n" "ios,macos native l10n" "ios,macos swiftui l10n,consent editions"
+./samples.sh "$samples" "ios swiftui appstore" "ios,macos swiftui" "ios,macos native" "ios,macos swiftui store,l10n" "ios,macos native l10n" "ios,macos swiftui l10n,consent,auth editions"
