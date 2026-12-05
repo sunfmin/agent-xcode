@@ -23,6 +23,7 @@ use agent_xcode_core::{Deployment, Fault, Finding, MAX_NAME, New, Os, Refusal};
 
 mod api;
 mod auth;
+mod compliance;
 pub mod connect;
 mod consent;
 mod edition;
@@ -37,6 +38,9 @@ mod telemetry;
 mod upgrade;
 
 pub use api::{Document, Pulled, pull, recorded_source, unparsable};
+pub use compliance::{
+    HEADER as COMPLIANCE_HEADER, SDKS as SDK_INVENTORY, declared, taken as takes_compliance,
+};
 pub use edition::{OF_AN_EDITION, WHOLE_APP, quoted};
 pub use l10n::listed as listed_languages;
 pub use root::{ROLE, needs as root_needs};
@@ -51,7 +55,7 @@ pub use upgrade::{Upgraded, upgrade};
 pub use agent_xcode_core::{MARK, SKELETON as VERSION};
 
 /// Each capability `new --with` and `add` take, as they name it.
-pub const CAPABILITIES: [&str; 11] = [
+pub const CAPABILITIES: [&str; 12] = [
     "store",
     "l10n",
     "api",
@@ -63,6 +67,7 @@ pub const CAPABILITIES: [&str; 11] = [
     "telemetry",
     "support",
     "push",
+    "compliance",
 ];
 
 /// What `add l10n` leaves to be done by hand, since it writes only files the
@@ -155,7 +160,7 @@ macro_rules! templates {
     };
 }
 
-const TEMPLATES: [(&str, &str, &[&str], Mode); 109] = templates![
+const TEMPLATES: [(&str, &str, &[&str], Mode); 119] = templates![
     (".gitignore", "gitignore", [], Seed),
     ("agent-xcode.toml", "agent-xcode.toml", [], Seed),
     ("factorium.toml", "factorium.toml", ["^in_repo"], Seed),
@@ -664,6 +669,66 @@ const TEMPLATES: [(&str, &str, &[&str], Mode); 109] = templates![
         Seed
     ),
     (
+        "sdk-inventory.yaml",
+        "compliance/sdk-inventory.yaml",
+        ["compliance"],
+        Seed
+    ),
+    (
+        "Packages/{{Name}}Kit/Sources/{{Name}}Kit/Compliance/Compliance.swift",
+        "compliance/Compliance.swift",
+        ["compliance"],
+        Seed
+    ),
+    (
+        "Packages/{{Name}}Kit/Sources/{{Name}}Kit/Compliance/AIContentMark.swift",
+        "compliance/AIContentMark.swift",
+        ["compliance"],
+        Seed
+    ),
+    (
+        "Packages/{{Name}}Kit/Tests/{{Name}}KitTests/ComplianceTests.swift",
+        "compliance/ComplianceTests.swift",
+        ["compliance"],
+        Seed
+    ),
+    (
+        "Apps/Shared/AppCompliance.swift",
+        "compliance/AppCompliance.swift",
+        ["compliance", "^editions"],
+        Seed
+    ),
+    (
+        "Apps/Editions/{{edition}}/AppCompliance.swift",
+        "compliance/AppCompliance.swift",
+        ["compliance@app", "editions"],
+        Seed
+    ),
+    (
+        "Apps/Shared/ComplianceScreen.swift",
+        "compliance/ComplianceScreen.swift",
+        ["compliance"],
+        Seed
+    ),
+    (
+        "Apps/Shared/AIContentLabel.swift",
+        "compliance/AIContentLabel.swift",
+        ["compliance"],
+        Seed
+    ),
+    (
+        "Tests/Render/iOS/ComplianceRenderTests.swift",
+        "compliance/RenderTests.swift",
+        ["compliance", "ios"],
+        Seed
+    ),
+    (
+        "Tests/Render/macOS/ComplianceRenderTests.swift",
+        "compliance/RenderTests.swift",
+        ["compliance", "macos"],
+        Seed
+    ),
+    (
         "store/screenshots.toml",
         "appstore/screenshots.toml",
         ["appstore"],
@@ -902,6 +967,13 @@ pub fn plan(
             "--with",
         ));
     }
+    if with.contains(&"compliance")
+        || alone
+            .iter()
+            .any(|(capability, _)| *capability == "compliance")
+    {
+        faults.extend(compliance::needs(with.contains(&"telemetry"), "--with"));
+    }
     match target {
         Target::Missing | Target::Empty => {}
         Target::NotEmpty => faults.push(fault(
@@ -1001,6 +1073,7 @@ pub fn add(
             "telemetry" => telemetry::needs(had.contains(&"consent"), given),
             "support" => support::needs(had.contains(&"auth"), given),
             "push" => push::needs(had.contains(&"consent"), had.contains(&"auth"), given),
+            "compliance" => compliance::needs(had.contains(&"telemetry"), given),
             _ => Vec::new(),
         };
         if !faults.is_empty() {
@@ -1008,15 +1081,22 @@ pub fn add(
         }
     }
     let editions = edition::recorded(record);
-    // A capability's files are filled from the app's name and, for the
-    // catalog, its platforms and UI as recorded: the test that `add` writes
-    // what `new --with` writes fails when one takes more.
+    // A capability's files are filled from the app's name, its platforms,
+    // UI and editions and the capabilities it has, as recorded (one an
+    // edition takes alone among them): the test that `add` writes what `new
+    // --with` writes fails when one takes more.
     let platforms = recorded_list(record, "platforms");
+    let recorded = recorded_list(record, "with");
     let app = |choice: &str| match choice {
         "native" => native,
         "swiftui" => !native,
         "editions" => !editions.is_empty(),
-        _ => platforms.contains(&choice),
+        _ => {
+            platforms.contains(&choice)
+                || recorded
+                    .iter()
+                    .any(|item| item.split('@').next() == Some(choice))
+        }
     };
     let catalog = l10n::catalog(name, &languages, &app);
     let values = [("{{Name}}", name), ("{{catalog}}", catalog.as_str())];
@@ -1081,6 +1161,9 @@ pub fn add(
         }
         if *capability == "push" {
             added.by_hand.extend(by_hand_findings(&push::BY_HAND));
+        }
+        if *capability == "compliance" {
+            added.by_hand.extend(compliance::SCREENS.by_hand());
         }
         if *capability == "appstore" && platforms.contains(&"ios") {
             added.by_hand.push(Finding {
@@ -1505,6 +1588,14 @@ fn files(choices: &Choices, runtime: &str) -> Vec<File> {
         let record = files.iter().find(|file| file.path == "agent-xcode.toml");
         let record = record.map(|file| file.contents.clone()).unwrap_or_default();
         files.extend(telemetry::generated(&files, &record));
+        if choices.with.contains(&"compliance")
+            || choices
+                .editions
+                .iter()
+                .any(|edition| edition.with.contains(&"compliance"))
+        {
+            files.extend(compliance::generated(&files, &record));
+        }
     }
     files
 }

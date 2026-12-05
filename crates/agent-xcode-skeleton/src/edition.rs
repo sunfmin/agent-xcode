@@ -21,7 +21,7 @@ use crate::{CAPABILITIES, fault, recorded_list, sections};
 /// those whose targets, settings or SDK are an app target's. What one of
 /// them writes in the package or `Apps/Shared`, which every edition shares,
 /// is written when any edition takes it.
-pub const OF_AN_EDITION: [&str; 2] = ["appstore", "auth-cn"];
+pub const OF_AN_EDITION: [&str; 3] = ["appstore", "auth-cn", "compliance"];
 
 /// The capabilities of the package, which are the whole app's.
 pub const WHOLE_APP: [&str; 9] = [

@@ -12,6 +12,9 @@ struct PrivacySettings: View {
                 .font(.largeTitle.bold())
                 .accessibilityIdentifier("privacy.title")
             PolicyLinks(terms: consent.terms, screen: "privacy")
+{{#compliance}}
+            ComplianceLink(compliance: appCompliance)
+{{/compliance}}
             if case .agreed(let aiProcessing) = consent.state {
                 AIProcessingChoice(
                     isOn: Binding(get: { aiProcessing }, set: { consent.agree(aiProcessing: $0) }),

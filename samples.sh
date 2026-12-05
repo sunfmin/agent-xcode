@@ -102,6 +102,24 @@ for choice in "$@"; do
 		exit 1
 	fi
 	sed -i.pinned -e "s|$pinned|    path: $samples/agent-xcode|" -e '/^    revision: /d' "$sample/project.yml"
+	# With compliance (`agent-xcode help compliance`), the page is what the
+	# declarations hold: an SDK added to sdk-inventory.yaml is doctor's
+	# finding until `agent-xcode telemetry` generates the declarations again,
+	# after which the gate's render tests find it on the page.
+	case $with in *compliance*)
+		printf '  - name: SampleMapsSDK\n    developer: Sample Maps Ltd.\n    version: 3.1.0\n    purpose: Shows where a meal was eaten.\n    collects: [coarse_location]\n    privacy_policy: https://maps.example.com/privacy\n' >>"$sample/sdk-inventory.yaml"
+		target/debug/agent-xcode doctor --dir "$sample" >"$samples/declared.json" 2>/dev/null
+		if ! grep -q '"rule":"compliance_declarations","file":"Packages/SampleKit/Sources/SampleKit/Compliance/Declared.swift"' "$samples/declared.json"; then
+			echo "gate: an SDK added to sdk-inventory.yaml without agent-xcode telemetry is no compliance_declarations finding of doctor: $(cat "$samples/declared.json")" >&2
+			exit 1
+		fi
+		target/debug/agent-xcode telemetry --dir "$sample" >"$samples/telemetry.json"
+		if ! grep -q 'name: "SampleMapsSDK"' "$sample/Packages/SampleKit/Sources/SampleKit/Compliance/Declared.swift"; then
+			echo "gate: agent-xcode telemetry did not generate the SDK added to sdk-inventory.yaml into the declarations: $(cat "$samples/telemetry.json")" >&2
+			exit 1
+		fi
+		;;
+	esac
 	if [ -n "$openapi" ]; then
 		kit="$sample/Packages/SampleKit"
 		sed -i.pinned 's|\.package(url: "https://github.com/sunfmin/agent-xcode", revision: "[^"]*")|.package(path: "'"$samples/agent-xcode"'")|' "$kit/Package.swift"
@@ -221,6 +239,28 @@ STANDIN
 			exit 1
 		fi
 		rm "$kit/Sources/SampleKit/Planned.swift"
+		;;
+	esac
+	# With compliance, the package's host tests held the page's lists and an
+	# exported image's labels, and each edition's render tests drew its page
+	# with every SDK the declarations hold, the one added above among them.
+	case $with in *compliance*)
+		for test in anEditionListsTheSDKsItLinksAndSharesWithThoseThatCollect thePageListsWhatTheGeneratedDeclarationsHold anExportedImageCarriesTheBadgeInItsCornerAndTheLabelInItsMetadata; do
+			if ! grep -q "Test $test() passed" "$sample/.slimfit/out/kit/test.log"; then
+				echo "gate: the compliance sample's test $test did not pass in its gate: see $sample/.slimfit/out/kit/test.log" >&2
+				exit 1
+			fi
+		done
+		for title in ${titles:-unnamed}; do
+			[ "$title" != unnamed ] || title=
+			for platform in $(printf '%s' "$1" | tr , ' '); do
+				bundle="$sample/.build/gate/$platform$title.xcresult"
+				if ! xcrun xcresulttool get test-results tests --compact --path "$bundle" | grep -q '"name":"theCompliancePageListsWhatTheDeclarationsHold(_:)"'; then
+					echo "gate: the compliance sample's gate drew no compliance page on $platform$title: see $bundle" >&2
+					exit 1
+				fi
+			done
+		done
 		;;
 	esac
 	# With push (`agent-xcode help push`), the package's host tests held the

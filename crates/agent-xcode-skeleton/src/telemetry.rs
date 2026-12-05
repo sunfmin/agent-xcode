@@ -36,7 +36,7 @@ const KINDS: [(&str, &str); 4] = [
 
 /// The kinds of data App Store Connect's privacy answers name, as the
 /// inventory's `category` writes them.
-const CATEGORIES: [&str; 32] = [
+pub(crate) const CATEGORIES: [&str; 32] = [
     "name",
     "email_address",
     "phone_number",
@@ -163,15 +163,17 @@ pub(crate) fn generated(files: &[File], record: &str) -> Option<File> {
 }
 
 /// What `agent-xcode telemetry` writes into the app at `dir`, whose
-/// `agent-xcode.toml` holds `record`, from the plan and the inventory it
-/// read there (none when missing): the Swift generated from the plan, or
-/// every fault at once.
+/// `agent-xcode.toml` holds `record`, from the plan, the data inventory and
+/// the SDK inventory it read there (none when missing): the Swift generated
+/// from the plan and, with `compliance`, the declarations generated from
+/// the two inventories; or every fault at once.
 pub fn regenerate(
     dir: &str,
     record: Option<&str>,
     plan: Option<&str>,
     inventory: Option<&str>,
-) -> Result<File, Vec<Fault>> {
+    sdks: Option<&str>,
+) -> Result<Vec<File>, Vec<Fault>> {
     let name = record.and_then(recorded_name).filter(|name| is_name(name));
     let Some(record) = record.filter(|_| name.is_some()) else {
         return Err(vec![fault(
@@ -187,18 +189,24 @@ pub fn regenerate(
             "run `agent-xcode add telemetry` first",
         )]);
     }
-    tracked_events(record, plan, inventory).map_err(|found| {
+    let refused = |found: Vec<String>| -> Vec<Fault> {
         found
             .into_iter()
             .map(|message| {
                 fault(
                     Refusal::BadTrackingPlan,
                     message,
-                    "change the file as the message says (`agent-xcode help telemetry` has their formats), then run `agent-xcode telemetry` again",
+                    "change the file as the message says (`agent-xcode help telemetry` and `agent-xcode help compliance` have their formats), then run `agent-xcode telemetry` again",
                 )
             })
             .collect()
-    })
+    };
+    let events = tracked_events(record, plan, inventory).map_err(refused)?;
+    let mut generated = vec![events];
+    if crate::compliance::taken(record) {
+        generated.push(crate::compliance::declared(record, sdks, inventory).map_err(refused)?);
+    }
+    Ok(generated)
 }
 
 /// What `telemetry` needs of the app, `given` naming where its choices came
@@ -238,7 +246,7 @@ fn events(plan: &str, inventory: &str, editions: &[&str]) -> Result<String, Vec<
 }
 
 /// The one YAML document of `text`, `file` naming it in a fault.
-fn document(text: &str, file: &str, faults: &mut Vec<String>) -> Option<Yaml> {
+pub(crate) fn document(text: &str, file: &str, faults: &mut Vec<String>) -> Option<Yaml> {
     match YamlLoader::load_from_str(text) {
         Ok(documents) => {
             let first = documents.into_iter().next();
@@ -418,7 +426,7 @@ fn property(name: &str, value: &Yaml, at: &str, faults: &mut Vec<String>) -> Opt
 
 /// Whether `value`, at `at`, is a mapping; a fault when it is none, and
 /// one for each of its keys that is none of `keys`.
-fn mapping(value: &Yaml, keys: &[&str], at: &str, faults: &mut Vec<String>) -> bool {
+pub(crate) fn mapping(value: &Yaml, keys: &[&str], at: &str, faults: &mut Vec<String>) -> bool {
     let shape = keys
         .iter()
         .map(|key| format!("`{key}`"))
@@ -603,7 +611,7 @@ fn swift_type(kind: &str) -> &'static str {
 }
 
 /// `value` as a fault shows it.
-fn shown(value: &Yaml) -> String {
+pub(crate) fn shown(value: &Yaml) -> String {
     match value {
         Yaml::String(text) => text.clone(),
         Yaml::Integer(number) => number.to_string(),

@@ -51,6 +51,7 @@ topics! {
     Telemetry "telemetry",
     Support "support",
     Push "push",
+    Compliance "compliance",
     HandIn "hand-in",
     Prohibitions "prohibitions",
 }
