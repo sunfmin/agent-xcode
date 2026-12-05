@@ -10,9 +10,16 @@ struct {{Name}}App: App {
 {{/consent}}
 {{#auth}}
     /// The user's account: until they sign in, the sign-in screen (`agent-xcode help accounts`).
+{{#auth-cn}}
+    /// Then, while it has no phone number and the edition requires one, the binding.
+{{/auth-cn}}
     @State private var account = Account(
         backend: appBackend, store: KeychainTokenStore(service: Bundle.main.bundleIdentifier ?? "{{Name}}"),
-        attestor: AppAttestor(backend: appBackend))
+        attestor: AppAttestor(backend: appBackend),
+{{#auth-cn}}
+        requiresPhone: appRequiresPhone,
+{{/auth-cn}}
+    )
 {{/auth}}
 {{#consent}}
 
@@ -30,6 +37,10 @@ struct {{Name}}App: App {
 {{#auth}}
             } else if account.state == .signedOut {
                 SignInScreen(account: account)
+{{#auth-cn}}
+            } else if account.state.needsPhone {
+                BindPhoneScreen(account: account)
+{{/auth-cn}}
 {{/auth}}
             } else {
                 CounterScreen(consent: consent)
@@ -44,6 +55,10 @@ struct {{Name}}App: App {
         WindowGroup {
             if account.state == .signedOut {
                 SignInScreen(account: account)
+{{#auth-cn}}
+            } else if account.state.needsPhone {
+                BindPhoneScreen(account: account)
+{{/auth-cn}}
             } else {
                 CounterScreen().environment(account)
             }

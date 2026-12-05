@@ -6,6 +6,16 @@ public enum AccountState: Equatable, Sendable {
     case signedOut
     /// Signed in with `provider` (`anonymous` for an account of this device alone).
     case signedIn(user: String, provider: String?)
+{{#auth-cn}}
+    /// Signed in, but without the phone number the edition requires: only the binding is shown, and
+    /// only the binding sent.
+    case mustBindPhone(user: String, provider: String?)
+
+    /// Whether the account must bind a phone number before anything else.
+    public var needsPhone: Bool {
+        if case .mustBindPhone = self { true } else { false }
+    }
+{{/auth-cn}}
 }
 
 /// Where the account's deletion is: App Review asks that it can be started in the app
@@ -27,35 +37,66 @@ public enum DeletionStep: Equatable, Sendable {
 @MainActor
 @Observable
 public final class Account {
-    public private(set) var state: AccountState
+    public private(set) var state: AccountState = .signedOut
     /// The deletion under way; nil while none is.
     public private(set) var deletion: DeletionStep?
     /// Why the last sign-in failed; nil after one that did not.
     public private(set) var failure: (any Error)?
 
     @ObservationIgnored public let client: AuthClient
+{{#auth-cn}}
+    /// Whether every account must have a phone number (`appRequiresPhone`).
+    @ObservationIgnored private let requiresPhone: Bool
+{{/auth-cn}}
 
     /// The account whose session `store` keeps, signed in at `backend` through `network`, each
     /// request attested by `attestor` when given.
+{{#auth-cn}}
+    /// With `requiresPhone`, an account without a phone number must bind one first.
+{{/auth-cn}}
     public init(
         backend: URL, store: any TokenStore, attestor: (any Attestor)? = nil,
-        network: @escaping Network = AuthClient.urlSession
+        network: @escaping Network = AuthClient.urlSession,
+{{#auth-cn}}
+        requiresPhone: Bool = false,
+{{/auth-cn}}
     ) {
+{{#auth-cn}}
+        client = AuthClient(
+            backend: backend, store: store, attestor: attestor, network: network, requiresPhone: requiresPhone)
+        self.requiresPhone = requiresPhone
+{{/auth-cn}}
+{{^auth-cn}}
         client = AuthClient(backend: backend, store: store, attestor: attestor, network: network)
-        state = Self.state(of: try? store.load())
+{{/auth-cn}}
+        state = state(of: try? store.load())
     }
 
     /// Gets `provider`'s credential on the device and signs in with it at the backend.
     public func signIn(with provider: some AuthProvider) async {
         do {
             let credential = try await provider.credential()
-            state = Self.state(of: try await client.signIn(credential))
+            state = state(of: try await client.signIn(credential))
             failure = nil
         } catch {
             failure = error
         }
     }
 
+{{#auth-cn}}
+    /// Binds the number `phone` holds, proved by the code texted to it, to the account: then it may
+    /// do anything. Refused, the account still must bind one, and `failure` says why.
+    public func bindPhone(with phone: PhoneOTPProvider) async {
+        do {
+            try await client.bindPhone(phone.phone, code: phone.code)
+            state = state(of: await client.session)
+            failure = nil
+        } catch {
+            failure = error
+        }
+    }
+
+{{/auth-cn}}
     public func signOut() async {
         await client.signOut()
         state = .signedOut
@@ -89,8 +130,11 @@ public final class Account {
         deletion = nil
     }
 
-    private static func state(of session: AuthSession?) -> AccountState {
+    private func state(of session: AuthSession?) -> AccountState {
         guard let session else { return .signedOut }
+{{#auth-cn}}
+        if requiresPhone, session.phone == nil { return .mustBindPhone(user: session.user, provider: session.provider) }
+{{/auth-cn}}
         return .signedIn(user: session.user, provider: session.provider)
     }
 }

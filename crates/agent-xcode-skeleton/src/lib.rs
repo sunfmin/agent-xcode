@@ -43,7 +43,9 @@ pub use upgrade::{Upgraded, upgrade};
 pub use agent_xcode_core::{MARK, SKELETON as VERSION};
 
 /// Each capability `new --with` and `add` take, as they name it.
-pub const CAPABILITIES: [&str; 6] = ["store", "l10n", "api", "appstore", "consent", "auth"];
+pub const CAPABILITIES: [&str; 7] = [
+    "store", "l10n", "api", "appstore", "consent", "auth", "auth-cn",
+];
 
 /// What `add l10n` leaves to be done by hand, since it writes only files the
 /// app lacks: the finding, and its fix.
@@ -128,7 +130,7 @@ macro_rules! templates {
     };
 }
 
-const TEMPLATES: [(&str, &str, &[&str], Mode); 67] = templates![
+const TEMPLATES: [(&str, &str, &[&str], Mode); 77] = templates![
     (".gitignore", "gitignore", [], Seed),
     ("agent-xcode.toml", "agent-xcode.toml", [], Seed),
     ("factorium.toml", "factorium.toml", ["^in_repo"], Seed),
@@ -373,6 +375,66 @@ const TEMPLATES: [(&str, &str, &[&str], Mode); 67] = templates![
         Seed
     ),
     (
+        "Packages/{{Name}}Kit/Sources/{{Name}}Kit/Auth/PhoneOTPProvider.swift",
+        "auth-cn/PhoneOTPProvider.swift",
+        ["auth-cn"],
+        Seed
+    ),
+    (
+        "Packages/{{Name}}Kit/Sources/{{Name}}Kit/Auth/WeChatLogin.swift",
+        "auth-cn/WeChatLogin.swift",
+        ["auth-cn"],
+        Seed
+    ),
+    (
+        "Packages/{{Name}}Kit/Tests/{{Name}}KitTests/AuthCnTests.swift",
+        "auth-cn/AuthCnTests.swift",
+        ["auth-cn"],
+        Seed
+    ),
+    (
+        "Apps/Shared/PhoneForm.swift",
+        "auth-cn/PhoneForm.swift",
+        ["auth-cn"],
+        Seed
+    ),
+    (
+        "Apps/Shared/BindPhoneScreen.swift",
+        "auth-cn/BindPhoneScreen.swift",
+        ["auth-cn"],
+        Seed
+    ),
+    (
+        "Apps/Shared/WeChatProvider.swift",
+        "auth-cn/WeChatProvider.swift",
+        ["auth-cn", "^editions"],
+        Seed
+    ),
+    (
+        "Apps/Editions/{{edition}}/WeChatProvider.swift",
+        "auth-cn/WeChatProvider.swift",
+        ["auth-cn", "editions"],
+        Seed
+    ),
+    (
+        "Apps/Editions/{{edition}}/{{Name}}.entitlements",
+        "auth-cn/App.entitlements",
+        ["auth-cn", "editions"],
+        Seed
+    ),
+    (
+        "Tests/Render/iOS/AuthCnRenderTests.swift",
+        "auth-cn/RenderTests.swift",
+        ["auth-cn", "ios"],
+        Seed
+    ),
+    (
+        "Tests/Render/macOS/AuthCnRenderTests.swift",
+        "auth-cn/RenderTests.swift",
+        ["auth-cn", "macos"],
+        Seed
+    ),
+    (
         "Tests/Render/iOS/AuthRenderTests.swift",
         "auth/RenderTests.swift",
         ["auth", "ios"],
@@ -604,6 +666,9 @@ pub fn plan(
     if with.contains(&"auth") {
         faults.extend(auth::SCREENS.needs(with.contains(&"l10n"), native, "--with"));
     }
+    if with.contains(&"auth-cn") || alone.iter().any(|(capability, _)| *capability == "auth-cn") {
+        faults.extend(auth::china_needs(with.contains(&"auth"), "--with"));
+    }
     match target {
         Target::Missing | Target::Empty => {}
         Target::NotEmpty => faults.push(fault(
@@ -698,6 +763,7 @@ pub fn add(
         let faults = match *capability {
             "consent" => consent::SCREENS.needs(had.contains(&"l10n"), native, given),
             "auth" => auth::SCREENS.needs(had.contains(&"l10n"), native, given),
+            "auth-cn" => auth::china_needs(had.contains(&"auth"), given),
             _ => Vec::new(),
         };
         if !faults.is_empty() {
@@ -717,8 +783,12 @@ pub fn add(
     };
     let catalog = l10n::catalog(name, &languages, &app);
     let values = [("{{Name}}", name), ("{{catalog}}", catalog.as_str())];
-    // The capability's own sections, and a need of its file the app's.
-    let on = |chosen: &str| chosen == *capability || app(chosen);
+    // The capability's own sections, and a need of its file the app's;
+    // `<capability>@app`, the app's too.
+    let on = |chosen: &str| {
+        let chosen = chosen.strip_suffix("@app").unwrap_or(chosen);
+        chosen == *capability || app(chosen)
+    };
     let each = edition::each(
         project.and_then(release::bundle_id).unwrap_or_default(),
         &[*capability],
@@ -757,6 +827,9 @@ pub fn add(
         if *capability == "auth" {
             added.by_hand.extend(auth::SCREENS.by_hand());
         }
+        if *capability == "auth-cn" {
+            added.by_hand.extend(auth::CHINA_SCREENS.by_hand());
+        }
         if *capability == "appstore" && platforms.contains(&"ios") {
             added.by_hand.push(Finding {
                 finding: String::from(APPSTORE_BY_HAND.0),
@@ -771,6 +844,9 @@ pub fn add(
         }
         if *capability == "auth" {
             contents.push_str(auth::DEPENDENCY);
+        }
+        if *capability == "auth-cn" {
+            contents.push_str(auth::CHINA_DEPENDENCY);
         }
         added.files.push(File {
             path: String::from("agent-xcode.toml"),
@@ -1179,14 +1255,18 @@ fn files(choices: &Choices, runtime: &str) -> Vec<File> {
 /// Each template the app chose written as `keep` takes, filled and headed.
 fn chosen(choices: &Choices, runtime: &str, keep: impl Fn(Mode) -> bool) -> Vec<File> {
     let each = edition::each(&bundle_id(choices), &choices.with, &choices.editions);
-    let on = |name: &str| match name {
-        "ios" => choices.ios,
-        "macos" => choices.macos,
-        "native" => choices.native,
-        "swiftui" => !choices.native,
-        "in_repo" => choices.in_repo,
-        "editions" => !choices.editions.is_empty(),
-        _ => choices.with.contains(&name) || each.iter().any(|one| one.on(name, &|_| false)),
+    // `<capability>@app` is the app's, as `edition::Each::on` says.
+    let on = |name: &str| {
+        let name = name.strip_suffix("@app").unwrap_or(name);
+        match name {
+            "ios" => choices.ios,
+            "macos" => choices.macos,
+            "native" => choices.native,
+            "swiftui" => !choices.native,
+            "in_repo" => choices.in_repo,
+            "editions" => !choices.editions.is_empty(),
+            _ => choices.with.contains(&name) || each.iter().any(|one| one.on(name, &|_| false)),
+        }
     };
     let values = values(choices, runtime, &on);
     let values: Vec<(&str, &str)> = values
@@ -1282,6 +1362,14 @@ fn values(
     on: &impl Fn(&str) -> bool,
 ) -> [(&'static str, String); 23] {
     let both = choices.ios && choices.macos;
+    // Each third-party package a capability chosen fetches, declared.
+    let mut dependencies = String::new();
+    if on("auth") {
+        dependencies.push_str(auth::DEPENDENCY);
+    }
+    if on("auth-cn") {
+        dependencies.push_str(auth::CHINA_DEPENDENCY);
+    }
     let platforms_words = match (choices.ios, choices.macos) {
         (true, true) => "iOS, iPadOS and macOS",
         (true, false) => "iOS and iPadOS",
@@ -1367,14 +1455,7 @@ fn values(
             "{{catalog}}",
             l10n::catalog(&choices.name, &choices.languages, on),
         ),
-        (
-            "{{dependencies}}",
-            String::from(if choices.with.contains(&"auth") {
-                auth::DEPENDENCY
-            } else {
-                ""
-            }),
-        ),
+        ("{{dependencies}}", dependencies),
     ]
 }
 

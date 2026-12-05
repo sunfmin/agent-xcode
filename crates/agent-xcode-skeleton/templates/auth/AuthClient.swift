@@ -12,10 +12,20 @@ public struct AuthSession: Codable, Equatable, Sendable {
     /// How the user signed in (`apple`, `google`, `anonymous`): the app's to keep, never the
     /// backend's answer.
     public var provider: String?
+{{#auth-cn}}
+    /// The phone number bound to the account, as the backend's login and binding answer it; nil
+    /// while none is, which an edition requiring one sends to the binding first.
+    public var phone: String?
+{{/auth-cn}}
 
     public init(
         user: String, access: String, accessExpires: Int64, refresh: String, refreshExpires: Int64,
+{{#auth-cn}}
+        provider: String? = nil, phone: String? = nil
+{{/auth-cn}}
+{{^auth-cn}}
         provider: String? = nil
+{{/auth-cn}}
     ) {
         self.user = user
         self.access = access
@@ -23,10 +33,16 @@ public struct AuthSession: Codable, Equatable, Sendable {
         self.refresh = refresh
         self.refreshExpires = refreshExpires
         self.provider = provider
+{{#auth-cn}}
+        self.phone = phone
+{{/auth-cn}}
     }
 
     enum CodingKeys: String, CodingKey {
         case user, access, refresh, provider
+{{#auth-cn}}
+        case phone
+{{/auth-cn}}
         case accessExpires = "access_expires"
         case refreshExpires = "refresh_expires"
     }
@@ -59,6 +75,12 @@ public enum AuthFailure: Error, Equatable, Sendable {
     case signedOut
     /// The backend refused the command, with the status and its first fault's code.
     case refused(status: Int, code: String?)
+{{#auth-cn}}
+    /// The backend refused to text another code yet: another may be asked after `retryAfter` seconds.
+    case tooSoon(retryAfter: Int)
+    /// The account has no phone number, which the edition requires: only the binding may be sent.
+    case phoneRequired
+{{/auth-cn}}
 }
 
 /// Adds the headers proving a request comes from the app on a real device (App Attest's
@@ -79,6 +101,10 @@ public actor AuthClient {
     private let store: any TokenStore
     private let attestor: (any Attestor)?
     private let network: Network
+{{#auth-cn}}
+    /// Whether every account must have a phone number before it sends anything but the binding.
+    private let requiresPhone: Bool
+{{/auth-cn}}
     /// The network of a device: `URLSession`'s.
     public static let urlSession: Network = { try await URLSession.shared.data(for: $0) }
 
@@ -87,12 +113,20 @@ public actor AuthClient {
 
     public init(
         backend: URL, store: any TokenStore, attestor: (any Attestor)? = nil,
+{{#auth-cn}}
+        network: @escaping Network = AuthClient.urlSession, requiresPhone: Bool = false
+{{/auth-cn}}
+{{^auth-cn}}
         network: @escaping Network = AuthClient.urlSession
+{{/auth-cn}}
     ) {
         self.backend = backend
         self.store = store
         self.attestor = attestor
         self.network = network
+{{#auth-cn}}
+        self.requiresPhone = requiresPhone
+{{/auth-cn}}
     }
 
     /// The session kept in the store; nil when signed out.
@@ -112,7 +146,19 @@ public actor AuthClient {
 
     /// Sends `request` with the access token; on 401, refreshes the session and sends it once
     /// more. Throws `signedOut` when there is no session or the backend refused its refresh.
+{{#auth-cn}}
+    /// Throws `phoneRequired`, sending nothing, while an account that must have a phone has none.
     public func send(_ request: URLRequest) async throws -> (Data, HTTPURLResponse) {
+        if requiresPhone, let session, session.phone == nil { throw AuthFailure.phoneRequired }
+        return try await sendAsUser(request)
+    }
+
+    /// `send` for what an account without its phone may still do: bind one, or be deleted.
+    private func sendAsUser(_ request: URLRequest) async throws -> (Data, HTTPURLResponse) {
+{{/auth-cn}}
+{{^auth-cn}}
+    public func send(_ request: URLRequest) async throws -> (Data, HTTPURLResponse) {
+{{/auth-cn}}
         guard let session else { throw AuthFailure.signedOut }
         let answered = try await authorized(request, access: session.access)
         guard answered.1.statusCode == 401 else { return answered }
@@ -142,11 +188,50 @@ public actor AuthClient {
     /// (revoking the Sign in with Apple token too, which only the backend holds), then forgets the
     /// session.
     public func deleteAccount() async throws {
+{{#auth-cn}}
+        let (data, response) = try await sendAsUser(
+{{/auth-cn}}
+{{^auth-cn}}
         let (data, response) = try await send(
+{{/auth-cn}}
             commandRequest(backend, "account/delete", ["command": "account", "verb": "delete"]))
         try Self.expectOK(data, response)
         try? store.clear()
     }
+{{#auth-cn}}
+
+    /// Asks the backend's `sms send` to text a code to `phone`, to sign in or to bind it: answers how
+    /// many seconds until another may be asked. Asked too soon, the backend refuses it 429 with
+    /// `Retry-After`, thrown as `tooSoon` (`agent-xcode help accounts`).
+    public func sendCode(to phone: String) async throws -> Int {
+        let (data, response) = try await post("sms/send", ["command": "sms", "verb": "send", "phone": phone])
+        if response.statusCode == 429 {
+            throw AuthFailure.tooSoon(retryAfter: Int(response.value(forHTTPHeaderField: "Retry-After") ?? "") ?? 60)
+        }
+        try Self.expectOK(data, response)
+        return try JSONDecoder().decode(CodeSent.self, from: data).retryAfter
+    }
+
+    /// Binds `phone`, proved by the `code` texted to it, to the signed-in account (the backend's
+    /// `account phone`) and keeps it in the session: the account may then send anything.
+    public func bindPhone(_ phone: String, code: String) async throws {
+        let (data, response) = try await sendAsUser(
+            commandRequest(backend, "account/phone", ["command": "account", "verb": "phone", "phone": phone, "code": code]))
+        try Self.expectOK(data, response)
+        guard var bound = session else { throw AuthFailure.signedOut }
+        bound.phone = try JSONDecoder().decode(PhoneBound.self, from: data).phone
+        try store.save(bound)
+    }
+
+    /// What `sms send` answers: how many seconds until another code may be asked.
+    private struct CodeSent: Decodable {
+        let retryAfter: Int
+        enum CodingKeys: String, CodingKey { case retryAfter = "retry_after" }
+    }
+
+    /// What `account phone` answers: the number now bound.
+    private struct PhoneBound: Decodable { let phone: String }
+{{/auth-cn}}
 
     /// The session another caller refreshed since `stale` got 401, else a refresh of its own.
     private func renewed(after stale: AuthSession) async throws -> AuthSession {
@@ -168,6 +253,10 @@ public actor AuthClient {
         }
         var renewed = try JSONDecoder().decode(AuthSession.self, from: data)
         renewed.provider = current.provider
+{{#auth-cn}}
+        // A refresh answers no phone: the one bound is the session's still.
+        renewed.phone = renewed.phone ?? current.phone
+{{/auth-cn}}
         try store.save(renewed)
         return renewed
     }

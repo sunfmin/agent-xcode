@@ -10,15 +10,18 @@
 //! for the unnamed one), `{{edition}}` its name (`cn`; `main`), and
 //! `{{edition_bundle_id}}` its bundle identifier. Its sections are kept as
 //! the edition chose: a capability one edition takes alone is on in that
-//! edition's block only.
+//! edition's block only, and `<capability>@app` is on in every block when
+//! any edition takes it, for what the other editions need of it.
 
 use agent_xcode_core::{Fault, Refusal};
 
 use crate::{CAPABILITIES, fault, recorded_list, sections};
 
 /// The capabilities one edition may take alone, as `<capability>@<edition>`:
-/// those of an app target, never of the package, which every edition shares.
-pub const OF_AN_EDITION: [&str; 1] = ["appstore"];
+/// those whose targets, settings or SDK are an app target's. What one of
+/// them writes in the package or `Apps/Shared`, which every edition shares,
+/// is written when any edition takes it.
+pub const OF_AN_EDITION: [&str; 2] = ["appstore", "auth-cn"];
 
 /// The capabilities of the package, which are the whole app's.
 pub const WHOLE_APP: [&str; 5] = ["store", "l10n", "api", "consent", "auth"];
@@ -50,8 +53,12 @@ pub(crate) struct Each {
 }
 
 impl Each {
-    /// Whether `name` is on in this edition, `on` saying it for the app.
+    /// Whether `name` is on in this edition, `on` saying it for the app:
+    /// `<capability>@app` asks it of the app.
     pub(crate) fn on(&self, name: &str, on: &impl Fn(&str) -> bool) -> bool {
+        if let Some(name) = name.strip_suffix("@app") {
+            return on(name);
+        }
         if OF_AN_EDITION.contains(&name) {
             self.with.contains(&name)
         } else {

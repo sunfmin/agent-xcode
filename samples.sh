@@ -216,6 +216,24 @@ for choice in "$@"; do
 			exit 1
 		fi
 	done
+	# With `auth-cn@cn`, only the cn edition's iOS app links WeChat's SDK:
+	# its classes are in that archive's binary alone.
+	case $with in *auth-cn@cn*)
+		for app in $plists; do
+			binary="$sample/.build/release/${app%/Info.plist}"
+			binary="${binary%/Contents}"
+			case $app in */Contents/Info.plist) binary="$binary/Contents/MacOS" ;; esac
+			binary="$binary/$(/usr/libexec/PlistBuddy -c 'Print :CFBundleExecutable' "$sample/.build/release/$app")"
+			case $app in SampleCn.xcarchive/*) want=yes ;; *) want=no ;; esac
+			links=no
+			if grep -q WXApi "$binary"; then links=yes; fi
+			if [ "$links" != "$want" ]; then
+				echo "gate: $binary links WeChat's SDK: $links, but only the cn edition's iOS app may and must (--with auth-cn@cn)" >&2
+				exit 1
+			fi
+		done
+		;;
+	esac
 	if ! grep -q '"exported":\[\],"uploaded":\[\],"findings":\[{"finding":"archived with signing off' "$samples/release.json"; then
 		echo "gate: agent-xcode release --dry-run without credentials answered no finding that it archived unsigned: $(cat "$samples/release.json")" >&2
 		exit 1
