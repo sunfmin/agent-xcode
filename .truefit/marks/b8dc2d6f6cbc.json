@@ -1,0 +1,5 @@
+{
+  "mark": "not",
+  "sentence": "The Mac's screenshots are not taken: macOS UI tests need Automation Mode, which this host enables only with a person's authentication, so a Mac app puts its own under `.build/store/shots/<locale>/APP_DESKTOP/`.",
+  "source": "docs/adr/0005-the-app-store-listing-through-app-store-connects-api.md:17"
+}

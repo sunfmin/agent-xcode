@@ -1,0 +1,78 @@
+#!/usr/bin/perl
+# The wrapper truefit.toml's contract of tests/fake/curl runs both sides
+# through: `connect <curl> <args>…`. An argument `Authorization: Bearer
+# {token}` becomes a token signed with the API key in the environment
+# (ASC_KEY_ID, ASC_ISSUER_ID, ASC_PRIVATE_KEY_B64, as the optokens profile
+# apple-dev-signing holds them), as agent-xcode signs one; any other
+# Authorization is sent as it is. It prints the program's exit code, then
+# only what agent-xcode reads of its answer (crates/agent-xcode-skeleton/src/
+# store.rs and connect.rs): each resource's type, id and the attributes it
+# reads, and each error's status and code.
+use strict;
+use warnings;
+use JSON::PP;
+use MIME::Base64;
+
+my @command = map { $_ eq 'Authorization: Bearer {token}' ? 'Authorization: Bearer ' . token() : $_ } @ARGV;
+my $out;
+{
+	open my $run, '-|', @command or die "$command[0]: $!";
+	local $/;
+	$out = <$run>;
+	close $run;
+}
+my $code = $? >> 8;
+print "exit $code\n";
+exit 0 unless defined $out && length $out;
+
+my @READ = qw(bundleId state appStoreState appVersionState versionString platform locale name subtitle
+	privacyPolicyUrl description keywords supportUrl screenshotDisplayType fileName fileSize sourceFileChecksum);
+my $json = JSON::PP->new->canonical;
+my $answer = eval { $json->decode($out) } or do { print "no JSON\n"; exit 0 };
+my %shape;
+$shape{errors} = [map { { status => $_->{status}, code => $_->{code} } } @{ $answer->{errors} }] if $answer->{errors};
+if (my $data = $answer->{data}) {
+	$shape{data} = ref $data eq 'ARRAY' ? [map { resource($_) } @$data] : resource($data);
+}
+print $json->encode(\%shape), "\n";
+
+sub resource {
+	my $r = shift;
+	my $a = $r->{attributes} // {};
+	my %kept = map { exists $a->{$_} ? ($_ => $a->{$_}) : () } @READ;
+	$kept{assetDeliveryState} = $a->{assetDeliveryState}{state} if $a->{assetDeliveryState};
+	$kept{uploadOperations} = scalar @{ $a->{uploadOperations} } if $a->{uploadOperations};
+	return { type => $r->{type}, id => $r->{id}, attributes => \%kept };
+}
+
+# A token for the key in the environment, ES256, for 20 minutes.
+sub token {
+	my ($id, $issuer, $p8) = @ENV{qw(ASC_KEY_ID ASC_ISSUER_ID ASC_PRIVATE_KEY_B64)};
+	return 'none' unless $id && $issuer && $p8;
+	my $url = sub { (my $s = encode_base64(shift, '')) =~ tr{+/}{-_}; $s =~ s/=+$//; $s };
+	my $now = time;
+	my $input = $url->(qq({"alg":"ES256","kid":"$id","typ":"JWT"})) . '.'
+		. $url->(qq({"iss":"$issuer","iat":$now,"exp":@{[$now + 1200]},"aud":"appstoreconnect-v1"}));
+	my $key = "/tmp/connect-$$.p8";
+	open my $k, '>', $key or die $!;
+	print $k decode_base64($p8);
+	close $k;
+	my $der = `printf '%s' '$input' | openssl dgst -sha256 -sign $key`;
+	unlink $key;
+	my ($r, $s) = integers($der);
+	return "$input." . $url->(pad($r) . pad($s));
+}
+
+sub integers {
+	my @b = unpack 'C*', shift;
+	my $i = 2;
+	my @ints;
+	for (1 .. 2) {
+		my $len = $b[$i + 1];
+		push @ints, pack 'C*', @b[$i + 2 .. $i + 1 + $len];
+		$i += 2 + $len;
+	}
+	return @ints;
+}
+
+sub pad { my $x = shift; $x =~ s/^\0+//; return ("\0" x (32 - length $x)) . $x }
