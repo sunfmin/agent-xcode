@@ -20,16 +20,13 @@ const BY_HAND: [(&str, &str); 2] = [
     ),
 ];
 
-/// What `consent` needs of the app `with` its capabilities and `native`
-/// or not, as `given` names where they came from: `l10n`, whose catalog
-/// holds its words, and SwiftUI, which its screens are written in; a fault
-/// for each it lacks. Nothing without `consent`.
-pub(crate) fn needs(with: &[&str], native: bool, given: &str) -> Vec<Fault> {
+/// What `consent` needs of an app with `l10n` or not and `native` or not,
+/// as `given` names where they came from: `l10n`, whose catalog holds its
+/// words, and SwiftUI, which its screens are written in; a fault for each
+/// it lacks.
+pub(crate) fn needs(l10n: bool, native: bool, given: &str) -> Vec<Fault> {
     let mut faults = Vec::new();
-    if !with.contains(&"consent") {
-        return faults;
-    }
-    if !with.contains(&"l10n") {
+    if !l10n {
         faults.push(fault(
             Refusal::BadConsent,
             format!("{given} has `consent` but no `l10n`: the consent screen's words are keys of the String Catalog"),

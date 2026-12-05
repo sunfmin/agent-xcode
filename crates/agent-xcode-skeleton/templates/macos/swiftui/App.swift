@@ -17,13 +17,11 @@ struct {{Name}}MacApp: App {
                 ConsentScreen(consent: consent)
                     .frame(minWidth: ConsentScreen.minimumSize.width, minHeight: ConsentScreen.minimumSize.height)
             } else {
-                CounterScreen(model: model)
-                    .frame(minWidth: CounterScreen.minimumSize.width, minHeight: CounterScreen.minimumSize.height)
-            }
 {{/consent}}
-{{^consent}}
             CounterScreen(model: model)
                 .frame(minWidth: CounterScreen.minimumSize.width, minHeight: CounterScreen.minimumSize.height)
+{{#consent}}
+            }
 {{/consent}}
         }
         .defaultSize(width: 480, height: 320)

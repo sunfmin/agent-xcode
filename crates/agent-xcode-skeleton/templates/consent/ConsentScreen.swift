@@ -12,36 +12,45 @@ struct ConsentScreen: View {
     @State private var aiProcessing = false
 
     var body: some View {
-        // At an accessibility text size it is longer than the screen, and scrolls; its indicator
-        // is hidden, being elements that overlap the words (`agent-xcode help render`).
-        ScrollView {
-            VStack(alignment: .leading, spacing: 20) {
-                // Each element a script finds has an identifier, `<screen>.<element>`
-                // (`agent-xcode help render`).
-                Text(.consentTitle)
-                    .font(.largeTitle.bold())
-                    .accessibilityIdentifier("consent.title")
-                Text(.consentBody)
-                    .accessibilityIdentifier("consent.body")
-                AIProcessingChoice(isOn: $aiProcessing, processor: consent.terms.aiProcessor)
-                    .accessibilityIdentifier("consent.ai")
-                PolicyLinks(terms: consent.terms, screen: "consent")
-                VStack(spacing: 12) {
-                    Button { consent.agree(aiProcessing: aiProcessing) } label: {
-                        Text(.agree).frame(maxWidth: .infinity, minHeight: 44)
-                    }
-                    .buttonStyle(.borderedProminent)
-                    .accessibilityIdentifier("consent.agree")
-                    Button { consent.decline() } label: {
-                        Text(.decline).frame(maxWidth: .infinity, minHeight: 44)
-                    }
-                    .buttonStyle(.bordered)
-                    .accessibilityIdentifier("consent.decline")
+        PrivacyPage {
+            // Each element a script finds has an identifier, `<screen>.<element>`
+            // (`agent-xcode help render`).
+            Text(.consentTitle)
+                .font(.largeTitle.bold())
+                .accessibilityIdentifier("consent.title")
+            Text(.consentBody)
+                .accessibilityIdentifier("consent.body")
+            AIProcessingChoice(isOn: $aiProcessing, processor: consent.terms.aiProcessor)
+                .accessibilityIdentifier("consent.ai")
+            PolicyLinks(terms: consent.terms, screen: "consent")
+            VStack(spacing: 12) {
+                Button { consent.agree(aiProcessing: aiProcessing) } label: {
+                    Text(.agree).frame(maxWidth: .infinity, minHeight: 44)
                 }
+                .buttonStyle(.borderedProminent)
+                .accessibilityIdentifier("consent.agree")
+                Button { consent.decline() } label: {
+                    Text(.decline).frame(maxWidth: .infinity, minHeight: 44)
+                }
+                .buttonStyle(.bordered)
+                .accessibilityIdentifier("consent.decline")
             }
-            .padding()
-            .frame(maxWidth: 560)
-            .frame(maxWidth: .infinity)
+        }
+    }
+}
+
+/// The consent screen's and the privacy settings' page: their words in a column, scrolling
+/// when, at an accessibility text size, they are longer than the screen; its indicator hidden,
+/// being elements that overlap the words (`agent-xcode help render`).
+struct PrivacyPage<Content: View>: View {
+    @ViewBuilder let content: Content
+
+    var body: some View {
+        ScrollView {
+            VStack(alignment: .leading, spacing: 20) { content }
+                .padding()
+                .frame(maxWidth: 560)
+                .frame(maxWidth: .infinity)
         }
         .scrollIndicators(.hidden)
     }

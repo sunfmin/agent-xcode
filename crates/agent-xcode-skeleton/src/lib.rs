@@ -476,7 +476,9 @@ pub fn plan(
     let editions = edition::chosen(&new.editions, &alone, &mut faults);
     let languages = l10n::languages(&new.languages, with.contains(&"l10n"), &mut faults);
     let document = api::chosen(with.contains(&"api"), openapi, &mut faults);
-    faults.extend(consent::needs(&with, native, "--with"));
+    if with.contains(&"consent") {
+        faults.extend(consent::needs(with.contains(&"l10n"), native, "--with"));
+    }
     match target {
         Target::Missing | Target::Empty => {}
         Target::NotEmpty => faults.push(fault(
@@ -566,11 +568,7 @@ pub fn add(
     let had = recorded_with(record);
     let native = record.lines().any(|line| line == "ui = \"native\"");
     if *capability == "consent" && !had.contains(capability) {
-        let faults = consent::needs(
-            &[&had[..], &[*capability]].concat(),
-            native,
-            "the app's agent-xcode.toml",
-        );
+        let faults = consent::needs(had.contains(&"l10n"), native, "the app's agent-xcode.toml");
         if !faults.is_empty() {
             return Err(faults);
         }
