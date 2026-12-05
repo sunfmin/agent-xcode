@@ -24,8 +24,13 @@ This manual is the rules, and their only copy: each topic below is one part of t
 - `bad_languages`: `--languages` names a language agent-xcode has no words for (it seeds `en`, `de`, `es`, `fr`, `it`, `ja`, `ko`, `ms`, `zh-Hans`, `zh-Hant`), names one twice, or is given without `l10n` in `--with`.
 - `bad_openapi`: `--openapi` is missing with `api` in `--with` (or for `add api`), is given without it, or names a file or URL that could not be read or holds no OpenAPI 3 document: a JSON object whose `openapi` starts `3.` and which has `paths`, as an agent-cli tool's `help openapi` answers.
 - `no_api`: `api`'s directory holds an app whose `agent-xcode.toml` lists no `api` in `with`: it has no client to generate again.
-- `not_an_app`: `add`'s directory holds no app `agent-xcode new` made: it has no `agent-xcode.toml`, or one that names no app.
+- `not_an_app`: `add`'s or `release`'s directory holds no app `agent-xcode new` made: it has no `agent-xcode.toml`, or one that names no app, or, for `release`, no `project.yml` with `MARKETING_VERSION`, `CURRENT_PROJECT_VERSION` and the app's `PRODUCT_BUNDLE_IDENTIFIER`.
 - `no_repository`: `doctor --dir` or `inventory --dir` names no directory.
+- `bad_release`: `release`'s version is not one App Store Connect takes: one to three integers joined by `.`, such as `1.2.3`, with or without a leading `v`.
+- `no_credentials`: `release` without `--dry-run` lacks a credential it reads from the environment, each named: `ASC_KEY_ID`, `ASC_ISSUER_ID`, `ASC_PRIVATE_KEY_B64` (the App Store Connect API key's `.p8`, base64) and `APPLE_DEV_TEAM`; or the key is no `.p8` it could sign with.
+- `no_app_record`: App Store Connect holds no app record with the app's bundle identifier: an app record is made only in App Store Connect, by a person, never through its API.
+- `build_failed`: `xcodegen generate`, `xcodebuild archive` or `xcodebuild -exportArchive` failed: the message names the step and its last error, the fix where its whole log is.
+- `upload_failed`: App Store Connect refused the upload, or failed to process the build, or did not finish within the time `release` waits: the message holds what it answered.
 - `no_simulator`: `simulator lease` found no iOS runtime or iPhone device type in this Xcode, or none of the `--runtime` or `--device-type` given.
 - `simulator_failed`: `simctl` failed on a device of the pool: its create, its boot, its check that it answers or its reset, twice for a lease; the message says what it said, and a device that failed is deleted.
 - `not_leased`: `simulator release` names a device the pool holds no lease of: it was never leased, was released already, or was reaped.
@@ -50,6 +55,7 @@ Writes a new app's repository: an Xcode project generated from `project.yml`, it
 Run it once per app, before any of its code. It reads whether `--dir` exists and what it holds, and writes there, from skeleton 7:
 
 - `project.yml`, for XcodeGen: one app target per platform, `<Name>` for iOS (iPhone and iPad, `TARGETED_DEVICE_FAMILY` `1,2`) and `<Name>Mac` for macOS, each with a render-test target, `<Name>RenderTests` and `<Name>MacRenderTests`, hosted by its app; one scheme per platform, whose test action lists every test target, the package's too; Swift 6 with complete concurrency checking; the deployment targets of `--min-ios` and `--min-macos`; and agent-xcode's Swift runtime, pinned to the commit this binary was built from. The `.xcodeproj` it generates is in `.gitignore` ([shape](help:shape), [platforms](help:platforms)).
+- `Apps/Icon/AppIcon.icon`, the app's icon, an Icon Composer file (`icon.json` and an SVG glyph, a seed to redraw as the app's own) that every app target builds as `AppIcon`: App Store Connect refuses a build without its icons and `CFBundleIconName` ([beliefs](help:beliefs)).
 - `Packages/<Name>Kit`, the app's logic: a Swift package for iOS and macOS that imports no SwiftUI, UIKit or AppKit, holding an example rule, `Count`, never below zero, and the screen's `@Observable` model, with Swift Testing tests run on the host ([beliefs](help:beliefs), [shape](help:shape)).
 - `Apps/iOS` and `Apps/macOS`, for each platform chosen: the app's entry and one screen, the counter, laid out only, its controls labelled for VoiceOver, its count and controls given accessibility identifiers (`counter.count`, `counter.remove`, `counter.add`) and its text in Dynamic Type styles; with `--ui swiftui` a SwiftUI `App` and view, with `--ui native` UIKit's app and scene delegates and a view controller on iOS, AppKit's app delegate, menu and a view controller on macOS ([current-swiftui](help:current-swiftui), [uikit-appkit](help:uikit-appkit)).
 - `Tests/Render`: the screen rendered by the runtime's harness across [render](help:render)'s matrix, light and dark, the default and the AX3 text size (on iOS), the smallest and the largest width, each asserting what it says, its identifiers, that each word is inside the window, that no two overlap and, on iOS, that each control is 44×44 pt or more.
@@ -303,6 +309,41 @@ agent-xcode help [TOPIC]
 ##### Arguments
 
 - `[TOPIC]`: The topic, or `all`.
+
+### Run by factorium
+
+#### `agent-xcode release`
+
+Uploads a version of an app `agent-xcode new` made to TestFlight: stamps it into `project.yml`, archives and exports each platform for App Store Connect, uploads each through App Store Connect's API and waits until TestFlight has processed it. Submitting for review and releasing on the App Store stay a person's, in App Store Connect.
+
+factorium's cut runs it, as the `[cut]` of the `factorium.toml` `new` writes says: `(eval "$(optokens env apple-dev-signing)"; agent-xcode release $FACTORIUM_VERSION)`, in a clone of the base's tip. An agent working on an app never runs it but with `--dry-run`: an upload happens only in a cut.
+
+It reads `agent-xcode.toml` at `--dir`, `.` when not given, for the app's name and platforms, and `project.yml` for its bundle identifier, its first `PRODUCT_BUNDLE_IDENTIFIER`. Then, in order:
+
+1. It writes the version into `project.yml`'s `MARKETING_VERSION`, the leading `v` dropped, and the build number, the Unix time in seconds, into its `CURRENT_PROJECT_VERSION`, so each run's build is later than the last; and runs `xcodegen generate`.
+2. It writes the App Store Connect API key's `.p8` and the team's development identity into a directory only this user reads, and imports the identity into a keychain of its own, added to the user's search list while it runs; on its end, refused or not, the search list is as it was and both are deleted.
+3. For each platform, the scheme `<Name>` for iOS and `<Name>Mac` for macOS: `xcodebuild archive` to `.build/release/<scheme>.xcarchive`, signed automatically (`CODE_SIGN_STYLE=Automatic`, `DEVELOPMENT_TEAM`, `-allowProvisioningUpdates` with `-authenticationKeyPath`, `-authenticationKeyID` and `-authenticationKeyIssuerID`), which registers the bundle identifier on its first run; then `xcodebuild -exportArchive` for App Store Connect (`method` `app-store-connect`, `destination` `export`, signed automatically, Xcode's cloud-managed distribution certificate) to `.build/release/<scheme>/`, an `.ipa` for iOS and a `.pkg` for macOS. Each run's whole output is in `.build/release/<step>.log`.
+4. It looks the app up by its bundle identifier, `GET /v1/apps`; starts a build upload, `POST /v1/buildUploads`, with the version, the build and the platform; reserves its file, `POST /v1/buildUploadFiles`; sends each part as the answer's `uploadOperations` say; commits it with its MD5, `PATCH /v1/buildUploadFiles/<id>`; then asks every 20 s, at most 45 minutes, until the upload is `COMPLETE`, then until its build, looked up by the app, its number and its platform (`GET /v1/builds`, since an upload names no build), is listed with `processingState` `VALID`, ready for TestFlight. (Xcode's export reserves an upload of its own that stays `AWAITING_UPLOAD` and becomes no build.) Each request carries a fresh token, ES256, signed by `openssl`. No fastlane, no altool.
+
+It reads from the environment, as the optokens profile `apple-dev-signing` holds them: `ASC_KEY_ID`, `ASC_ISSUER_ID`, `ASC_PRIVATE_KEY_B64` (the key's `.p8`, base64), `APPLE_DEV_TEAM`, `APPLE_DEV_P12_B64` (the development identity's `.p12`, base64) and `APPLE_DEV_P12_PASSWORD`.
+
+With `--dry-run` it does steps 1 to 3 and uploads nothing. Without the credentials, a dry run goes as far as an archive goes without an account: each platform archived with `CODE_SIGNING_ALLOWED=NO`, no export, and a finding naming what the environment lacks. That is what a gate can run.
+
+It answers `{"version": "1.2.3", "build": "…", "exported": ["<dir>/.build/release/<scheme>/<scheme>.ipa", …], "uploaded": [{"platform": "IOS", "build": "<its id in App Store Connect>", "processing": "VALID"}], "findings": [{"finding": "…", "fix": "…"}]}`.
+
+It refuses, exiting 1: a version that is not one to three integers (`bad_release`); a `--dir` holding no app `new` made, or a `project.yml` without the settings it stamps (`not_an_app`); a credential the environment lacks without `--dry-run`, or one it could not use (`no_credentials`); a step of the build that failed, naming its last error and its log (`build_failed`); no app record in App Store Connect for the bundle identifier, which a person makes once in App Store Connect, since its API makes none (`no_app_record`); and App Store Connect refusing the upload, failing to process the build or taking longer than it waits, quoting what it answered (`upload_failed`). A refused release leaves `project.yml` stamped and `.build/release` as it was; run it again with the same version, and it stamps a later build.
+
+##### Usage
+
+```
+agent-xcode release [OPTIONS] <VERSION>
+```
+
+##### Arguments
+
+- `<VERSION>`: The version, `v1.2.3` or `1.2.3`, as factorium's cut gives `$FACTORIUM_VERSION`.
+- `--dir <PATH>`: The app's repository; `.` when not given.
+- `--dry-run`: Writes nothing: decides as the command would, and answers what it would write.
 
 ## Topics
 

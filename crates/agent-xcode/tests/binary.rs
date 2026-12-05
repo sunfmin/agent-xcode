@@ -669,3 +669,74 @@ fn api_fetches_the_document_again_and_names_a_build_that_fails() {
         "{answer}"
     );
 }
+
+/// What `release` reads and stamps: an app's record and its `project.yml`.
+fn releasable(test: &str) -> (std::path::PathBuf, std::path::PathBuf) {
+    let (root, app) = app(test, "");
+    let project = "settings:\n  base:\n    MARKETING_VERSION: \"0.1.0\"\n    CURRENT_PROJECT_VERSION: \"1\"\ntargets:\n  Tally:\n    settings:\n      base:\n        PRODUCT_BUNDLE_IDENTIFIER: com.example.tally\n";
+    std::fs::write(app.join("project.yml"), project).unwrap();
+    (root, app)
+}
+
+/// Without `--dry-run`, a release lacking its credentials names each one,
+/// and touches nothing: no stamp, no build.
+#[test]
+fn release_refuses_without_credentials_naming_each_and_stamps_nothing() {
+    let (root, app) = releasable("release-credentials");
+    let mut command = binary(&["release", "v1.2.3", "--dir", app.to_str().unwrap()]);
+    for name in [
+        "ASC_KEY_ID",
+        "ASC_ISSUER_ID",
+        "ASC_PRIVATE_KEY_B64",
+        "APPLE_DEV_P12_B64",
+    ] {
+        command.env_remove(name);
+    }
+    command
+        .env("APPLE_DEV_TEAM", "TEAM")
+        .env("APPLE_DEV_P12_PASSWORD", "");
+    let (answer, code) = run(command);
+    let project = std::fs::read_to_string(app.join("project.yml")).unwrap();
+    let built = app.join(".build").exists();
+    std::fs::remove_dir_all(&root).unwrap();
+    assert_eq!(code, 1, "{answer}");
+    assert_eq!(answer["faults"][0]["code"], "no_credentials", "{answer}");
+    let message = answer["error"].as_str().unwrap();
+    assert_eq!(
+        message,
+        "the environment lacks ASC_KEY_ID, ASC_ISSUER_ID, ASC_PRIVATE_KEY_B64, APPLE_DEV_P12_B64, APPLE_DEV_P12_PASSWORD"
+    );
+    assert!(
+        answer["faults"][0]["fix"]
+            .as_str()
+            .unwrap()
+            .contains("optokens env apple-dev-signing")
+    );
+    assert!(
+        project.contains("MARKETING_VERSION: \"0.1.0\""),
+        "{project}"
+    );
+    assert!(!built, "release built without its credentials");
+}
+
+/// A version App Store Connect does not take, in a directory with no app:
+/// both faults at once.
+#[test]
+fn release_refuses_a_bad_version_and_no_app_at_once() {
+    let root = scratch("release-refused");
+    let (answer, code) = run(binary(&[
+        "release",
+        "1.2-beta",
+        "--dir",
+        root.to_str().unwrap(),
+    ]));
+    std::fs::remove_dir_all(&root).unwrap();
+    assert_eq!(code, 1, "{answer}");
+    let codes: Vec<&str> = answer["faults"]
+        .as_array()
+        .unwrap()
+        .iter()
+        .map(|fault| fault["code"].as_str().unwrap())
+        .collect();
+    assert_eq!(codes, ["bad_release", "not_an_app"], "{answer}");
+}

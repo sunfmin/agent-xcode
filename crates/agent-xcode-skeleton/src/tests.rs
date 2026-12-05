@@ -831,3 +831,62 @@ fn pull_refuses_no_app_an_app_without_api_and_no_document() {
     let faults = pull("here", Some(file(&with, "agent-xcode.toml")), None).unwrap_err();
     assert_eq!(faults[0].code, Refusal::BadOpenapi);
 }
+
+/// What `new` writes is what `release` reads: its record, its project's
+/// settings and bundle identifier, each platform's scheme; and its
+/// factorium.toml's cut runs `release` with the credentials' profile.
+#[test]
+fn a_new_app_is_released_by_its_cut() {
+    let files = made("ios,macos", "swiftui");
+    let planned = crate::release::plan(
+        "v1.2.3",
+        "9",
+        "Tally",
+        Some(file(&files, "agent-xcode.toml")),
+        Some(file(&files, "project.yml")),
+    )
+    .unwrap();
+    assert_eq!(planned.bundle_id, "com.example.tally");
+    let schemes: Vec<&str> = planned.archives.iter().map(|a| a.scheme.as_str()).collect();
+    assert_eq!(schemes, ["Tally", "TallyMac"]);
+    for scheme in schemes {
+        assert!(
+            file(&files, "project.yml").contains(&format!("\n  {scheme}:\n    build:")),
+            "project.yml has no scheme {scheme}"
+        );
+    }
+    assert!(planned.project.contains("MARKETING_VERSION: \"1.2.3\""));
+    assert!(planned.project.contains("CURRENT_PROJECT_VERSION: \"9\""));
+    let declared = file(&files, "factorium.toml");
+    assert!(
+        declared.contains("[cut]\nsteps = ['(eval \"$(optokens env apple-dev-signing)\"; agent-xcode release $FACTORIUM_VERSION)']\n"),
+        "{declared}"
+    );
+}
+
+/// Each app target builds its icon, an Icon Composer file, and names it, so
+/// the archive holds the icons and `CFBundleIconName` App Store Connect
+/// refuses a build without (its 90022, 90023 and 90713).
+#[test]
+fn every_app_target_builds_its_icon() {
+    for (platforms, targets) in [("ios", 1), ("macos", 1), ("ios,macos", 2)] {
+        let files = made(platforms, "swiftui");
+        let icon = file(&files, "Apps/Icon/AppIcon.icon/icon.json");
+        assert!(icon.contains("\"image-name\" : \"count.svg\""), "{icon}");
+        let glyph = file(&files, "Apps/Icon/AppIcon.icon/Assets/count.svg");
+        assert!(glyph.starts_with("<svg "), "{glyph}");
+        let project = file(&files, "project.yml");
+        assert_eq!(
+            project.matches("      - Apps/Icon\n").count(),
+            targets,
+            "{project}"
+        );
+        assert_eq!(
+            project
+                .matches("        ASSETCATALOG_COMPILER_APPICON_NAME: AppIcon\n")
+                .count(),
+            targets,
+            "{project}"
+        );
+    }
+}

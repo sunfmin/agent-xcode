@@ -1,7 +1,9 @@
 //! How a new app's files look: the skeleton `agent-xcode new` writes, each
 //! file an embedded template under `templates/`, filled with what the app
 //! chose. Pure: the effect crate reads the target directory and writes what
-//! [`plan`] answers.
+//! [`plan`] answers. What a release of such an app does is decided here too,
+//! where the app's record and its schemes are known: [`release`] for the
+//! project and its `xcodebuild` runs, [`connect`] for App Store Connect.
 //!
 //! A template holds every choice's code in sections, each kept or dropped
 //! whole: a line ending in `{{#ios}}` opens one kept when the app chose iOS,
@@ -17,7 +19,9 @@ extern crate flux_core;
 use agent_xcode_core::{Deployment, Fault, Finding, MAX_NAME, New, Os, Refusal};
 
 mod api;
+pub mod connect;
 mod l10n;
+pub mod release;
 
 pub use api::{Document, Pulled, pull, recorded_source};
 pub use l10n::listed as listed_languages;
@@ -109,7 +113,7 @@ macro_rules! templates {
     };
 }
 
-const TEMPLATES: [(&str, &str, &[&str], Mode); 35] = templates![
+const TEMPLATES: [(&str, &str, &[&str], Mode); 37] = templates![
     (".gitignore", "gitignore", [], Seed),
     ("agent-xcode.toml", "agent-xcode.toml", [], Seed),
     ("factorium.toml", "factorium.toml", [], Seed),
@@ -125,6 +129,18 @@ const TEMPLATES: [(&str, &str, &[&str], Mode); 35] = templates![
     ),
     ("gate.sh", "gate.sh", [], Executable),
     ("project.yml", "project.yml", [], Seed),
+    (
+        "Apps/Icon/AppIcon.icon/icon.json",
+        "icon/icon.json",
+        [],
+        Seed
+    ),
+    (
+        "Apps/Icon/AppIcon.icon/Assets/count.svg",
+        "icon/count.svg",
+        [],
+        Seed
+    ),
     (
         "Packages/{{Name}}Kit/Package.swift",
         "kit/Package.swift",

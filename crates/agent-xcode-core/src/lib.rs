@@ -30,8 +30,22 @@ pub enum Request {
     Inventory(Inventory),
     /// `agent-xcode api`.
     Api(Api),
+    /// `agent-xcode release`.
+    Release(Release),
     /// `agent-xcode simulator`.
     Simulator(Simulator),
+}
+
+/// What `agent-xcode release` was asked for.
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
+pub struct Release {
+    /// The version to release, `v1.2.3` or `1.2.3`, as factorium's cut
+    /// gives it.
+    pub version: String,
+    /// The app's repository; `.` when not given.
+    pub dir: Option<String>,
+    /// Archive and export, upload nothing.
+    pub dry_run: bool,
 }
 
 /// What `agent-xcode simulator` was asked for: one action on the pool of
@@ -140,6 +154,15 @@ pub enum Answer {
     Doctor { findings: Vec<Drift> },
     /// `inventory`'s answer: each screen the render tests drew.
     Inventory { screens: Vec<Screen> },
+    /// `release`'s answer: the version and build it stamped, what it
+    /// exported, each build it uploaded, and what it left undone.
+    Release {
+        version: String,
+        build: String,
+        exported: Vec<String>,
+        uploaded: Vec<Uploaded>,
+        findings: Vec<Finding>,
+    },
     /// `simulator lease`'s answer: the device leased.
     Leased { udid: String },
     /// `simulator release`'s answer: the device released, and each app its
@@ -154,6 +177,16 @@ pub enum Answer {
     Reaped { reaped: Vec<String> },
     /// A refused command: what went wrong, every fault at once.
     Refused { error: String, faults: Vec<Fault> },
+}
+
+/// A build `release` uploaded, once App Store Connect processed it for
+/// TestFlight: its platform, as App Store Connect names it, its id there
+/// and its processing state.
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
+pub struct Uploaded {
+    pub platform: String,
+    pub build: String,
+    pub processing: String,
 }
 
 /// What `new` found the new app still lacks, and the line that fixes it.
@@ -284,10 +317,20 @@ pub enum Refusal {
     BadOpenapi,
     /// `api`'s directory holds an app whose `agent-xcode.toml` lists no `api` in `with`: it has no client to generate again.
     NoApi,
-    /// `add`'s directory holds no app `agent-xcode new` made: it has no `agent-xcode.toml`, or one that names no app.
+    /// `add`'s or `release`'s directory holds no app `agent-xcode new` made: it has no `agent-xcode.toml`, or one that names no app, or, for `release`, no `project.yml` with `MARKETING_VERSION`, `CURRENT_PROJECT_VERSION` and the app's `PRODUCT_BUNDLE_IDENTIFIER`.
     NotAnApp,
     /// `doctor --dir` or `inventory --dir` names no directory.
     NoRepository,
+    /// `release`'s version is not one App Store Connect takes: one to three integers joined by `.`, such as `1.2.3`, with or without a leading `v`.
+    BadRelease,
+    /// `release` without `--dry-run` lacks a credential it reads from the environment, each named: `ASC_KEY_ID`, `ASC_ISSUER_ID`, `ASC_PRIVATE_KEY_B64` (the App Store Connect API key's `.p8`, base64) and `APPLE_DEV_TEAM`; or the key is no `.p8` it could sign with.
+    NoCredentials,
+    /// App Store Connect holds no app record with the app's bundle identifier: an app record is made only in App Store Connect, by a person, never through its API.
+    NoAppRecord,
+    /// `xcodegen generate`, `xcodebuild archive` or `xcodebuild -exportArchive` failed: the message names the step and its last error, the fix where its whole log is.
+    BuildFailed,
+    /// App Store Connect refused the upload, or failed to process the build, or did not finish within the time `release` waits: the message holds what it answered.
+    UploadFailed,
     /// `simulator lease` found no iOS runtime or iPhone device type in this Xcode, or none of the `--runtime` or `--device-type` given.
     NoSimulator,
     /// `simctl` failed on a device of the pool: its create, its boot, its check that it answers or its reset, twice for a lease; the message says what it said, and a device that failed is deleted.

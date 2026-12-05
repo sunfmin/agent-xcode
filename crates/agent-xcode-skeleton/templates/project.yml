@@ -32,6 +32,8 @@ packages:
     url: {{runtime_url}}
     revision: {{runtime}}
 targets:
+# Each app target's icon is Apps/Icon/AppIcon.icon, an Icon Composer file
+# Xcode compiles into the icons and CFBundleIconName App Store Connect asks for.
 {{#ios}}
   # The iPad is a device family of this target, never a target of its own
   # (`agent-xcode help platforms`).
@@ -40,6 +42,7 @@ targets:
     platform: iOS
     sources:
       - Apps/iOS
+      - Apps/Icon
 {{#l10n}}
       - Apps/Shared
 {{/l10n}}
@@ -48,6 +51,7 @@ targets:
     settings:
       base:
         PRODUCT_BUNDLE_IDENTIFIER: {{bundle_id}}
+        ASSETCATALOG_COMPILER_APPICON_NAME: AppIcon
         TARGETED_DEVICE_FAMILY: "1,2"
         INFOPLIST_KEY_UILaunchScreen_Generation: YES
         INFOPLIST_KEY_UIApplicationSceneManifest_Generation: YES
@@ -71,6 +75,7 @@ targets:
     platform: macOS
     sources:
       - Apps/macOS
+      - Apps/Icon
 {{#l10n}}
       - Apps/Shared
 {{/l10n}}
@@ -80,6 +85,7 @@ targets:
       base:
         PRODUCT_BUNDLE_IDENTIFIER: {{bundle_id}}
         ENABLE_APP_SANDBOX: YES
+        ASSETCATALOG_COMPILER_APPICON_NAME: AppIcon
   {{Name}}MacRenderTests:
     type: bundle.unit-test
     platform: macOS

@@ -84,4 +84,35 @@ for choice in "$@"; do
 		echo "gate: agent-xcode inventory lists no counter screen with its identifiers in $sample: $(cat "$samples/inventory.json")" >&2
 		exit 1
 	fi
+	# A release, as far as it goes without an account (`agent-xcode release
+	# --help`): with no credentials in its environment, a dry run stamps the
+	# version and archives each platform's scheme with signing off, each
+	# archive holding its app at that version and its icon.
+	env -u ASC_KEY_ID -u ASC_ISSUER_ID -u ASC_PRIVATE_KEY_B64 -u APPLE_DEV_TEAM -u APPLE_DEV_P12_B64 -u APPLE_DEV_P12_PASSWORD \
+		target/debug/agent-xcode release v0.0.1 --dry-run --dir "$sample" >"$samples/release.json"
+	plists=
+	case $1 in *ios*) plists="Sample.xcarchive/Products/Applications/Sample.app/Info.plist" ;; esac
+	case $1 in *macos*) plists="$plists SampleMac.xcarchive/Products/Applications/SampleMac.app/Contents/Info.plist" ;; esac
+	for app in $plists; do
+		plist="$sample/.build/release/$app"
+		if [ "$(/usr/libexec/PlistBuddy -c 'Print :CFBundleShortVersionString' "$plist" 2>/dev/null)" != 0.0.1 ]; then
+			echo "gate: agent-xcode release --dry-run left no archive at version 0.0.1 at $plist: $(cat "$samples/release.json")" >&2
+			exit 1
+		fi
+		# Its icon, which App Store Connect refuses a build without: named
+		# at the top of a macOS app's Info.plist, under the primary icon of
+		# CFBundleIcons in an iOS app's.
+		case $app in
+		*/Contents/Info.plist) icon=:CFBundleIconName ;;
+		*) icon=:CFBundleIcons:CFBundlePrimaryIcon:CFBundleIconName ;;
+		esac
+		if [ "$(/usr/libexec/PlistBuddy -c "Print $icon" "$plist" 2>/dev/null)" != AppIcon ]; then
+			echo "gate: the archive's app at $plist names no icon AppIcon at $icon, which App Store Connect refuses: see Apps/Icon in project.yml" >&2
+			exit 1
+		fi
+	done
+	if ! grep -q '"exported":\[\],"uploaded":\[\],"findings":\[{"finding":"archived with signing off' "$samples/release.json"; then
+		echo "gate: agent-xcode release --dry-run without credentials answered no finding that it archived unsigned: $(cat "$samples/release.json")" >&2
+		exit 1
+	fi
 done

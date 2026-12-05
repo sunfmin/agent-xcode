@@ -1,0 +1,10 @@
+{
+  "tree": "77cb2150fc5db1f1cba9e6d422c77d6f78ce69a0+d1fba762150c532c",
+  "lines": 1169,
+  "serves": "agent-xcode#8",
+  "considered": "agent-xcode api's fetch (curl through Command), the skeleton's record readers (recorded_name, recorded_list) and fault(), which release reuses; fastlane and altool, which the issue rules out; jsonwebtoken/p256 crates for the token",
+  "reviewer": "codex:01a2440a-c58d-79b0-9a00-cd23c1c316c7:default",
+  "author": "claude-code:c5bf5424-e883-5ec8-ad0f-9ef9344c070c:opus",
+  "cut": "In crates/agent-xcode-service/src/release.rs, use one platform loop for signed and unsigned archives, with export conditional on signing and upload conditional on a non-dry run, and delete stamped_build by passing the original build number through Plan. In crates/agent-xcode-skeleton/src/release.rs, delete Archive.package and its test expectations because the service already discovers the actual export filename. In crates/agent-xcode-skeleton/src/connect.rs, use serde_json::json! for JWT claims and request bodies and delete object, linked, and data. Replace the handwritten base64 and DER helpers with standard base64 engines and a P-256 signature parser, retaining whitespace and padding normalization for credentials and OpenSSL for signing.",
+  "answer": "Done: one platform loop (each_platform) with export only when signed and upload only when not a dry run; stamped_build deleted, the build carried in Plan; Archive.package deleted; base64 from the base64 crate (whitespace and padding still normalized). Not done: json!, because Flux, which checks every function of the skeleton crate (./verify.sh --gate), refuses it: its expansion unwraps a Result whose precondition Flux cannot prove (E0999 at each json! call, measured); and the P-256 parser, because it would bring an elliptic-curve crate tree into a Flux crate to replace 25 lines that only reorder openssl's DER output."
+}
