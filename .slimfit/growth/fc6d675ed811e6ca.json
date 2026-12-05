@@ -1,0 +1,10 @@
+{
+  "tree": "ac283234245ae5f20ba233a4a44ef23ceb5a03b7+d1fba762150c532c",
+  "lines": 29,
+  "serves": "agent-xcode#78",
+  "considered": "skeleton_version's debt in crates/agent-xcode-doctor/src/lib.rs, extended rather than a second channel: the new drifts join its debt vector, its stderr lines and next's tasks; the help's {const:} table rather than a second listing of the privacy rules' skeleton",
+  "reviewer": "codex:01a24887-05f0-7f52-83bb-966c5ceba8db:default",
+  "author": "claude-code:b0436ac7-6096-5847-a0a7-20aebc545fee:opus",
+  "cut": "In crates/agent-xcode-doctor/src/lib.rs, classify drifts directly in doctor after departure filtering, pushing deferred drifts into its existing debt vector and deleting the helper’s temporary debt vector and the subsequent extend call. In crates/agent-xcode-doctor/src/tests.rs, reuse one drift-location projection and expected value for the older and adopted skeleton assertions.",
+  "answer": "Did both: the helper is gone, doctor parts the drifts into its own debt vector; the test projects once and compares both skeletons against one expected value"
+}
