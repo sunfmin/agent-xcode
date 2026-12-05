@@ -7,7 +7,6 @@
 use std::{
     env, fs,
     io::{Read, Seek, SeekFrom, Write},
-    os::unix::fs::{OpenOptionsExt, PermissionsExt},
     path::{Path, PathBuf},
     process::{Command, Stdio},
     sync::atomic::{AtomicU32, Ordering},
@@ -48,7 +47,7 @@ impl Client {
         ));
         let _ = fs::remove_dir_all(&dir);
         fs::create_dir_all(&dir)
-            .and_then(|()| fs::set_permissions(&dir, fs::Permissions::from_mode(0o700)))
+            .and_then(|()| private(&dir))
             .map_err(|error| no_key(format!("{} could not be made: {error}", dir.display())))?;
         let bytes = connect::base64_decoded(p8)
             .ok_or_else(|| no_key(String::from("ASC_PRIVATE_KEY_B64 is not base64")))?;
@@ -214,12 +213,26 @@ pub fn now() -> u64 {
         .unwrap_or_default()
 }
 
+/// `dir` made such that only this user may enter it. Only Unix has the bits;
+/// elsewhere, where no `xcodebuild` runs and a release is refused, it is left
+/// as made.
+pub fn private(dir: &Path) -> std::io::Result<()> {
+    #[cfg(unix)]
+    return fs::set_permissions(dir, std::os::unix::fs::PermissionsExt::from_mode(0o700));
+    #[cfg(not(unix))]
+    return {
+        let _ = dir;
+        Ok(())
+    };
+}
+
 /// `bytes` written to `path`, which only this user may read.
 pub fn secret(path: &Path, bytes: &[u8]) -> Result<(), Fault> {
-    fs::OpenOptions::new()
-        .write(true)
-        .create_new(true)
-        .mode(0o600)
+    let mut options = fs::OpenOptions::new();
+    options.write(true).create_new(true);
+    #[cfg(unix)]
+    std::os::unix::fs::OpenOptionsExt::mode(&mut options, 0o600);
+    options
         .open(path)
         .and_then(|mut file| file.write_all(bytes))
         .map_err(|error| no_key(format!("{} could not be written: {error}", path.display())))
