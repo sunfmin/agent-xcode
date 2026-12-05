@@ -61,7 +61,7 @@ struct ConsentScreenRenderTests {
 
         #expect(consent.state == .undecided)
         #expect(rendered.says(word(.agree, in: row.language)))
-        let identifiers: Set<String> = ["privacy.title", "privacy.terms", "privacy.privacyPolicy", "privacy.agree"]
+        let identifiers = Set(["privacy.title", "privacy.terms", "privacy.privacyPolicy", "privacy.agree"])
 {{#compliance}}
             // With a compliance page, the edition reaches it from here (`agent-xcode help compliance`).
             .union(appCompliance == nil ? [] : ["privacy.compliance"])
