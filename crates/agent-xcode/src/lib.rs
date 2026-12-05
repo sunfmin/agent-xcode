@@ -8,13 +8,13 @@ use std::{
     process::ExitCode,
 };
 
-use agent_help::{DryRun, Help};
+use agent_help::{All, DryRun, Help};
 use clap::{CommandFactory, FromArgMatches, Parser, Subcommand, error::ErrorKind};
 
 // Apart from the imports above, so its place does not hang on the name.
 use agent_xcode_core::{
-    Add, Answer, Api, Doctor, Inventory, New, Refusal, Release, Request, Rule, Simulator, Store,
-    StoreAction, Upgrade,
+    Add, Answer, Api, Doctor, Inventory, New, Next, Refusal, Release, Request, Rule, Simulator,
+    Store, StoreAction, Upgrade,
     pool::{BOOT_WITHIN, IDLE_SECONDS},
 };
 #[cfg(feature = "local")]
@@ -22,13 +22,6 @@ use agent_xcode_service as service;
 
 #[cfg(not(feature = "local"))]
 compile_error!("no transport: build with the feature `local`");
-
-/// What `--version` says: the release `packaging/release.sh` stamps,
-/// `AGENT_XCODE_RELEASE`, else Cargo.toml's version.
-const VERSION: &str = match option_env!("AGENT_XCODE_RELEASE") {
-    Some(release) => release,
-    None => env!("CARGO_PKG_VERSION"),
-};
 
 /// How an app for Apple's platforms is built here: iOS, iPadOS and macOS, in Swift, with SwiftUI or with UIKit and AppKit, its logic in a package tested on the host, its project generated, its gate the definition of done.
 ///
@@ -40,7 +33,7 @@ const VERSION: &str = match option_env!("AGENT_XCODE_RELEASE") {
 ///
 /// Run `agent-xcode <command> --help` before a command's first run; start with `agent-xcode doctor`.
 #[derive(Parser)]
-#[command(name = "agent-xcode", version = VERSION)]
+#[command(name = "agent-xcode", version = agent_xcode_core::VERSION)]
 #[command(verbatim_doc_comment, disable_help_subcommand = true)]
 struct Cli {
     #[command(subcommand)]
@@ -242,7 +235,7 @@ enum Command {
     ///
     /// It reads the repository at `--dir` and writes nothing, files no issue and runs nothing but `git ls-files`, and, where its `factorium.toml`'s `[gate] resources` holds a resource, `factorium settings --resource <name>`, which changes nothing: the files git tracks there, or, outside git, every file under it, each file's size and whether it is executable (git's mode where git tracks it), and the text of its Swift sources (`Package.swift` among them), shell scripts, `project.yml`, `project.pbxproj`, shared schemes, `agent-xcode.toml` and `factorium.toml`. An app in a subdirectory of a larger repository, as `new --in-repo` makes one, is read by giving `--dir` that subdirectory: git lists only the files under it, each by its path from it, and its `gate.sh` and `agent-xcode.toml` are the ones there. A repository `agent-xcode new` made is read as one made by hand: its project from each `project.yml`, and from each `.xcodeproj` with none beside it; its logic packages, the local Swift packages inside the repository that project depends on. A rule the repository keeps otherwise is no finding once its `agent-xcode.toml` declares it, `[[departure]]` with `rule = "<rule>"` and `adr = "<the decision record's path>"`, a file of the repository.
     ///
-    /// It answers `{"findings": [{"rule": "…", "file": "…", "line": n, "finding": "…", "fix": "…"}]}`, `file` the path in the repository and `line` only where one line is the finding, an empty list when it finds nothing, and exits 0 whatever it finds. The rules:
+    /// It answers `{"findings": [{"rule": "…", "file": "…", "line": n, "finding": "…", "fix": "…"}]}`, `file` the path in the repository and `line` only where one line is the finding, an empty list when it finds nothing, and exits 0 whatever it finds. A finding fails the app's gate; debt, as `skeleton_version` says, fails none, and is written on stderr, one `{"debt": {…}}` line each, shaped as a finding. The rules:
     ///
     /// {table:rule}
     ///
@@ -252,6 +245,19 @@ enum Command {
         /// The app's repository; `.` when not given.
         #[arg(long, value_name = "PATH", verbatim_doc_comment)]
         dir: Option<String>,
+    },
+    /// Answers what `agent-xcode doctor` judges as tasks, in the form factorium's idle work files: its findings, and its debt, the files of an older skeleton.
+    ///
+    /// It reads what `doctor` reads and writes nothing; agent-xcode never files an issue itself. A task is one change that lands alone: one per finding, but the files of an older skeleton, findings or debt, which one `agent-xcode upgrade` rewrites, so they are one task, `drift-skeleton_version`. An app's `factorium.toml` runs `agent-xcode next --all` in its `[idle]`, so each skeleton agent-xcode raises reaches the app as an upgrade task rather than a red gate.
+    ///
+    /// It answers `{"by": "agent-xcode <version>", "task": {…} or null, "counts": {"<kind>": n}, "next": "…"}`, with `--all` `"tasks": […]` in place of `task`. A task has `kind`, `drift-<rule>`, `summary`, `files`, `evidence` (its findings), `steps` and `accept`. It refuses a `--dir` that is no directory (`no_repository`), exiting 1.
+    #[command(next_help_heading = "Run by the agent", verbatim_doc_comment)]
+    Next {
+        /// The app's repository; `.` when not given.
+        #[arg(long, value_name = "PATH", verbatim_doc_comment)]
+        dir: Option<String>,
+        #[command(flatten)]
+        all: All,
     },
     /// Answers each screen the app's render tests drew and the accessibility identifiers on it: the contract a script that finds elements by identifier, or a table of an app's screens, reads.
     ///
@@ -460,6 +466,7 @@ fn help() -> Help {
         .table::<Refusal>("refusal")
         .table::<Rule>("rule")
         .constant("SKELETON", agent_xcode_skeleton::VERSION)
+        .constant("REQUIRED_SKELETON", agent_xcode_core::REQUIRED_SKELETON)
         .constant("MAX_NAME", agent_xcode_core::MAX_NAME)
         .constant("CAPABILITIES", agent_xcode_skeleton::listed())
         .constant(
@@ -581,6 +588,10 @@ fn run(args: impl IntoIterator<Item = OsString>) -> Printed {
         } => Request::Upgrade(Upgrade { dir, dry_run }),
         Command::Api { dir, openapi } => Request::Api(Api { dir, openapi }),
         Command::Doctor { dir } => Request::Doctor(Doctor { dir }),
+        Command::Next {
+            dir,
+            all: All { all },
+        } => Request::Next(Next { dir, all }),
         Command::Inventory { dir } => Request::Inventory(Inventory { dir }),
         Command::Release {
             version,

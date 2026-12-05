@@ -1,0 +1,10 @@
+{
+  "tree": "0f35fa67e9009428a25c7f638b27b9957d0c331d+d1fba762150c532c",
+  "lines": 146,
+  "serves": "agent-xcode#63",
+  "considered": "reusing doctor's own walk and listing for next (done: next calls the same judged()), agent-cli's next shape for the task form instead of a new one, and a debt key on stdout (rejected: every app's gate compares stdout to {\"findings\":[]})",
+  "reviewer": "codex:01a246a4-a19b-7242-bf9e-34ecfe741518:default",
+  "author": "claude-code:c8a60e68-56bc-5bfb-8fbd-a312aefb1295:opus",
+  "cut": "In crates/agent-xcode-core/src/lib.rs and crates/agent-xcode-service/src/doctor.rs, share one next response with by, counts and next, and flatten an untagged payload for task or tasks to preserve both JSON shapes. In crates/agent-xcode/src/lib.rs, keep the skeleton thresholds in the SkeletonVersion rule entry and have doctor help refer to it while retaining the stdout and stderr contract, then regenerate skills/agent-xcode/SKILL.md. In crates/agent-xcode/tests/binary.rs, run the current-skeleton assertion on the fixture as generated, then downgrade gate.sh once for the debt assertions and delete the restoration rewrite.",
+  "answer": "made all three: one Answer::Next with a flattened untagged Tasks (All/First) keeping both JSON shapes; doctor's help now points at skeleton_version for the thresholds and keeps the stdout/stderr contract, SKILL.md regenerated; the binary test checks the app as generated first, downgrades gate.sh once, no restoration. Earlier cut: next's steps are the finding's own fix, no special case"
+}

@@ -59,6 +59,18 @@ says = "No daemon: `release` starts a detached `simulator reap`, which deletes t
 source = "docs/adr/0003-a-pool-of-booted-simulators.md:7"
 check = ["test a_device_idle_past_its_time_is_deleted_with_no_command_run"]
 
+[[promise]]
+name = "older-skeleton-is-debt"
+says = "`doctor` leaves it out of `findings` and writes it on stderr, one `{\"debt\": {…}}` line each, its fix `agent-xcode upgrade`"
+source = "docs/adr/0011-an-older-skeleton-is-debt-not-a-red-gate.md:5"
+check = ["test an_app_behind_the_skeleton_is_debt_that_fails_nothing_and_next_schedules_its_upgrade", "test an_app_one_skeleton_behind_passes_doctor_with_its_debt_on_stderr_and_next_lists_the_upgrade"]
+
+[[promise]]
+name = "required-skeleton-fails"
+says = "a file below it stays a finding and fails the gate"
+source = "docs/adr/0011-an-older-skeleton-is-debt-not-a-red-gate.md:7"
+check = ["test a_file_below_the_required_skeleton_is_a_finding_and_one_at_it_debt"]
+
 # The stand-ins the tests drive in place of a real program, each tied to it
 # by cases run on both sides (`truefit --help`, "truefit contract").
 [contract]
@@ -70,6 +82,7 @@ standins = ["crates/agent-xcode/tests/fake/curl"]
 # with the key in the environment and prints only what agent-xcode reads.
 # Its real run needs the key and an app record shaped as the cases'
 # tests/fake/asc/asc.json (its ids among them), which no host has yet.
+
 [[standin]]
 name = "app-store-connect"
 run = ["crates/agent-xcode/tests/fake/connect", "crates/agent-xcode/tests/fake/curl"]

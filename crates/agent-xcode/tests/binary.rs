@@ -439,6 +439,126 @@ fn doctor_reads_the_execute_bits_of_a_file_git_does_not_track() {
     assert_eq!((plain, runnable), (true, false));
 }
 
+/// An app `new` writes, its gate.sh put back one skeleton: what the gate
+/// reads of `doctor`, stdout, is `{"findings":[]}` exactly, so the gate
+/// passes; the debt is on stderr, naming `agent-xcode upgrade`; and
+/// `next --all` answers it as the one upgrade task (ADR 0011).
+#[test]
+fn an_app_one_skeleton_behind_passes_doctor_with_its_debt_on_stderr_and_next_lists_the_upgrade() {
+    use agent_xcode_core::{MARK, New, SKELETON};
+    let root = scratch("doctor-debt");
+    let new = New {
+        name: String::from("Tally"),
+        dir: None,
+        platforms: String::from("ios"),
+        ui: String::from("swiftui"),
+        min_ios: String::from("18.0"),
+        min_macos: String::from("15.0"),
+        bundle_id_prefix: String::from("com.example"),
+        with: String::new(),
+        editions: String::new(),
+        languages: String::new(),
+        openapi: String::new(),
+        in_repo: false,
+        dry_run: false,
+    };
+    let files = agent_xcode_skeleton::plan(
+        &new,
+        "Tally",
+        agent_xcode_skeleton::Target::Missing,
+        "0123456",
+        None,
+        None,
+    )
+    .unwrap();
+    for file in files {
+        let path = root.join(&file.path);
+        std::fs::create_dir_all(path.parent().unwrap()).unwrap();
+        std::fs::write(&path, &file.contents).unwrap();
+        #[cfg(unix)]
+        if file.executable {
+            use std::os::unix::fs::PermissionsExt;
+            std::fs::set_permissions(&path, std::fs::Permissions::from_mode(0o755)).unwrap();
+        }
+    }
+    let dir = root.to_str().unwrap();
+    let next_of = |args: &[&str]| {
+        let mut command = binary(args);
+        command.env("PATH", "/usr/bin:/bin");
+        run(command)
+    };
+    let (current, _) = next_of(&["next", "--dir", dir]);
+    let gate = root.join("gate.sh");
+    let written = std::fs::read_to_string(&gate).unwrap();
+    let behind = written.replacen(
+        &format!("{MARK}{SKELETON}, "),
+        &format!("{MARK}{}, ", SKELETON - 1),
+        1,
+    );
+    std::fs::write(&gate, behind).unwrap();
+    // No factorium on the PATH: `doctor` asks this host's for no resource.
+    let doctor = binary(&["doctor", "--dir", dir])
+        .env("PATH", "/usr/bin:/bin")
+        .output()
+        .unwrap();
+    let (next, code) = next_of(&["next", "--all", "--dir", dir]);
+    let (first, _) = next_of(&["next", "--dir", dir]);
+    std::fs::remove_dir_all(&root).unwrap();
+    let (refused, refused_code) = next_of(&["next", "--dir", "/no/such/repository"]);
+    assert_eq!(first["task"], next["tasks"][0], "{first}");
+    assert_eq!(
+        (&current["task"], &current["counts"]),
+        (&serde_json::Value::Null, &serde_json::json!({})),
+        "{current}"
+    );
+    assert!(current["next"].as_str().unwrap().starts_with("nothing"));
+    assert_eq!(
+        (refused["faults"][0]["code"].as_str(), refused_code),
+        (Some("no_repository"), 1)
+    );
+    let stdout = String::from_utf8(doctor.stdout).unwrap();
+    let stderr = String::from_utf8(doctor.stderr).unwrap();
+    assert_eq!(
+        (stdout.as_str(), doctor.status.code()),
+        ("{\"findings\":[]}\n", Some(0)),
+        "{stderr}"
+    );
+    let debt: Vec<serde_json::Value> = stderr
+        .lines()
+        .map(|line| serde_json::from_str(line).unwrap())
+        .collect();
+    assert_eq!(debt.len(), 1, "{stderr}");
+    assert_eq!(
+        (&debt[0]["debt"]["rule"], &debt[0]["debt"]["file"]),
+        (&"skeleton_version".into(), &"gate.sh".into())
+    );
+    assert!(
+        debt[0]["debt"]["fix"]
+            .as_str()
+            .unwrap()
+            .contains("`agent-xcode upgrade`"),
+        "{stderr}"
+    );
+    assert_eq!(code, 0, "{next}");
+    assert_eq!(
+        next["counts"],
+        serde_json::json!({"drift-skeleton_version": 1}),
+        "{next}"
+    );
+    assert_eq!(
+        next["tasks"][0]["files"],
+        serde_json::json!(["gate.sh"]),
+        "{next}"
+    );
+    assert!(
+        next["tasks"][0]["steps"]
+            .as_str()
+            .unwrap()
+            .contains("`agent-xcode upgrade`"),
+        "{next}"
+    );
+}
+
 #[test]
 fn doctor_refuses_a_dir_that_is_no_directory() {
     let (answer, code) = run(binary(&["doctor", "--dir", "/no/such/repository"]));
