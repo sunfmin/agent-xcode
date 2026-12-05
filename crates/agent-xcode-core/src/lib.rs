@@ -164,6 +164,10 @@ pub enum Rule {
     LogicPackage,
     /// A source of a local package the project depends on imports SwiftUI, UIKit or AppKit ([shape](help:shape)).
     UiImport,
+    /// A SwiftData `@Model` that no `VersionedSchema` lists in its `models`, `@Model` types with no `SchemaMigrationPlan` in the repository, or a `ModelContainer(` (or `.modelContainer(for:`) made with no `migrationPlan:` ([shape](help:shape)).
+    SwiftdataVersion,
+    /// A module that opens an SQLite database (`sqlite3_open`) and nowhere reads or writes its `user_version` ([shape](help:shape)).
+    SqliteVersion,
     /// `@unchecked Sendable`, `nonisolated(unsafe)`, `@preconcurrency`, `MainActor.assumeIsolated` or `Task.detached` with no comment on its line or just above it saying why it is right ([concurrency](help:concurrency)).
     UnsafeConcurrency,
     /// `DispatchQueue` (`.main` among them), `DispatchSemaphore` or `DispatchGroup` in the code; old interop code that keeps one behind a function is a `[[departure]]` ([concurrency](help:concurrency)).

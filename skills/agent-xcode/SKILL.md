@@ -148,6 +148,8 @@ It answers `{"findings": [{"rule": "…", "file": "…", "line": n, "finding": "
 - `pbxproj`: A `project.pbxproj` is committed beside the `project.yml` it is generated from ([shape](help:shape)).
 - `logic_package`: The project depends on no local Swift package to hold the app's logic, or names one whose `Package.swift` is not there ([shape](help:shape)).
 - `ui_import`: A source of a local package the project depends on imports SwiftUI, UIKit or AppKit ([shape](help:shape)).
+- `swiftdata_version`: A SwiftData `@Model` that no `VersionedSchema` lists in its `models`, `@Model` types with no `SchemaMigrationPlan` in the repository, or a `ModelContainer(` (or `.modelContainer(for:`) made with no `migrationPlan:` ([shape](help:shape)).
+- `sqlite_version`: A module that opens an SQLite database (`sqlite3_open`) and nowhere reads or writes its `user_version` ([shape](help:shape)).
 - `unsafe_concurrency`: `@unchecked Sendable`, `nonisolated(unsafe)`, `@preconcurrency`, `MainActor.assumeIsolated` or `Task.detached` with no comment on its line or just above it saying why it is right ([concurrency](help:concurrency)).
 - `gcd`: `DispatchQueue` (`.main` among them), `DispatchSemaphore` or `DispatchGroup` in the code; old interop code that keeps one behind a function is a `[[departure]]` ([concurrency](help:concurrency)).
 - `current_swiftui`: A line, not a comment, that [current-swiftui](help:current-swiftui)'s scan finds: an API with a current replacement.
@@ -295,7 +297,7 @@ Where logic, views, models and the store go: use it before a new screen, a new k
   - `@AppStorage` (or `UserDefaults`) for a setting.
 - A write is whole: a file is written with `.atomic` or written beside the old one and renamed, a SwiftData change is saved in one context save, an SQLite change is made in one transaction. A kill leaves the old data or the new.
 - The store opens in memory, or in a temporary directory, for tests and previews, through the same code path the app uses. It is the real store, not a mock.
-- Data a user kept survives every update. A store is versioned from its first release: a SwiftData `VersionedSchema` with a `SchemaMigrationPlan`, a `user_version` and migrations for SQLite, a format version field in a file. A changed type is a new version with a migration, and a test opens a store written by the version before. Never change a stored type in place.
+- Data a user kept survives every update. A store is versioned from its first release: a SwiftData `VersionedSchema` with a `SchemaMigrationPlan`, a `user_version` and migrations for SQLite, a format version field in a file. A changed type is a new version with a migration, and a test opens a store written by the version before. Never change a stored type in place. `agent-xcode doctor` finds a store not versioned so as its rules `swiftdata_version` and `sqlite_version`.
 - What a user did by hand (named, merged, corrected) is kept apart from what the app computed, and no recomputation overwrites it.
 - A macOS app is sandboxed too: it keeps its data in its own container, and reaches a file outside it only through what the user chose (an open panel, a drop) and a security-scoped bookmark it keeps.
 
