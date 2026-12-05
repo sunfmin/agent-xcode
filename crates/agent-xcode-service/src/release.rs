@@ -324,21 +324,18 @@ impl Signing {
             "committing the build's file",
         )?;
         let started = Instant::now();
-        let build = self.wait(
+        self.wait(
             started,
             &format!("/v1/buildUploads/{upload}"),
             connect::upload_state,
         )?;
-        let Some(build) = build.0 else {
-            return Err(upload_failed(String::from(
-                "App Store Connect completed the upload but named no build",
+        let lookup = connect::build_lookup(app, &plan.build, platform);
+        let (build, processing) = self.wait(started, &lookup, connect::build_state)?;
+        let Some(build) = build else {
+            return Err(upload_failed(format!(
+                "App Store Connect listed the build at {lookup} without its id"
             )));
         };
-        let (_, processing) = self.wait(
-            started,
-            &format!("/v1/builds/{build}"),
-            connect::build_state,
-        )?;
         Ok(Uploaded {
             platform: String::from(platform),
             build,

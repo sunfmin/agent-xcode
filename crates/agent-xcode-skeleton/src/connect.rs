@@ -111,6 +111,15 @@ pub fn app_lookup(bundle_id: &str) -> String {
     format!("/v1/apps?filter[bundleId]={bundle_id}&fields[apps]=bundleId,name")
 }
 
+/// The path that looks up build `build` of app `app` on `platform`
+/// (`IOS`, `MAC_OS`): an upload names no build, and a release's platforms
+/// share its number.
+pub fn build_lookup(app: &str, build: &str, platform: &str) -> String {
+    format!(
+        "/v1/builds?filter[app]={app}&filter[version]={build}&filter[preReleaseVersion.platform]={platform}&fields[builds]=version,processingState"
+    )
+}
+
 /// The id of the app `answer` lists with `bundle_id`, else the refusal that
 /// App Store Connect holds no record of it.
 pub fn app_id(answer: &str, bundle_id: &str) -> Result<String, Fault> {
@@ -283,10 +292,9 @@ pub fn upload_state(answer: &str) -> State {
     let state = &value["data"]["attributes"]["state"];
     let named = String::from(state["state"].as_str().unwrap_or_default());
     match named.as_str() {
+        // A complete upload names no build: [`build_lookup`] finds it.
         "COMPLETE" => State::Done {
-            build: value["data"]["relationships"]["build"]["data"]["id"]
-                .as_str()
-                .map(String::from),
+            build: None,
             state: named,
         },
         "FAILED" => State::Failed(failed(during, &named, &state["errors"])),
@@ -295,22 +303,26 @@ pub fn upload_state(answer: &str) -> State {
     }
 }
 
-/// Where the build is, from the answer to reading it: done once TestFlight
-/// may hand it out (`VALID`).
+/// Where the build is, from the answer to [`build_lookup`]: waiting while
+/// it is not listed yet, done once TestFlight may hand it out (`VALID`).
 pub fn build_state(answer: &str) -> State {
     let during = "processing the build for TestFlight";
     let value = match parsed(answer, during) {
         Ok(value) => value,
         Err(fault) => return State::Failed(fault),
     };
+    if value["data"].as_array().is_some_and(Vec::is_empty) {
+        return State::Waiting(String::from("not listed yet"));
+    }
+    let value = &value["data"][0];
     let named = String::from(
-        value["data"]["attributes"]["processingState"]
+        value["attributes"]["processingState"]
             .as_str()
             .unwrap_or_default(),
     );
     match named.as_str() {
         "VALID" => State::Done {
-            build: value["data"]["id"].as_str().map(String::from),
+            build: value["id"].as_str().map(String::from),
             state: named,
         },
         "PROCESSING" => State::Waiting(named),
@@ -523,7 +535,7 @@ mod tests {
     fn an_upload_waits_until_complete_and_a_failed_one_is_refused_with_its_errors() {
         let state = |s: &str| {
             format!(
-                r#"{{"data": {{"attributes": {{"state": {{"state": "{s}", "errors": [{{"code": "90062", "description": "bad version"}}]}}}}, "relationships": {{"build": {{"data": {{"id": "B"}}}}}}}}}}"#
+                r#"{{"data": {{"id": "U", "attributes": {{"state": {{"state": "{s}", "errors": [{{"code": "90062", "description": "bad version"}}]}}}}, "relationships": {{"buildUploadFiles": {{"links": {{}}}}}}}}}}"#
             )
         };
         assert_eq!(
@@ -533,7 +545,7 @@ mod tests {
         assert_eq!(
             upload_state(&state("COMPLETE")),
             State::Done {
-                build: Some(String::from("B")),
+                build: None,
                 state: String::from("COMPLETE")
             }
         );
@@ -551,8 +563,12 @@ mod tests {
     #[test]
     fn a_build_is_done_once_valid_for_testflight() {
         let build = |s: &str| {
-            format!(r#"{{"data": {{"id": "B", "attributes": {{"processingState": "{s}"}}}}}}"#)
+            format!(r#"{{"data": [{{"id": "B", "attributes": {{"processingState": "{s}"}}}}]}}"#)
         };
+        assert_eq!(
+            build_state(r#"{"data": [], "meta": {"paging": {"total": 0}}}"#),
+            State::Waiting(String::from("not listed yet"))
+        );
         assert_eq!(
             build_state(&build("PROCESSING")),
             State::Waiting(String::from("PROCESSING"))
@@ -566,6 +582,14 @@ mod tests {
         );
         assert!(
             matches!(build_state(&build("INVALID")), State::Failed(fault) if fault.code == Refusal::UploadFailed)
+        );
+    }
+
+    #[test]
+    fn a_build_is_looked_up_by_its_app_number_and_platform() {
+        assert_eq!(
+            build_lookup("6843223816", "1796442383", "MAC_OS"),
+            "/v1/builds?filter[app]=6843223816&filter[version]=1796442383&filter[preReleaseVersion.platform]=MAC_OS&fields[builds]=version,processingState"
         );
     }
 }
