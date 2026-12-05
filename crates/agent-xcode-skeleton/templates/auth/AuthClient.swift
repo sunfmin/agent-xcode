@@ -280,7 +280,7 @@ public actor AuthClient {
     }
 
     /// Throws the refusal `data` holds unless `response` is a success.
-    private static func expectOK(_ data: Data, _ response: HTTPURLResponse) throws {
+    static func expectOK(_ data: Data, _ response: HTTPURLResponse) throws {
         guard !(200..<300).contains(response.statusCode) else { return }
         if response.statusCode == 401 { throw AuthFailure.signedOut }
         let refused = try? JSONDecoder().decode(Refused.self, from: data)

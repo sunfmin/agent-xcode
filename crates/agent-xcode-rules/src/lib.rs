@@ -47,6 +47,7 @@ topics! {
     Backend "backend",
     Privacy "privacy",
     Accounts "accounts",
+    Purchases "purchases",
     HandIn "hand-in",
     Prohibitions "prohibitions",
 }

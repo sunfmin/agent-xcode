@@ -27,6 +27,7 @@ pub mod connect;
 mod consent;
 mod edition;
 mod l10n;
+mod purchase;
 pub mod release;
 mod root;
 pub mod store;
@@ -43,8 +44,8 @@ pub use upgrade::{Upgraded, upgrade};
 pub use agent_xcode_core::{MARK, SKELETON as VERSION};
 
 /// Each capability `new --with` and `add` take, as they name it.
-pub const CAPABILITIES: [&str; 7] = [
-    "store", "l10n", "api", "appstore", "consent", "auth", "auth-cn",
+pub const CAPABILITIES: [&str; 8] = [
+    "store", "l10n", "api", "appstore", "consent", "auth", "auth-cn", "purchase",
 ];
 
 /// What `add l10n` leaves to be done by hand, since it writes only files the
@@ -71,15 +72,18 @@ const APPSTORE_BY_HAND: (&str, &str) = (
 pub const COMMIT: &str = env!("AGENT_XCODE_COMMIT");
 
 /// Modules a new app imports: an app of one of these names would shadow it.
-const IMPORTED: [&str; 14] = [
+const IMPORTED: [&str; 17] = [
     "AgentXcodeHTTP",
     "AgentXcodeRenderTesting",
     "AppKit",
     "CoreGraphics",
+    "CryptoKit",
     "Foundation",
     "HTTPTypes",
     "Observation",
     "OpenAPIRuntime",
+    "StoreKit",
+    "StoreKitTest",
     "Swift",
     "SwiftData",
     "SwiftUI",
@@ -130,7 +134,7 @@ macro_rules! templates {
     };
 }
 
-const TEMPLATES: [(&str, &str, &[&str], Mode); 77] = templates![
+const TEMPLATES: [(&str, &str, &[&str], Mode); 87] = templates![
     (".gitignore", "gitignore", [], Seed),
     ("agent-xcode.toml", "agent-xcode.toml", [], Seed),
     ("factorium.toml", "factorium.toml", ["^in_repo"], Seed),
@@ -447,6 +451,66 @@ const TEMPLATES: [(&str, &str, &[&str], Mode); 77] = templates![
         Seed
     ),
     (
+        "Packages/{{Name}}Kit/Sources/{{Name}}Kit/Purchase/PurchaseClient.swift",
+        "purchase/PurchaseClient.swift",
+        ["purchase"],
+        Seed
+    ),
+    (
+        "Packages/{{Name}}Kit/Sources/{{Name}}Kit/Purchase/EntitlementStore.swift",
+        "purchase/EntitlementStore.swift",
+        ["purchase"],
+        Seed
+    ),
+    (
+        "Packages/{{Name}}Kit/Tests/{{Name}}KitTests/PurchaseTests.swift",
+        "purchase/PurchaseTests.swift",
+        ["purchase"],
+        Seed
+    ),
+    (
+        "Apps/Shared/AppPurchase.swift",
+        "purchase/AppPurchase.swift",
+        ["purchase", "^editions"],
+        Seed
+    ),
+    (
+        "Apps/Editions/{{edition}}/AppPurchase.swift",
+        "purchase/AppPurchase.swift",
+        ["purchase", "editions"],
+        Seed
+    ),
+    (
+        "Apps/Shared/Paywall.swift",
+        "purchase/Paywall.swift",
+        ["purchase"],
+        Seed
+    ),
+    (
+        "Tests/StoreKit/{{Name}}.storekit",
+        "purchase/Products.storekit",
+        ["purchase"],
+        Seed
+    ),
+    (
+        "Tests/StoreKit/PurchaseStoreKitTests.swift",
+        "purchase/StoreKitTests.swift",
+        ["purchase", "ios"],
+        Seed
+    ),
+    (
+        "Tests/Render/iOS/PaywallRenderTests.swift",
+        "purchase/RenderTests.swift",
+        ["purchase", "ios"],
+        Seed
+    ),
+    (
+        "Tests/Render/macOS/PaywallRenderTests.swift",
+        "purchase/RenderTests.swift",
+        ["purchase", "macos"],
+        Seed
+    ),
+    (
         "store/screenshots.toml",
         "appstore/screenshots.toml",
         ["appstore"],
@@ -669,6 +733,9 @@ pub fn plan(
     if with.contains(&"auth-cn") || alone.iter().any(|(capability, _)| *capability == "auth-cn") {
         faults.extend(auth::china_needs(with.contains(&"auth"), "--with"));
     }
+    if with.contains(&"purchase") {
+        faults.extend(purchase::needs(with.contains(&"auth"), "--with"));
+    }
     match target {
         Target::Missing | Target::Empty => {}
         Target::NotEmpty => faults.push(fault(
@@ -764,6 +831,7 @@ pub fn add(
             "consent" => consent::SCREENS.needs(had.contains(&"l10n"), native, given),
             "auth" => auth::SCREENS.needs(had.contains(&"l10n"), native, given),
             "auth-cn" => auth::china_needs(had.contains(&"auth"), given),
+            "purchase" => purchase::needs(had.contains(&"auth"), given),
             _ => Vec::new(),
         };
         if !faults.is_empty() {
@@ -829,6 +897,9 @@ pub fn add(
         }
         if *capability == "auth-cn" {
             added.by_hand.extend(auth::CHINA_SCREENS.by_hand());
+        }
+        if *capability == "purchase" {
+            added.by_hand.extend(purchase::SCREENS.by_hand());
         }
         if *capability == "appstore" && platforms.contains(&"ios") {
             added.by_hand.push(Finding {

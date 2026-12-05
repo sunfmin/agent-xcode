@@ -21,6 +21,11 @@ struct {{Name}}App: App {
 {{/auth-cn}}
     )
 {{/auth}}
+{{#purchase}}
+    /// What the user may use, as the backend says: kept while they are signed in, each
+    /// transaction reported before it is finished (`agent-xcode help purchases`).
+    @State private var entitlements = EntitlementStore(client: StoreKitPurchaseClient())
+{{/purchase}}
 {{#consent}}
 
 {{/consent}}
@@ -47,6 +52,10 @@ struct {{Name}}App: App {
 {{#auth}}
                     .environment(account)
 {{/auth}}
+{{#purchase}}
+                    .environment(entitlements)
+                    .task { await entitlements.start(for: account) }
+{{/purchase}}
             }
         }
 {{/consent}}
@@ -61,6 +70,10 @@ struct {{Name}}App: App {
 {{/auth-cn}}
             } else {
                 CounterScreen().environment(account)
+{{#purchase}}
+                    .environment(entitlements)
+                    .task { await entitlements.start(for: account) }
+{{/purchase}}
             }
         }
 {{/auth}}

@@ -23,3 +23,4 @@ ignore = [
 "docs/adr/0008-consent-gates-whatever-leaves-the-device.md" = "adr"
 "docs/adr/0009-accounts-through-the-backends-sessions.md" = "adr"
 "docs/adr/0010-china-signs-in-with-a-phone-number-and-wechat.md" = "adr"
+"docs/adr/0011-the-backend-judges-every-purchase.md" = "adr"

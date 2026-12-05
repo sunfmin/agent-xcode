@@ -112,7 +112,20 @@ targets:
   {{Name}}{{Edition}}RenderTests:
     type: bundle.unit-test
     platform: iOS
+{{#purchase}}
+    # With the StoreKit tests, which buy from Tests/StoreKit/{{Name}}.storekit with no account
+    # (`agent-xcode help purchases`).
+    sources:
+      - Tests/Render/iOS
+      - Tests/Render/Layout
+      - path: Tests/StoreKit
+        excludes: ["*.storekit"]
+      - path: Tests/StoreKit/{{Name}}.storekit
+        buildPhase: resources
+{{/purchase}}
+{{^purchase}}
     sources: [Tests/Render/iOS, Tests/Render/Layout]
+{{/purchase}}
     dependencies:
       - target: {{Name}}{{Edition}}
       - package: AgentXcodeRuntime
@@ -217,6 +230,11 @@ schemes:
       targets:
         - {{Name}}{{Edition}}RenderTests
         - package: {{Name}}Kit/{{Name}}KitTests
+{{#purchase}}
+    # Run, the app buys from the StoreKit configuration, with no account.
+    run:
+      storeKitConfiguration: Tests/StoreKit/{{Name}}.storekit
+{{/purchase}}
 {{#appstore}}
   {{Name}}{{Edition}}Screenshots:
     build:
@@ -238,5 +256,9 @@ schemes:
       targets:
         - {{Name}}{{Edition}}MacRenderTests
         - package: {{Name}}Kit/{{Name}}KitTests
+{{#purchase}}
+    run:
+      storeKitConfiguration: Tests/StoreKit/{{Name}}.storekit
+{{/purchase}}
 {{/*editions}}
 {{/macos}}

@@ -130,6 +130,21 @@ for choice in "$@"; do
 			done
 		done
 	fi
+	# With purchase, each iOS gate ran StoreKitTest on its simulator, with no
+	# account: each of the StoreKit tests passed in its result bundle.
+	case $with:$1 in *purchase*:*ios*)
+		for title in ${titles:-unnamed}; do
+			[ "$title" != unnamed ] || title=
+			bundle="$sample/.build/gate/ios$title.xcresult"
+			for test in aPurchaseTiedToTheUserIsReportedToTheBackend restoringHandsABackendThatNeverSawThePurchaseWhatTheDeviceHolds aRefundTakesTheEntitlementAway; do
+				if ! xcrun xcresulttool get test-results tests --compact --path "$bundle" | grep -q "\"name\":\"$test()\",[^}]*\"result\":\"Passed\""; then
+					echo "gate: the purchase sample's iOS gate did not pass the StoreKit test $test: see $bundle" >&2
+					exit 1
+				fi
+			done
+		done
+		;;
+	esac
 	# In a repository, the app wrote nothing outside its directory (what the
 	# root keeps, the binary's tests hold): release and inventory read the app's directory
 	# as they read a repository of its own, so they are not run again here.

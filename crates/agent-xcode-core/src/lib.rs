@@ -19,7 +19,7 @@ agent_help::binary!(BINARY);
 /// The skeleton's version, recorded in each new app's `agent-xcode.toml`
 /// and in the header of each file that is the skeleton's: raised whenever a
 /// template changes what a new app gets.
-pub const SKELETON: u32 = 14;
+pub const SKELETON: u32 = 15;
 
 /// The header's words, before the version and the hash: a file headed by
 /// them is the skeleton's while the rest of it hashes as recorded.
@@ -452,6 +452,8 @@ pub enum Refusal {
     BadConsent,
     /// `auth` is chosen without `l10n`, whose String Catalog holds its words, or with `--ui native`, since its screens are SwiftUI; for `add auth`, the app's `agent-xcode.toml` lists no `l10n` or records `ui = "native"`; or `auth-cn` is chosen, for the app or an edition, without `auth`, which it builds on (for `add auth-cn`, the record lists no `auth`).
     BadAuth,
+    /// `purchase` is chosen without `auth`, whose signed-in user each purchase is tied to and whose client reports each transaction to the backend (for `add purchase`, the app's `agent-xcode.toml` lists no `auth`).
+    BadPurchase,
     /// `--openapi` is missing with `api` in `--with` (or for `add api`), is given without it, or names a file or URL that could not be read or holds no OpenAPI 3 document: a JSON object whose `openapi` starts `3.` and which has `paths`, as an agent-cli tool's `help openapi` answers.
     BadOpenapi,
     /// `api`'s directory holds an app whose `agent-xcode.toml` lists no `api` in `with`: it has no client to generate again.
