@@ -51,6 +51,11 @@ impl Host {
                 "PATH",
                 format!("{}:/usr/bin:/bin", self.dir.join("bin").display()),
             );
+        // Where an instrumented binary writes its coverage (slimfit's run):
+        // without it, into the directory it runs in.
+        if let Some(profile) = std::env::var_os("LLVM_PROFILE_FILE") {
+            command.env("LLVM_PROFILE_FILE", profile);
+        }
         command
     }
 
