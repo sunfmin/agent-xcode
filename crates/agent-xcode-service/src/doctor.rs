@@ -1,13 +1,15 @@
 //! `agent-xcode doctor`: lists the repository's files, reads the text of each
-//! one the rules read, and answers what `agent_xcode_doctor` judges of them.
+//! one the rules read, and answers what `agent_xcode_doctor` judges of them:
+//! the findings on stdout, the debt on stderr, one `{"debt": {…}}` a line.
+//! `agent-xcode next` answers the same judgement as tasks.
 //! It writes nothing and runs nothing but `git ls-files` and, where the
 //! repository has a `factorium.toml` whose gate holds a resource, the
 //! factorium question that changes nothing (`resources`).
 
 use std::{fs, path::Path, process::Command};
 
-use agent_xcode_core::{Answer, Doctor, Drift, Rule};
-use agent_xcode_doctor::{File, doctor as judge, reads};
+use agent_xcode_core::{Answer, BINARY, Doctor, Drift, Next, Rule, VERSION};
+use agent_xcode_doctor::{File, Judged, doctor as judge, reads, tasks};
 
 use crate::{repository, resources, walk::walk};
 
@@ -15,12 +17,58 @@ use crate::{repository, resources, walk::walk};
 /// reads is near it.
 const LARGEST: u64 = 8 * 1024 * 1024;
 
-/// Answers `agent-xcode doctor`.
+/// Answers `agent-xcode doctor`, and writes each debt on stderr: a warning,
+/// so a gate that holds stdout to `{"findings":[]}` passes it.
 pub fn doctor(asked: &Doctor) -> Answer {
-    let dir = match repository(asked.dir.as_deref()) {
-        Ok(dir) => dir,
+    let judged = match judged(asked.dir.as_deref()) {
+        Ok(judged) => judged,
         Err(refused) => return refused,
     };
+    for debt in &judged.debt {
+        eprintln!("{}", serde_json::json!({ "debt": debt }));
+    }
+    Answer::Doctor {
+        findings: judged.findings,
+    }
+}
+
+/// Answers `agent-xcode next`: what `doctor` judges, as tasks.
+pub fn next(asked: &Next) -> Answer {
+    let judged = match judged(asked.dir.as_deref()) {
+        Ok(judged) => judged,
+        Err(refused) => return refused,
+    };
+    let tasks = tasks(&judged);
+    let mut counts = std::collections::BTreeMap::new();
+    for task in &tasks {
+        *counts.entry(task.kind.clone()).or_insert(0) += 1;
+    }
+    let by = format!("{BINARY} {VERSION}");
+    let next = String::from(if tasks.is_empty() {
+        "nothing: the app keeps every rule at this skeleton, or declares where it departs"
+    } else {
+        "do each task by its steps, then check its accept and commit"
+    });
+    if asked.all {
+        Answer::Tasks {
+            by,
+            tasks,
+            counts,
+            next,
+        }
+    } else {
+        Answer::Task {
+            by,
+            task: tasks.into_iter().next().map(Box::new),
+            counts,
+            next,
+        }
+    }
+}
+
+/// What the doctor judges of the repository at `dir`, `.` when not given.
+fn judged(dir: Option<&str>) -> Result<Judged, Answer> {
+    let dir = repository(dir)?;
     let files = listed(&dir)
         .into_iter()
         .map(|(path, tracked)| {
@@ -37,11 +85,11 @@ pub fn doctor(asked: &Doctor) -> Answer {
             }
         })
         .collect::<Vec<_>>();
-    let mut findings = judge(&files);
-    findings.extend(undeclared(&dir));
+    let mut judged = judge(&files);
+    judged.findings.extend(undeclared(&dir));
     // Stable: the doctor's own order of files and lines holds within a rule.
-    findings.sort_by_key(|drift| drift.rule);
-    Answer::Doctor { findings }
+    judged.findings.sort_by_key(|drift| drift.rule);
+    Ok(judged)
 }
 
 /// Each resource the gate of the repository's `factorium.toml` holds that

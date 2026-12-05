@@ -15,7 +15,7 @@
 extern crate flux_alloc;
 extern crate flux_core;
 
-use agent_xcode_core::{Drift, MARK, Rule, SKELETON};
+use agent_xcode_core::{Drift, MARK, REQUIRED_SKELETON, Rule, SKELETON, Task};
 use regex::Regex;
 use yaml_rust2::{Yaml, YamlLoader};
 
@@ -73,9 +73,18 @@ pub fn reads(path: &str) -> bool {
         || path == RECORD
 }
 
-/// Every drift of the repository whose files are `files`, in the order of
-/// the rules, then of the files, then of the lines.
-pub fn doctor(files: &[File]) -> Vec<Drift> {
+/// What [`doctor`] finds: each drift that fails the app's gate, in the
+/// order of the rules, then of the files, then of the lines; and the debt,
+/// each file of an older skeleton the app may still be at, which fails
+/// nothing and `agent-xcode upgrade` clears.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct Judged {
+    pub findings: Vec<Drift>,
+    pub debt: Vec<Drift>,
+}
+
+/// Every drift of the repository whose files are `files`.
+pub fn doctor(files: &[File]) -> Judged {
     let repo = Repo { files };
     let projects = projects(&repo);
     let mut drifts = Vec::new();
@@ -122,7 +131,8 @@ pub fn doctor(files: &[File]) -> Vec<Drift> {
     drifts.extend(gate::gate_isolation(&gate));
     drifts.extend(gate::gate_signing(&gate));
     drifts.extend(gate::gate_executable(&repo, &gate));
-    drifts.extend(skeleton_version(&repo));
+    let (below, mut debt) = skeleton_version(&repo, REQUIRED_SKELETON);
+    drifts.extend(below);
     let remotes = dependency::remotes(&repo, &projects);
     drifts.extend(gate::snapshot_record(&gate, &remotes));
     let record = record(&repo);
@@ -130,9 +140,59 @@ pub fn doctor(files: &[File]) -> Vec<Drift> {
     drifts.extend(dependency::third_party(&repo, &remotes, &table));
     let (departed, declared) = departures(&repo, record);
     drifts.retain(|drift| !departed.contains(&drift.rule));
+    debt.retain(|drift| !departed.contains(&drift.rule));
     drifts.extend(declared);
     drifts.sort_by(|a, b| (a.rule, &a.file, a.line).cmp(&(b.rule, &b.file, b.line)));
-    drifts
+    debt.sort_by(|a, b| (&a.file, a.line).cmp(&(&b.file, b.line)));
+    Judged {
+        findings: drifts,
+        debt,
+    }
+}
+
+/// `judged` as tasks of `next`, one per drift that lands alone: every file
+/// of an older skeleton, a finding or debt, is rewritten by one
+/// `agent-xcode upgrade`, so they are one task.
+pub fn tasks(judged: &Judged) -> Vec<Task> {
+    let mut tasks: Vec<Task> = Vec::new();
+    let skeleton = kind(Rule::SkeletonVersion);
+    for drift in judged.findings.iter().chain(&judged.debt) {
+        let merged = tasks
+            .iter_mut()
+            .find(|task| drift.rule == Rule::SkeletonVersion && task.kind == skeleton);
+        match merged {
+            Some(task) => {
+                task.files.push(drift.file.clone());
+                task.evidence.push(drift.finding.clone());
+                task.summary = format!(
+                    "{} files are an older skeleton's than {SKELETON}",
+                    task.evidence.len()
+                );
+            }
+            None => tasks.push(Task {
+                kind: kind(drift.rule),
+                summary: drift.finding.clone(),
+                files: vec![drift.file.clone()],
+                evidence: vec![drift.finding.clone()],
+                steps: match drift.rule {
+                    Rule::SkeletonVersion => String::from(
+                        "run `agent-xcode upgrade` in the app's directory, take each file it names by hand as its finding says, then run `./gate.sh` and commit",
+                    ),
+                    _ => format!("{}; then run `./gate.sh` and commit", drift.fix),
+                },
+                accept: format!(
+                    "`agent-xcode doctor` answers no `{}` finding of these files, and writes no debt of them on stderr",
+                    drift.rule.code()
+                ),
+            }),
+        }
+    }
+    tasks
+}
+
+/// A rule's task kind.
+fn kind(rule: Rule) -> String {
+    format!("drift-{}", rule.code())
 }
 
 /// The files, as the rules ask for them.
@@ -261,9 +321,11 @@ fn at(rule: Rule, file: &str, line: Option<usize>, finding: String, fix: String)
 }
 
 /// `skeleton_version`: each file headed as the skeleton's whose version is
-/// below the skeleton this agent-xcode writes, at its header's line.
-fn skeleton_version(repo: &Repo) -> Vec<Drift> {
-    let mut drifts = Vec::new();
+/// below the skeleton this agent-xcode writes, at its header's line: those
+/// below `required` first, the findings, then the rest, the debt.
+fn skeleton_version(repo: &Repo, required: u32) -> (Vec<Drift>, Vec<Drift>) {
+    let mut below = Vec::new();
+    let mut debt = Vec::new();
     for (path, text) in repo.read(|path| !vendored(path)) {
         // The header is a script's second line at most, after its `#!`.
         for (number, line) in numbered(text).take(2) {
@@ -275,21 +337,34 @@ fn skeleton_version(repo: &Repo) -> Vec<Drift> {
                     .parse::<u32>()
                 && version < SKELETON
             {
-                drifts.push(at(
+                let required_now = version < required;
+                let gained = if required_now {
+                    format!(
+                        "skeleton {required}'s change, which an app must take at once, among them"
+                    )
+                } else {
+                    String::from("debt to schedule, failing no gate")
+                };
+                let drift = at(
                     Rule::SkeletonVersion,
                     path,
                     Some(number),
                     format!(
-                        "{path} is skeleton {version}'s, and this agent-xcode writes skeleton {SKELETON}: it lacks what the skeleton gained since"
+                        "{path} is skeleton {version}'s, and this agent-xcode writes skeleton {SKELETON}: it lacks what the skeleton gained since, {gained}"
                     ),
                     format!(
                         "run `agent-xcode upgrade` in the app's directory: it writes {path} as skeleton {SKELETON} writes it, unless the app edited it under its header, which it names"
                     ),
-                ));
+                );
+                if required_now {
+                    below.push(drift);
+                } else {
+                    debt.push(drift);
+                }
             }
         }
     }
-    drifts
+    (below, debt)
 }
 
 /// `pbxproj`: each `project.pbxproj` committed beside a `project.yml`.
