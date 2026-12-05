@@ -64,7 +64,7 @@ fn lease(runtime: Option<&str>, device_type: Option<&str>, holder: u32) -> Answe
     let mut said = Vec::new();
     for _ in 0..TRIES {
         let taken = locked(|pool| {
-            let dropped = pool.settle(now(), &dead(&pool.holders()));
+            let dropped = settled(pool);
             let lease = pool.lease(&runtime, &device_type, holder);
             let udid = match &lease {
                 Lease::Ready(udid) | Lease::Reset { udid, .. } => udid.clone(),
@@ -103,11 +103,7 @@ fn lease(runtime: Option<&str>, device_type: Option<&str>, holder: u32) -> Answe
             }
             Err(why) => {
                 said.push(why);
-                let _ = simctl::delete(&udid);
-                if let Err(fault) = locked(|pool| {
-                    pool.remove(&udid);
-                    Ok(())
-                }) {
+                if let Err(fault) = discard(&udid) {
                     return Answer::refused(vec![fault]);
                 }
             }
@@ -158,10 +154,7 @@ fn kind(runtime: Option<&str>, device_type: Option<&str>) -> Result<(String, Str
 /// Releases `udid`: resets it, marks it idle for `idle` seconds, and starts
 /// the reaper that deletes it if it is still idle then.
 fn release(udid: &str, idle: u64) -> Answer {
-    let apps = locked(|pool| {
-        let dropped = pool.settle(now(), &dead(&pool.holders()));
-        Ok((dropped, pool.releasing(udid)))
-    });
+    let apps = locked(|pool| Ok((settled(pool), pool.releasing(udid))));
     let (dropped, apps) = match apps {
         Ok(found) => found,
         Err(fault) => return Answer::refused(vec![fault]),
@@ -179,11 +172,7 @@ fn release(udid: &str, idle: u64) -> Answer {
     let uninstalled = match reset(udid, &apps) {
         Ok(uninstalled) => uninstalled,
         Err(why) => {
-            let _ = simctl::delete(udid);
-            let _ = locked(|pool| {
-                pool.remove(udid);
-                Ok(())
-            });
+            let _ = discard(udid);
             return Answer::refused(vec![failed(
                 format!("{udid} could not be reset, so it was deleted: {why}"),
                 "nothing to do: the next lease makes a device in its place",
@@ -239,9 +228,25 @@ fn settle() -> Result<Vec<String>, Fault> {
     if !directory().join(FILE).exists() {
         return Ok(Vec::new());
     }
-    let dropped = locked(|pool| Ok(pool.settle(now(), &dead(&pool.holders()))))?;
+    let dropped = locked(|pool| Ok(settled(pool)))?;
     delete_all(&dropped);
     Ok(dropped)
+}
+
+/// Settles `pool` now, with the holders that no longer run: the devices it
+/// dropped, to delete once the lock is let go.
+fn settled(pool: &mut Pool) -> Vec<String> {
+    pool.settle(now(), &dead(&pool.holders()))
+}
+
+/// Deletes `udid`, which failed its check or its reset, and drops it from
+/// the pool.
+fn discard(udid: &str) -> Result<(), Fault> {
+    let _ = simctl::delete(udid);
+    locked(|pool| {
+        pool.remove(udid);
+        Ok(())
+    })
 }
 
 /// Deletes each of `udids`, which the pool no longer holds.

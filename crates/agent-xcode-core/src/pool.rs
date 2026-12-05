@@ -88,7 +88,8 @@ impl Pool {
     /// one is dropped, as is each idle or stale device whose idle time has
     /// passed. Answers the devices dropped, to shut down and delete.
     pub fn settle(&mut self, now: u64, dead: &[u32]) -> Vec<String> {
-        for device in &mut self.devices {
+        let mut dropped = Vec::new();
+        self.devices.retain_mut(|device| {
             let died = device
                 .leased_by
                 .is_some_and(|holder| dead.contains(&holder));
@@ -97,17 +98,12 @@ impl Pool {
                 device.leased_by = None;
                 device.idle_since = Some(now);
             }
-        }
-        let mut dropped = Vec::new();
-        let mut kept = Vec::new();
-        for device in self.devices.drain(..) {
-            if device.due(now, dead) {
-                dropped.push(device.udid);
-            } else {
-                kept.push(device);
+            let due = device.due(now, dead);
+            if due {
+                dropped.push(device.udid.clone());
             }
-        }
-        self.devices = kept;
+            !due
+        });
         dropped
     }
 

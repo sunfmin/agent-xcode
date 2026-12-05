@@ -165,17 +165,10 @@ pub(crate) fn reset(udid: &str) -> Result<(), String> {
         &["ui", udid, "increase_contrast", "disabled"],
         &["status_bar", udid, "clear"],
         &["location", udid, "clear"],
+        // The pasteboard's new contents, read on stdin: none.
+        &["pbcopy", udid],
     ] {
         simctl(args)?;
-    }
-    // pbcopy reads the pasteboard's new contents on stdin: none.
-    let status = Command::new("xcrun")
-        .args(["simctl", "pbcopy", udid])
-        .stdin(Stdio::null())
-        .status()
-        .map_err(|error| format!("`xcrun simctl pbcopy {udid}` could not run: {error}"))?;
-    if !status.success() {
-        return Err(format!("`xcrun simctl pbcopy {udid}` failed"));
     }
     Ok(())
 }
