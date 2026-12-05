@@ -220,7 +220,7 @@ pub(crate) fn needs(consent: bool, given: &str) -> Vec<Fault> {
 /// What `add telemetry` leaves to be done by hand in the app's own files.
 pub(crate) const BY_HAND: [(&str, &str); 1] = [(
     "no app's entry starts the telemetry yet: nothing tracks an event or subscribes to MetricKit",
-    "give each entry `@State private var telemetry: Telemetry` and `@State private var diagnostics: Diagnostics`, made in its `init()` from its `consent` and `appTelemetry`, `.environment(telemetry)` on its first screen and `.task { await telemetry.run() }` with `diagnostics.start()`; then compare with what `agent-xcode new --with l10n,consent,telemetry` writes (`agent-xcode help telemetry`)",
+    "give each entry `@State private var telemetry: Telemetry` and `@State private var diagnostics: Diagnostics`, made in its `init()`, `let telemetry = Telemetry(consent: consent, endpoint: appTelemetry, network: URLSessionUplink())` and `Diagnostics(telemetry: telemetry, consent: consent)`, and `.environment(telemetry)` on its first screen: each starts once the user agrees, and nothing else starts them; then compare with what `agent-xcode new --with l10n,consent,telemetry` writes (`agent-xcode help telemetry`)",
 )];
 
 /// The Swift the tracking plan `plan` generates, checked against the

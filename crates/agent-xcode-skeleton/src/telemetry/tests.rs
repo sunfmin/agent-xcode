@@ -183,7 +183,23 @@ fn add_telemetry_writes_what_new_writes_and_names_the_entries() {
         assert_eq!(one.contents, file(&with, &one.path), "{}", one.path);
     }
     assert_eq!(by_hand.len(), 1, "{by_hand:?}");
-    assert!(by_hand[0].fix.contains("Telemetry"), "{by_hand:?}");
+    // Each piece of Swift the finding names is one the entry `new` makes
+    // holds: it names no method the templates lack.
+    let entry = file(&with, "Apps/iOS/TallyApp.swift");
+    let named: Vec<&str> = by_hand[0]
+        .fix
+        .split('`')
+        .skip(1)
+        .step_by(2)
+        .filter(|code| !code.starts_with("agent-xcode "))
+        .collect();
+    assert!(named.len() >= 4, "{by_hand:?}");
+    for code in named {
+        assert!(
+            entry.contains(code),
+            "`{code}` is in no entry `new` makes: {entry}"
+        );
+    }
 
     let bare = made("ios", "l10n", "").unwrap();
     let faults = add(

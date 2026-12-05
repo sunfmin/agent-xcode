@@ -124,6 +124,11 @@ func sentNames(_ network: FlakyNetwork) -> [[String]] {
     await reporting.flush()
 
     #expect(sentNames(network) == [["a", "b"], ["c"], ["diagnostic"], ["d"]])
+    // Each verb is posted to its own path, as an agent-cli backend serves each command.
+    #expect(network.sent.map(\.url) == [
+        telemetryURL.appending(path: "events"), telemetryURL.appending(path: "events"),
+        telemetryURL.appending(path: "diagnostic"), telemetryURL.appending(path: "events"),
+    ])
     let diagnostic = sentBody(network.sent[2])
     #expect(diagnostic["payload"] as? [String: [Int]] == ["crashDiagnostics": []])
 }
@@ -142,7 +147,7 @@ func sentNames(_ network: FlakyNetwork) -> [[String]] {
     await reporting.flush()
 
     let request = try #require(network.sent.first)
-    #expect(request.url == telemetryURL && request.httpMethod == "POST")
+    #expect(request.url == telemetryURL.appending(path: "events") && request.httpMethod == "POST")
     let sent = sentBody(request)
     #expect(sent["command"] as? String == "telemetry" && sent["verb"] as? String == "events")
     #expect(sent["edition"] as? String == "cn")
