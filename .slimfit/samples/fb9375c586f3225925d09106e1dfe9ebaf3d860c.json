@@ -1,0 +1,33 @@
+{
+  "tip": "fb9375c586f3225925d09106e1dfe9ebaf3d860c",
+  "from": "d0d9bd1660c5a81367cd45843a4187c5e07d5bce",
+  "pool": 135,
+  "drawn": {
+    "rust": [
+      {
+        "name": "crates/agent-xcode-skeleton/src/edition.rs:213:5: replace split -> (Vec<&'a str>, Vec<(&'static str, &'a str)>) with (vec![], vec![(\"xyzzy\", \"\")])",
+        "outcome": "killed"
+      },
+      {
+        "name": "crates/agent-xcode-skeleton/src/edition.rs:213:5: replace split -> (Vec<&'a str>, Vec<(&'static str, &'a str)>) with (vec![\"\"], vec![(\"\", \"xyzzy\")])",
+        "outcome": "killed"
+      },
+      {
+        "name": "crates/agent-xcode-skeleton/src/edition.rs:266:5: replace cases -> String with String::new()",
+        "outcome": "killed"
+      },
+      {
+        "name": "crates/agent-xcode-service/src/add.rs:17:5: replace add -> Answer with Default::default()",
+        "outcome": "unviable"
+      },
+      {
+        "name": "crates/agent-xcode-skeleton/src/lib.rs:963:5: replace bundle_id -> String with \"xyzzy\".into()",
+        "outcome": "killed"
+      },
+      {
+        "name": "crates/agent-xcode-skeleton/src/lib.rs:783:16: delete ! in rerecorded",
+        "outcome": "killed"
+      }
+    ]
+  }
+}

@@ -294,6 +294,32 @@ fn add_refuses_a_directory_with_no_app_and_exits_1() {
     assert_eq!(left, 0, "add wrote into a directory with no app");
 }
 
+/// A name after a capability other than `edition` is refused as usage, and
+/// nothing is written.
+#[test]
+fn add_refuses_a_name_for_a_capability_and_exits_2() {
+    let (root, app) = app("add-named", "");
+    let (answer, code) = run(binary(&[
+        "add",
+        "store",
+        "extra",
+        "--dir",
+        app.to_str().unwrap(),
+    ]));
+    let store = app.join("Packages").exists();
+    std::fs::remove_dir_all(&root).unwrap();
+    assert_eq!(code, 2, "{answer}");
+    assert_eq!(answer["faults"][0]["code"], "usage", "{answer}");
+    assert!(
+        answer["error"]
+            .as_str()
+            .unwrap()
+            .contains("`add store` takes no name"),
+        "{answer}"
+    );
+    assert!(!store, "add wrote a store it refused");
+}
+
 /// `add l10n` writes the catalog, its tests and the render rows' languages
 /// into an app, records it, and names in its findings what is left to do by
 /// hand in the app's own files.
@@ -717,6 +743,49 @@ fn release_refuses_without_credentials_naming_each_and_stamps_nothing() {
         "{project}"
     );
     assert!(!built, "release built without its credentials");
+}
+
+/// With `--dry-run` and no credentials, a release stamps `project.yml`,
+/// generates the project and archives its scheme with signing off.
+#[test]
+fn a_dry_run_without_credentials_archives_each_scheme_unsigned() {
+    let (root, app) = releasable("release-dry-run");
+    let bin = root.join("bin");
+    std::fs::create_dir_all(&bin).unwrap();
+    for program in ["xcodegen", "xcodebuild"] {
+        let path = bin.join(program);
+        std::fs::write(&path, "#!/bin/sh\necho \"$*\"\n").unwrap();
+        std::fs::set_permissions(&path, std::os::unix::fs::PermissionsExt::from_mode(0o755))
+            .unwrap();
+    }
+    let mut command = binary(&[
+        "release",
+        "v1.2.3",
+        "--dry-run",
+        "--dir",
+        app.to_str().unwrap(),
+    ]);
+    command.env("PATH", &bin);
+    for name in [
+        "ASC_KEY_ID",
+        "ASC_ISSUER_ID",
+        "ASC_PRIVATE_KEY_B64",
+        "APPLE_DEV_TEAM",
+        "APPLE_DEV_P12_B64",
+        "APPLE_DEV_P12_PASSWORD",
+    ] {
+        command.env_remove(name);
+    }
+    let (answer, code) = run(command);
+    let archived = std::fs::read_to_string(app.join(".build/release/archive-Tally.log"));
+    std::fs::remove_dir_all(&root).unwrap();
+    assert_eq!(code, 0, "{answer}");
+    assert_eq!(answer["exported"], serde_json::json!([]), "{answer}");
+    let archived = archived.expect("release archived the scheme Tally");
+    assert!(
+        archived.starts_with("archive -project Tally.xcodeproj -scheme Tally "),
+        "{archived}"
+    );
 }
 
 /// A version App Store Connect does not take, in a directory with no app:
