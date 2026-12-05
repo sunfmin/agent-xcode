@@ -153,11 +153,17 @@ It answers `{"findings": [{"rule": "…", "file": "…", "line": n, "finding": "
 - `pbxproj`: A `project.pbxproj` is committed beside the `project.yml` it is generated from ([shape](help:shape)).
 - `logic_package`: The project depends on no local Swift package to hold the app's logic, or names one whose `Package.swift` is not there ([shape](help:shape)).
 - `ui_import`: A source of a local package the project depends on imports SwiftUI, UIKit or AppKit ([shape](help:shape)).
-- `unsafe_concurrency`: `@unchecked Sendable`, `nonisolated(unsafe)` or `@preconcurrency` with no comment on its line or just above it stating the invariant that makes it safe ([concurrency](help:concurrency)).
+- `swiftdata_version`: A SwiftData `@Model` that no `VersionedSchema` lists in its `models`, `@Model` types with no `SchemaMigrationPlan` in the repository, or a `ModelContainer(` (or `.modelContainer(for:`) made with no `migrationPlan:` ([shape](help:shape)).
+- `sqlite_version`: A module that opens an SQLite database (`sqlite3_open`) and nowhere reads or writes its `user_version` ([shape](help:shape)).
+- `unsafe_concurrency`: `@unchecked Sendable`, `nonisolated(unsafe)`, `@preconcurrency`, `MainActor.assumeIsolated` or `Task.detached` with no comment on its line or just above it saying why it is right ([concurrency](help:concurrency)).
+- `gcd`: `DispatchQueue` (`.main` among them), `DispatchSemaphore` or `DispatchGroup` in the code; old interop code that keeps one behind a function is a `[[departure]]` ([concurrency](help:concurrency)).
 - `current_swiftui`: A line, not a comment, that [current-swiftui](help:current-swiftui)'s scan finds: an API with a current replacement.
+- `swiftui_state`: A break of [current-swiftui](help:current-swiftui)'s SwiftUI rules a line shows: an `@State var` that is not `private`, a `ForEach` over `.indices` or `\.offset`, an `@Entry` whose default is made by a type's initializer (`Date()`, `UUID()`, `Model()`).
 - `render_gate`: `gate.sh`, and the scripts it names, run no `xcodebuild test`, so no gate runs the render tests; or there is no `gate.sh` ([render](help:render)).
 - `scheme_tests`: A test target of the project is in no scheme's test action, so no `xcodebuild test -scheme` runs it ([shape](help:shape)).
 - `xctest`: A test of a local package the project depends on imports XCTest, not Swift Testing ([current-swiftui](help:current-swiftui)).
+- `swift_testing`: A break of [current-swiftui](help:current-swiftui)'s Swift Testing rules: a `@Test` function named `test…`, an `#expect(!…)`, a `func setUp(` in a file that imports Testing.
+- `ui_test_query`: A UI test that finds an element by position or by a bar one device size lacks: `.tabBars`, `element(boundBy:`, a tap at `coordinate(withNormalizedOffset:` ([build-and-test](help:build-and-test)).
 - `language_mode`: The Swift language mode or the strict-concurrency level is lowered: `SWIFT_VERSION` below 6 or `SWIFT_STRICT_CONCURRENCY` other than `complete` in the project, a `Package.swift` whose tools version is below 6 or whose language modes name `.v5`, or a flag that does the same ([concurrency](help:concurrency)).
 - `deployment_target`: A local package's `Package.swift` names a platform's version other than the project's `deploymentTarget` for it ([platforms](help:platforms)).
 - `available_platforms`: An `#available` or `#unavailable` names one of iOS and macOS but not the other, in an app with targets for both ([platforms](help:platforms)).
@@ -331,7 +337,7 @@ Where logic, views, models and the store go: use it before a new screen, a new k
   - `@AppStorage` (or `UserDefaults`) for a setting.
 - A write is whole: a file is written with `.atomic` or written beside the old one and renamed, a SwiftData change is saved in one context save, an SQLite change is made in one transaction. A kill leaves the old data or the new.
 - The store opens in memory, or in a temporary directory, for tests and previews, through the same code path the app uses. It is the real store, not a mock.
-- Data a user kept survives every update. A store is versioned from its first release: a SwiftData `VersionedSchema` with a `SchemaMigrationPlan`, a `user_version` and migrations for SQLite, a format version field in a file. A changed type is a new version with a migration, and a test opens a store written by the version before. Never change a stored type in place.
+- Data a user kept survives every update. A store is versioned from its first release: a SwiftData `VersionedSchema` with a `SchemaMigrationPlan`, a `user_version` and migrations for SQLite, a format version field in a file. A changed type is a new version with a migration, and a test opens a store written by the version before. Never change a stored type in place. `agent-xcode doctor` finds a store not versioned so as its rules `swiftdata_version` and `sqlite_version`.
 - What a user did by hand (named, merged, corrected) is kept apart from what the app computed, and no recomputation overwrites it.
 - A macOS app is sandboxed too: it keeps its data in its own container, and reaches a file outside it only through what the user chose (an open panel, a drop) and a security-scoped bookmark it keeps.
 
@@ -390,7 +396,7 @@ A clean build proves nothing here: many of these APIs are soft-deprecated and Xc
 
 #### The scan
 
-`agent-xcode doctor` scans the whole repository for them as its rule `current_swiftui`, skipping comments, and the gate of an app `agent-xcode new` made fails on each finding. A hit that is correct (an `#available` fallback) is declared in `agent-xcode.toml` as a `[[departure]]` with its decision record (`agent-xcode doctor --help`). In an app made with `--ui native`, `DispatchQueue.main` and `UIScreen.main` / `NSScreen.main` are its hits; the SwiftUI rows match nothing there.
+`agent-xcode doctor` scans the whole repository for them as its rule `current_swiftui`, skipping comments, and the gate of an app `agent-xcode new` made fails on each finding. A hit that is correct (an `#available` fallback) is declared in `agent-xcode.toml` as a `[[departure]]` with its decision record (`agent-xcode doctor --help`). In an app made with `--ui native`, `UIScreen.main` / `NSScreen.main` are its hits; the SwiftUI rows match nothing there. `DispatchQueue.main` is found by the rule `gcd` ([concurrency](help:concurrency)), and the breaks of the two lists below a line shows by `swiftui_state` and `swift_testing`.
 
 #### SwiftUI rules
 
@@ -430,7 +436,7 @@ Read the language mode, the strict-concurrency level, the default isolation (`de
 - **Swallowed errors:** a `Task { try … }` whose error nobody reads. Handle the error inside the task, or keep the task and await its value.
 - **Cancellation ignored:** long loops call `try Task.checkCancellation()` (or check `Task.isCancelled`) between items, so a background expiration, a dismissed screen or a closed window actually stops the work.
 - **Unbounded streams:** an `AsyncStream` fed faster than it is read needs a `bufferingPolicy`.
-- **GCD mixed with async:** no `DispatchQueue` or semaphores in new code. Old interop code, and a UIKit or AppKit delegate called on a queue of its own, keeps it only behind one function.
+- **GCD mixed with async:** no `DispatchQueue` or semaphores in new code. Old interop code, and a UIKit or AppKit delegate called on a queue of its own, keeps it only behind one function, declared as a `[[departure]]` from doctor's rule `gcd`.
 
 #### Never, to silence the checker
 

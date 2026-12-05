@@ -637,3 +637,174 @@ fn a_third_party_package_undeclared_drifts_and_apples_or_one_declared_do_not() {
         )]
     );
 }
+
+#[test]
+fn task_detached_or_assume_isolated_with_no_comment_drifts_and_one_commented_does_not() {
+    let path = "Apps/iOS/Work.swift";
+    let bare = "func work() {\n    Task.detached { await crunch() }\n    MainActor.assumeIsolated { draw() }\n}\n";
+    assert_eq!(
+        drifts(&with(app(), path, bare)),
+        vec![
+            drift(Rule::UnsafeConcurrency, path, Some(2)),
+            drift(Rule::UnsafeConcurrency, path, Some(3)),
+        ]
+    );
+    let said = "func work() {\n    // Off the actor: the decode must not inherit its priority.\n    Task.detached { await crunch() }\n    MainActor.assumeIsolated { draw() } // the delegate is called on main\n    // Task.detached was here.\n}\n";
+    assert_eq!(drifts(&with(app(), path, said)), vec![]);
+}
+
+#[test]
+fn gcd_drifts_unless_in_a_comment_or_departed_from() {
+    let path = "Apps/iOS/Old.swift";
+    let old = "import Foundation\n\nlet queue = DispatchQueue(label: \"q\")\nlet done = DispatchSemaphore(value: 0)\nlet group = DispatchGroup()\nfunc later() { DispatchQueue.main.async { } }\n";
+    assert_eq!(
+        drifts(&with(app(), path, old)),
+        (3..=6)
+            .map(|line| drift(Rule::Gcd, path, Some(line)))
+            .collect::<Vec<_>>()
+    );
+    let commented =
+        "import Foundation\n\n// DispatchQueue was here.\nlet x = 1 // not a DispatchGroup\n";
+    assert_eq!(drifts(&with(app(), path, commented)), vec![]);
+    let record = "[[departure]]\nrule = \"gcd\"\nadr = \"docs/adr/0002-gcd.md\"\n";
+    let departed = with(
+        with(with(app(), path, old), "agent-xcode.toml", record),
+        "docs/adr/0002-gcd.md",
+        "# The camera delegate keeps its queue\n",
+    );
+    assert_eq!(drifts(&departed), vec![]);
+}
+
+#[test]
+fn swiftui_state_breaks_drift_and_their_keeping_does_not() {
+    let path = "Apps/iOS/Screen.swift";
+    let broken = "import SwiftUI\n\nstruct Screen: View {\n    @State var count = 0\n    var body: some View {\n        ForEach(items.indices, id: \\.self) { Text(\"\\($0)\") }\n        ForEach(Array(items.enumerated()), id: \\.offset) { Text($0.element) }\n    }\n}\n\nextension EnvironmentValues {\n    @Entry var now = Date()\n    @Entry var id: UUID = UUID()\n    @Entry var model: Model = Model()\n}\n";
+    assert_eq!(
+        drifts(&with(app(), path, broken)),
+        [4, 6, 7, 12, 13, 14]
+            .into_iter()
+            .map(|line| drift(Rule::SwiftuiState, path, Some(line)))
+            .collect::<Vec<_>>()
+    );
+    let kept = "import SwiftUI\n\nstruct Screen: View {\n    @State private var count = 0\n    @StateObject var legacy = 0 // another rule's\n    var body: some View {\n        ForEach(items) { Text($0.name) }\n        // ForEach(items.indices) is what not to write.\n    }\n}\n\nextension EnvironmentValues {\n    @Entry var spacing: CGFloat = 8\n    @Entry var tint = Color.blue\n    @Entry var model: Model? = nil\n}\n";
+    assert_eq!(
+        drifts(&with(app(), path, kept)),
+        vec![drift(Rule::CurrentSwiftui, path, Some(5))]
+    );
+}
+
+#[test]
+fn swift_testing_breaks_drift_and_their_keeping_does_not() {
+    let path = "Packages/TallyKit/Tests/TallyKitTests/CountTests.swift";
+    let broken = "import Testing\n@testable import TallyKit\n\nstruct CountTests {\n    func setUp() {}\n\n    @Test func testAdds() {\n        #expect(!Count().isEmpty)\n    }\n\n    @Test(arguments: [1, 2])\n    func testEach(n: Int) {}\n}\n";
+    assert_eq!(
+        drifts(&with(app(), path, broken)),
+        [5, 7, 8, 12]
+            .into_iter()
+            .map(|line| drift(Rule::SwiftTesting, path, Some(line)))
+            .collect::<Vec<_>>()
+    );
+    let kept = "import Testing\n@testable import TallyKit\n\nstruct CountTests {\n    init() {}\n\n    func testHelper() {}\n\n    @Test func adds() {\n        #expect(Count().isEmpty == false)\n        #expect(1 != 2)\n        // #expect(!x) shows no value.\n    }\n}\n";
+    assert_eq!(drifts(&with(app(), path, kept)), vec![]);
+    let journey = "Apps/iOS/UITests/Journey.swift";
+    let xctest =
+        "import XCTest\n\nfinal class Journey: XCTestCase {\n    override func setUp() {}\n}\n";
+    assert_eq!(drifts(&with(app(), journey, xctest)), vec![]);
+}
+
+#[test]
+fn a_ui_test_finding_by_position_drifts_and_by_identifier_does_not() {
+    let path = "Apps/iOS/UITests/Journey.swift";
+    let broken = "import XCTest\n\nfinal class Journey: XCTestCase {\n    func testTabs() {\n        let app = XCUIApplication()\n        app.tabBars.buttons[\"Log\"].tap()\n        app.cells.element(boundBy: 0).tap()\n        app.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.5)).tap()\n    }\n}\n";
+    assert_eq!(
+        drifts(&with(app(), path, broken)),
+        [6, 7, 8]
+            .into_iter()
+            .map(|line| drift(Rule::UiTestQuery, path, Some(line)))
+            .collect::<Vec<_>>()
+    );
+    let kept = "import XCTest\n\nfinal class Journey: XCTestCase {\n    func testTabs() {\n        let app = XCUIApplication()\n        // not app.tabBars: the iPad has none\n        app.buttons[\"tab.log\"].tap()\n    }\n}\n";
+    assert_eq!(drifts(&with(app(), path, kept)), vec![]);
+}
+
+/// The app `new --with store` writes, its store's sources in `STORE`.
+fn stored() -> Vec<File> {
+    made("ios,macos", "swiftui", "store")
+}
+
+/// Where `new --with store` writes the store's sources.
+const STORE: &str = "Packages/TallyKit/Sources/TallyKit/Store";
+
+#[test]
+fn a_model_no_versioned_schema_lists_drifts_and_one_listed_does_not() {
+    let path = "Packages/TallyKit/Sources/TallyKit/Note.swift";
+    let loose = "import SwiftData\n\n// @Model class Old {}\n@Model\npublic final class Note {\n    public var text = \"\"\n}\n";
+    assert_eq!(
+        drifts(&with(stored(), path, loose)),
+        vec![drift(Rule::SwiftdataVersion, path, Some(4))]
+    );
+    let schema = format!("{STORE}/StoreSchemaV1.swift");
+    let listed = text(&stored(), &schema).replace(
+        "{ [SavedCount.self] }",
+        "{\n        [\n            SavedCount.self,\n            Note.self,\n        ]\n    }",
+    );
+    let both = with(with(stored(), path, loose), &schema, &listed);
+    assert_eq!(drifts(&both), vec![]);
+}
+
+#[test]
+fn models_with_no_migration_plan_drift_at_the_first_model() {
+    let plan = format!("{STORE}/StoreMigrationPlan.swift");
+    assert_eq!(
+        drifts(&without(stored(), &plan)),
+        vec![drift(
+            Rule::SwiftdataVersion,
+            &format!("{STORE}/StoreSchemaV1.swift"),
+            Some(12)
+        )]
+    );
+    let commented = "// enum Plan: SchemaMigrationPlan {}\n";
+    let only_a_comment = with(without(stored(), &plan), &plan, commented);
+    assert_eq!(drifts(&only_a_comment).len(), 1);
+    assert_eq!(drifts(&without(app(), &plan)), vec![]);
+}
+
+#[test]
+fn a_container_made_with_no_migration_plan_drifts_and_one_with_it_does_not() {
+    let path = "Apps/iOS/TallyApp.swift";
+    let bare = "import SwiftData\nimport SwiftUI\n\nlet container = try! ModelContainer(\n    for: Schema([SavedCount.self]),\n    configurations: []\n)\n\nstruct Root: View {\n    var body: some View { Text(\"\").modelContainer(for: SavedCount.self) }\n}\n";
+    assert_eq!(
+        drifts(&with(stored(), path, bare)),
+        vec![
+            drift(Rule::SwiftdataVersion, path, Some(4)),
+            drift(Rule::SwiftdataVersion, path, Some(10)),
+        ]
+    );
+    let planned = "import SwiftData\nimport SwiftUI\n\nlet container = try! ModelContainer(\n    for: Schema(versionedSchema: StoreSchemaV1.self),\n    migrationPlan: StoreMigrationPlan.self,\n    configurations: [ModelConfiguration(isStoredInMemoryOnly: f(x))]\n)\n\nstruct Root: View {\n    // .modelContainer(for: SavedCount.self) is what not to write.\n    var body: some View { Text(\"\").modelContainer(container) }\n}\n";
+    assert_eq!(drifts(&with(stored(), path, planned)), vec![]);
+    let mlx = "import MLXLMCommon\n\nlet model = ModelContainer(context: context)\n";
+    assert_eq!(drifts(&with(stored(), "Apps/iOS/Model.swift", mlx)), vec![]);
+}
+
+#[test]
+fn a_module_opening_sqlite_with_no_user_version_drifts_and_one_reading_it_does_not() {
+    let path = "Packages/TallyKit/Sources/TallyKit/Index.swift";
+    let open = "import SQLite3\n\nfunc open(_ path: String) -> OpaquePointer? {\n    var db: OpaquePointer?\n    sqlite3_open_v2(path, &db, SQLITE_OPEN_READWRITE | SQLITE_OPEN_CREATE, nil)\n    return db // user_version is not read here\n}\n";
+    let other = "Packages/TallyKit/Sources/TallyIndex/Version.swift";
+    let elsewhere = "let read = \"PRAGMA user_version\"\n";
+    assert_eq!(
+        drifts(&with(with(app(), path, open), other, elsewhere)),
+        vec![drift(Rule::SqliteVersion, path, Some(5))]
+    );
+    let breaks = "Packages/TallyKit/Tests/TallyKitTests/Broken.swift";
+    let broken =
+        "import SQLite3\nfunc breakIt(_ db: inout OpaquePointer?) { sqlite3_open(\"x\", &db) }\n";
+    assert_eq!(drifts(&with(app(), breaks, broken)), vec![]);
+    let migrations = "Packages/TallyKit/Sources/TallyKit/Migrations.swift";
+    let versioned =
+        "let current = \"PRAGMA user_version\"\nlet set = \"PRAGMA USER_VERSION = 2\"\n";
+    assert_eq!(
+        drifts(&with(with(app(), path, open), migrations, versioned)),
+        vec![]
+    );
+}

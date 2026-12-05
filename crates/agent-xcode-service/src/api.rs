@@ -120,21 +120,26 @@ fn build(dir: &std::path::Path, package: &str) -> Option<Finding> {
         .map(|bytes| plain(&String::from_utf8_lossy(bytes)))
         .collect::<Vec<_>>()
         .join("\n");
-    // The compiler's own diagnostic, `<file>:<line>:<column>: error: …`,
-    // before the build system's line that a compile failed.
-    let first = said
-        .lines()
-        .find(|line| line.contains(": error: "))
-        .or_else(|| said.lines().find(|line| line.contains("error:")))
-        .or_else(|| said.lines().rev().find(|line| !line.trim().is_empty()))
-        .unwrap_or("it said nothing");
     Some(Finding {
         finding: format!(
             "{package} no longer builds against the backend's document: {}",
-            first.trim()
+            first_error(&said)
         ),
         fix,
     })
+}
+
+/// The line of a failed build's output `said` that names why: the compiler's
+/// own diagnostic, `<file>:<line>:<column>: error: …`, before the build
+/// system's line that a compile failed, else its last line that says
+/// anything.
+fn first_error(said: &str) -> &str {
+    said.lines()
+        .find(|line| line.contains(": error: "))
+        .or_else(|| said.lines().find(|line| line.contains("error:")))
+        .or_else(|| said.lines().rev().find(|line| !line.trim().is_empty()))
+        .unwrap_or("it said nothing")
+        .trim()
 }
 
 /// `text` without its terminal's colour codes, `ESC [ … m`.
@@ -163,5 +168,40 @@ mod tests {
             super::plain("T.swift:3:9: \u{1b}[1;31merror: \u{1b}[0;0mno member 'findings'"),
             "T.swift:3:9: error: no member 'findings'"
         );
+    }
+
+    #[test]
+    fn a_build_without_an_error_line_is_named_by_its_last_line() {
+        assert_eq!(
+            super::first_error("Building for debugging...\n  linker command failed\n\n  \n"),
+            "linker command failed"
+        );
+        assert_eq!(super::first_error("\n"), "it said nothing");
+    }
+
+    /// `fetch` refuses a document lacking either half of what makes it an
+    /// OpenAPI 3 document, the other half there.
+    #[test]
+    fn a_document_lacking_its_version_or_its_paths_is_refused() {
+        let dir =
+            std::env::temp_dir().join(format!("agent-xcode-service-fetch-{}", std::process::id()));
+        std::fs::create_dir_all(&dir).unwrap();
+        for (name, contents) in [
+            ("no-paths.json", r#"{"openapi":"3.1.0","paths":[]}"#),
+            ("swagger.json", r#"{"swagger":"2.0","paths":{}}"#),
+        ] {
+            let path = dir.join(name);
+            std::fs::write(&path, contents).unwrap();
+            let fault = super::fetch(&path.display().to_string()).unwrap_err();
+            assert!(
+                fault.message.contains("is no OpenAPI 3 document"),
+                "{name}: {}",
+                fault.message
+            );
+        }
+        let path = dir.join("good.json");
+        std::fs::write(&path, r#"{"openapi":"3.1.0","paths":{}}"#).unwrap();
+        assert!(super::fetch(&path.display().to_string()).is_ok());
+        std::fs::remove_dir_all(&dir).unwrap();
     }
 }
