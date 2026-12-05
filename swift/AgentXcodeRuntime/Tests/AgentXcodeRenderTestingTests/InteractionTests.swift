@@ -71,6 +71,21 @@ struct InteractionTests {
         #expect(rendered.says("Added Buy milk"), "\(rendered.words)")
     }
 
+    /// A field typed into and still being edited is one element, read by its identifier, saying
+    /// what was typed once: on the Mac, not again for its field editor.
+    @Test func aFieldBeingEditedIsReadOnceByItsIdentifier() async {
+        let rendered = await render(
+            "editing", size: size, into: pictures,
+            interact: { screen in
+                screen.type("Buy milk", into: "adder.title")
+                await screen.settle(Settle { $0.contains("Buy milk") })
+            },
+            of: { Adder() })
+
+        #expect(rendered.identifiers.contains("adder.title"), "\(rendered.identified)")
+        #expect(rendered.words.filter { $0 == "Buy milk" }.count == 1, "\(rendered.words)")
+    }
+
     @Test func aRowsDeleteActionRemovesIt() async {
         let rendered = await render(
             "deleted", size: size, into: pictures,

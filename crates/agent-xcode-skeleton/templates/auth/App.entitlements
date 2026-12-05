@@ -3,6 +3,11 @@
 <!--
   The app's entitlements beyond those project.yml's settings add: Sign in with Apple, whose
   capability the App ID needs too (`agent-xcode help accounts`).
+{{#auth-cn}}
+{{^editions}}
+  And the Universal Link WeChat opens the app with, on project.yml's WECHAT_LINK_HOST.
+{{/editions}}
+{{/auth-cn}}
 -->
 <plist version="1.0">
 <dict>
@@ -10,5 +15,13 @@
 	<array>
 		<string>Default</string>
 	</array>
+{{#auth-cn}}
+{{^editions}}
+	<key>com.apple.developer.associated-domains</key>
+	<array>
+		<string>applinks:$(WECHAT_LINK_HOST)</string>
+	</array>
+{{/editions}}
+{{/auth-cn}}
 </dict>
 </plist>

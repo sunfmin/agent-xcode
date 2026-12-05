@@ -81,6 +81,9 @@ final class AppKitSurface: Surface {
         walk { object in
             // A control's cell says what its control says, where it is: the control says it once.
             if object is NSCell { return false }
+            // A field being edited says its words through its field editor too: the field says
+            // them once.
+            if (object as? NSTextView)?.isFieldEditor == true { return false }
             let texts = [object.accessibilityLabel?(), object.accessibilityTitle?(), (object.accessibilityValue as (() -> Any?)?)?() as? String]
             var said: [String] = []
             for case let text? in texts where !text.isEmpty && !said.contains(text) {
@@ -88,7 +91,10 @@ final class AppKitSurface: Surface {
                 found.elements.append(Element(text: text, frame: frame(of: object)))
             }
             // A titled control is read by its title; its label may be its image's description.
-            found.identify(object.accessibilityIdentifier?(), texts[1].flatMap { $0.isEmpty ? nil : $0 } ?? texts[0])
+            // A control's identifier may be on its cell (SwiftUI's text field's is).
+            let identifier = object.accessibilityIdentifier?().flatMap { $0.isEmpty ? nil : $0 }
+                ?? (object as? NSControl)?.cell?.accessibilityIdentifier()
+            found.identify(identifier, texts[1].flatMap { $0.isEmpty ? nil : $0 } ?? texts[0])
             return false
         }
         return found

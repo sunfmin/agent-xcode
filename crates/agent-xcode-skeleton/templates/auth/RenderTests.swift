@@ -54,6 +54,13 @@ struct AuthRenderTests {
     func theSignInScreenOffersEachWayAndSignsInWithoutAnAccount(_ row: Case) async {
         let backend = FakeAuthBackend()
         let account = Account(backend: appBackend, store: MemoryTokenStore(), network: backend.network)
+{{#auth-cn}}
+        // The ways of an edition that offers an account of the device alone, whichever this is.
+        let methods: [SignInMethod] = [.apple, .google, .anonymous]
+{{/auth-cn}}
+{{^auth-cn}}
+        let methods = appSignIn
+{{/auth-cn}}
         let anonymous = word(.signInAnonymous, in: row.language)
         let rendered = await render(
             "signin-\(row.name)", size: row.size, style: row.style, into: pictures,
@@ -61,17 +68,22 @@ struct AuthRenderTests {
                 screen.activate(anonymous)
                 await screen.settle(Settle { _ in account.state != .signedOut })
             },
-            of: { shown(SignInScreen(account: account), in: row) })
+            of: { shown(SignInScreen(account: account, methods: methods), in: row) })
 
         #expect(account.state == .signedIn(user: "u1", provider: "anonymous"))
         #expect(backend.paths == ["/auth/anonymous"])
         // What `agent-xcode inventory` lists of this screen, and a script finds it by.
         #expect(
-            Set(rendered.identifiers) == Set(["signIn.title", "signIn.body"] + appSignIn.map { "signIn.\($0.rawValue)" }),
+            Set(rendered.identifiers) == Set(["signIn.title", "signIn.body"] + methods.map { "signIn.\($0.rawValue)" }),
             "\(rendered.identified)")
-        let controls: [String] = appSignIn.compactMap { method -> String? in
+        let controls: [String] = methods.compactMap { method -> String? in
             switch method {
+{{#auth-cn}}
+            case .apple, .phone, .wechat: nil
+{{/auth-cn}}
+{{^auth-cn}}
             case .apple: nil
+{{/auth-cn}}
             case .google: word(.signInGoogle, in: row.language)
             case .anonymous: anonymous
             }

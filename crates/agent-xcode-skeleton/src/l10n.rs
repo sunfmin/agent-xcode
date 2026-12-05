@@ -10,7 +10,7 @@ use crate::fault;
 /// Each key of the seeded catalog the languages translate, and the choices
 /// it is written for (all of them): the views name each by the symbol Xcode
 /// generates from it, `.addOne`.
-const KEYS: [(&str, &[&str]); 30] = [
+const KEYS: [(&str, &[&str]); 40] = [
     ("addOne", &[]),
     ("count", &[]),
     ("countMenu", &["macos"]),
@@ -41,6 +41,16 @@ const KEYS: [(&str, &[&str]); 30] = [
     ("signInGoogle", &["auth"]),
     ("signInTitle", &["auth"]),
     ("signOut", &["auth"]),
+    ("bindPhone", &["auth-cn"]),
+    ("bindPhoneBody", &["auth-cn"]),
+    ("bindPhoneTitle", &["auth-cn"]),
+    ("phoneCode", &["auth-cn"]),
+    ("phoneNumber", &["auth-cn"]),
+    ("phoneResendIn", &["auth-cn"]),
+    ("phoneSendCode", &["auth-cn"]),
+    ("phoneSignIn", &["auth-cn"]),
+    ("phoneTooSoon", &["auth-cn"]),
+    ("signInWeChat", &["auth-cn"]),
 ];
 
 /// The key holding the app's name, the same in each language, and the
@@ -49,7 +59,7 @@ const NAME: (&str, &[&str]) = ("appName", &["macos", "native"]);
 
 /// Each language agent-xcode has the skeleton's words in, by the code
 /// Apple's platforms name it, and those words in [`KEYS`]' order.
-pub const LANGUAGES: [(&str, [&str; 30]); 10] = [
+pub const LANGUAGES: [(&str, [&str; 40]); 10] = [
     (
         "en",
         [
@@ -83,6 +93,16 @@ pub const LANGUAGES: [(&str, [&str; 30]); 10] = [
             "Continue with Google",
             "Sign in",
             "Sign out",
+            "Add phone number",
+            "Every account needs a phone number. Add yours to go on.",
+            "Add your phone number",
+            "Verification code",
+            "Phone number",
+            "Send again in %llds",
+            "Send code",
+            "Sign in with the code",
+            "Too many codes asked for. Try again in %llds.",
+            "Continue with WeChat",
         ],
     ),
     (
@@ -118,6 +138,16 @@ pub const LANGUAGES: [(&str, [&str; 30]); 10] = [
             "Mit Google fortfahren",
             "Anmelden",
             "Abmelden",
+            "Telefonnummer hinzufügen",
+            "Jedes Konto braucht eine Telefonnummer. Füge deine hinzu, um fortzufahren.",
+            "Füge deine Telefonnummer hinzu",
+            "Bestätigungscode",
+            "Telefonnummer",
+            "Erneut senden in %lld s",
+            "Code senden",
+            "Mit dem Code anmelden",
+            "Zu viele Codes angefordert. Versuche es in %lld s erneut.",
+            "Mit WeChat fortfahren",
         ],
     ),
     (
@@ -153,6 +183,16 @@ pub const LANGUAGES: [(&str, [&str; 30]); 10] = [
             "Continuar con Google",
             "Iniciar sesión",
             "Cerrar sesión",
+            "Añadir número de teléfono",
+            "Toda cuenta necesita un número de teléfono. Añade el tuyo para continuar.",
+            "Añade tu número de teléfono",
+            "Código de verificación",
+            "Número de teléfono",
+            "Reenviar en %lld s",
+            "Enviar código",
+            "Iniciar sesión con el código",
+            "Demasiados códigos solicitados. Inténtalo de nuevo en %lld s.",
+            "Continuar con WeChat",
         ],
     ),
     (
@@ -188,6 +228,16 @@ pub const LANGUAGES: [(&str, [&str; 30]); 10] = [
             "Continuer avec Google",
             "Se connecter",
             "Se déconnecter",
+            "Ajouter un numéro de téléphone",
+            "Chaque compte a besoin d’un numéro de téléphone. Ajoutez le vôtre pour continuer.",
+            "Ajoutez votre numéro de téléphone",
+            "Code de vérification",
+            "Numéro de téléphone",
+            "Renvoyer dans %lld s",
+            "Envoyer le code",
+            "Se connecter avec le code",
+            "Trop de codes demandés. Réessayez dans %lld s.",
+            "Continuer avec WeChat",
         ],
     ),
     (
@@ -223,6 +273,16 @@ pub const LANGUAGES: [(&str, [&str; 30]); 10] = [
             "Continua con Google",
             "Accedi",
             "Esci",
+            "Aggiungi numero di telefono",
+            "Ogni account ha bisogno di un numero di telefono. Aggiungi il tuo per continuare.",
+            "Aggiungi il tuo numero di telefono",
+            "Codice di verifica",
+            "Numero di telefono",
+            "Invia di nuovo tra %lld s",
+            "Invia codice",
+            "Accedi con il codice",
+            "Troppi codici richiesti. Riprova tra %lld s.",
+            "Continua con WeChat",
         ],
     ),
     (
@@ -258,6 +318,16 @@ pub const LANGUAGES: [(&str, [&str; 30]); 10] = [
             "Google で続ける",
             "サインイン",
             "サインアウト",
+            "電話番号を追加",
+            "すべてのアカウントに電話番号が必要です。続けるには番号を登録してください。",
+            "電話番号を登録",
+            "確認コード",
+            "電話番号",
+            "%lld秒後に再送信",
+            "コードを送信",
+            "コードでサインイン",
+            "コードのリクエストが多すぎます。%lld秒後にもう一度お試しください。",
+            "WeChatで続ける",
         ],
     ),
     (
@@ -293,6 +363,16 @@ pub const LANGUAGES: [(&str, [&str; 30]); 10] = [
             "Google로 계속",
             "로그인",
             "로그아웃",
+            "전화번호 추가",
+            "모든 계정에는 전화번호가 필요합니다. 계속하려면 전화번호를 추가하세요.",
+            "전화번호를 추가하세요",
+            "인증 코드",
+            "전화번호",
+            "%lld초 후 다시 보내기",
+            "코드 보내기",
+            "코드로 로그인",
+            "코드를 너무 많이 요청했습니다. %lld초 후 다시 시도하세요.",
+            "WeChat으로 계속하기",
         ],
     ),
     (
@@ -328,6 +408,16 @@ pub const LANGUAGES: [(&str, [&str; 30]); 10] = [
             "Teruskan dengan Google",
             "Daftar masuk",
             "Daftar keluar",
+            "Tambah nombor telefon",
+            "Setiap akaun memerlukan nombor telefon. Tambah nombor anda untuk meneruskan.",
+            "Nombor telefon anda",
+            "Kod pengesahan",
+            "Nombor telefon",
+            "Hantar semula dalam %lld s",
+            "Hantar kod",
+            "Log masuk dengan kod",
+            "Terlalu banyak kod diminta. Cuba lagi dalam %lld s.",
+            "Teruskan dengan WeChat",
         ],
     ),
     (
@@ -363,6 +453,16 @@ pub const LANGUAGES: [(&str, [&str; 30]); 10] = [
             "使用 Google 继续",
             "登录",
             "退出登录",
+            "绑定手机号",
+            "每个账号都需要一个手机号，添加后才能继续。",
+            "绑定你的手机号",
+            "验证码",
+            "手机号",
+            "%lld 秒后重新发送",
+            "发送验证码",
+            "用验证码登录",
+            "获取验证码过于频繁，请在 %lld 秒后再试。",
+            "微信登录",
         ],
     ),
     (
@@ -398,6 +498,16 @@ pub const LANGUAGES: [(&str, [&str; 30]); 10] = [
             "使用 Google 繼續",
             "登入",
             "登出",
+            "綁定手機號碼",
+            "每個帳號都需要一個手機號碼，加入後才能繼續。",
+            "綁定你的手機號碼",
+            "驗證碼",
+            "手機號碼",
+            "%lld 秒後重新傳送",
+            "傳送驗證碼",
+            "使用驗證碼登入",
+            "取得驗證碼過於頻繁，請在 %lld 秒後再試。",
+            "使用微信登入",
         ],
     ),
 ];
@@ -469,7 +579,7 @@ pub(crate) fn languages(list: &str, chosen: bool, faults: &mut Vec<Fault>) -> Ve
 /// changes nothing.
 pub(crate) fn catalog(name: &str, languages: &[&str], on: &impl Fn(&str) -> bool) -> String {
     let source = languages.first().copied().unwrap_or("en");
-    let mut rows: Vec<&(&str, [&str; 30])> = LANGUAGES
+    let mut rows: Vec<&(&str, [&str; 40])> = LANGUAGES
         .iter()
         .filter(|(code, _)| languages.contains(code))
         .collect();

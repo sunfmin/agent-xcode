@@ -25,7 +25,30 @@
 				<string>com.googleusercontent.apps.000000000000-example</string>
 			</array>
 		</dict>
+{{#auth-cn}}
+		<dict>
+			<key>CFBundleURLSchemes</key>
+			<array>
+				<string>$(WECHAT_APP_ID)</string>
+			</array>
+		</dict>
+{{/auth-cn}}
 	</array>
+{{#auth-cn}}
+	<!-- WeChat's AppID and the Universal Link its SDK registers with, from project.yml's
+	     WECHAT_APP_ID and WECHAT_LINK_HOST, the AppID being the URL scheme WeChat answers to too;
+	     and the schemes its SDK asks whether WeChat is installed by (`agent-xcode help accounts`). -->
+	<key>WeChatAppID</key>
+	<string>$(WECHAT_APP_ID)</string>
+	<key>WeChatUniversalLink</key>
+	<string>https://$(WECHAT_LINK_HOST)/wechat/</string>
+	<key>LSApplicationQueriesSchemes</key>
+	<array>
+		<string>weixin</string>
+		<string>weixinULAPI</string>
+		<string>weixinURLParamsAPI</string>
+	</array>
+{{/auth-cn}}
 </dict>
 {{/auth}}
 {{^auth}}

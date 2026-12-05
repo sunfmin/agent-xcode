@@ -326,3 +326,235 @@ fn add_auth_writes_what_new_writes_and_names_the_project_and_the_entries() {
     .unwrap_err();
     assert_eq!(codes(&faults), [Refusal::BadAuth]);
 }
+
+/// The files `auth-cn` writes in the package and `Apps/Shared`, whichever
+/// editions take it: its own render tests and an edition's files apart.
+const CHINA: [&str; 5] = [
+    "Packages/TallyKit/Sources/TallyKit/Auth/PhoneOTPProvider.swift",
+    "Packages/TallyKit/Sources/TallyKit/Auth/WeChatLogin.swift",
+    "Packages/TallyKit/Tests/TallyKitTests/AuthCnTests.swift",
+    "Apps/Shared/PhoneForm.swift",
+    "Apps/Shared/BindPhoneScreen.swift",
+];
+
+/// The block of project.yml's target `target`: from its line to the next
+/// target's.
+fn target<'a>(project: &'a str, target: &str) -> &'a str {
+    let start = project
+        .find(&format!("\n  {target}:\n"))
+        .unwrap_or_else(|| panic!("no target {target}: {project}"));
+    let rest = &project[start + 1..];
+    let end = rest[2..].find("\n  T").map_or(rest.len(), |end| end + 3);
+    &rest[..end]
+}
+
+/// `auth-cn@cn`: the package and the shared screens sign in with a phone
+/// number and bind one, in every edition; only the cn edition's iOS app
+/// links WeChat's SDK, holds WeChatProvider, WeChat's Info.plist keys and its
+/// Universal Link, and requires a phone number; the global edition's sign-in
+/// is as `auth` alone has it, with no WeChat and no phone required.
+#[test]
+fn with_auth_cn_of_one_edition_only_it_links_wechat_and_requires_a_phone() {
+    let made = made(
+        "ios,macos",
+        "swiftui",
+        "l10n,consent,auth,auth-cn@cn",
+        "global,cn",
+    )
+    .unwrap();
+    let written = paths(&made);
+    for path in CHINA.iter().chain(&[
+        "Apps/Editions/cn/WeChatProvider.swift",
+        "Apps/Editions/cn/Tally.entitlements",
+        "Tests/Render/iOS/AuthCnRenderTests.swift",
+        "Tests/Render/macOS/AuthCnRenderTests.swift",
+    ]) {
+        assert!(written.contains(path), "{path}: {written:?}");
+    }
+    for file in &made {
+        assert!(
+            !file.contents.contains("{{") && !file.contents.contains("@app"),
+            "{}",
+            file.path
+        );
+    }
+    assert!(
+        !written.contains(&"Apps/Editions/global/WeChatProvider.swift")
+            && !written.contains(&"Apps/Editions/global/Tally.entitlements")
+            && !written.contains(&"Apps/Shared/WeChatProvider.swift"),
+        "{written:?}"
+    );
+    let project = file(&made, "project.yml");
+    assert_eq!(project.matches("product: WechatOpenSDK\n").count(), 1);
+    assert!(target(project, "TallyCn").contains("product: WechatOpenSDK\n"));
+    for (name, cn) in [
+        ("TallyCn", true),
+        ("TallyCnMac", true),
+        ("TallyGlobal", false),
+        ("TallyGlobalMac", false),
+    ] {
+        let block = target(project, name);
+        assert_eq!(block.contains("WECHAT_APP_ID: "), cn, "{block}");
+        let entitlements = if cn {
+            "CODE_SIGN_ENTITLEMENTS: Apps/Editions/cn/Tally.entitlements\n"
+        } else {
+            "CODE_SIGN_ENTITLEMENTS: Apps/Shared/Tally.entitlements\n"
+        };
+        assert!(block.contains(entitlements), "{block}");
+    }
+    let cn = file(&made, "Apps/Editions/cn/Info.plist");
+    assert!(
+        cn.contains("<key>WeChatAppID</key>")
+            && cn.contains("<string>$(WECHAT_APP_ID)</string>")
+            && cn.contains("<string>weixinULAPI</string>"),
+        "{cn}"
+    );
+    assert!(!file(&made, "Apps/Editions/global/Info.plist").contains("WeChat"));
+    assert!(
+        file(&made, "Apps/Editions/cn/Tally.entitlements")
+            .contains("<string>applinks:$(WECHAT_LINK_HOST)</string>")
+    );
+    assert!(!file(&made, "Apps/Shared/Tally.entitlements").contains("applinks"));
+    let auth = file(&made, "Apps/Editions/cn/AppAuth.swift");
+    assert!(
+        auth.contains("let appSignIn: [SignInMethod] = [.phone, .wechat, .apple]\n")
+            && auth.contains("let appRequiresPhone = true\n")
+            && auth.contains("= WeChatProvider.configured\n"),
+        "{auth}"
+    );
+    let global = file(&made, "Apps/Editions/global/AppAuth.swift");
+    assert!(
+        global.contains("let appSignIn: [SignInMethod] = [.apple, .google, .anonymous]\n")
+            && global.contains("let appRequiresPhone = false\n")
+            && global.contains("@MainActor let appWeChat: (any WeChatLogin)? = nil\n")
+            && global.contains("import TallyKit\n"),
+        "{global}"
+    );
+    let client = file(
+        &made,
+        "Packages/TallyKit/Sources/TallyKit/Auth/AuthClient.swift",
+    );
+    assert!(
+        client.contains("public func sendCode(to phone: String)")
+            && client.contains("throw AuthFailure.phoneRequired"),
+        "{client}"
+    );
+    let ios = file(&made, "Apps/iOS/TallyApp.swift");
+    assert!(
+        ios.contains("requiresPhone: appRequiresPhone)")
+            && ios.contains("} else if account.state.needsPhone {\n                BindPhoneScreen(account: account)\n"),
+        "{ios}"
+    );
+    let record = file(&made, "agent-xcode.toml");
+    assert!(
+        record.contains("\nwith = [\"l10n\", \"consent\", \"auth\", \"auth-cn@cn\"]\n")
+            && record.contains("\nname = \"WechatOpenSDK\"\n"),
+        "{record}"
+    );
+    let catalog = file(&made, "Apps/Shared/Localizable.xcstrings");
+    assert!(
+        catalog.contains("\n    \"phoneSendCode\" : {\n")
+            && catalog.contains("\"value\" : \"Code senden\""),
+        "{catalog}"
+    );
+
+    // Without it, auth writes no phone number and no WeChat.
+    let plain = self::made("ios", "swiftui", "l10n,auth", "global,cn").unwrap();
+    for file in &plain {
+        assert!(
+            !file.contents.contains("WeChat") && !file.contents.contains("phone"),
+            "{}",
+            file.path
+        );
+    }
+}
+
+/// An app of one edition takes `auth-cn` whole: WeChatProvider and its
+/// Universal Link in `Apps/Shared`, and its one iOS app links the SDK.
+#[test]
+fn an_app_of_one_edition_takes_auth_cn_whole() {
+    let made = made("ios", "swiftui", "l10n,auth,auth-cn", "").unwrap();
+    let written = paths(&made);
+    assert!(
+        written.contains(&"Apps/Shared/WeChatProvider.swift"),
+        "{written:?}"
+    );
+    assert!(
+        file(&made, "Apps/Shared/Tally.entitlements")
+            .contains("<string>applinks:$(WECHAT_LINK_HOST)</string>")
+    );
+    assert!(file(&made, "Apps/Shared/Info.plist").contains("<key>WeChatUniversalLink</key>"));
+    assert!(file(&made, "Apps/Shared/AppAuth.swift").contains("let appRequiresPhone = true\n"));
+    let project = file(&made, "project.yml");
+    assert!(
+        target(project, "Tally").contains("product: WechatOpenSDK\n")
+            && project.contains("CODE_SIGN_ENTITLEMENTS: Apps/Shared/Tally.entitlements\n"),
+        "{project}"
+    );
+}
+
+/// `auth-cn` builds on `auth`: without it, for the app or an edition, it is
+/// refused.
+#[test]
+fn auth_cn_without_auth_is_refused() {
+    for (with, editions) in [("l10n,auth-cn", ""), ("l10n,auth-cn@cn", "global,cn")] {
+        let faults = made("ios", "swiftui", with, editions).unwrap_err();
+        assert_eq!(codes(&faults), [Refusal::BadAuth], "{with}");
+        assert!(faults[0].fix.contains("auth,auth-cn"), "{faults:?}");
+    }
+}
+
+/// `add auth-cn` writes into an app made with `auth` what `new --with
+/// l10n,auth,auth-cn` would have, keeps what `auth` wrote and names it.
+#[test]
+fn add_auth_cn_writes_what_new_writes_and_names_what_auth_wrote() {
+    let before = made("ios,macos", "swiftui", "l10n,auth", "").unwrap();
+    let has = |path: &str| before.iter().any(|file| file.path == path);
+    let Added {
+        files,
+        kept,
+        by_hand,
+    } = add(
+        "auth-cn",
+        "",
+        None,
+        "Tally",
+        Some(file(&before, "agent-xcode.toml")),
+        None,
+        &has,
+    )
+    .unwrap();
+    let after = made("ios,macos", "swiftui", "l10n,auth,auth-cn", "").unwrap();
+    for one in &files {
+        assert_eq!(one.contents, file(&after, &one.path), "{}", one.path);
+    }
+    let mut added = paths(&files);
+    added.sort_unstable();
+    let mut expected: Vec<&str> = CHINA.to_vec();
+    expected.extend([
+        "Apps/Shared/WeChatProvider.swift",
+        "Tests/Render/iOS/AuthCnRenderTests.swift",
+        "Tests/Render/macOS/AuthCnRenderTests.swift",
+        "agent-xcode.toml",
+    ]);
+    expected.sort_unstable();
+    assert_eq!(added, expected);
+    assert!(kept.is_empty(), "{kept:?}");
+    assert_eq!(by_hand.len(), 4, "{by_hand:?}");
+    assert!(by_hand[0].fix.contains("`signInWeChat`"), "{by_hand:?}");
+    assert!(by_hand[1].fix.contains("WechatOpenSDK"), "{by_hand:?}");
+
+    let bare = made("ios", "swiftui", "l10n", "").unwrap();
+    let none = |_: &str| false;
+    let faults = add(
+        "auth-cn",
+        "",
+        None,
+        "Tally",
+        Some(file(&bare, "agent-xcode.toml")),
+        None,
+        &none,
+    )
+    .unwrap_err();
+    assert_eq!(codes(&faults), [Refusal::BadAuth]);
+}

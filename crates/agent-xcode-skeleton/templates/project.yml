@@ -66,12 +66,34 @@ targets:
 {{#auth}}
       - package: GoogleSignIn
 {{/auth}}
+{{#auth-cn}}
+      # WeChat's OpenSDK, from the runtime, iOS only (`agent-xcode help accounts`).
+      - package: AgentXcodeRuntime
+        product: WechatOpenSDK
+{{/auth-cn}}
     settings:
       base:
         PRODUCT_BUNDLE_IDENTIFIER: {{edition_bundle_id}}
 {{#auth}}
+{{#auth-cn}}
+        # The categories of WeChat's static SDK, linked whole, as it asks.
+        OTHER_LDFLAGS: $(inherited) -ObjC
+        # Sign in with Apple, and the Universal Link WeChat opens the app with; WeChat's AppID and
+        # the link's host, which the Info.plist and the entitlements read (`agent-xcode help
+        # accounts`).
+{{#editions}}
+        CODE_SIGN_ENTITLEMENTS: Apps/Editions/{{edition}}/{{Name}}.entitlements
+{{/editions}}
+{{^editions}}
+        CODE_SIGN_ENTITLEMENTS: Apps/Shared/{{Name}}.entitlements
+{{/editions}}
+        WECHAT_APP_ID: wx0000000000000000
+        WECHAT_LINK_HOST: example.com
+{{/auth-cn}}
+{{^auth-cn}}
         # Sign in with Apple (`agent-xcode help accounts`).
         CODE_SIGN_ENTITLEMENTS: Apps/Shared/{{Name}}.entitlements
+{{/auth-cn}}
 {{^editions}}
         INFOPLIST_FILE: Apps/Shared/Info.plist
 {{/editions}}
@@ -136,8 +158,23 @@ targets:
       base:
         PRODUCT_BUNDLE_IDENTIFIER: {{edition_bundle_id}}
 {{#auth}}
+{{#auth-cn}}
+        # Sign in with Apple, and the Universal Link WeChat opens the app with; WeChat's AppID and
+        # the link's host, which the Info.plist and the entitlements read (`agent-xcode help
+        # accounts`).
+{{#editions}}
+        CODE_SIGN_ENTITLEMENTS: Apps/Editions/{{edition}}/{{Name}}.entitlements
+{{/editions}}
+{{^editions}}
+        CODE_SIGN_ENTITLEMENTS: Apps/Shared/{{Name}}.entitlements
+{{/editions}}
+        WECHAT_APP_ID: wx0000000000000000
+        WECHAT_LINK_HOST: example.com
+{{/auth-cn}}
+{{^auth-cn}}
         # Sign in with Apple (`agent-xcode help accounts`).
         CODE_SIGN_ENTITLEMENTS: Apps/Shared/{{Name}}.entitlements
+{{/auth-cn}}
 {{^editions}}
         INFOPLIST_FILE: Apps/Shared/Info.plist
 {{/editions}}
