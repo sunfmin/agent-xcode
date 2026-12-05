@@ -53,7 +53,9 @@ fn run(dir: &Path, asked: &Store) -> Result<Answer, Vec<Fault>> {
         }
         StoreAction::Shots => shots(dir, &app, &editions),
         StoreAction::Status => one(status(&app, &editions)),
-        StoreAction::Submit { owner } => one(owned(owner, "submit").and_then(|()| submit(&app, &editions))),
+        StoreAction::Submit { owner } => {
+            one(owned(owner, "submit").and_then(|()| submit(&app, &editions)))
+        }
         StoreAction::Publish { owner } => {
             one(owned(owner, "publish").and_then(|()| publish(&app, &editions)))
         }
@@ -78,7 +80,11 @@ fn editions(dir: &Path, only: Option<&str>) -> Result<Vec<Edition>, Vec<Fault>> 
             return Err(vec![bad_store(format!(
                 "{} has no edition `{only}`: its editions are {}",
                 root.display(),
-                if names.is_empty() { String::from("none") } else { names.join(", ") }
+                if names.is_empty() {
+                    String::from("none")
+                } else {
+                    names.join(", ")
+                }
             ))]);
         }
         names.retain(|name| name == only);
@@ -110,7 +116,11 @@ fn editions(dir: &Path, only: Option<&str>) -> Result<Vec<Edition>, Vec<Fault>> 
             Err(more) => faults.extend(more),
         }
     }
-    if faults.is_empty() { Ok(editions) } else { Err(faults) }
+    if faults.is_empty() {
+        Ok(editions)
+    } else {
+        Err(faults)
+    }
 }
 
 /// The refusal that `store/` is malformed.
@@ -118,7 +128,9 @@ fn bad_store(message: String) -> Fault {
     Fault {
         code: Refusal::BadStore,
         message,
-        fix: String::from("give the app a `store/` as `agent-xcode store --help` says, then run the command again"),
+        fix: String::from(
+            "give the app a `store/` as `agent-xcode store --help` says, then run the command again",
+        ),
     }
 }
 
@@ -130,18 +142,26 @@ struct Local {
     md5: String,
 }
 
+/// The screenshots of a locale on a display `store push` would upload, in
+/// order.
+struct Taken {
+    locale: String,
+    display: Display,
+    files: Vec<Local>,
+}
+
 /// The screenshots `store shots` left for each locale of `editions` on
 /// each display of `app`'s platforms, by locale and display, in order: each
 /// checked to be a PNG of a size its display takes, without alpha.
-fn local_shots(
-    dir: &Path,
-    app: &App,
-    editions: &[Edition],
-) -> Result<Vec<(String, Display, Vec<Local>)>, Vec<Fault>> {
+fn local_shots(dir: &Path, app: &App, editions: &[Edition]) -> Result<Vec<Taken>, Vec<Fault>> {
     let mut found = Vec::new();
     let mut faults = Vec::new();
     for locale in locales(editions) {
-        for display in app.platforms.iter().flat_map(|platform| store::displays(platform)) {
+        for display in app
+            .platforms
+            .iter()
+            .flat_map(|platform| store::displays(platform))
+        {
             let folder = dir
                 .join(store::SHOTS_DIR)
                 .join(&locale)
@@ -173,10 +193,18 @@ fn local_shots(
                     Err(fault) => faults.push(fault),
                 }
             }
-            found.push((locale.clone(), *display, shots));
+            found.push(Taken {
+                locale: locale.clone(),
+                display: *display,
+                files: shots,
+            });
         }
     }
-    if faults.is_empty() { Ok(found) } else { Err(faults) }
+    if faults.is_empty() {
+        Ok(found)
+    } else {
+        Err(faults)
+    }
 }
 
 /// Every locale of `editions`, sorted, each once.
@@ -195,14 +223,20 @@ fn checked(path: &Path, display: Display) -> Result<(), Fault> {
     let bad = |what: String| Fault {
         code: Refusal::BadScreenshot,
         message: format!("{} {what}", path.display()),
-        fix: String::from("run `agent-xcode store shots` again, which takes each on the device of its display and removes its alpha"),
+        fix: String::from(
+            "run `agent-xcode store shots` again, which takes each on the device of its display and removes its alpha",
+        ),
     };
     let bytes = fs::read(path).map_err(|error| bad(format!("could not be read: {error}")))?;
     let Some(png) = store::png(&bytes) else {
         return Err(bad(String::from("is no PNG")));
     };
     if !display.sizes().contains(&(png.width, png.height)) {
-        let sizes: Vec<String> = display.sizes().iter().map(|(w, h)| format!("{w}x{h}")).collect();
+        let sizes: Vec<String> = display
+            .sizes()
+            .iter()
+            .map(|(w, h)| format!("{w}x{h}"))
+            .collect();
         return Err(bad(format!(
             "is {}x{}: App Store Connect takes {} for {}",
             png.width,
@@ -212,7 +246,9 @@ fn checked(path: &Path, display: Display) -> Result<(), Fault> {
         )));
     }
     if png.alpha {
-        return Err(bad(String::from("has alpha, which App Store Connect refuses")));
+        return Err(bad(String::from(
+            "has alpha, which App Store Connect refuses",
+        )));
     }
     Ok(())
 }
@@ -231,18 +267,16 @@ fn app_id(client: &Client, app: &App, edition: &Edition) -> Result<String, Fault
 }
 
 /// Answers `store push`: what differs, made so unless `dry_run`.
-fn push(
-    app: &App,
-    editions: &[Edition],
-    shots: &[(String, Display, Vec<Local>)],
-    dry_run: bool,
-) -> Result<Answer, Fault> {
+fn push(app: &App, editions: &[Edition], shots: &[Taken], dry_run: bool) -> Result<Answer, Fault> {
     let client = Client::from_env(Refusal::StoreFailed, "agent-xcode store push --dry-run")?;
     let mut changes = Vec::new();
     let mut findings = Vec::new();
     if shots.is_empty() {
         findings.push(Finding {
-            finding: format!("there are no screenshots under {}, so none was compared", store::SHOTS_DIR),
+            finding: format!(
+                "there are no screenshots under {}, so none was compared",
+                store::SHOTS_DIR
+            ),
             fix: String::from("run `agent-xcode store shots` first"),
         });
     }
@@ -250,10 +284,12 @@ fn push(
         let app_id = app_id(&client, app, edition)?;
         let info = store::editable_info(&client.call("GET", &store::infos(&app_id), None)?)?;
         let gives = |level: Level| {
-            edition
-                .listings
-                .iter()
-                .any(|listing| listing.values.iter().any(|(field, _)| field.level() == level))
+            edition.listings.iter().any(|listing| {
+                listing
+                    .values
+                    .iter()
+                    .any(|(field, _)| field.level() == level)
+            })
         };
         match info {
             Some(info) => {
@@ -269,8 +305,11 @@ fn push(
             None => {}
         }
         for platform in &app.platforms {
-            let versions =
-                store::held_versions(&client.call("GET", &store::versions(&app_id, platform), None)?)?;
+            let versions = store::held_versions(&client.call(
+                "GET",
+                &store::versions(&app_id, platform),
+                None,
+            )?)?;
             let Some(version) = store::editable(&versions) else {
                 findings.push(Finding {
                     finding: format!(
@@ -281,21 +320,43 @@ fn push(
                 });
                 continue;
             };
-            changes.extend(level(&client, edition, Some(platform), Level::Version, &version.id, dry_run)?);
+            changes.extend(level(
+                &client,
+                edition,
+                Some(platform),
+                Level::Version,
+                &version.id,
+                dry_run,
+            )?);
             let held = store::held(
                 Level::Version,
                 &client.call("GET", &Level::Version.listed(&version.id), None)?,
             )?;
-            for (locale, display, files) in shots {
+            for Taken {
+                locale,
+                display,
+                files,
+            } in shots
+            {
                 if !edition.listings.iter().any(|l| &l.locale == locale)
                     || !store::displays(platform).contains(display)
                 {
                     continue;
                 }
-                let localization = held.iter().find(|h| &h.locale == locale).map(|h| h.id.clone());
-                if let Some(change) =
-                    screenshots(&client, edition, platform, locale, *display, localization, files, dry_run)?
-                {
+                let localization = held
+                    .iter()
+                    .find(|h| &h.locale == locale)
+                    .map(|h| h.id.clone());
+                if let Some(change) = screenshots(
+                    &client,
+                    edition,
+                    platform,
+                    locale,
+                    *display,
+                    localization,
+                    files,
+                    dry_run,
+                )? {
                     changes.push(change);
                 }
             }
@@ -348,7 +409,10 @@ fn screenshots(
     let mut held = Vec::new();
     if let Some(localization) = &localization {
         let sets = store::held_sets(&client.call("GET", &store::sets(localization), None)?)?;
-        set = sets.into_iter().find(|(_, kind)| kind == display.connect()).map(|(id, _)| id);
+        set = sets
+            .into_iter()
+            .find(|(_, kind)| kind == display.connect())
+            .map(|(id, _)| id);
         if let Some(set) = &set {
             held = store::held_screenshots(&client.call("GET", &store::screenshots(set), None)?)?;
         }
@@ -371,14 +435,23 @@ fn screenshots(
     let Some(localization) = localization else {
         return Err(Fault {
             code: Refusal::StoreFailed,
-            message: format!("App Store Connect holds no {locale} listing of {} on {platform} to file screenshots under", edition.name),
-            fix: String::from("give the edition's <locale>.toml a description, which creates the listing, then run `store push` again"),
+            message: format!(
+                "App Store Connect holds no {locale} listing of {} on {platform} to file screenshots under",
+                edition.name
+            ),
+            fix: String::from(
+                "give the edition's <locale>.toml a description, which creates the listing, then run `store push` again",
+            ),
         });
     };
     let set = match set {
         Some(set) => set,
         None => store::created(
-            &client.call("POST", "/v1/appScreenshotSets", Some(&store::set_body(&localization, display)))?,
+            &client.call(
+                "POST",
+                "/v1/appScreenshotSets",
+                Some(&store::set_body(&localization, display)),
+            )?,
             "making a screenshot set",
         )?,
     };
@@ -389,7 +462,9 @@ fn screenshots(
         )?;
     }
     for file in files {
-        let size = fs::metadata(&file.path).map(|m| m.len()).unwrap_or_default();
+        let size = fs::metadata(&file.path)
+            .map(|m| m.len())
+            .unwrap_or_default();
         let reserved = client.call(
             "POST",
             "/v1/appScreenshots",
@@ -416,8 +491,11 @@ fn status(app: &App, editions: &[Edition]) -> Result<Answer, Fault> {
     for edition in editions {
         let app_id = app_id(&client, app, edition)?;
         for platform in &app.platforms {
-            let held =
-                store::held_versions(&client.call("GET", &store::versions(&app_id, platform), None)?)?;
+            let held = store::held_versions(&client.call(
+                "GET",
+                &store::versions(&app_id, platform),
+                None,
+            )?)?;
             if let Some(newest) = held.first() {
                 versions.push(version(edition, platform, newest));
             }
@@ -446,12 +524,16 @@ fn owned(owner: bool, action: &str) -> Result<(), Fault> {
     Err(Fault {
         code: Refusal::NotTheOwner,
         message: if worker {
-            format!("`store {action}` runs under a factorium worker (FACTORIUM_WORKER is set): only the owner submits for review and releases")
+            format!(
+                "`store {action}` runs under a factorium worker (FACTORIUM_WORKER is set): only the owner submits for review and releases"
+            )
         } else {
             format!("`store {action}` was run without `--owner`")
         },
         fix: if worker {
-            String::from("leave it to the owner: say in your report which version waits, as `agent-xcode store status` answers it")
+            String::from(
+                "leave it to the owner: say in your report which version waits, as `agent-xcode store status` answers it",
+            )
         } else {
             format!("the owner runs `agent-xcode store {action} --owner`")
         },
@@ -461,40 +543,62 @@ fn owned(owner: bool, action: &str) -> Result<(), Fault> {
 /// Answers `store submit`: each editable version submitted for review.
 fn submit(app: &App, editions: &[Edition]) -> Result<Answer, Fault> {
     let client = Client::from_env(Refusal::StoreFailed, "agent-xcode store submit --owner")?;
-    let submitted = each_version(&client, app, editions, store::editable, "ready to submit", |app_id, platform, held| {
-        let submission = store::created(
-            &client.call("POST", "/v1/reviewSubmissions", Some(&store::submission_body(app_id, platform)))?,
-            "starting a review submission",
-        )?;
-        store::accepted(
-            &client.call("POST", "/v1/reviewSubmissionItems", Some(&store::item_body(&submission, &held.id)))?,
-            "adding the version to the review submission",
-        )?;
-        store::accepted(
-            &client.call(
-                "PATCH",
-                &format!("/v1/reviewSubmissions/{submission}"),
-                Some(&store::submitted_body(&submission)),
-            )?,
-            "submitting for review",
-        )
-    })?;
+    let submitted = each_version(
+        &client,
+        app,
+        editions,
+        store::editable,
+        "ready to submit",
+        |app_id, platform, held| {
+            let submission = store::created(
+                &client.call(
+                    "POST",
+                    "/v1/reviewSubmissions",
+                    Some(&store::submission_body(app_id, platform)),
+                )?,
+                "starting a review submission",
+            )?;
+            store::accepted(
+                &client.call(
+                    "POST",
+                    "/v1/reviewSubmissionItems",
+                    Some(&store::item_body(&submission, &held.id)),
+                )?,
+                "adding the version to the review submission",
+            )?;
+            store::accepted(
+                &client.call(
+                    "PATCH",
+                    &format!("/v1/reviewSubmissions/{submission}"),
+                    Some(&store::submitted_body(&submission)),
+                )?,
+                "submitting for review",
+            )
+        },
+    )?;
     Ok(Answer::Submitted { submitted })
 }
 
 /// Answers `store publish`: each version that passed review released.
 fn publish(app: &App, editions: &[Edition]) -> Result<Answer, Fault> {
     let client = Client::from_env(Refusal::StoreFailed, "agent-xcode store publish --owner")?;
-    let published = each_version(&client, app, editions, store::releasable, "waiting for its release", |_, _, held| {
-        store::accepted(
-            &client.call(
-                "POST",
-                "/v1/appStoreVersionReleaseRequests",
-                Some(&store::release_body(&held.id)),
-            )?,
-            "releasing the version",
-        )
-    })?;
+    let published = each_version(
+        &client,
+        app,
+        editions,
+        store::releasable,
+        "waiting for its release",
+        |_, _, held| {
+            store::accepted(
+                &client.call(
+                    "POST",
+                    "/v1/appStoreVersionReleaseRequests",
+                    Some(&store::release_body(&held.id)),
+                )?,
+                "releasing the version",
+            )
+        },
+    )?;
     Ok(Answer::Published { published })
 }
 
@@ -558,8 +662,15 @@ fn shots(dir: &Path, app: &App, editions: &[Edition]) -> Result<Answer, Vec<Faul
         .map_err(one)?;
     let locales = locales(editions);
     let mut findings = Vec::new();
-    crate::logged(dir, store::RAW_DIR, "xcodegen", &[String::from("generate")], &[], "generate")
-        .map_err(one)?;
+    crate::logged(
+        dir,
+        store::RAW_DIR,
+        "xcodegen",
+        &[String::from("generate")],
+        &[],
+        "generate",
+    )
+    .map_err(one)?;
     let mut shots = Vec::new();
     for platform in &app.platforms {
         if *platform != "IOS" {
@@ -592,16 +703,28 @@ fn shots(dir: &Path, app: &App, editions: &[Edition]) -> Result<Answer, Vec<Faul
 /// Runs the app's screenshot test, the scheme `<Name>Screenshots`, on a
 /// simulator of `display` leased from the pool: each of `locales` and
 /// `scenes` written under [`store::RAW_DIR`].
-fn take(dir: &Path, app: &App, display: Display, locales: &[String], scenes: &[String]) -> Result<(), Fault> {
+fn take(
+    dir: &Path,
+    app: &App,
+    display: Display,
+    locales: &[String],
+    scenes: &[String],
+) -> Result<(), Fault> {
     let no_device = |why: String| Fault {
         code: Refusal::NoSimulator,
         message: format!("no simulator for {}: {why}", display.connect()),
-        fix: String::from("install the newest iOS simulators in Xcode (Settings, Components), then run `store shots` again"),
+        fix: String::from(
+            "install the newest iOS simulators in Xcode (Settings, Components), then run `store shots` again",
+        ),
     };
     let named = display.device().unwrap_or_default();
     let device_type = simctl::device_type(named)
         .map_err(no_device)?
-        .ok_or_else(|| no_device(format!("`xcrun simctl list devicetypes` lists none named like {named}")))?;
+        .ok_or_else(|| {
+            no_device(format!(
+                "`xcrun simctl list devicetypes` lists none named like {named}"
+            ))
+        })?;
     let leased = simulator::simulator(&Simulator::Lease {
         runtime: None,
         device_type: Some(device_type),
@@ -635,11 +758,27 @@ fn take(dir: &Path, app: &App, display: Display, locales: &[String], scenes: &[S
     .map(|arg| String::from(*arg))
     .collect();
     let envs = [
-        (String::from("TEST_RUNNER_AGENT_XCODE_SHOTS"), absolute.display().to_string()),
-        (String::from("TEST_RUNNER_AGENT_XCODE_LOCALES"), locales.join(",")),
-        (String::from("TEST_RUNNER_AGENT_XCODE_SCENES"), scenes.join(",")),
+        (
+            String::from("TEST_RUNNER_AGENT_XCODE_SHOTS"),
+            absolute.display().to_string(),
+        ),
+        (
+            String::from("TEST_RUNNER_AGENT_XCODE_LOCALES"),
+            locales.join(","),
+        ),
+        (
+            String::from("TEST_RUNNER_AGENT_XCODE_SCENES"),
+            scenes.join(","),
+        ),
     ];
-    let ran = crate::logged(dir, store::RAW_DIR, "xcodebuild", &args, &envs, &format!("test-{}", display.connect()));
+    let ran = crate::logged(
+        dir,
+        store::RAW_DIR,
+        "xcodebuild",
+        &args,
+        &envs,
+        &format!("test-{}", display.connect()),
+    );
     let _ = simulator::simulator(&Simulator::Release {
         udid,
         idle: IDLE_SECONDS,
@@ -653,14 +792,25 @@ fn opaque(raw: &Path, png: &Path, display: Display) -> Result<(), Fault> {
     let bad = |what: String| Fault {
         code: Refusal::BadScreenshot,
         message: format!("{} {what}", raw.display()),
-        fix: String::from("the app's screenshot test writes <AGENT_XCODE_SHOTS>/<locale>/<scene>.png for each locale and scene it is given (`agent-xcode store --help`); fix it, then run `store shots` again"),
+        fix: String::from(
+            "the app's screenshot test writes <AGENT_XCODE_SHOTS>/<locale>/<scene>.png for each locale and scene it is given (`agent-xcode store --help`); fix it, then run `store shots` again",
+        ),
     };
-    let bytes = fs::read(raw).map_err(|_| bad(String::from("is missing: the screenshot test did not write it")))?;
+    let bytes = fs::read(raw).map_err(|_| {
+        bad(String::from(
+            "is missing: the screenshot test did not write it",
+        ))
+    })?;
     let flat = flatten(&bytes).ok_or_else(|| bad(String::from("is no PNG this can read")))?;
     if let Some(parent) = png.parent() {
         let _ = fs::create_dir_all(parent);
     }
-    fs::write(png, flat).map_err(|error| bad(format!("could not be written to {}: {error}", png.display())))?;
+    fs::write(png, flat).map_err(|error| {
+        bad(format!(
+            "could not be written to {}: {error}",
+            png.display()
+        ))
+    })?;
     checked(png, display)
 }
 
@@ -680,14 +830,18 @@ fn flatten(bytes: &[u8]) -> Option<Vec<u8>> {
     let rgb: Vec<u8> = match frame.color_type {
         png::ColorType::Rgb => pixels.to_vec(),
         png::ColorType::Rgba => pixels
-            .chunks_exact(4)
-            .flat_map(|p| [over_white(p[0], p[3]), over_white(p[1], p[3]), over_white(p[2], p[3])])
+            .as_chunks::<4>()
+            .0
+            .iter()
+            .flat_map(|[r, g, b, a]| [over_white(*r, *a), over_white(*g, *a), over_white(*b, *a)])
             .collect(),
         png::ColorType::Grayscale => pixels.iter().flat_map(|g| [*g, *g, *g]).collect(),
         png::ColorType::GrayscaleAlpha => pixels
-            .chunks_exact(2)
-            .flat_map(|p| {
-                let g = over_white(p[0], p[1]);
+            .as_chunks::<2>()
+            .0
+            .iter()
+            .flat_map(|[gray, a]| {
+                let g = over_white(*gray, *a);
                 [g, g, g]
             })
             .collect(),
@@ -714,7 +868,11 @@ mod tests {
         let mut encoder = png::Encoder::new(&mut out, width, height);
         encoder.set_color(color);
         encoder.set_depth(png::BitDepth::Eight);
-        encoder.write_header().unwrap().write_image_data(pixels).unwrap();
+        encoder
+            .write_header()
+            .unwrap()
+            .write_image_data(pixels)
+            .unwrap();
         out
     }
 
@@ -725,7 +883,9 @@ mod tests {
         let flat = flatten(&rgba).unwrap();
         let header = store::png(&flat).unwrap();
         assert_eq!((header.width, header.height, header.alpha), (2, 1, false));
-        let mut reader = png::Decoder::new(std::io::Cursor::new(flat)).read_info().unwrap();
+        let mut reader = png::Decoder::new(std::io::Cursor::new(flat))
+            .read_info()
+            .unwrap();
         let mut pixels = vec![0; reader.output_buffer_size().unwrap()];
         reader.next_frame(&mut pixels).unwrap();
         assert_eq!(pixels, [10, 20, 30, 255, 255, 255]);

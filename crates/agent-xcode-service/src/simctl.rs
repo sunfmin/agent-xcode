@@ -88,7 +88,11 @@ pub(crate) fn device_type(named: &str) -> Result<Option<String>, String> {
         .unwrap_or_default();
     Ok(types
         .iter()
-        .find(|kind| kind["name"].as_str().is_some_and(|name| name.contains(named)))
+        .find(|kind| {
+            kind["name"]
+                .as_str()
+                .is_some_and(|name| name.contains(named))
+        })
         .and_then(|kind| kind["identifier"].as_str())
         .map(String::from))
 }

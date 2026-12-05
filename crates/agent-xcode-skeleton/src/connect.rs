@@ -203,7 +203,12 @@ pub(crate) fn linked(kind: &str, id: &str) -> Value {
 }
 
 /// A request's body: one resource of `kind`, its `id` when it has one.
-pub(crate) fn data(kind: &str, id: Option<&str>, attributes: Value, relationships: Option<Value>) -> String {
+pub(crate) fn data(
+    kind: &str,
+    id: Option<&str>,
+    attributes: Value,
+    relationships: Option<Value>,
+) -> String {
     let mut resource = serde_json::Map::new();
     resource.insert(String::from("type"), Value::from(kind));
     if let Some(id) = id {
@@ -357,7 +362,9 @@ const FIX: &str = "read what App Store Connect said; fix the app or its record, 
 fn fix_for(code: Refusal) -> &'static str {
     match code {
         Refusal::UploadFailed => FIX,
-        _ => "read what App Store Connect said, fix the app's `store/` or its record there, then run the command again: it changes only what still differs",
+        _ => {
+            "read what App Store Connect said, fix the app's `store/` or its record there, then run the command again: it changes only what still differs"
+        }
     }
 }
 
@@ -471,8 +478,16 @@ mod tests {
     #[test]
     fn an_app_is_found_by_its_bundle_id_or_refused_with_who_makes_it() {
         let answer = r#"{"data": [{"id": "1", "attributes": {"bundleId": "com.example.other"}}, {"id": "2", "attributes": {"bundleId": "com.example.tally"}}]}"#;
-        assert_eq!(app_id(Refusal::UploadFailed, answer, "com.example.tally").unwrap(), "2");
-        let fault = app_id(Refusal::UploadFailed, r#"{"data": []}"#, "com.example.tally").unwrap_err();
+        assert_eq!(
+            app_id(Refusal::UploadFailed, answer, "com.example.tally").unwrap(),
+            "2"
+        );
+        let fault = app_id(
+            Refusal::UploadFailed,
+            r#"{"data": []}"#,
+            "com.example.tally",
+        )
+        .unwrap_err();
         assert_eq!(fault.code, Refusal::NoAppRecord);
         assert!(
             fault.fix.contains("New App") && fault.fix.contains("com.example.tally"),

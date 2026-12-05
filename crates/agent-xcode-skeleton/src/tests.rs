@@ -912,13 +912,25 @@ fn with_appstore_writes_the_listing_the_scenes_and_a_screenshot_scheme_of_its_ow
     for scene in &scenes {
         assert!(test.contains(&format!("case \"{scene}\"")), "{scene}");
     }
-    let listing = [(String::from("en-US.toml"), String::from(file(&with, APPSTORE[1])))];
+    let listing = [(
+        String::from("en-US.toml"),
+        String::from(file(&with, APPSTORE[1])),
+    )];
     assert!(crate::store::edition("main", &listing).is_ok());
     let project = file(&with, "project.yml");
-    assert!(project.contains("  TallyScreenshots:\n    type: bundle.ui-testing\n"), "{project}");
-    assert!(project.contains("    test:\n      targets:\n        - TallyScreenshots\n"), "{project}");
+    assert!(
+        project.contains("  TallyScreenshots:\n    type: bundle.ui-testing\n"),
+        "{project}"
+    );
+    assert!(
+        project.contains("    test:\n      targets:\n        - TallyScreenshots\n"),
+        "{project}"
+    );
     let gate = file(&with, "gate.sh");
-    assert!(!gate.contains("Screenshots"), "the gate runs the screenshots: {gate}");
+    assert!(
+        !gate.contains("Screenshots"),
+        "the gate runs the screenshots: {gate}"
+    );
     let plain = made("ios,macos", "swiftui");
     assert!(!file(&plain, "project.yml").contains("Screenshots"));
 
@@ -933,8 +945,15 @@ fn with_appstore_writes_the_listing_the_scenes_and_a_screenshot_scheme_of_its_ow
 fn add_appstore_writes_what_new_with_appstore_writes_and_names_the_project_by_hand() {
     let plain = made("ios,macos", "swiftui");
     let none = |_: &str| false;
-    let Added { files, by_hand, .. } =
-        add("appstore", "", None, "Tally", Some(file(&plain, "agent-xcode.toml")), &none).unwrap();
+    let Added { files, by_hand, .. } = add(
+        "appstore",
+        "",
+        None,
+        "Tally",
+        Some(file(&plain, "agent-xcode.toml")),
+        &none,
+    )
+    .unwrap();
     let with = made_with("appstore");
     let mut paths: Vec<&str> = files.iter().map(|f| f.path.as_str()).collect();
     paths.sort_unstable();
@@ -946,10 +965,13 @@ fn add_appstore_writes_what_new_with_appstore_writes_and_names_the_project_by_ha
         assert_eq!(added.contents, file(&with, &added.path), "{}", added.path);
     }
     assert_eq!(by_hand.len(), 1);
-    assert!(by_hand[0].fix.contains("TallyScreenshots") || by_hand[0].fix.contains("<Name>Screenshots"));
+    assert!(
+        by_hand[0].fix.contains("TallyScreenshots") || by_hand[0].fix.contains("<Name>Screenshots")
+    );
 
     let mac = file(&made("macos", "swiftui"), "agent-xcode.toml").to_owned();
-    let Added { files, by_hand, .. } = add("appstore", "", None, "Tally", Some(&mac), &none).unwrap();
+    let Added { files, by_hand, .. } =
+        add("appstore", "", None, "Tally", Some(&mac), &none).unwrap();
     assert!(!files.iter().any(|f| f.path == APPSTORE[2]));
     assert!(by_hand.is_empty());
 }

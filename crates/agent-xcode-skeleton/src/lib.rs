@@ -220,8 +220,18 @@ const TEMPLATES: [(&str, &str, &[&str], Mode); 40] = templates![
         ["api"],
         Seed
     ),
-    ("store/screenshots.toml", "appstore/screenshots.toml", ["appstore"], Seed),
-    ("store/main/en-US.toml", "appstore/listing.toml", ["appstore"], Seed),
+    (
+        "store/screenshots.toml",
+        "appstore/screenshots.toml",
+        ["appstore"],
+        Seed
+    ),
+    (
+        "store/main/en-US.toml",
+        "appstore/listing.toml",
+        ["appstore"],
+        Seed
+    ),
     (
         "Tests/Screenshots/iOS/StoreScreenshots.swift",
         "appstore/StoreScreenshots.swift",
@@ -475,7 +485,10 @@ pub fn add(
     for (path, template, needs, mode) in TEMPLATES {
         // A file of the capability for a platform the app lacks is not its.
         let mine = needs.contains(capability)
-            && needs.iter().filter(|need| *need != capability).all(|need| app(need));
+            && needs
+                .iter()
+                .filter(|need| *need != capability)
+                .all(|need| app(need));
         if mine {
             wanted.push(rendered(path, template, mode, &values, &on));
         }

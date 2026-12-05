@@ -81,7 +81,9 @@ impl Client {
             _ => Err(Fault {
                 code: Refusal::NoCredentials,
                 message: format!("the environment lacks {}", missing.join(", ")),
-                fix: format!("run it with the key, `(eval \"$(optokens env apple-dev-signing)\"; {run})`"),
+                fix: format!(
+                    "run it with the key, `(eval \"$(optokens env apple-dev-signing)\"; {run})`"
+                ),
             }),
         }
     }
@@ -155,7 +157,9 @@ impl Client {
                 opened.seek(SeekFrom::Start(part.offset))?;
                 opened.read_exact(&mut bytes)
             })
-            .map_err(|error| self.failed(format!("{} could not be read: {error}", file.display())))?;
+            .map_err(|error| {
+                self.failed(format!("{} could not be read: {error}", file.display()))
+            })?;
         let piece = self.dir.join("part");
         fs::write(&piece, &bytes).map_err(|error| {
             self.failed(format!("{} could not be written: {error}", piece.display()))
@@ -188,7 +192,9 @@ impl Client {
         Fault {
             code: self.code,
             message,
-            fix: String::from("see that App Store Connect answers from here, then run the command again"),
+            fix: String::from(
+                "see that App Store Connect answers from here, then run the command again",
+            ),
         }
     }
 }

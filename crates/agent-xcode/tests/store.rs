@@ -42,14 +42,19 @@ struct Host {
 
 impl Host {
     fn new(test: &str) -> Host {
-        let root = std::env::temp_dir().join(format!("agent-xcode-store-{test}-{}", std::process::id()));
+        let root =
+            std::env::temp_dir().join(format!("agent-xcode-store-{test}-{}", std::process::id()));
         let _ = fs::remove_dir_all(&root);
         let app = root.join("Tally");
         fs::create_dir_all(app.join("store/main")).unwrap();
         fs::create_dir_all(root.join("bin")).unwrap();
         let fake = Path::new(env!("CARGO_MANIFEST_DIR")).join("tests/fake/curl");
         std::os::unix::fs::symlink(fake, root.join("bin/curl")).unwrap();
-        fs::write(app.join("agent-xcode.toml"), "name = \"Tally\"\nplatforms = [\"ios\", \"macos\"]\n").unwrap();
+        fs::write(
+            app.join("agent-xcode.toml"),
+            "name = \"Tally\"\nplatforms = [\"ios\", \"macos\"]\n",
+        )
+        .unwrap();
         fs::write(
             app.join("project.yml"),
             "targets:\n  Tally:\n    settings:\n      base:\n        PRODUCT_BUNDLE_IDENTIFIER: com.example.tally\n",
@@ -60,9 +65,17 @@ impl Host {
             "name = \"Tally\"\nsubtitle = \"Counts\"\ndescription = \"Counts things.\"\nkeywords = \"count,tally\"\nsupport_url = \"https://example.com/help\"\n",
         )
         .unwrap();
-        fs::write(app.join("store/main/de-DE.toml"), "name = \"Zähler\"\ndescription = \"Zählt.\"\n").unwrap();
+        fs::write(
+            app.join("store/main/de-DE.toml"),
+            "name = \"Zähler\"\ndescription = \"Zählt.\"\n",
+        )
+        .unwrap();
         fs::write(root.join("asc.json"), connect().to_string()).unwrap();
-        Host { p8: key(&root), root, app }
+        Host {
+            p8: key(&root),
+            root,
+            app,
+        }
     }
 
     /// The binary with `args`, on this host's app, stand-in and key.
@@ -71,7 +84,14 @@ impl Host {
         command
             .args(args)
             .args(["--dir", self.app.to_str().unwrap()])
-            .env("PATH", format!("{}:{}", self.root.join("bin").display(), std::env::var("PATH").unwrap()))
+            .env(
+                "PATH",
+                format!(
+                    "{}:{}",
+                    self.root.join("bin").display(),
+                    std::env::var("PATH").unwrap()
+                ),
+            )
             .env("FAKE_ASC_STATE", self.root.join("asc.json"))
             .env("ASC_KEY_ID", "KEY")
             .env("ASC_ISSUER_ID", "ISSUER")
@@ -85,8 +105,12 @@ impl Host {
     fn answer(&self, mut command: Command) -> (Value, i32) {
         let output = command.output().unwrap();
         let stdout = String::from_utf8_lossy(&output.stdout);
-        let answer = serde_json::from_str(&stdout)
-            .unwrap_or_else(|_| panic!("no JSON: {stdout} {}", String::from_utf8_lossy(&output.stderr)));
+        let answer = serde_json::from_str(&stdout).unwrap_or_else(|_| {
+            panic!(
+                "no JSON: {stdout} {}",
+                String::from_utf8_lossy(&output.stderr)
+            )
+        });
         (answer, output.status.code().unwrap())
     }
 
@@ -110,8 +134,19 @@ impl Host {
 
     /// Writes a screenshot `name` of `locale` on `display`, a PNG header of
     /// `width` by `height` (RGB) and then `body`.
-    fn shot(&self, locale: &str, display: &str, name: &str, (width, height): (u32, u32), body: &str) {
-        let dir = self.app.join(".build/store/shots").join(locale).join(display);
+    fn shot(
+        &self,
+        locale: &str,
+        display: &str,
+        name: &str,
+        (width, height): (u32, u32),
+        body: &str,
+    ) {
+        let dir = self
+            .app
+            .join(".build/store/shots")
+            .join(locale)
+            .join(display);
         fs::create_dir_all(&dir).unwrap();
         let mut bytes = vec![0x89, b'P', b'N', b'G', 0x0d, 0x0a, 0x1a, 0x0a, 0, 0, 0, 13];
         bytes.extend(b"IHDR");
@@ -182,20 +217,34 @@ fn a_dry_run_answers_each_difference_and_changes_nothing() {
     );
     let findings = answer["findings"].to_string();
     assert!(findings.contains("no version on MAC_OS"), "{findings}");
-    assert!(findings.contains("no screenshots under .build/store/shots"), "{findings}");
+    assert!(
+        findings.contains("no screenshots under .build/store/shots"),
+        "{findings}"
+    );
     assert_eq!(host.connect(), connect());
-    assert!(host.calls().iter().all(|call| call.starts_with("GET ")), "{:?}", host.calls());
+    assert!(
+        host.calls().iter().all(|call| call.starts_with("GET ")),
+        "{:?}",
+        host.calls()
+    );
 }
 
 #[test]
 fn a_push_makes_app_store_connect_hold_the_listing_and_the_next_finds_no_change() {
     let host = Host::new("push");
     let (answer, code) = host.run(&["store", "push"]);
-    assert_eq!((code, answer["pushed"].clone()), (0, json!(true)), "{answer}");
+    assert_eq!(
+        (code, answer["pushed"].clone()),
+        (0, json!(true)),
+        "{answer}"
+    );
     assert_eq!(changes(&answer).len(), 5, "{answer}");
     let held = host.connect();
     assert_eq!(held["appInfoLocalizations"]["3"]["subtitle"], "Counts");
-    assert_eq!(held["appStoreVersionLocalizations"]["6"]["keywords"], "count,tally");
+    assert_eq!(
+        held["appStoreVersionLocalizations"]["6"]["keywords"],
+        "count,tally"
+    );
     let german: Vec<&Value> = held["appStoreVersionLocalizations"]
         .as_object()
         .unwrap()
@@ -206,21 +255,44 @@ fn a_push_makes_app_store_connect_hold_the_listing_and_the_next_finds_no_change(
     assert_eq!(german[0]["description"], "Zählt.");
     assert_eq!(german[0]["appStoreVersion"], "4");
     // The live Mac version is never written.
-    assert!(!host.calls().iter().any(|call| call.contains("/appStoreVersions/5/") && !call.starts_with("GET")));
+    assert!(
+        !host
+            .calls()
+            .iter()
+            .any(|call| call.contains("/appStoreVersions/5/") && !call.starts_with("GET"))
+    );
 
     let (again, code) = host.run(&["store", "push"]);
-    assert_eq!((code, changes(&again)), (0, Vec::<String>::new()), "{again}");
+    assert_eq!(
+        (code, changes(&again)),
+        (0, Vec::<String>::new()),
+        "{again}"
+    );
 }
 
 #[test]
 fn screenshots_are_uploaded_in_order_and_replaced_only_when_they_differ() {
     let host = Host::new("screenshots");
-    host.shot("en-US", "APP_IPHONE_67", "01-counter.png", (1320, 2868), "first");
-    host.shot("en-US", "APP_IPHONE_67", "02-counted.png", (1320, 2868), "second");
+    host.shot(
+        "en-US",
+        "APP_IPHONE_67",
+        "01-counter.png",
+        (1320, 2868),
+        "first",
+    );
+    host.shot(
+        "en-US",
+        "APP_IPHONE_67",
+        "02-counted.png",
+        (1320, 2868),
+        "second",
+    );
     let (answer, code) = host.run(&["store", "push"]);
     assert_eq!(code, 0, "{answer}");
     assert!(
-        changes(&answer).contains(&String::from("IOS en-US screenshots APP_IPHONE_67: none -> 2 screenshots")),
+        changes(&answer).contains(&String::from(
+            "IOS en-US screenshots APP_IPHONE_67: none -> 2 screenshots"
+        )),
         "{answer}"
     );
     let shots = |held: &Value| -> Vec<(String, String, String)> {
@@ -248,33 +320,69 @@ fn screenshots_are_uploaded_in_order_and_replaced_only_when_they_differ() {
             })
             .unwrap_or_default()
     };
-    let complete = |name: &str| (String::from(name), String::from("COMPLETE"), String::from("APP_IPHONE_67"));
-    assert_eq!(shots(&host.connect()), [complete("01-counter.png"), complete("02-counted.png")]);
+    let complete = |name: &str| {
+        (
+            String::from(name),
+            String::from("COMPLETE"),
+            String::from("APP_IPHONE_67"),
+        )
+    };
+    assert_eq!(
+        shots(&host.connect()),
+        [complete("01-counter.png"), complete("02-counted.png")]
+    );
 
     let (same, _) = host.run(&["store", "push", "--dry-run"]);
-    assert!(!changes(&same).iter().any(|c| c.contains("screenshots")), "{same}");
+    assert!(
+        !changes(&same).iter().any(|c| c.contains("screenshots")),
+        "{same}"
+    );
 
-    host.shot("en-US", "APP_IPHONE_67", "02-counted.png", (1320, 2868), "changed");
+    host.shot(
+        "en-US",
+        "APP_IPHONE_67",
+        "02-counted.png",
+        (1320, 2868),
+        "changed",
+    );
     let (changed, code) = host.run(&["store", "push"]);
     assert_eq!(code, 0, "{changed}");
     assert!(
-        changes(&changed).contains(&String::from("IOS en-US screenshots APP_IPHONE_67: 2 screenshots -> 2 screenshots")),
+        changes(&changed).contains(&String::from(
+            "IOS en-US screenshots APP_IPHONE_67: 2 screenshots -> 2 screenshots"
+        )),
         "{changed}"
     );
-    assert_eq!(shots(&host.connect()), [complete("01-counter.png"), complete("02-counted.png")]);
-    let deleted = host.calls().iter().filter(|call| call.starts_with("DELETE /v1/appScreenshots/")).count();
+    assert_eq!(
+        shots(&host.connect()),
+        [complete("01-counter.png"), complete("02-counted.png")]
+    );
+    let deleted = host
+        .calls()
+        .iter()
+        .filter(|call| call.starts_with("DELETE /v1/appScreenshots/"))
+        .count();
     assert_eq!(deleted, 2);
 }
 
 #[test]
 fn a_screenshot_of_a_size_its_display_does_not_take_is_refused_before_any_request() {
     let host = Host::new("screenshot-size");
-    host.shot("en-US", "APP_IPAD_PRO_3GEN_129", "01-counter.png", (1320, 2868), "iphone-sized");
+    host.shot(
+        "en-US",
+        "APP_IPAD_PRO_3GEN_129",
+        "01-counter.png",
+        (1320, 2868),
+        "iphone-sized",
+    );
     let (answer, code) = host.run(&["store", "push"]);
     assert_eq!(code, 1, "{answer}");
     assert_eq!(answer["faults"][0]["code"], "bad_screenshot");
     assert!(
-        answer["error"].as_str().unwrap().contains("is 1320x2868: App Store Connect takes 2064x2752"),
+        answer["error"]
+            .as_str()
+            .unwrap()
+            .contains("is 1320x2868: App Store Connect takes 2064x2752"),
         "{answer}"
     );
     assert!(host.calls().is_empty());
@@ -288,18 +396,29 @@ fn a_key_app_store_connect_does_not_take_is_refused_quoting_it() {
     let (answer, code) = host.answer(command);
     assert_eq!(code, 1, "{answer}");
     assert_eq!(answer["faults"][0]["code"], "store_failed");
-    assert!(answer["error"].as_str().unwrap().contains("401 NOT_AUTHORIZED"), "{answer}");
+    assert!(
+        answer["error"]
+            .as_str()
+            .unwrap()
+            .contains("401 NOT_AUTHORIZED"),
+        "{answer}"
+    );
 }
 
 #[test]
 fn without_the_key_each_credential_missing_is_named() {
     let host = Host::new("no-key");
     let mut command = host.command(&["store", "status"]);
-    command.env_remove("ASC_ISSUER_ID").env("ASC_PRIVATE_KEY_B64", "");
+    command
+        .env_remove("ASC_ISSUER_ID")
+        .env("ASC_PRIVATE_KEY_B64", "");
     let (answer, code) = host.answer(command);
     assert_eq!(code, 1, "{answer}");
     assert_eq!(answer["faults"][0]["code"], "no_credentials");
-    assert_eq!(answer["error"], "the environment lacks ASC_ISSUER_ID, ASC_PRIVATE_KEY_B64");
+    assert_eq!(
+        answer["error"],
+        "the environment lacks ASC_ISSUER_ID, ASC_PRIVATE_KEY_B64"
+    );
     assert!(host.calls().is_empty());
 }
 
@@ -310,9 +429,21 @@ fn a_malformed_store_is_refused_naming_each_file() {
     let (answer, code) = host.run(&["store", "push", "--dry-run"]);
     assert_eq!(code, 1, "{answer}");
     assert_eq!(answer["faults"][0]["code"], "bad_store");
-    assert!(answer["error"].as_str().unwrap().contains("store/main/en-US.toml holds `colour`"), "{answer}");
+    assert!(
+        answer["error"]
+            .as_str()
+            .unwrap()
+            .contains("store/main/en-US.toml holds `colour`"),
+        "{answer}"
+    );
     let (answer, _) = host.run(&["store", "status", "--edition", "cn"]);
-    assert!(answer["error"].as_str().unwrap().contains("has no edition `cn`: its editions are main"), "{answer}");
+    assert!(
+        answer["error"]
+            .as_str()
+            .unwrap()
+            .contains("has no edition `cn`: its editions are main"),
+        "{answer}"
+    );
 }
 
 #[test]
@@ -333,12 +464,26 @@ fn status_answers_each_platforms_newest_version_and_its_state() {
 fn only_the_owner_submits_for_review_and_never_a_factorium_worker() {
     let host = Host::new("submit");
     let (answer, code) = host.run(&["store", "submit"]);
-    assert_eq!((code, answer["faults"][0]["code"].clone()), (1, json!("not_the_owner")), "{answer}");
+    assert_eq!(
+        (code, answer["faults"][0]["code"].clone()),
+        (1, json!("not_the_owner")),
+        "{answer}"
+    );
     let mut worker = host.command(&["store", "submit", "--owner"]);
     worker.env("FACTORIUM_WORKER", "some-worker");
     let (answer, code) = host.answer(worker);
-    assert_eq!((code, answer["faults"][0]["code"].clone()), (1, json!("not_the_owner")), "{answer}");
-    assert!(answer["error"].as_str().unwrap().contains("FACTORIUM_WORKER"), "{answer}");
+    assert_eq!(
+        (code, answer["faults"][0]["code"].clone()),
+        (1, json!("not_the_owner")),
+        "{answer}"
+    );
+    assert!(
+        answer["error"]
+            .as_str()
+            .unwrap()
+            .contains("FACTORIUM_WORKER"),
+        "{answer}"
+    );
     assert!(host.calls().is_empty(), "{:?}", host.calls());
 
     let (answer, code) = host.run(&["store", "submit", "--owner"]);
@@ -349,7 +494,13 @@ fn only_the_owner_submits_for_review_and_never_a_factorium_worker() {
     );
     let (again, code) = host.run(&["store", "submit", "--owner"]);
     assert_eq!(code, 1, "{again}");
-    assert!(again["error"].as_str().unwrap().contains("no version of main is ready to submit"), "{again}");
+    assert!(
+        again["error"]
+            .as_str()
+            .unwrap()
+            .contains("no version of main is ready to submit"),
+        "{again}"
+    );
 }
 
 #[test]
@@ -359,7 +510,11 @@ fn only_the_owner_releases_a_version_that_passed_review() {
     held["appStoreVersions"]["4"]["appStoreState"] = json!("PENDING_DEVELOPER_RELEASE");
     fs::write(host.root.join("asc.json"), held.to_string()).unwrap();
     let (answer, code) = host.run(&["store", "publish"]);
-    assert_eq!((code, answer["faults"][0]["code"].clone()), (1, json!("not_the_owner")), "{answer}");
+    assert_eq!(
+        (code, answer["faults"][0]["code"].clone()),
+        (1, json!("not_the_owner")),
+        "{answer}"
+    );
     let (answer, code) = host.run(&["store", "publish", "--owner"]);
     assert_eq!(code, 0, "{answer}");
     assert_eq!(

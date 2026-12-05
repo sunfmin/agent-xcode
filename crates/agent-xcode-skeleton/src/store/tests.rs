@@ -41,7 +41,10 @@ fn a_malformed_edition_names_every_fault_and_its_file() {
     let faults = edition(
         "global",
         &files(&[
-            ("en-US.toml", "name = \"A name far longer than thirty characters\"\ncolour = \"red\"\n"),
+            (
+                "en-US.toml",
+                "name = \"A name far longer than thirty characters\"\ncolour = \"red\"\n",
+            ),
             ("de-DE.toml", "name = "),
             ("edition.toml", "team = \"X\"\n"),
         ]),
@@ -50,19 +53,45 @@ fn a_malformed_edition_names_every_fault_and_its_file() {
     let messages: Vec<&str> = faults.iter().map(|f| f.message.as_str()).collect();
     assert_eq!(faults.len(), 4, "{messages:?}");
     assert!(faults.iter().all(|f| f.code == Refusal::BadStore));
-    assert!(messages.iter().any(|m| m.contains("store/global/en-US.toml's `name` has 40 characters")));
-    assert!(messages.iter().any(|m| m.contains("store/global/en-US.toml holds `colour`")));
-    assert!(messages.iter().any(|m| m.contains("store/global/de-DE.toml is no TOML")));
-    assert!(messages.iter().any(|m| m.contains("edition.toml holds `team`")));
+    assert!(
+        messages
+            .iter()
+            .any(|m| m.contains("store/global/en-US.toml's `name` has 40 characters"))
+    );
+    assert!(
+        messages
+            .iter()
+            .any(|m| m.contains("store/global/en-US.toml holds `colour`"))
+    );
+    assert!(
+        messages
+            .iter()
+            .any(|m| m.contains("store/global/de-DE.toml is no TOML"))
+    );
+    assert!(
+        messages
+            .iter()
+            .any(|m| m.contains("edition.toml holds `team`"))
+    );
     let empty = edition("cn", &[]).unwrap_err();
-    assert!(empty[0].message.contains("store/cn holds no <locale>.toml"), "{empty:?}");
+    assert!(
+        empty[0].message.contains("store/cn holds no <locale>.toml"),
+        "{empty:?}"
+    );
 }
 
 #[test]
 fn scenes_are_named_in_order() {
-    assert_eq!(scenes("scenes = [\"counter\", \"counted-3\"]").unwrap(), ["counter", "counted-3"]);
+    assert_eq!(
+        scenes("scenes = [\"counter\", \"counted-3\"]").unwrap(),
+        ["counter", "counted-3"]
+    );
     for malformed in ["scenes = []", "scenes = [\"a b\"]", "other = 1", "scenes ="] {
-        assert_eq!(scenes(malformed).unwrap_err().code, Refusal::BadStore, "{malformed}");
+        assert_eq!(
+            scenes(malformed).unwrap_err().code,
+            Refusal::BadStore,
+            "{malformed}"
+        );
     }
 }
 
@@ -80,9 +109,19 @@ fn only_what_differs_is_written_and_a_missing_language_is_created() {
     ]})
     .to_string();
     let held = held(Level::Info, &answer).unwrap();
-    assert_eq!(held[0].values[1], (Field::Subtitle, Some(String::from("Old"))));
+    assert_eq!(
+        held[0].values[1],
+        (Field::Subtitle, Some(String::from("Old")))
+    );
     let listings = [
-        listing("en-US", &[(Field::Name, "Tally"), (Field::Subtitle, "Counts"), (Field::Description, "version-level")]),
+        listing(
+            "en-US",
+            &[
+                (Field::Name, "Tally"),
+                (Field::Subtitle, "Counts"),
+                (Field::Description, "version-level"),
+            ],
+        ),
         listing("de-DE", &[(Field::Name, "Zähler")]),
     ];
     let writes = writes(Level::Info, &listings, &held);
@@ -92,7 +131,11 @@ fn only_what_differs_is_written_and_a_missing_language_is_created() {
             Write {
                 locale: String::from("en-US"),
                 id: Some(String::from("L1")),
-                fields: vec![(Field::Subtitle, Some(String::from("Old")), String::from("Counts"))],
+                fields: vec![(
+                    Field::Subtitle,
+                    Some(String::from("Old")),
+                    String::from("Counts")
+                )],
             },
             Write {
                 locale: String::from("de-DE"),
@@ -106,11 +149,20 @@ fn only_what_differs_is_written_and_a_missing_language_is_created() {
     assert_eq!(changes[1].was, None);
 
     let (method, path, body) = request(Level::Info, "I1", &writes[0]);
-    assert_eq!((method, path.as_str()), ("PATCH", "/v1/appInfoLocalizations/L1"));
+    assert_eq!(
+        (method, path.as_str()),
+        ("PATCH", "/v1/appInfoLocalizations/L1")
+    );
     let body: Value = serde_json::from_str(&body).unwrap();
-    assert_eq!(body["data"], json!({"type": "appInfoLocalizations", "id": "L1", "attributes": {"subtitle": "Counts"}}));
+    assert_eq!(
+        body["data"],
+        json!({"type": "appInfoLocalizations", "id": "L1", "attributes": {"subtitle": "Counts"}})
+    );
     let (method, path, body) = request(Level::Version, "V1", &writes[1]);
-    assert_eq!((method, path.as_str()), ("POST", "/v1/appStoreVersionLocalizations"));
+    assert_eq!(
+        (method, path.as_str()),
+        ("POST", "/v1/appStoreVersionLocalizations")
+    );
     let body: Value = serde_json::from_str(&body).unwrap();
     assert_eq!(body["data"]["attributes"]["locale"], "de-DE");
     assert_eq!(
@@ -147,9 +199,16 @@ fn a_refusal_is_a_store_failed_quoting_app_store_connect() {
     let answer = r#"{"errors": [{"status": "401", "code": "NOT_AUTHORIZED", "title": "Authentication credentials are missing or invalid."}]}"#;
     let fault = held(Level::Version, answer).unwrap_err();
     assert_eq!(fault.code, Refusal::StoreFailed);
-    assert!(fault.message.contains("401 NOT_AUTHORIZED"), "{}", fault.message);
+    assert!(
+        fault.message.contains("401 NOT_AUTHORIZED"),
+        "{}",
+        fault.message
+    );
     assert_eq!(accepted("", "deleting").unwrap(), ());
-    assert_eq!(accepted(answer, "patching").unwrap_err().code, Refusal::StoreFailed);
+    assert_eq!(
+        accepted(answer, "patching").unwrap_err().code,
+        Refusal::StoreFailed
+    );
 }
 
 /// A PNG's first 33 bytes: its signature and its header chunk.
@@ -164,7 +223,14 @@ fn header(width: u32, height: u32, color: u8) -> Vec<u8> {
 
 #[test]
 fn a_png_header_says_its_size_and_whether_it_has_alpha() {
-    assert_eq!(png(&header(1320, 2868, 2)), Some(Png { width: 1320, height: 2868, alpha: false }));
+    assert_eq!(
+        png(&header(1320, 2868, 2)),
+        Some(Png {
+            width: 1320,
+            height: 2868,
+            alpha: false
+        })
+    );
     assert!(png(&header(1, 1, 6)).unwrap().alpha);
     let mut transparent = header(1, 1, 2);
     transparent.extend(b"\0\0\0\x06tRNS");
@@ -178,7 +244,10 @@ fn a_png_header_says_its_size_and_whether_it_has_alpha() {
 
 #[test]
 fn screenshots_are_the_same_only_with_every_md5_in_order() {
-    let held = vec![(String::from("S1"), Some(String::from("a"))), (String::from("S2"), Some(String::from("b")))];
+    let held = vec![
+        (String::from("S1"), Some(String::from("a"))),
+        (String::from("S2"), Some(String::from("b"))),
+    ];
     assert!(same(&held, &[String::from("a"), String::from("b")]));
     assert!(!same(&held, &[String::from("b"), String::from("a")]));
     assert!(!same(&held, &[String::from("a")]));
@@ -196,7 +265,11 @@ fn a_committed_screenshot_that_failed_is_refused_with_its_errors() {
     };
     assert!(delivered(&answer("COMPLETE"), "01-a.png").is_ok());
     let fault = delivered(&answer("FAILED"), "01-a.png").unwrap_err();
-    assert!(fault.message.contains("IMAGE_INCORRECT_CHECKSUM bad"), "{}", fault.message);
+    assert!(
+        fault.message.contains("IMAGE_INCORRECT_CHECKSUM bad"),
+        "{}",
+        fault.message
+    );
 }
 
 #[test]
@@ -204,7 +277,10 @@ fn the_review_bodies_link_what_app_store_connect_asks() {
     let body: Value = serde_json::from_str(&submission_body("A", "IOS")).unwrap();
     assert_eq!(body["data"]["attributes"]["platform"], "IOS");
     let body: Value = serde_json::from_str(&item_body("R", "V")).unwrap();
-    assert_eq!(body["data"]["relationships"]["appStoreVersion"]["data"]["id"], "V");
+    assert_eq!(
+        body["data"]["relationships"]["appStoreVersion"]["data"]["id"],
+        "V"
+    );
     let body: Value = serde_json::from_str(&submitted_body("R")).unwrap();
     assert_eq!(body["data"]["attributes"]["submitted"], true);
     let body: Value = serde_json::from_str(&release_body("V")).unwrap();

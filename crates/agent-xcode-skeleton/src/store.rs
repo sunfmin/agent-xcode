@@ -513,7 +513,7 @@ pub fn held_versions(answer: &str) -> Result<Vec<HeldVersion>, Fault> {
                 .unwrap_or_default(),
         })
         .collect();
-    versions.sort_by(|a, b| numbers(&b.version).cmp(&numbers(&a.version)));
+    versions.sort_by_key(|v| std::cmp::Reverse(numbers(&v.version)));
     Ok(versions)
 }
 
