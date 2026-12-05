@@ -64,6 +64,7 @@ dependencies = [
  "flux-alloc",
  "flux-core",
  "regex",
+ "serde_json",
  "toml",
  "yaml-rust2",
 ]

@@ -43,7 +43,7 @@ fn plain(url: &str) -> String {
 }
 
 /// Whether the package at `url` is Apple's, or agent-xcode's runtime.
-fn first_party(url: &str) -> bool {
+pub(crate) fn first_party(url: &str) -> bool {
     let url = plain(url);
     url == plain(RUNTIME_URL)
         || ["github.com/apple/", "github.com/swiftlang/"]

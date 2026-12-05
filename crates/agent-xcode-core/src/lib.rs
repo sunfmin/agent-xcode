@@ -27,7 +27,7 @@ pub const VERSION: &str = match option_env!("AGENT_XCODE_RELEASE") {
 /// The skeleton's version, recorded in each new app's `agent-xcode.toml`
 /// and in the header of each file that is the skeleton's: raised whenever a
 /// template changes what a new app gets.
-pub const SKELETON: u32 = 22;
+pub const SKELETON: u32 = 23;
 
 /// The oldest skeleton an app may be at and still pass `doctor`: a file of
 /// a skeleton from this one up to [`SKELETON`] is debt, answered on stderr
@@ -479,6 +479,18 @@ pub enum Rule {
     TelemetryPlan,
     /// An app made `--with compliance` whose `sdk-inventory.yaml` breaks its format, or whose generated `Declared.swift`, the compliance page's lists, is missing or is not what `agent-xcode telemetry` generates from it and `data-inventory.yaml` now ([compliance](help:compliance)).
     ComplianceDeclarations,
+    /// A Swift source the app ships (none under a `Tests` directory) calls an API of a required-reason category (`UserDefaults`, a file's timestamp, `systemUptime`, the disk's free space, the active keyboards) that no `PrivacyInfo.xcprivacy` of the app declares with a reason; or an embedded framework (`.framework`, `.xcframework`) carries no `PrivacyInfo.xcprivacy` of its own ([privacy](help:privacy)).
+    RequiredReason,
+    /// The kinds of data `PrivacyInfo.xcprivacy`'s `NSPrivacyCollectedDataTypes` declares, each with whether it is linked to the user, used for tracking and its purposes, are not those `data-inventory.yaml` lists ([privacy](help:privacy)).
+    CollectedData,
+    /// In an app made `--with compliance`, a package a committed `Package.resolved` pins, Apple's and agent-xcode's runtime aside, is no SDK of `sdk-inventory.yaml`, or an SDK names as its `package` one no `Package.resolved` pins ([compliance](help:compliance)).
+    SdkInventory,
+    /// A permission's purpose string of the Info.plist (`NSCameraUsageDescription`, any `NS…UsageDescription`) has no translation in a language the app's String Catalog has, in `InfoPlist.xcstrings` or that language's `InfoPlist.strings` ([privacy](help:privacy)).
+    UsageDescription,
+    /// An edition `agent-xcode.toml`'s `[residency]` keeps in the country links an SDK it lists as `overseas`, as `sdk-inventory.yaml` says each edition links them ([compliance](help:compliance)).
+    OverseasSdk,
+    /// The Info.plist asks for `NSUserTrackingUsageDescription`, and the app tracks no one: no item of `data-inventory.yaml` and no `PrivacyInfo.xcprivacy` says it tracks ([privacy](help:privacy)).
+    TrackingDescription,
     /// The app depends on swift-snapshot-testing and its gate does not set `SNAPSHOT_TESTING_RECORD=never` ([render](help:render)).
     SnapshotRecord,
     /// A package from outside the repository that is neither Apple's nor agent-xcode's runtime has no `[[dependency]]` in `agent-xcode.toml` with its `name`, `why` and `license` ([beliefs](help:beliefs)).

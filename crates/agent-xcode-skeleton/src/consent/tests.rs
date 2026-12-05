@@ -4,11 +4,12 @@ use crate::{Added, File, Target, add, plan};
 
 /// The files `--with consent` writes whatever else the app chose, the terms
 /// apart.
-const CONSENT: [&str; 4] = [
+const CONSENT: [&str; 5] = [
     "Packages/TallyKit/Sources/TallyKit/Consent.swift",
     "Packages/TallyKit/Tests/TallyKitTests/ConsentTests.swift",
     "Apps/Shared/ConsentScreen.swift",
     "Apps/Shared/PrivacySettings.swift",
+    "Apps/Shared/PrivacyInfo.xcprivacy",
 ];
 
 /// Each key of the catalog the consent screen and the privacy settings name.

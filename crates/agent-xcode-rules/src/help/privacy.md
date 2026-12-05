@@ -22,6 +22,18 @@ How an app asks for consent before anything leaves the device: one gate in the p
 
 - With a backend ([backend](help:backend)), the consent is recorded there by a command of the backend's own, called through the client generated from its document: `Consent(terms:record:)` takes the call, and makes it only once the user agreed, with the version and the AI answer. The app keeps no second client for it.
 
+## The privacy manifest
+
+- `Apps/Shared/PrivacyInfo.xcprivacy`, in every app target, is the app's privacy manifest, which App Store Connect reads at each upload. `--with consent` (and `auth`) writes it.
+- Each required-reason API the code the app ships calls is declared in `NSPrivacyAccessedAPITypes` with the reason Apple's list gives for it: `UserDefaults` and `@AppStorage` (`NSPrivacyAccessedAPICategoryUserDefaults`, `CA92.1` for the app's own), a file's creation or modification date, `systemUptime` and `mach_absolute_time`, the disk's free space, the active keyboards. An upload calling one undeclared is refused. Doctor's `required_reason` names the first call of each category no manifest declares; a test's code is not shipped and not read.
+- An embedded framework (`.framework`, `.xcframework`) carries its own `PrivacyInfo.xcprivacy`; a package from outside brings its own, which its release must carry.
+- `NSPrivacyCollectedDataTypes` declares what `data-inventory.yaml` lists ([telemetry](help:telemetry)): a dictionary per kind of data, its items of that kind together, `NSPrivacyCollectedDataTypeLinked` and `NSPrivacyCollectedDataTypeTracking` true when any of them is, and the purposes of all of them. Change the inventory and the manifest together: doctor's `collected_data` names each kind declared otherwise.
+
+## The permissions' purpose strings
+
+- Each purpose string iOS shows when it asks a permission (`NSCameraUsageDescription`, any `NS…UsageDescription`, in an Info.plist or as project.yml's `INFOPLIST_KEY_…`) is translated into each language of the app's String Catalog, in `Apps/Shared/InfoPlist.xcstrings`, a String Catalog in every app target whose keys are the Info.plist's ([l10n](help:l10n)). Doctor's `usage_description` names each untranslated one.
+- `NSUserTrackingUsageDescription` is asked only by an app that tracks, which `data-inventory.yaml`'s `tracking` and the manifest's `NSPrivacyTracking` say; doctor's `tracking_description` names it in an app that tracks no one, which App Review rejects.
+
 ## The checks
 
 The package's tests hold the gate on the host, the network a fake that counts what it was asked to send: before the user agrees, after they decline and after they withdraw, every purpose is refused and the fake was sent nothing; the AI processing is refused without its own toggle; a raised version asks again; the record is sent only after the user agreed.

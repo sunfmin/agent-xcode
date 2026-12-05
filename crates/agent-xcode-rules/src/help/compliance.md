@@ -10,6 +10,17 @@ How an app shows what China mainland asks an app to show: a compliance page gene
 
 - `sdk-inventory.yaml`, at the app's root, is the one home of the third-party SDKs the app links: a list `sdks`, each with `name`, `developer` (the company the data goes to), `version`, `purpose` (what the app uses it for), `collects` (the kinds of data it collects, as `data-inventory.yaml`'s `category` names them: `user_id`, `email_address`, `coarse_location`, …; `[]` for none), `privacy_policy` (an `https://` link) and, for one only some editions link, `editions`, each an edition of `agent-xcode.toml`. Adding an SDK starts here.
 - What the app collects is `data-inventory.yaml`'s ([telemetry](help:telemetry)); the third parties that receive some are the SDKs whose `collects` is not empty.
+- An SDK a package of its own brings names it as `package`, the identity `Package.resolved` pins it by (the last part of its URL, lowercased: `googlesignin-ios`); one named as its package is pinned needs none. Commit the `Package.resolved` Xcode writes (under `<Name>.xcodeproj/project.xcworkspace/xcshareddata/swiftpm/`, un-ignored) and doctor's `sdk_inventory` holds the two together: each package it pins, Apple's and agent-xcode's runtime aside, is an SDK of the inventory, a package that one brings among them, and each SDK's `package` is pinned.
+
+## Data kept in the country
+
+- An edition whose users' data may not leave the country (China's) links no SDK that sends it abroad. `agent-xcode.toml` says which, in `[residency]`: `editions`, the editions kept in the country (an app of one edition leaves it out, and is kept whole), and `overseas`, each SDK, as `sdk-inventory.yaml` names it, that sends data abroad. Doctor's `overseas_sdk` names each overseas SDK such an edition links, as the inventory's `editions` say; agent-xcode reads no edition's name as China's.
+
+```toml
+[residency]
+editions = ["cn"]
+overseas = ["GoogleSignIn"]
+```
 - `agent-xcode telemetry` generates from the two `Packages/<Name>Kit/Sources/<Name>Kit/Compliance/Declared.swift`, `Declarations.app`, which `ComplianceInfo` lists, each edition the SDKs it links. The file is headed as generated and never edited: doctor's `compliance_declarations` finds it drifted until it is generated again, so a page that no longer says what the files declare fails the app's gate.
 
 ## The AI-generated label

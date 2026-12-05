@@ -1,6 +1,7 @@
 # Each third-party SDK {{Name}} links: who makes it, the version linked, what the app uses it for,
 # the kinds of data it collects (as data-inventory.yaml's `category` names them, `[]` for none)
-# and its privacy policy; `editions`, for one only some editions link. The one home of the
+# and its privacy policy; `editions`, for one only some editions link; `package`, for one a
+# package of its own brings, the identity Package.resolved pins it by. The one home of the
 # compliance page's SDK list and third-party sharing list: change it here, then run
 # `agent-xcode telemetry` (`agent-xcode help compliance`).
 sdks:
@@ -11,6 +12,7 @@ sdks:
     purpose: Sign in with a Google account.
     collects: [name, email_address, user_id]
     privacy_policy: https://policies.google.com/privacy
+    package: googlesignin-ios
 {{/auth}}
 {{#auth-cn}}
   - name: WechatOpenSDK

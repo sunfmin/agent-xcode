@@ -35,52 +35,76 @@ const KINDS: [(&str, &str); 4] = [
 ];
 
 /// The kinds of data App Store Connect's privacy answers name, as the
-/// inventory's `category` writes them.
-pub(crate) const CATEGORIES: [&str; 32] = [
-    "name",
-    "email_address",
-    "phone_number",
-    "physical_address",
-    "other_contact_info",
-    "health",
-    "fitness",
-    "payment_info",
-    "credit_info",
-    "other_financial_info",
-    "precise_location",
-    "coarse_location",
-    "sensitive_info",
-    "contacts",
-    "emails_or_text_messages",
-    "photos_or_videos",
-    "audio_data",
-    "gameplay_content",
-    "customer_support",
-    "other_user_content",
-    "browsing_history",
-    "search_history",
-    "user_id",
-    "device_id",
-    "purchase_history",
-    "product_interaction",
-    "advertising_data",
-    "other_usage_data",
-    "crash_data",
-    "performance_data",
-    "other_diagnostic_data",
-    "other_data_types",
+/// inventory's `category` writes them, each with the name a privacy
+/// manifest's `NSPrivacyCollectedDataType` gives it, after its
+/// `NSPrivacyCollectedDataType`.
+pub(crate) const CATEGORIES: [(&str, &str); 32] = [
+    ("name", "Name"),
+    ("email_address", "EmailAddress"),
+    ("phone_number", "PhoneNumber"),
+    ("physical_address", "PhysicalAddress"),
+    ("other_contact_info", "OtherUserContactInfo"),
+    ("health", "Health"),
+    ("fitness", "Fitness"),
+    ("payment_info", "PaymentInfo"),
+    ("credit_info", "CreditInfo"),
+    ("other_financial_info", "OtherFinancialInfo"),
+    ("precise_location", "PreciseLocation"),
+    ("coarse_location", "CoarseLocation"),
+    ("sensitive_info", "SensitiveInfo"),
+    ("contacts", "Contacts"),
+    ("emails_or_text_messages", "EmailsOrTextMessages"),
+    ("photos_or_videos", "PhotosorVideos"),
+    ("audio_data", "AudioData"),
+    ("gameplay_content", "GameplayContent"),
+    ("customer_support", "CustomerSupport"),
+    ("other_user_content", "OtherUserContent"),
+    ("browsing_history", "BrowsingHistory"),
+    ("search_history", "SearchHistory"),
+    ("user_id", "UserID"),
+    ("device_id", "DeviceID"),
+    ("purchase_history", "PurchaseHistory"),
+    ("product_interaction", "ProductInteraction"),
+    ("advertising_data", "AdvertisingData"),
+    ("other_usage_data", "OtherUsageData"),
+    ("crash_data", "CrashData"),
+    ("performance_data", "PerformanceData"),
+    ("other_diagnostic_data", "OtherDiagnosticData"),
+    ("other_data_types", "OtherDataTypes"),
 ];
 
 /// The purposes App Store Connect's privacy answers name, as the
-/// inventory's `purposes` writes them.
-const PURPOSES: [&str; 6] = [
-    "third_party_advertising",
-    "developers_advertising",
-    "analytics",
-    "product_personalization",
-    "app_functionality",
-    "other_purposes",
+/// inventory's `purposes` writes them, each with the name a privacy
+/// manifest's `NSPrivacyCollectedDataTypePurposes` gives it, after its
+/// `NSPrivacyCollectedDataTypePurpose`.
+const PURPOSES: [(&str, &str); 6] = [
+    ("third_party_advertising", "ThirdPartyAdvertising"),
+    ("developers_advertising", "DeveloperAdvertising"),
+    ("analytics", "Analytics"),
+    ("product_personalization", "ProductPersonalization"),
+    ("app_functionality", "AppFunctionality"),
+    ("other_purposes", "Other"),
 ];
+
+/// The manifest's name of `key` among `names`, App Store Connect's kinds
+/// of data or purposes, after its prefix: none when it is none of them.
+fn named(names: &[(&str, &'static str)], key: &str) -> Option<&'static str> {
+    names
+        .iter()
+        .find(|(name, _)| *name == key)
+        .map(|(_, manifest)| *manifest)
+}
+
+/// Whether `kind` is one of App Store Connect's kinds of data.
+pub(crate) fn is_category(kind: &str) -> bool {
+    named(&CATEGORIES, kind).is_some()
+}
+
+/// The keys of `names`, comma-separated, as a fault lists them.
+pub(crate) fn keys_of(names: &[(&str, &str)]) -> String {
+    let keys: Vec<&str> = names.iter().map(|(key, _)| *key).collect();
+    keys.join(", ")
+}
 
 /// The keys an item of the inventory may have, and whether it must.
 const ITEM_KEYS: [(&str, bool); 8] = [
@@ -519,6 +543,75 @@ pub(crate) fn items(text: &str) -> Vec<Item> {
     inventoried(text, &[], &mut Vec::new())
 }
 
+/// A kind of data the app collects, as a privacy manifest's
+/// `NSPrivacyCollectedDataTypes` declares it: its manifest name, whether
+/// it is linked to the user or used for tracking, and its purposes'
+/// manifest names, sorted.
+#[derive(Clone, Debug, PartialEq, Eq, PartialOrd, Ord)]
+pub struct Collected {
+    pub kind: String,
+    pub linked: bool,
+    pub tracking: bool,
+    pub purposes: Vec<String>,
+}
+
+/// What the data inventory `text` says the app collects, one per kind of
+/// data, its items of that kind together, sorted by kind: none of an
+/// inventory that does not parse, and no item of a kind or purpose that is
+/// none of App Store Connect's, whose faults are telemetry's.
+pub fn collected(text: &str) -> Vec<Collected> {
+    let mut kinds: Vec<Collected> = Vec::new();
+    let Some(root) = document(text, INVENTORY, &mut Vec::new()) else {
+        return kinds;
+    };
+    for item in root["data"].as_vec().map(Vec::as_slice).unwrap_or_default() {
+        let Some(kind) = item["category"]
+            .as_str()
+            .and_then(|kind| named(&CATEGORIES, kind))
+            .map(|kind| format!("NSPrivacyCollectedDataType{kind}"))
+        else {
+            continue;
+        };
+        let purposes = item["purposes"]
+            .as_vec()
+            .map(Vec::as_slice)
+            .unwrap_or_default();
+        let purposes = purposes.iter().filter_map(|purpose| {
+            purpose
+                .as_str()
+                .and_then(|purpose| named(&PURPOSES, purpose))
+                .map(|purpose| format!("NSPrivacyCollectedDataTypePurpose{purpose}"))
+        });
+        let index = match kinds.iter().position(|one| one.kind == kind) {
+            Some(index) => index,
+            None => {
+                kinds.push(Collected {
+                    kind: kind.clone(),
+                    linked: false,
+                    tracking: false,
+                    purposes: Vec::new(),
+                });
+                kinds.len().saturating_sub(1)
+            }
+        };
+        let Some(one) = kinds.get_mut(index) else {
+            continue;
+        };
+        one.linked |= item["linked_to_user"].as_bool().unwrap_or(false);
+        one.tracking |= item["tracking"].as_bool().unwrap_or(false);
+        for purpose in purposes {
+            if !one.purposes.contains(&purpose) {
+                one.purposes.push(purpose);
+            }
+        }
+    }
+    for one in &mut kinds {
+        one.purposes.sort();
+    }
+    kinds.sort();
+    kinds
+}
+
 /// `item` as the page shows it: none when it lacks its name, its purposes
 /// or how long it is kept.
 fn shown_item(item: &Yaml) -> Option<Item> {
@@ -544,15 +637,11 @@ fn listed(item: &Yaml, at: &str, faults: &mut Vec<String>) {
         }
     }
     let category = &item["category"];
-    if !category.is_badvalue()
-        && !category
-            .as_str()
-            .is_some_and(|kind| CATEGORIES.contains(&kind))
-    {
+    if !category.is_badvalue() && !category.as_str().is_some_and(is_category) {
         faults.push(format!(
             "{at}.category: `{}` is none of App Store Connect's kinds of data: {}",
             shown(category),
-            CATEGORIES.join(", ")
+            keys_of(&CATEGORIES)
         ));
     }
     let purposes = &item["purposes"];
@@ -561,12 +650,12 @@ fn listed(item: &Yaml, at: &str, faults: &mut Vec<String>) {
             for purpose in listed {
                 if !purpose
                     .as_str()
-                    .is_some_and(|purpose| PURPOSES.contains(&purpose))
+                    .is_some_and(|purpose| named(&PURPOSES, purpose).is_some())
                 {
                     faults.push(format!(
                         "{at}.purposes: `{}` is none of {}",
                         shown(purpose),
-                        PURPOSES.join(", ")
+                        keys_of(&PURPOSES)
                     ));
                 }
             }
@@ -575,7 +664,7 @@ fn listed(item: &Yaml, at: &str, faults: &mut Vec<String>) {
             if !purposes.is_badvalue() {
                 faults.push(format!(
                     "{at}.purposes: a list of one or more of {}",
-                    PURPOSES.join(", ")
+                    keys_of(&PURPOSES)
                 ));
             }
         }
