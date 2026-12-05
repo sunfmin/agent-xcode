@@ -39,13 +39,11 @@ struct FeedbackScreen: View {
                     Task { form.screenshot = try? await item?.loadTransferable(type: Data.self) }
                 }
                 if form.screenshot != nil {
-                    Toggle(isOn: $form.attachesScreenshot) { Text(.feedbackAttachScreenshot) }
-                        .frame(minHeight: 44)
+                    AttachmentBox(isOn: $form.attachesScreenshot, words: Text(.feedbackAttachScreenshot))
                         .accessibilityIdentifier("feedback.attachScreenshot")
                 }
                 if let log = form.log {
-                    Toggle(isOn: $form.attachesLog) { Text(.feedbackAttachLog(log().count)) }
-                        .frame(minHeight: 44)
+                    AttachmentBox(isOn: $form.attachesLog, words: Text(.feedbackAttachLog(log().count)))
                         .accessibilityIdentifier("feedback.attachLog")
                 }
                 if form.phase == .failed {
@@ -61,6 +59,26 @@ struct FeedbackScreen: View {
                 .accessibilityIdentifier("feedback.send")
             }
         }
+    }
+}
+
+/// A box the user ticks to attach something, its words saying what: one element, selected while
+/// ticked.
+struct AttachmentBox: View {
+    @Binding var isOn: Bool
+    let words: Text
+
+    var body: some View {
+        Button { isOn.toggle() } label: {
+            Label {
+                words.multilineTextAlignment(.leading)
+            } icon: {
+                Image(systemName: isOn ? "checkmark.square.fill" : "square")
+            }
+            .frame(maxWidth: .infinity, minHeight: 44, alignment: .leading)
+        }
+        .buttonStyle(.borderless)
+        .accessibilityAddTraits(isOn ? .isSelected : [])
     }
 }
 
