@@ -35,12 +35,22 @@ fn made(platforms: &str, ui: &str, with: &str, in_repo: bool) -> Tree {
             contents: String::from("{\"openapi\":\"3.1.0\",\"paths\":{}}"),
         })
     });
-    let place = in_repo.then_some("apps");
-    plan(&asked, "Tally", Target::Missing, "abc123", document, place)
-        .unwrap()
-        .into_iter()
-        .map(|file| (file.path, file.contents))
-        .collect()
+    let place = in_repo.then(|| crate::Place {
+        path: String::from("apps"),
+        adrs: Vec::new(),
+    });
+    plan(
+        &asked,
+        "Tally",
+        Target::Missing,
+        "abc123",
+        document,
+        place.as_ref(),
+    )
+    .unwrap()
+    .into_iter()
+    .map(|file| (file.path, file.contents))
+    .collect()
 }
 
 /// `body`, the file at `path`, headed as skeleton 2 headed it: `body` is
@@ -255,7 +265,7 @@ fn no_skeleton_a_newer_one_and_no_app_are_refused() {
 /// [`CHOICES`] at it: `upgrade` reads a file as the skeleton's by the version
 /// its record holds, so what `new` writes changes only with the version
 /// (docs/adr/0006-upgrade-brings-an-app-to-the-current-skeleton.md).
-const WRITTEN_AT: (u32, &str) = (12, "06c28bf6650790f6");
+const WRITTEN_AT: (u32, &str) = (13, "3d434037e607464e");
 
 #[test]
 fn what_new_writes_changes_only_with_the_skeleton_s_version() {

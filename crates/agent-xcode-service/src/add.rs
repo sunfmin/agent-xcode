@@ -32,7 +32,7 @@ pub fn add(add: &Add) -> Answer {
         plan(
             &add.capability,
             &add.languages,
-            crate::api::given(&add.openapi),
+            crate::api::given(&add.openapi, &dir),
             &shown,
             record.as_deref(),
             project.as_deref(),

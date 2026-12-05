@@ -1,8 +1,8 @@
 use agent_xcode_core::{Fault, New, Refusal};
 
 use super::{
-    Added, Document, File, MARK, Pulled, Target, VERSION, add, hash, headed, plan, pull,
-    recorded_source, root_needs, sections,
+    Added, Document, File, MARK, Place, Pulled, Target, VERSION, add, hash, headed, plan, pull,
+    recorded_source, root_needs, sections, unparsable,
 };
 
 /// A request for `name` on `platforms` with `ui`, the rest as `new`'s defaults.
@@ -747,6 +747,42 @@ fn with_api_keeps_the_document_and_generates_the_client_from_it() {
     assert_eq!(recorded_source(file(&plain, "agent-xcode.toml")), None);
 }
 
+/// swift-openapi-generator parses no boolean schema, which OpenAPI 3.1
+/// allows: the place of the first is named; a document without one passes,
+/// `additionalProperties: true`, a property called `schema` and an example
+/// holding `"schema": true` among it.
+#[test]
+fn a_boolean_schema_the_generator_cannot_parse_is_named_by_its_place() {
+    let read = |text: &str| unparsable(&serde_json::from_str(text).unwrap());
+    assert_eq!(
+        read(
+            r#"{"openapi":"3.1.0","paths":{},"components":{"schemas":{"Answer":{"anyOf":[{"type":"null"},{"type":"object","properties":{"tables":true}}]}}}}"#
+        )
+        .as_deref(),
+        Some("components.schemas.Answer.anyOf[1].properties.tables")
+    );
+    assert_eq!(
+        read(
+            r#"{"openapi":"3.1.0","paths":{"/a":{"post":{"requestBody":{"content":{"application/json":{"schema":{"type":"array","items":false}}}}}}}}"#
+        )
+        .as_deref(),
+        Some("paths./a.post.requestBody.content.application/json.schema.items")
+    );
+    assert_eq!(
+        read(
+            r#"{"openapi":"3.1.0","paths":{"/a":{"get":{"parameters":[{"name":"q","in":"query","schema":true}]}}}}"#
+        )
+        .as_deref(),
+        Some("paths./a.get.parameters[0].schema")
+    );
+    assert_eq!(
+        read(
+            r#"{"openapi":"3.1.0","paths":{},"components":{"schemas":{"Map":{"type":"object","additionalProperties":true,"properties":{"schema":{"type":"string"},"properties":{"type":"boolean","example":{"schema":true}}}}}}}"#
+        ),
+        None
+    );
+}
+
 #[test]
 fn api_without_a_document_a_document_without_api_and_an_unread_one_are_refused() {
     let mut asked = new("Tally", "ios", "swiftui");
@@ -1036,7 +1072,92 @@ fn add_appstore_writes_what_new_with_appstore_writes_and_names_the_project_by_ha
 fn in_repo(platforms: &str, place: Option<&str>) -> Result<Vec<File>, Vec<Fault>> {
     let mut asked = new("Tally", platforms, "swiftui");
     asked.in_repo = true;
-    plan(&asked, "apps", Target::Missing, "abc123", None, place)
+    let place = place.map(|path| Place {
+        path: String::from(path),
+        adrs: Vec::new(),
+    });
+    plan(
+        &asked,
+        "apps",
+        Target::Missing,
+        "abc123",
+        None,
+        place.as_ref(),
+    )
+}
+
+/// In a repository, the app's decision takes the next free number of the
+/// repository's ADRs, and points at the app's files from the root, where the
+/// root's docfit reads them.
+#[test]
+fn in_repo_the_decision_is_numbered_after_the_repository_s_and_points_from_its_root() {
+    let mut asked = new("Tally", "ios", "swiftui");
+    asked.in_repo = true;
+    let place = Place {
+        path: String::from("apps/tally"),
+        adrs: vec![
+            String::from("docs/adr/0001-one.md"),
+            String::from("docs/adr/0007-seven.md"),
+            String::from("server/docs/adr/0003-three.md"),
+            String::from("docs/adr/README.md"),
+        ],
+    };
+    let files = plan(
+        &asked,
+        "apps/tally",
+        Target::Missing,
+        "c",
+        None,
+        Some(&place),
+    )
+    .unwrap();
+    let adr = file(&files, "docs/adr/0008-built-by-agent-xcode-rules.md");
+    for pointer in [
+        "`apps/tally/Packages/TallyKit`",
+        "`apps/tally/project.yml`",
+        "`apps/tally/agent-xcode.toml`",
+        "`./apps/tally/gate.sh`",
+    ] {
+        assert!(adr.contains(pointer), "no {pointer}: {adr}");
+    }
+    let place = Place {
+        path: String::from("apps"),
+        adrs: Vec::new(),
+    };
+    let files = plan(&asked, "apps", Target::Missing, "c", None, Some(&place)).unwrap();
+    let adr = file(&files, "docs/adr/0001-built-by-agent-xcode-rules.md");
+    assert!(adr.contains("`apps/project.yml`"), "{adr}");
+
+    let alone = made("ios", "swiftui");
+    let adr = file(&alone, "docs/adr/0001-built-by-agent-xcode-rules.md");
+    for pointer in ["`project.yml`", "`agent-xcode.toml`", "`./gate.sh`"] {
+        assert!(adr.contains(pointer), "no {pointer}: {adr}");
+    }
+}
+
+/// With editions, the README names each edition's schemes, never the app's
+/// own name, which no scheme has.
+#[test]
+fn the_readme_names_each_edition_s_schemes() {
+    let mut asked = new("Tally", "ios,macos", "swiftui");
+    asked.editions = String::from("global,cn");
+    let files = plan(&asked, "Tally", Target::Missing, "c", None, None).unwrap();
+    let readme = file(&files, "README.md");
+    for scheme in [
+        "`TallyGlobal` scheme",
+        "`TallyCn` scheme",
+        "`TallyGlobalMac` scheme",
+        "`TallyCnMac` scheme",
+    ] {
+        assert!(readme.contains(scheme), "no {scheme}: {readme}");
+    }
+    assert!(!readme.contains("`Tally` scheme"), "{readme}");
+    let alone = made("ios,macos", "swiftui");
+    let readme = file(&alone, "README.md");
+    assert!(
+        readme.contains("`Tally` scheme") && readme.contains("`TallyMac` scheme"),
+        "{readme}"
+    );
 }
 
 #[test]
