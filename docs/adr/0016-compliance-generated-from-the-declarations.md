@@ -16,6 +16,6 @@ The owner decided it (2026-12-04, for iMealAgent's production release): China's 
 
 ## Consequences
 
-The skeleton is 21: `--with compliance` writes sdk-inventory.yaml, the package's `ComplianceInfo`, `AIContentMark` and the generated declarations with host tests, the app's compliance page reached from the privacy settings, `AIContentLabel`, each edition's AppCompliance.swift, render tests, and their words in ten languages. The slow gate's editions sample takes `compliance@cn`. `add` now fills a capability's sections from the capabilities the app records, as `new` does.
+The skeleton is 22: `--with compliance` writes sdk-inventory.yaml, the package's `ComplianceInfo`, `AIContentMark` and the generated declarations with host tests, the app's compliance page reached from the privacy settings, `AIContentLabel`, each edition's AppCompliance.swift, render tests, and their words in ten languages. The slow gate's editions sample takes `compliance@cn`. `add` now fills a capability's sections from the capabilities the app records, as `new` does.
 
 The implicit label's namespace and `Label`'s value are as transcribed from TC260's practice guide, unconfirmed against GB 45438-2025's annex E.

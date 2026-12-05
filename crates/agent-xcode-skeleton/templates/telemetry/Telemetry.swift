@@ -86,7 +86,8 @@ public struct URLSessionUplink: Uplink {
 }
 
 /// Where an edition's reports are sent, and the edition each one names (none for an app of one
-/// edition).
+/// edition). Each verb goes to its own path under `url`, `<url>/events` and `<url>/diagnostic`, as
+/// an agent-cli backend serves the commands `telemetry events` and `telemetry diagnostic`.
 public struct TelemetryEndpoint: Equatable, Sendable {
     public let url: URL
     public let edition: String?
@@ -203,15 +204,16 @@ public final class Telemetry {
     }
 
     /// The first request of the queue, and how many reports it carries: the events at its head,
-    /// at most `batchSize`, or the diagnostic there.
+    /// at most `batchSize`, or the diagnostic there, posted to the path of its verb.
     private func nextRequest() -> (Int, URLRequest)? {
         guard let first = queued.first else { return nil }
         var body: [String: Any] = ["command": "telemetry"]
         if let edition = endpoint.edition { body["edition"] = edition }
         var count = 1
+        let verb: String
         switch first {
         case .diagnostic(let time, let payload):
-            body["verb"] = "diagnostic"
+            verb = "diagnostic"
             body["time"] = time
             body["payload"] =
                 (try? JSONSerialization.jsonObject(with: payload)) ?? String(decoding: payload, as: UTF8.self)
@@ -221,11 +223,12 @@ public final class Telemetry {
                 guard case .event(let name, let time, let properties) = report else { break }
                 events.append(["name": name, "time": time, "properties": properties.mapValues(\.json)])
             }
-            body["verb"] = "events"
+            verb = "events"
             body["events"] = events
             count = events.count
         }
-        var request = URLRequest(url: endpoint.url)
+        body["verb"] = verb
+        var request = URLRequest(url: endpoint.url.appending(path: verb))
         request.httpMethod = "POST"
         request.setValue("application/json", forHTTPHeaderField: "Content-Type")
         request.httpBody = try? JSONSerialization.data(withJSONObject: body, options: [.sortedKeys])
