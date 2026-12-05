@@ -1,4 +1,4 @@
-Which platforms an app targets, how one codebase serves them, and the lowest OS versions it runs on.
+Which platforms an app targets, how one codebase serves them and its editions, and the lowest OS versions it runs on.
 
 ## The platforms
 
@@ -6,6 +6,15 @@ Which platforms an app targets, how one codebase serves them, and the lowest OS 
 - Each platform is one app target in `project.yml`, `<Name>` for iOS and `<Name>Mac` for macOS, both depending on the one package `<Name>Kit`. They share the package, and share views only where the same code reads right on both; what differs per platform is a file of that target, not an `#if` inside a shared view.
 - Not Mac Catalyst, not "Designed for iPad" on the Mac: a macOS app is a macOS target, with macOS's windows, menus and keyboard.
 - The UI is chosen when the app is made: SwiftUI (`agent-xcode new --ui swiftui`, the default) or native (`--ui native`), which is UIKit on iOS and AppKit on macOS ([uikit-appkit](help:uikit-appkit)). Every rule of this manual holds for both, but where a topic names a SwiftUI API.
+
+## Editions
+
+- An app shipped as more than one App Store app from one codebase (a global edition and a China edition, each with its own bundle identifier, settings and SDKs) has editions, chosen when it is made (`agent-xcode new --editions global,cn`) or added (`agent-xcode add edition <name>`); `agent-xcode.toml` lists them. One package `<Name>Kit` serves all of them.
+- Each edition is one app target per platform, `<Name><Edition>` for iOS and `<Name><Edition>Mac` for macOS (`TallyGlobal`, `TallyCnMac`), each with its render-test target and its scheme, and every target named the module `<Name>` (`<Name>Mac` on the Mac), so the shared sources and render tests build in each. The first edition takes the bundle identifier `<prefix>.<name>`, each other `<prefix>.<name>.<edition>`; each sets its display name (`INFOPLIST_KEY_CFBundleDisplayName`) in `project.yml`.
+- An edition is a value in code, never an `#if`: the package's `Edition` enum has a case per edition, each edition's target has `Apps/Editions/<edition>/AppEdition.swift` (`let appEdition = Edition.<edition>`), and the entry passes it to the model, which decides by it. What differs between editions is their configuration and the files of their own targets: `Apps/Editions/<edition>/`, in that edition's targets alone, holds its `Info.plist` fragment (merged into what Xcode generates: an SDK's URL schemes, a filing's text) and the code that calls an SDK only it links.
+- An SDK one edition links is a package in `project.yml`'s `packages:` and a dependency of that edition's app targets alone; the package never depends on it, and what calls it sits in `Apps/Editions/<edition>/` behind a protocol the package defines ([shape](help:shape)).
+- A capability one edition takes alone is written `<capability>@<edition>` (`--with appstore@cn`): it is in that edition's targets and listing only. A capability of the package (`store`, `l10n`, `api`) is the whole app's.
+- The gate runs every edition's render tests, on every platform, on each run: an edition no gate renders is an edition that breaks unseen. `agent-xcode release` archives each edition's app and uploads it to the app record its bundle identifier names; `store/<edition>/` is its listing.
 
 ## The lowest versions
 

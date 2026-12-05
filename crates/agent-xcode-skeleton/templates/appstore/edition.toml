@@ -1,0 +1,3 @@
+# The App Store Connect app record of {{Name}}'s edition {{edition}}: its app
+# target's bundle identifier, as project.yml names it (`agent-xcode store --help`).
+bundle_id = "{{edition_bundle_id}}"

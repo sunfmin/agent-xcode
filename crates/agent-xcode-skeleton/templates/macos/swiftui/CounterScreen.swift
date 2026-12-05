@@ -43,4 +43,4 @@ struct CounterScreen: View {
     }
 }
 
-#Preview { CounterScreen(model: CounterModel()) }
+#Preview { CounterScreen(model: CounterModel({{model_args}})) }

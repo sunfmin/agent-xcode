@@ -13,11 +13,11 @@ final class CounterViewController: UIViewController {
     private let buttons = UIStackView()
 
 {{#l10n}}
-    init(model: CounterModel = CounterModel(), locale: Locale = .current) {
+    init(model: CounterModel = CounterModel({{model_args}}), locale: Locale = .current) {
         self.locale = locale
 {{/l10n}}
 {{^l10n}}
-    init(model: CounterModel = CounterModel()) {
+    init(model: CounterModel = CounterModel({{model_args}})) {
 {{/l10n}}
         self.model = model
         super.init(nibName: nil, bundle: nil)

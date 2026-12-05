@@ -1,11 +1,11 @@
 //! What `agent-xcode release` does to an app `new` made: the version and
 //! build it stamps into `project.yml`, the scheme it archives for each
-//! platform, the `xcodebuild` runs that archive and export it, and the
+//! platform of each edition, the `xcodebuild` runs that archive and export it, and the
 //! export options. Pure: the effect crate runs what [`plan`] answers.
 
 use agent_xcode_core::{Fault, Refusal};
 
-use crate::{fault, recorded_list, recorded_name};
+use crate::{edition, fault, recorded_list, recorded_name};
 
 /// Where a release builds, inside the app's repository: under `.build/`,
 /// which every app's `.gitignore` leaves out.
@@ -44,11 +44,13 @@ impl Platform {
         }
     }
 
-    /// The scheme of an app called `name`, as `project.yml` names it.
-    fn scheme(self, name: &str) -> String {
+    /// The scheme of an app called `name`, of its edition titled `edition`
+    /// (`Cn`; empty for an app of one edition, unnamed), as `project.yml`
+    /// names it, and its app target's.
+    fn scheme(self, name: &str, edition: &str) -> String {
         match self {
-            Platform::Ios => String::from(name),
-            Platform::Macos => format!("{name}Mac"),
+            Platform::Ios => format!("{name}{edition}"),
+            Platform::Macos => format!("{name}{edition}Mac"),
         }
     }
 
@@ -61,12 +63,14 @@ impl Platform {
     }
 }
 
-/// One platform's archive: its scheme, and where its archive and its export
-/// go, paths in the repository.
+/// One platform's archive, of one edition: its scheme, its app target's
+/// bundle identifier (App Store Connect's key for the app it uploads to),
+/// and where its archive and its export go, paths in the repository.
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct Archive {
     pub platform: Platform,
     pub scheme: String,
+    pub bundle_id: String,
     pub archive: String,
     pub export: String,
 }
@@ -76,8 +80,6 @@ pub struct Archive {
 pub struct Plan {
     /// The app's name: its project is `<name>.xcodeproj`.
     pub name: String,
-    /// Its app targets' bundle identifier, App Store Connect's key for it.
-    pub bundle_id: String,
     /// The version, as `MARKETING_VERSION` takes it: `1.2.3`.
     pub version: String,
     /// The build number, as `CURRENT_PROJECT_VERSION` takes it.
@@ -143,33 +145,47 @@ pub fn plan(
         return Err(faults);
     };
     let stamped = stamp(project, &version, build);
-    let bundle_id = bundle_id(project);
     if stamped.is_none() {
         faults.push(not_an_app(format!(
             "has a project.yml without `{MARKETING}:` and `{BUILD}:` under `settings: base:`"
         )));
     }
-    if bundle_id.is_none() {
-        faults.push(not_an_app(format!(
-            "has a project.yml whose app target names no `{BUNDLE_ID}`"
-        )));
-    }
-    let mut archives = Vec::new();
+    let editions = record.map(edition::recorded).unwrap_or_default();
+    let titles: Vec<String> = if editions.is_empty() {
+        vec![String::new()]
+    } else {
+        editions
+            .iter()
+            .map(|one| edition::titled(&one.name))
+            .collect()
+    };
+    let mut chosen = Vec::new();
     if platforms.contains(&"ios") {
-        archives.push(archive(name, Platform::Ios));
+        chosen.push(Platform::Ios);
     }
     if platforms.contains(&"macos") {
-        archives.push(archive(name, Platform::Macos));
+        chosen.push(Platform::Macos);
     }
-    if archives.is_empty() {
+    let mut archives = Vec::new();
+    for platform in &chosen {
+        for title in &titles {
+            let scheme = platform.scheme(name, title);
+            match target_bundle_id(project, &scheme) {
+                Some(bundle_id) => archives.push(archive(*platform, scheme, bundle_id)),
+                None => faults.push(not_an_app(format!(
+                    "has a project.yml whose app target {scheme} names no `{BUNDLE_ID}`"
+                ))),
+            }
+        }
+    }
+    if chosen.is_empty() {
         faults.push(not_an_app(String::from(
             "has an agent-xcode.toml whose `platforms` names neither `ios` nor `macos`",
         )));
     }
-    match (stamped, bundle_id, faults.is_empty()) {
-        (Some(project), Some(bundle_id), true) => Ok(Plan {
+    match (stamped, faults.is_empty()) {
+        (Some(project), true) => Ok(Plan {
             name: String::from(name),
-            bundle_id: String::from(bundle_id),
             version,
             build: String::from(build),
             project,
@@ -229,15 +245,27 @@ pub(crate) fn bundle_id(project: &str) -> Option<&str> {
         .find(|value| !value.is_empty())
 }
 
-/// The archive of `name` for `platform`.
-fn archive(name: &str, platform: Platform) -> Archive {
-    let scheme = platform.scheme(name);
+/// The bundle identifier of `project`'s app target `target`: the first
+/// `PRODUCT_BUNDLE_IDENTIFIER` after its line `  <target>:`, else, for a
+/// project that names the target nowhere, its first.
+fn target_bundle_id<'a>(project: &'a str, target: &str) -> Option<&'a str> {
+    let opening = format!("  {target}:");
+    match project.split_once(&format!("\n{opening}\n")) {
+        Some((_, rest)) => bundle_id(rest),
+        None => bundle_id(project),
+    }
+}
+
+/// The archive of `platform` by `scheme`, its app's bundle identifier
+/// `bundle_id`.
+fn archive(platform: Platform, scheme: String, bundle_id: &str) -> Archive {
     let export = format!("{BUILD_DIR}/{scheme}");
     Archive {
         platform,
         archive: format!("{BUILD_DIR}/{scheme}.xcarchive"),
         export,
         scheme,
+        bundle_id: String::from(bundle_id),
     }
 }
 
@@ -397,7 +425,11 @@ mod tests {
     #[test]
     fn a_plan_archives_each_platform_by_its_scheme() {
         let plan = plan("v1.2.3", "7", "/app", Some(RECORD), Some(PROJECT)).unwrap();
-        assert_eq!(plan.bundle_id, "com.example.tally");
+        assert!(
+            plan.archives
+                .iter()
+                .all(|a| a.bundle_id == "com.example.tally")
+        );
         assert_eq!(plan.version, "1.2.3");
         let schemes: Vec<(&str, &str, &str)> = plan
             .archives
@@ -427,7 +459,13 @@ mod tests {
         let codes: Vec<Refusal> = faults.iter().map(|f| f.code).collect();
         assert_eq!(
             codes,
-            [Refusal::BadRelease, Refusal::NotAnApp, Refusal::NotAnApp]
+            [
+                Refusal::BadRelease,
+                Refusal::NotAnApp,
+                Refusal::NotAnApp,
+                Refusal::NotAnApp
+            ],
+            "no MARKETING_VERSION, then no bundle identifier in the iOS and the macOS target"
         );
         let faults = plan("1.0", "7", "/app", None, Some(PROJECT)).unwrap_err();
         assert_eq!(faults.len(), 1);

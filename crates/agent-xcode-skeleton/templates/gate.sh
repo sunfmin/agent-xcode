@@ -56,14 +56,19 @@ build=.build/gate
 {{#macos}}
 
 # The Mac's render tests, in the app on this host (`agent-xcode help render`).
-rm -rf "$build/macos.xcresult"
-xcodebuild test -quiet -project {{Name}}.xcodeproj -scheme {{Name}}Mac \
-	-destination platform=macOS -only-testing:{{Name}}MacRenderTests \
+{{#editions}}
+# Each edition's, in its own app, all of them on every run.
+{{/editions}}
+{{*editions}}
+rm -rf "$build/macos{{Edition}}.xcresult"
+xcodebuild test -quiet -project {{Name}}.xcodeproj -scheme {{Name}}{{Edition}}Mac \
+	-destination platform=macOS -only-testing:{{Name}}{{Edition}}MacRenderTests \
 {{#api}}
 	-skipPackagePluginValidation \
 {{/api}}
 	-derivedDataPath "$build/macos" -clonedSourcePackagesDirPath "$build/packages" \
-	-resultBundlePath "$build/macos.xcresult" CODE_SIGNING_ALLOWED=NO
+	-resultBundlePath "$build/macos{{Edition}}.xcresult" CODE_SIGNING_ALLOWED=NO
+{{/*editions}}
 {{/macos}}
 {{#ios}}
 
@@ -81,12 +86,17 @@ if [ -z "$udid" ]; then
 	echo "gate: agent-xcode simulator lease leased no simulator: $lease" >&2
 	exit 1
 fi
-rm -rf "$build/ios.xcresult"
-xcodebuild test -quiet -project {{Name}}.xcodeproj -scheme {{Name}} \
-	-destination "id=$udid" -only-testing:{{Name}}RenderTests \
+{{#editions}}
+# Each edition's, in its own app, on the one simulator leased.
+{{/editions}}
+{{*editions}}
+rm -rf "$build/ios{{Edition}}.xcresult"
+xcodebuild test -quiet -project {{Name}}.xcodeproj -scheme {{Name}}{{Edition}} \
+	-destination "id=$udid" -only-testing:{{Name}}{{Edition}}RenderTests \
 {{#api}}
 	-skipPackagePluginValidation \
 {{/api}}
 	-derivedDataPath "$build/ios" -clonedSourcePackagesDirPath "$build/packages" \
-	-resultBundlePath "$build/ios.xcresult" CODE_SIGNING_ALLOWED=NO
+	-resultBundlePath "$build/ios{{Edition}}.xcresult" CODE_SIGNING_ALLOWED=NO
+{{/*editions}}
 {{/ios}}

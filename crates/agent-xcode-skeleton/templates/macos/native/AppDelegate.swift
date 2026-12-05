@@ -6,7 +6,7 @@ import {{Name}}Kit
 @main
 @MainActor
 final class AppDelegate: NSObject, NSApplicationDelegate {
-    private let model = CounterModel()
+    private let model = CounterModel({{model_args}})
     private var window: NSWindowController?
 
     static func main() {

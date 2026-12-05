@@ -26,6 +26,7 @@ fn made_in(platforms: &str, ui: &str, with: &str, place: Option<&str>) -> Vec<Fi
         min_macos: String::from("15.0"),
         bundle_id_prefix: String::from("com.example"),
         with: String::from(with),
+        editions: String::new(),
         languages: String::new(),
         openapi: String::new(),
         in_repo: place.is_some(),

@@ -687,7 +687,7 @@ fn shots(dir: &Path, app: &App, editions: &[Edition]) -> Result<Answer, Vec<Faul
     Ok(Answer::Shots { shots, findings })
 }
 
-/// Runs the app's screenshot test, the scheme `<Name>Screenshots`, on a
+/// Runs the app's screenshot test, its scheme `App::screenshots`, on a
 /// simulator of `display` leased from the pool: each of `locales` and
 /// `scenes` written under [`store::RAW_DIR`].
 fn take(
@@ -734,7 +734,7 @@ fn take(
         "-project",
         &format!("{}.xcodeproj", app.name),
         "-scheme",
-        &format!("{}Screenshots", app.name),
+        &app.screenshots,
         "-destination",
         &format!("id={udid}"),
         "-derivedDataPath",

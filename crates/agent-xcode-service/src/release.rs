@@ -147,15 +147,17 @@ fn each_platform(
     let Some(signing) = signing.filter(|_| !dry_run) else {
         return Ok((exported, Vec::new()));
     };
-    let app = connect::app_id(
-        Refusal::UploadFailed,
-        &signing
-            .client
-            .call("GET", &connect::app_lookup(&plan.bundle_id), None)?,
-        &plan.bundle_id,
-    )?;
+    // Each archive goes to the app its bundle identifier names: an
+    // edition's own app record.
     let mut uploaded = Vec::new();
     for (archive, package) in plan.archives.iter().zip(&exported) {
+        let app = connect::app_id(
+            Refusal::UploadFailed,
+            &signing
+                .client
+                .call("GET", &connect::app_lookup(&archive.bundle_id), None)?,
+            &archive.bundle_id,
+        )?;
         uploaded.push(signing.upload(&app, plan, archive, &dir.join(package))?);
     }
     Ok((exported, uploaded))

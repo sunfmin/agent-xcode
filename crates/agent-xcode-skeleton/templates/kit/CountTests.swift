@@ -15,7 +15,7 @@ import Testing
 
 @MainActor
 @Test func theModelSaysTheCountItKeeps() {
-    let model = CounterModel()
+    let model = CounterModel({{kit_model_args}})
     model.add()
     model.add()
     model.remove()

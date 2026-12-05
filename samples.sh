@@ -1,8 +1,10 @@
 #!/usr/bin/env bash
 # Apps `agent-xcode new` makes, each green on its own gate:
 # `./samples.sh <dir> <choice>...`, a choice "<platforms> <ui> [<with>]
-# [in-repo] [upgraded]" as `agent-xcode new` takes them, each app made in
-# <dir>; with `in-repo`, made `--in-repo` in `apps/` of a git repository of its
+# [editions] [in-repo] [upgraded]" as `agent-xcode new` takes them, each app
+# made in <dir>; with `editions`, made `--editions global,cn`, each
+# edition's render tests run by its gate and each archived by its release;
+# with `in-repo`, made `--in-repo` in `apps/` of a git repository of its
 # own, whose root nothing but the app's directory may change; with `upgraded`,
 # put back at skeleton 2 and brought to this one by `agent-xcode upgrade`,
 # which must write back what `new` wrote. gate.sh runs one app
@@ -40,13 +42,15 @@ for choice in "$@"; do
 	case " $choice " in *" upgraded "*) upgraded=upgraded choice=${choice% upgraded} ;; esac
 	in_repo=
 	case " $choice " in *" in-repo "*) in_repo=in-repo choice=${choice% in-repo} ;; esac
+	editions=
+	case " $choice " in *" editions "*) editions=global,cn choice=${choice% editions} ;; esac
 	set -- $choice
 	with=${3:-}
 	languages=
 	case $with in *l10n*) languages=en,zh-Hans,de ;; esac
 	openapi=
 	case $with in *api*) openapi=$samples/openapi.json ;; esac
-	sample="$samples/Sample-${1/,/-}-$2${with:+-${with/,/-}}"
+	sample="$samples/Sample-${1/,/-}-$2${with:+-${with/,/-}}${editions:+-editions}"
 	repo=
 	if [ -n "$in_repo" ]; then
 		repo="$sample-in-repo"
@@ -57,7 +61,7 @@ for choice in "$@"; do
 		git -C "$repo" add README.md
 		git -C "$repo" -c user.name=gate -c user.email=gate@localhost commit --quiet -m root
 	fi
-	target/debug/agent-xcode new Sample --dir "$sample" --platforms "$1" --ui "$2" --with "$with" --languages "$languages" --openapi "$openapi" ${in_repo:+--in-repo} >"$samples/new.json"
+	target/debug/agent-xcode new Sample --dir "$sample" --platforms "$1" --ui "$2" --with "$with" --languages "$languages" --openapi "$openapi" --editions "$editions" ${in_repo:+--in-repo} >"$samples/new.json"
 	# Each program it runs ran: a run that failed is a finding naming it. With
 	# api, the package fetches the runtime at this binary's commit, which may
 	# not be pushed yet, so its `slimfit init` fails here and runs again below
@@ -112,6 +116,20 @@ for choice in "$@"; do
 		git -C "$sample" add --all
 	fi
 	PATH="$PWD/target/debug:$PATH" "$sample/gate.sh"
+	# With editions, the gate ran each edition's render tests, each platform's
+	# in a result bundle of its own.
+	titles=
+	if [ -n "$editions" ]; then
+		titles="Global Cn"
+		for title in $titles; do
+			for platform in $(printf '%s' "$1" | tr , ' '); do
+				if [ ! -d "$sample/.build/gate/$platform$title.xcresult" ]; then
+					echo "gate: the editions sample's gate ran no render tests of the edition $title on $platform: no $sample/.build/gate/$platform$title.xcresult" >&2
+					exit 1
+				fi
+			done
+		done
+	fi
 	# In a repository, the app wrote nothing outside its directory (what the
 	# root keeps, the binary's tests hold): release and inventory read the app's directory
 	# as they read a repository of its own, so they are not run again here.
@@ -174,8 +192,12 @@ for choice in "$@"; do
 	env -u ASC_KEY_ID -u ASC_ISSUER_ID -u ASC_PRIVATE_KEY_B64 -u APPLE_DEV_TEAM -u APPLE_DEV_P12_B64 -u APPLE_DEV_P12_PASSWORD \
 		target/debug/agent-xcode release v0.0.1 --dry-run --dir "$sample" >"$samples/release.json"
 	plists=
-	case $1 in *ios*) plists="Sample.xcarchive/Products/Applications/Sample.app/Info.plist" ;; esac
-	case $1 in *macos*) plists="$plists SampleMac.xcarchive/Products/Applications/SampleMac.app/Contents/Info.plist" ;; esac
+	# An app of one edition, unnamed: its targets named for the app alone.
+	for title in ${titles:-unnamed}; do
+		[ "$title" != unnamed ] || title=
+		case $1 in *ios*) plists="$plists Sample$title.xcarchive/Products/Applications/Sample$title.app/Info.plist" ;; esac
+		case $1 in *macos*) plists="$plists Sample${title}Mac.xcarchive/Products/Applications/Sample${title}Mac.app/Contents/Info.plist" ;; esac
+	done
 	for app in $plists; do
 		plist="$sample/.build/release/$app"
 		if [ "$(/usr/libexec/PlistBuddy -c 'Print :CFBundleShortVersionString' "$plist" 2>/dev/null)" != 0.0.1 ]; then

@@ -4,7 +4,7 @@ import {{Name}}Kit
 /// The count, and a button for each intent: layout only, the model decides
 /// (`agent-xcode help shape`).
 struct CounterScreen: View {
-    @State private var model = CounterModel()
+    @State private var model = CounterModel({{model_args}})
     @Environment(\.dynamicTypeSize) private var textSize
 
     var body: some View {
