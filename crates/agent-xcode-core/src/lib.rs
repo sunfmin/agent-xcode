@@ -34,6 +34,41 @@ pub enum Request {
     Release(Release),
     /// `agent-xcode simulator`.
     Simulator(Simulator),
+    /// `agent-xcode store`.
+    Store(Store),
+}
+
+/// What `agent-xcode store` was asked for: one action on the app's listing
+/// in App Store Connect.
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
+pub struct Store {
+    pub action: StoreAction,
+    /// The app's repository; `.` when not given.
+    pub dir: Option<String>,
+    /// The edition, a directory of the app's `store/`; every one when not
+    /// given.
+    pub edition: Option<String>,
+}
+
+/// An action of `agent-xcode store`.
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(tag = "action", rename_all = "snake_case")]
+pub enum StoreAction {
+    /// `store push`: the listing and the screenshots App Store Connect
+    /// holds made what the app's `store/` says; with `dry_run`, only how
+    /// they differ.
+    Push { dry_run: bool },
+    /// `store shots`: the screenshots taken, each language on each size.
+    Shots,
+    /// `store status`: each edition's newest version on each platform, and
+    /// where it is in review.
+    Status,
+    /// `store submit`: the editable version submitted for review; `owner`
+    /// the flag that says the owner runs it.
+    Submit { owner: bool },
+    /// `store publish`: the version that passed review released on the App
+    /// Store; `owner` as `submit`'s.
+    Publish { owner: bool },
 }
 
 /// What `agent-xcode release` was asked for.
@@ -178,8 +213,65 @@ pub enum Answer {
     Pool { devices: Vec<pool::Device> },
     /// `simulator reap`'s answer: each device shut down and deleted.
     Reaped { reaped: Vec<String> },
+    /// `store push`'s answer: each field that differed, whether it was
+    /// pushed, and what was left undone.
+    Pushed {
+        changes: Vec<Change>,
+        pushed: bool,
+        findings: Vec<Finding>,
+    },
+    /// `store shots`' answer: each screenshot taken, and what was left
+    /// undone.
+    Shots {
+        shots: Vec<Shot>,
+        findings: Vec<Finding>,
+    },
+    /// `store status`' answer: each edition's newest version on each
+    /// platform.
+    Versions { versions: Vec<Version> },
+    /// `store submit`'s answer: each version submitted for review.
+    Submitted { submitted: Vec<Version> },
+    /// `store publish`'s answer: each version released on the App Store.
+    Published { published: Vec<Version> },
     /// A refused command: what went wrong, every fault at once.
     Refused { error: String, faults: Vec<Fault> },
+}
+
+/// One field of a listing that differs from what App Store Connect holds:
+/// its edition, its platform (none for what every platform shares: the
+/// name, the subtitle and the privacy policy), its language as App Store
+/// Connect names it, the field, what App Store Connect held (none when
+/// unset) and what the app's `store/` says.
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
+pub struct Change {
+    pub edition: String,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub platform: Option<String>,
+    pub locale: String,
+    pub field: String,
+    pub was: Option<String>,
+    pub now: String,
+}
+
+/// A screenshot `store shots` took: its language, the display App Store
+/// Connect files it under, its scene, and its PNG, a path in the
+/// repository.
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
+pub struct Shot {
+    pub locale: String,
+    pub display: String,
+    pub scene: String,
+    pub png: String,
+}
+
+/// A version of an edition on a platform, as App Store Connect names
+/// them, and its state there (`appStoreState`).
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
+pub struct Version {
+    pub edition: String,
+    pub platform: String,
+    pub version: String,
+    pub state: String,
 }
 
 /// A build `release` uploaded, once App Store Connect processed it for
@@ -330,11 +422,11 @@ pub enum Refusal {
     NoRepository,
     /// `release`'s version is not one App Store Connect takes: one to three integers joined by `.`, such as `1.2.3`, with or without a leading `v`.
     BadRelease,
-    /// `release` without `--dry-run` lacks a credential it reads from the environment, each named: `ASC_KEY_ID`, `ASC_ISSUER_ID`, `ASC_PRIVATE_KEY_B64` (the App Store Connect API key's `.p8`, base64) and `APPLE_DEV_TEAM`; or the key is no `.p8` it could sign with.
+    /// `release` without `--dry-run`, or `store` but for `shots`, lacks a credential it reads from the environment, each named: `ASC_KEY_ID`, `ASC_ISSUER_ID`, `ASC_PRIVATE_KEY_B64` (the App Store Connect API key's `.p8`, base64) and, for `release`, `APPLE_DEV_TEAM`; or the key is no `.p8` it could sign with.
     NoCredentials,
     /// App Store Connect holds no app record with the app's bundle identifier: an app record is made only in App Store Connect, by a person, never through its API.
     NoAppRecord,
-    /// `xcodegen generate`, `xcodebuild archive` or `xcodebuild -exportArchive` failed: the message names the step and its last error, the fix where its whole log is.
+    /// `xcodegen generate`, `xcodebuild archive`, `xcodebuild -exportArchive` or `store shots`' `xcodebuild test` failed: the message names the step and its last error, the fix where its whole log is.
     BuildFailed,
     /// App Store Connect refused the upload, or failed to process the build, or did not finish within the time `release` waits: the message holds what it answered.
     UploadFailed,
@@ -344,6 +436,14 @@ pub enum Refusal {
     SimulatorFailed,
     /// `simulator release` names a device the pool holds no lease of: it was never leased, was released already, or was reaped.
     NotLeased,
+    /// `store`'s directory holds no `store/` with a listing, or one malformed: an edition with no `<locale>.toml`, a file that is no TOML, a key that is none of a listing's fields, a field over App Store Connect's limit, a `screenshots.toml` with no scenes, or an `--edition` that is no directory of it. Each fault names the file.
+    BadStore,
+    /// App Store Connect refused a read or a change of the listing or its screenshots, or a screenshot it processed failed: the message holds what it answered.
+    StoreFailed,
+    /// A screenshot `store shots` took, or `store push` would upload, is missing, is no PNG, or is not a size App Store Connect takes for its display: the message names the file and its size.
+    BadScreenshot,
+    /// `store submit` or `store publish` was run without `--owner`, or under a factorium worker (`FACTORIUM_WORKER` is set): only the owner submits for review and releases.
+    NotTheOwner,
     /// `inventory --dir` holds no render test's output, no `<name>.json` beside a `<name>.png`: its render tests have not run on the iOS simulator, or ran on a runtime that writes no `<name>.json`.
     NotRendered,
 }

@@ -1,0 +1,5 @@
+# The scenes the App Store's screenshots show, in the order the store shows
+# them: Tests/Screenshots/iOS/StoreScreenshots.swift brings each on screen,
+# `agent-xcode store shots` takes each in every language of store/'s
+# editions (`agent-xcode store --help`).
+scenes = ["counter", "counted"]
