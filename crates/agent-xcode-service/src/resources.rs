@@ -3,21 +3,16 @@
 //! it runs a test, so `new` and `doctor` each name one, with the line that
 //! declares it. They only name it: declaring a resource is the host owner's.
 
-use std::{collections::BTreeSet, process::Command};
+use std::process::Command;
 
 /// The file whose `[gate] resources` a gate holds.
 pub(crate) const FILE: &str = "factorium.toml";
-
-/// The program asked what the host declares; none on the `PATH`, nothing
-/// is asked or found.
-pub(crate) const FACTORIUM: &str = "factorium";
 
 /// The resource factorium's load rule is, never declared.
 const HOST: &str = "host";
 
 /// A resource the gate holds and the host declares not: its line in
 /// [`FILE`] where one line names it, what is wrong, and the fix.
-#[derive(Debug, PartialEq, Eq)]
 pub(crate) struct Undeclared {
     pub line: Option<usize>,
     pub finding: String,
@@ -25,18 +20,22 @@ pub(crate) struct Undeclared {
 }
 
 /// Each resource `[gate] resources` of `text`, a `factorium.toml`, names
-/// that the factorium at `program` declares none of. None where `program`
-/// is not there or does not answer: there is no factorium to gate the app.
-pub(crate) fn undeclared(program: &str, text: &str) -> Vec<Undeclared> {
-    let held = held(text);
+/// that this host's factorium declares none of. None where factorium is not
+/// on the `PATH` or does not answer (as it answers no worker of its own).
+pub(crate) fn undeclared(text: &str) -> Vec<Undeclared> {
+    let table = text.parse::<toml::Table>().unwrap_or_default();
+    let held = held(&table);
     let Some(first) = held.first() else {
         return Vec::new();
     };
-    let Some(declared) = declared(program, first) else {
+    let Some(answer) = declared(first) else {
         return Vec::new();
     };
-    held.iter()
-        .filter(|name| !declared.contains(*name))
+    let Some(declared) = answer["resources"].as_object() else {
+        return Vec::new();
+    };
+    held.into_iter()
+        .filter(|name| !declared.contains_key(*name))
         .map(|name| Undeclared {
             line: line(text, name),
             finding: format!(
@@ -50,11 +49,10 @@ pub(crate) fn undeclared(program: &str, text: &str) -> Vec<Undeclared> {
         .collect()
 }
 
-/// The resources `[gate] resources` of `text` names, but [`HOST`], each
-/// once; none where it does not parse.
-fn held(text: &str) -> Vec<String> {
-    let table = text.parse::<toml::Table>().unwrap_or_default();
-    let mut held: Vec<String> = Vec::new();
+/// The resources `[gate] resources` of `table` names, but [`HOST`], each
+/// once, in its order.
+fn held(table: &toml::Table) -> Vec<&str> {
+    let mut held: Vec<&str> = Vec::new();
     let names = table
         .get("gate")
         .and_then(|gate| gate.get("resources"))
@@ -63,26 +61,25 @@ fn held(text: &str) -> Vec<String> {
         .flatten()
         .filter_map(toml::Value::as_str);
     for name in names {
-        if name != HOST && !held.iter().any(|seen| seen == name) {
-            held.push(String::from(name));
+        if name != HOST && !held.contains(&name) {
+            held.push(name);
         }
     }
     held
 }
 
-/// What the factorium at `program` declares: `settings --resource <asked>`,
-/// with neither `--slots` nor `--remove`, changes nothing and answers
+/// factorium's answer to `settings --resource <asked>`, which, with neither
+/// `--slots` nor `--remove`, changes nothing and answers
 /// `{"resources": {"<name>": {…}}}`, every resource declared.
-fn declared(program: &str, asked: &str) -> Option<BTreeSet<String>> {
-    let output = Command::new(program)
+fn declared(asked: &str) -> Option<serde_json::Value> {
+    let output = Command::new("factorium")
         .args(["settings", "--resource", asked])
         .output()
         .ok()?;
     if !output.status.success() {
         return None;
     }
-    let answer: serde_json::Value = serde_json::from_slice(&output.stdout).ok()?;
-    Some(answer["resources"].as_object()?.keys().cloned().collect())
+    serde_json::from_slice(&output.stdout).ok()
 }
 
 /// The line of `text`, counted from 1, that names `name` as a string.
@@ -100,6 +97,3 @@ fn note(name: &str) -> &'static str {
         _ => "<what it is>",
     }
 }
-
-#[cfg(test)]
-mod tests;

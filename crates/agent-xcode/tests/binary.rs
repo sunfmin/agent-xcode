@@ -837,3 +837,34 @@ fn new_and_doctor_name_a_resource_the_gate_holds_that_the_hosts_factorium_declar
         ]
     );
 }
+
+#[cfg(unix)]
+#[test]
+fn a_gate_holding_only_the_host_nothing_or_no_toml_is_no_resource_finding() {
+    let root = scratch("resource-host");
+    let bin = host(&root, Some("{}"));
+    let mut found = Vec::new();
+    for (case, toml) in [
+        ("host", "[gate]\nresources = [\"host\"]\n"),
+        ("nothing", "[gate]\nfast = \"./gate.sh\"\n"),
+        ("no-toml", "not toml ["),
+    ] {
+        let app = root.join(case);
+        std::fs::create_dir_all(&app).unwrap();
+        std::fs::write(app.join("factorium.toml"), toml).unwrap();
+        let mut doctor = binary(&["doctor", "--dir", app.to_str().unwrap()]);
+        doctor.env("PATH", &bin);
+        let (doctor, _) = run(doctor);
+        let named = doctor["findings"]
+            .as_array()
+            .unwrap()
+            .iter()
+            .any(|drift| drift["rule"] == "gate_resource");
+        found.push((case, named));
+    }
+    std::fs::remove_dir_all(&root).unwrap();
+    assert_eq!(
+        found,
+        [("host", false), ("nothing", false), ("no-toml", false)]
+    );
+}

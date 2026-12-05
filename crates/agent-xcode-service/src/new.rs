@@ -160,7 +160,7 @@ fn undeclared(files: &[File]) -> Vec<Finding> {
     let Some(file) = files.iter().find(|file| file.path == resources::FILE) else {
         return Vec::new();
     };
-    resources::undeclared(resources::FACTORIUM, &file.contents)
+    resources::undeclared(&file.contents)
         .into_iter()
         .map(|undeclared| Finding {
             finding: undeclared.finding,

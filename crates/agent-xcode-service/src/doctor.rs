@@ -50,7 +50,7 @@ fn undeclared(dir: &Path) -> Vec<Drift> {
     let Some(text) = read(&dir.join(resources::FILE)) else {
         return Vec::new();
     };
-    resources::undeclared(resources::FACTORIUM, &text)
+    resources::undeclared(&text)
         .into_iter()
         .map(|undeclared| Drift {
             rule: Rule::GateResource,
