@@ -102,7 +102,7 @@ public actor AuthClient {
     @discardableResult
     public func signIn(_ credential: AuthCredential) async throws -> AuthSession {
         let fields = credential.fields.merging(["command": "auth", "verb": credential.provider]) { $1 }
-        let (data, response) = try await post("auth/\(credential.provider)", fields, access: nil)
+        let (data, response) = try await post("auth/\(credential.provider)", fields)
         try Self.expectOK(data, response)
         var session = try JSONDecoder().decode(AuthSession.self, from: data)
         session.provider = credential.provider
@@ -135,18 +135,15 @@ public actor AuthClient {
         let ended = session
         try? store.clear()
         guard let ended else { return }
-        _ = try? await post(
-            "session/logout", ["command": "session", "verb": "logout", "refresh": ended.refresh], access: nil)
+        _ = try? await post("session/logout", ["command": "session", "verb": "logout", "refresh": ended.refresh])
     }
 
     /// Asks the backend's `account delete` to delete the user's account and everything it holds
     /// (revoking the Sign in with Apple token too, which only the backend holds), then forgets the
     /// session.
     public func deleteAccount() async throws {
-        var request = URLRequest(url: backend.appending(path: "account/delete"))
-        request.httpMethod = "POST"
-        request.httpBody = try JSONEncoder().encode(["command": "account", "verb": "delete"])
-        let (data, response) = try await send(request)
+        let (data, response) = try await send(
+            commandRequest(backend, "account/delete", ["command": "account", "verb": "delete"]))
         try Self.expectOK(data, response)
         try? store.clear()
     }
@@ -159,7 +156,7 @@ public actor AuthClient {
 
     private func rotate(_ current: AuthSession) async throws -> AuthSession {
         let (data, response) = try await post(
-            "session/refresh", ["command": "session", "verb": "refresh", "refresh": current.refresh], access: nil)
+            "session/refresh", ["command": "session", "verb": "refresh", "refresh": current.refresh])
         guard (200..<300).contains(response.statusCode) else {
             // A refresh token refused (expired, ended, reused) is a session gone for good.
             if (400..<500).contains(response.statusCode) {
@@ -175,19 +172,14 @@ public actor AuthClient {
         return renewed
     }
 
-    private func post(_ path: String, _ fields: [String: String], access: String?) async throws -> (
-        Data, HTTPURLResponse
-    ) {
-        var request = URLRequest(url: backend.appending(path: path))
-        request.httpMethod = "POST"
-        request.httpBody = try JSONEncoder().encode(fields)
-        return try await authorized(request, access: access)
+    /// Sends agent-cli's command `fields` to `path`, with no access token: a sign-in or a session's.
+    private func post(_ path: String, _ fields: [String: String]) async throws -> (Data, HTTPURLResponse) {
+        try await authorized(commandRequest(backend, path, fields), access: nil)
     }
 
     private func authorized(_ request: URLRequest, access: String?) async throws -> (Data, HTTPURLResponse) {
         var request = request
         if let access { request.setValue("Bearer \(access)", forHTTPHeaderField: "Authorization") }
-        if request.httpBody != nil { request.setValue("application/json", forHTTPHeaderField: "Content-Type") }
         if let attestor {
             for (name, value) in try await attestor.headers(for: request.httpBody ?? Data()) {
                 request.setValue(value, forHTTPHeaderField: name)
@@ -211,4 +203,14 @@ public actor AuthClient {
         struct Fault: Decodable { let code: String }
         let faults: [Fault]
     }
+}
+
+/// A `POST` of agent-cli's command `fields` to `path` of `backend`, as JSON: what every command
+/// the app sends the backend's sessions and App Attest is.
+func commandRequest(_ backend: URL, _ path: String, _ fields: [String: String]) throws -> URLRequest {
+    var request = URLRequest(url: backend.appending(path: path))
+    request.httpMethod = "POST"
+    request.setValue("application/json", forHTTPHeaderField: "Content-Type")
+    request.httpBody = try JSONEncoder().encode(fields)
+    return request
 }

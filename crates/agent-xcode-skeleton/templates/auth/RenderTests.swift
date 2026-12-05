@@ -5,7 +5,11 @@ import SwiftUI
 import Testing
 import {{Name}}Kit
 
+#if os(iOS)
+@testable import {{Name}}
+#else
 @testable import {{Name}}Mac
+#endif
 
 /// A backend on no network that signs anyone in and deletes any account, keeping the paths it was
 /// sent.
@@ -24,8 +28,25 @@ final class FakeAuthBackend: Sendable {
     }
 }
 
+/// `screen` in the row's language and, on iOS, its text size.
+@MainActor
+func shown(_ screen: some View, in row: Case) -> some View {
+    #if os(iOS)
+    screen.dynamicTypeSize(row.text).environment(\.locale, Locale(identifier: row.language))
+    #else
+    screen.environment(\.locale, Locale(identifier: row.language))
+    #endif
+}
+
+/// Each control at least 44 points both ways on iOS; the system's sizes on the Mac.
+#if os(iOS)
+let minimumControl: CGFloat? = 44
+#else
+let minimumControl: CGFloat? = nil
+#endif
+
 /// The sign-in screen and the deletion's last question across `agent-xcode help render`'s
-/// matrix, the counter's rows on the Mac (`agent-xcode help accounts`).
+/// matrix, the counter's rows, on each platform (`agent-xcode help accounts`).
 @MainActor
 @Suite(.serialized)
 struct AuthRenderTests {
@@ -40,7 +61,7 @@ struct AuthRenderTests {
                 screen.activate(anonymous)
                 await screen.settle(Settle { _ in account.state != .signedOut })
             },
-            of: { SignInScreen(account: account).environment(\.locale, Locale(identifier: row.language)) })
+            of: { shown(SignInScreen(account: account), in: row) })
 
         #expect(account.state == .signedIn(user: "u1", provider: "anonymous"))
         #expect(backend.paths == ["/auth/anonymous"])
@@ -55,7 +76,7 @@ struct AuthRenderTests {
             case .anonymous: anonymous
             }
         }
-        expectLaidOut(rendered, in: row.size, controls: controls, minimumControl: nil, scrolls: true)
+        expectLaidOut(rendered, in: row.size, controls: controls, minimumControl: minimumControl, scrolls: true)
     }
 
     @Test(arguments: Case.all)
@@ -71,7 +92,7 @@ struct AuthRenderTests {
                 screen.activate(word(.deleteContinue, in: row.language))
                 await screen.settle(Settle { _ in account.deletion == .confirm })
             },
-            of: { AccountScreen(account: account).environment(\.locale, Locale(identifier: row.language)) })
+            of: { shown(AccountScreen(account: account), in: row) })
 
         #expect(account.deletion == .confirm)
         #expect(rendered.says(word(.deleteConfirm, in: row.language)))
@@ -79,6 +100,6 @@ struct AuthRenderTests {
         #expect(
             Set(rendered.identifiers) == ["account.title", "delete.confirm", "delete.forever", "delete.cancel"],
             "\(rendered.identified)")
-        expectLaidOut(rendered, in: row.size, controls: [forever, cancel], minimumControl: nil, scrolls: true)
+        expectLaidOut(rendered, in: row.size, controls: [forever, cancel], minimumControl: minimumControl, scrolls: true)
     }
 }

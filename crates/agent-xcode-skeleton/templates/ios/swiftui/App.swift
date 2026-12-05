@@ -24,26 +24,20 @@ struct {{Name}}App: App {
 {{/consent}}
     var body: some Scene {
 {{#consent}}
-{{#auth}}
         WindowGroup {
             if consent.state == .undecided {
                 ConsentScreen(consent: consent)
+{{#auth}}
             } else if account.state == .signedOut {
                 SignInScreen(account: account)
-            } else {
-                CounterScreen(consent: consent).environment(account)
-            }
-        }
 {{/auth}}
-{{^auth}}
-        WindowGroup {
-            if consent.state == .undecided {
-                ConsentScreen(consent: consent)
             } else {
                 CounterScreen(consent: consent)
+{{#auth}}
+                    .environment(account)
+{{/auth}}
             }
         }
-{{/auth}}
 {{/consent}}
 {{^consent}}
 {{#auth}}

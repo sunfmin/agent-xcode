@@ -374,13 +374,13 @@ const TEMPLATES: [(&str, &str, &[&str], Mode); 67] = templates![
     ),
     (
         "Tests/Render/iOS/AuthRenderTests.swift",
-        "auth/iOSRenderTests.swift",
+        "auth/RenderTests.swift",
         ["auth", "ios"],
         Seed
     ),
     (
         "Tests/Render/macOS/AuthRenderTests.swift",
-        "auth/macOSRenderTests.swift",
+        "auth/RenderTests.swift",
         ["auth", "macos"],
         Seed
     ),
@@ -568,10 +568,10 @@ pub fn plan(
     let languages = l10n::languages(&new.languages, with.contains(&"l10n"), &mut faults);
     let document = api::chosen(with.contains(&"api"), openapi, &mut faults);
     if with.contains(&"consent") {
-        faults.extend(consent::needs(with.contains(&"l10n"), native, "--with"));
+        faults.extend(consent::SCREENS.needs(with.contains(&"l10n"), native, "--with"));
     }
     if with.contains(&"auth") {
-        faults.extend(auth::needs(with.contains(&"l10n"), native, "--with"));
+        faults.extend(auth::SCREENS.needs(with.contains(&"l10n"), native, "--with"));
     }
     match target {
         Target::Missing | Target::Empty => {}
@@ -664,8 +664,8 @@ pub fn add(
     if !had.contains(capability) {
         let given = "the app's agent-xcode.toml";
         let faults = match *capability {
-            "consent" => consent::needs(had.contains(&"l10n"), native, given),
-            "auth" => auth::needs(had.contains(&"l10n"), native, given),
+            "consent" => consent::SCREENS.needs(had.contains(&"l10n"), native, given),
+            "auth" => auth::SCREENS.needs(had.contains(&"l10n"), native, given),
             _ => Vec::new(),
         };
         if !faults.is_empty() {
@@ -720,10 +720,10 @@ pub fn add(
             added.by_hand.extend(api::by_hand(name));
         }
         if *capability == "consent" {
-            added.by_hand.extend(consent::by_hand());
+            added.by_hand.extend(consent::SCREENS.by_hand());
         }
         if *capability == "auth" {
-            added.by_hand.extend(auth::by_hand());
+            added.by_hand.extend(auth::SCREENS.by_hand());
         }
         if *capability == "appstore" && platforms.contains(&"ios") {
             added.by_hand.push(Finding {
@@ -966,6 +966,9 @@ pub(crate) struct SwiftuiScreens {
     pub(crate) model: &'static str,
     /// The help topic that says how.
     pub(crate) topic: &'static str,
+    /// What `add` leaves to be done by hand in the app's own files beyond
+    /// its keys in the catalog: each finding, and its fix.
+    pub(crate) by_hand: &'static [(&'static str, &'static str)],
 }
 
 impl SwiftuiScreens {
@@ -980,6 +983,7 @@ impl SwiftuiScreens {
             screens,
             model,
             topic,
+            ..
         } = self;
         let mut faults = Vec::new();
         if !l10n {
@@ -997,6 +1001,34 @@ impl SwiftuiScreens {
             ));
         }
         faults
+    }
+
+    /// What `add` leaves to be done by hand, since it writes only files the
+    /// app lacks: the capability's keys in the catalog, then its own.
+    pub(crate) fn by_hand(&self) -> Vec<Finding> {
+        let Self {
+            capability,
+            screens,
+            by_hand,
+            ..
+        } = self;
+        let keys: Vec<String> = l10n::keys_of(capability)
+            .iter()
+            .map(|key| format!("`{key}`"))
+            .collect();
+        let none = String::new();
+        let (last, rest) = keys.split_last().unwrap_or((&none, &[]));
+        let mut findings = vec![Finding {
+            finding: format!(
+                "Apps/Shared/Localizable.xcstrings has none of the keys of {screens} yet, so the app does not build"
+            ),
+            fix: format!(
+                "add the keys {} and {last}, each translated into every language of the catalog, as `agent-xcode new --with l10n,{capability}` writes them",
+                rest.join(", ")
+            ),
+        }];
+        findings.extend(by_hand_findings(by_hand));
+        findings
     }
 }
 
@@ -1287,7 +1319,11 @@ fn values(
         ),
         (
             "{{dependencies}}",
-            String::from(if on("auth") { auth::DEPENDENCY } else { "" }),
+            String::from(if choices.with.contains(&"auth") {
+                auth::DEPENDENCY
+            } else {
+                ""
+            }),
         ),
     ]
 }

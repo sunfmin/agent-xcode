@@ -73,19 +73,14 @@ struct CounterScreen: View {
     }
 }
 
+#Preview {
 {{#consent}}
-{{#auth}}
-#Preview { CounterScreen(consent: Consent(terms: appTerms)).environment(Account(backend: appBackend, store: MemoryTokenStore())) }
-{{/auth}}
-{{^auth}}
-#Preview { CounterScreen(consent: Consent(terms: appTerms)) }
-{{/auth}}
+    CounterScreen(consent: Consent(terms: appTerms))
 {{/consent}}
 {{^consent}}
-{{#auth}}
-#Preview { CounterScreen().environment(Account(backend: appBackend, store: MemoryTokenStore())) }
-{{/auth}}
-{{^auth}}
-#Preview { CounterScreen() }
-{{/auth}}
+    CounterScreen()
 {{/consent}}
+{{#auth}}
+        .environment(Account(backend: appBackend, store: MemoryTokenStore()))
+{{/auth}}
+}

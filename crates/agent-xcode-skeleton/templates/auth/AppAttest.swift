@@ -46,11 +46,7 @@ public actor AppAttestor: Attestor {
     }
 
     private func post(_ fields: [String: String], path: String) async throws -> Data {
-        var request = URLRequest(url: backend.appending(path: path))
-        request.httpMethod = "POST"
-        request.setValue("application/json", forHTTPHeaderField: "Content-Type")
-        request.httpBody = try JSONEncoder().encode(fields)
-        let (data, response) = try await network(request)
+        let (data, response) = try await network(commandRequest(backend, path, fields))
         guard let status = (response as? HTTPURLResponse)?.statusCode, (200..<300).contains(status) else {
             throw URLError(.badServerResponse)
         }

@@ -402,6 +402,18 @@ pub const LANGUAGES: [(&str, [&str; 30]); 10] = [
     ),
 ];
 
+/// Each key of the seeded catalog written only for `capability`, in
+/// [`KEYS`]' order.
+pub(crate) fn keys_of(capability: &str) -> Vec<&'static str> {
+    let mut keys = Vec::new();
+    for (key, needs) in KEYS {
+        if needs == [capability] {
+            keys.push(key);
+        }
+    }
+    keys
+}
+
 /// [`LANGUAGES`]' codes as the manual and a fix write them: `` `en` ``,
 /// comma-separated.
 pub fn listed() -> String {
