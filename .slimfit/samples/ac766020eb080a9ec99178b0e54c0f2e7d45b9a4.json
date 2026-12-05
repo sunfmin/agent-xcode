@@ -1,0 +1,37 @@
+{
+  "tip": "ac766020eb080a9ec99178b0e54c0f2e7d45b9a4",
+  "from": "d1cc80c1ee7025f92b83e21105267f91c3ff7cdf",
+  "pool": 111,
+  "drawn": {
+    "rust": [
+      {
+        "name": "crates/agent-xcode-service/src/simulator.rs:31:5: replace simulator -> Answer with Default::default()",
+        "outcome": "unviable"
+      },
+      {
+        "name": "crates/agent-xcode-core/src/pool.rs:167:9: replace Pool::releasing -> Option<Vec<String>> with Some(vec![String::new()])",
+        "outcome": "killed"
+      },
+      {
+        "name": "crates/agent-xcode-service/src/simctl.rs:13:5: replace plain_ios -> bool with false",
+        "outcome": "killed"
+      },
+      {
+        "name": "crates/agent-xcode-service/src/simulator.rs:239:5: replace settled -> Vec<String> with vec![\"xyzzy\".into()]",
+        "outcome": "killed"
+      },
+      {
+        "name": "crates/agent-xcode-core/src/pool.rs:196:9: replace Pool::device -> Option<&mut Device> with Some(Box::leak(Box::new(Default::default())))",
+        "outcome": "unviable"
+      },
+      {
+        "name": "crates/agent-xcode-doctor/src/gate.rs:171:5: replace shared_simulators -> Vec<Drift> with vec![]",
+        "outcome": "killed"
+      },
+      {
+        "name": "crates/agent-xcode-doctor/src/gate.rs:108:5: replace gate_isolation -> Vec<Drift> with vec![]",
+        "outcome": "killed"
+      }
+    ]
+  }
+}

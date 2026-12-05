@@ -2,9 +2,11 @@
 # A stand-in for `xcrun simctl`, as `agent-xcode simulator` calls it
 # (crates/agent-xcode-service/src/simctl.rs), for the binary's tests of the
 # pool: crates/agent-xcode/tests/simulator.rs. Its state is a directory,
-# $FAKE_XCRUN_STATE: devices/<udid>/{state,kind,apps/<bundle id>}, and
-# `calls`, one line per call that changes a device. FAKE_XCRUN_BOOT_SECONDS
-# makes a boot take that long; FAKE_XCRUN_NO_RUNTIMES lists no runtime.
+# $FAKE_XCRUN_STATE: devices/<udid>/{state,kind,apps/<bundle id>}, a
+# devices/<udid>/silent making its launchd tell nothing (getenv fails while
+# listapps answers), and `calls`, one line per call that changes a device.
+# FAKE_XCRUN_BOOT_SECONDS makes a boot take that long;
+# FAKE_XCRUN_NO_RUNTIMES lists no runtime.
 # A real device's reset is held by tests/simulator_device.rs.
 set -eu
 state=${FAKE_XCRUN_STATE:?}
@@ -56,6 +58,7 @@ bootstatus)
 	;;
 getenv)
 	booted "$1"
+	[ ! -e "$(device "$1")/silent" ] || { echo "launchd did not answer: $1" >&2; exit 1; }
 	echo "$(device "$1")/data"
 	;;
 listapps)
