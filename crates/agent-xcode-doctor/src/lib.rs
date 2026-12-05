@@ -161,26 +161,15 @@ pub fn doctor(files: &[File]) -> Judged {
     drifts.retain(|drift| !departed.contains(&drift.rule));
     debt.retain(|drift| !departed.contains(&drift.rule));
     drifts.extend(declared);
-    let (mut findings, not_taken) = not_taken_yet(drifts, &table);
-    debt.extend(not_taken);
-    findings.sort_by(|a, b| (a.rule, &a.file, a.line).cmp(&(b.rule, &b.file, b.line)));
-    debt.sort_by(|a, b| (a.rule, &a.file, a.line).cmp(&(b.rule, &b.file, b.line)));
-    Judged { findings, debt }
-}
-
-/// `drifts` parted into the findings and the debt: a drift of a rule a
-/// skeleton newer than the one `agent-xcode.toml`, read as `record`,
-/// records brought ([`Rule::since`]) is debt, which says so, until the app
-/// takes that skeleton. An app whose record records none is held to every
-/// rule.
-fn not_taken_yet(drifts: Vec<Drift>, record: &toml::Table) -> (Vec<Drift>, Vec<Drift>) {
-    let taken = record
+    // A drift of a rule a skeleton newer than the one the record records
+    // brought ([`Rule::since`]) is debt, which says so, until the app takes
+    // that skeleton; an app whose record records none is held to every rule.
+    let taken = table
         .get("skeleton")
         .and_then(toml::Value::as_integer)
         .and_then(|version| u32::try_from(version).ok())
         .unwrap_or(SKELETON);
     let mut findings = Vec::new();
-    let mut debt = Vec::new();
     for mut drift in drifts {
         let since = drift.rule.since();
         if since <= taken {
@@ -193,7 +182,9 @@ fn not_taken_yet(drifts: Vec<Drift>, record: &toml::Table) -> (Vec<Drift>, Vec<D
             debt.push(drift);
         }
     }
-    (findings, debt)
+    findings.sort_by(|a, b| (a.rule, &a.file, a.line).cmp(&(b.rule, &b.file, b.line)));
+    debt.sort_by(|a, b| (a.rule, &a.file, a.line).cmp(&(b.rule, &b.file, b.line)));
+    Judged { findings, debt }
 }
 
 /// `judged` as tasks of `next`, one per drift that lands alone: every file

@@ -991,20 +991,17 @@ fn a_rule_a_newer_skeleton_brought_is_debt_in_an_app_at_an_older_one_and_fails_o
         doctor(&with(app.clone(), "agent-xcode.toml", &recorded))
     };
 
-    let behind = at(brought - 1);
-    assert_eq!(
-        behind.findings,
-        vec![],
-        "a rule not taken yet fails nothing"
-    );
-    assert_eq!(
-        behind
-            .debt
+    let places = |drifts: &[agent_xcode_core::Drift]| {
+        drifts
             .iter()
             .map(|drift| (drift.rule, drift.file.clone(), drift.line))
-            .collect::<Vec<_>>(),
-        vec![drift(Rule::RequiredReason, uptime, Some(1))]
-    );
+            .collect::<Vec<_>>()
+    };
+    let found = vec![drift(Rule::RequiredReason, uptime, Some(1))];
+
+    let behind = at(brought - 1);
+    assert_eq!(behind.findings, vec![], "not taken yet, it fails nothing");
+    assert_eq!(places(&behind.debt), found);
     let debt = &behind.debt[0];
     for said in [
         format!("skeleton {brought} brought"),
@@ -1020,15 +1017,7 @@ fn a_rule_a_newer_skeleton_brought_is_debt_in_an_app_at_an_older_one_and_fails_o
 
     let taken = at(brought);
     assert_eq!(taken.debt, vec![]);
-    assert_eq!(
-        taken
-            .findings
-            .iter()
-            .map(|drift| (drift.rule, drift.file.clone(), drift.line))
-            .collect::<Vec<_>>(),
-        vec![drift(Rule::RequiredReason, uptime, Some(1))],
-        "taken, the rule fails the gate"
-    );
+    assert_eq!(places(&taken.findings), found, "taken, it fails the gate");
 
     // An app no record says the skeleton of is held to every rule.
     let unrecorded = doctor(&without(app.clone(), "agent-xcode.toml"));
