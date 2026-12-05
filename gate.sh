@@ -76,6 +76,24 @@ export SAMPLE_BACKEND
 
 ./samples.sh "$samples" "ios swiftui api"
 
+# The app's gate fails on what agent-xcode doctor finds, and says it: the
+# api app's screen given a NavigationView, its gate must stop on that line.
+# It runs while the app still builds, before the backend renames its field
+# below, so a gate that skips doctor passes here rather than failing on the
+# build; the screen is put back after.
+screen="$samples/Sample-ios-swiftui-api/Apps/iOS/CounterScreen.swift"
+cp "$screen" "$samples/CounterScreen.swift"
+printf '\nprivate struct Old: View { var body: some View { NavigationView { EmptyView() } } }\n' >>"$screen"
+if PATH="$PWD/target/debug:$PATH" "$samples/Sample-ios-swiftui-api/gate.sh" 2>"$samples/doctor.err"; then
+	echo "gate: the sample's gate passed with a NavigationView in it: its gate.sh must run agent-xcode doctor and fail on a finding" >&2
+	exit 1
+fi
+if ! grep -q '"rule":"current_swiftui","file":"Apps/iOS/CounterScreen.swift"' "$samples/doctor.err"; then
+	echo "gate: the sample's gate failed, but not printing doctor's current_swiftui finding: $(cat "$samples/doctor.err")" >&2
+	exit 1
+fi
+cp "$samples/CounterScreen.swift" "$screen"
+
 # The contract has one home, the backend's types: the backend renames its
 # answer's field, `agent-xcode api` fetches its document again, and the app's
 # package, reading the old name, no longer builds, which its answer names.
@@ -85,18 +103,5 @@ perl -pi -e 's/\bfindings\b/notes/g' "$backend/crates/backend-core/src/lib.rs" "
 target/debug/agent-xcode api --dir "$samples/Sample-ios-swiftui-api" --openapi "$samples/openapi-renamed.json" >"$samples/api.json"
 if ! grep -q "no longer builds against the backend's document: .*BackendTests.swift:[0-9]*:[0-9]*: error: .*findings" "$samples/api.json"; then
 	echo "gate: after the backend renamed findings, agent-xcode api answered no failed build naming it: $(cat "$samples/api.json")" >&2
-	exit 1
-fi
-
-# The app's gate fails on what agent-xcode doctor finds, and says it: the
-# api app's screen given a NavigationView, its gate must stop on that line.
-screen="$samples/Sample-ios-swiftui-api/Apps/iOS/CounterScreen.swift"
-printf '\nprivate struct Old: View { var body: some View { NavigationView { EmptyView() } } }\n' >>"$screen"
-if PATH="$PWD/target/debug:$PATH" "$samples/Sample-ios-swiftui-api/gate.sh" 2>"$samples/doctor.err"; then
-	echo "gate: the sample's gate passed with a NavigationView in it: its gate.sh must run agent-xcode doctor and fail on a finding" >&2
-	exit 1
-fi
-if ! grep -q '"rule":"current_swiftui","file":"Apps/iOS/CounterScreen.swift"' "$samples/doctor.err"; then
-	echo "gate: the sample's gate failed, but not printing doctor's current_swiftui finding: $(cat "$samples/doctor.err")" >&2
 	exit 1
 fi
