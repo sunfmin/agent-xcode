@@ -1,0 +1,7 @@
+{
+  "tree": "1db62fdc60a54a7502064fa62b2205e3f6d7043f+d1fba762150c532c",
+  "picker": "codex:01a247a9-3eb8-7512-9c36-995f2c50310a:default",
+  "author": "claude-code:1d3883f2-06a4-5ad8-a880-2bd4af17bb65:opus",
+  "none": "The listed buildable mutants break behavior the tests explicitly assert: generated files, support catalog keys, missing-auth refusals, or the manual setup findings for add support.",
+  "added_lines": 267
+}

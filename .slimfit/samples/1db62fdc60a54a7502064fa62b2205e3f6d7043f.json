@@ -1,0 +1,37 @@
+{
+  "tip": "1db62fdc60a54a7502064fa62b2205e3f6d7043f",
+  "from": "52d68af2c0908df79702ce659038ce8d9e2ce788",
+  "pool": 9,
+  "drawn": {
+    "rust": [
+      {
+        "name": "crates/agent-xcode-skeleton/src/lib.rs:811:5: replace plan -> Result<Vec<File>, Vec<Fault>> with Ok(vec![])",
+        "outcome": "killed"
+      },
+      {
+        "name": "crates/agent-xcode-skeleton/src/lib.rs:941:5: replace add -> Result<Added, Vec<Fault>> with Ok(Default::default())",
+        "outcome": "killed"
+      },
+      {
+        "name": "crates/agent-xcode-skeleton/src/lib.rs:811:5: replace plan -> Result<Vec<File>, Vec<Fault>> with Ok(vec![Default::default()])",
+        "outcome": "unviable"
+      },
+      {
+        "name": "crates/agent-xcode-skeleton/src/support.rs:19:5: replace needs -> Vec<Fault> with vec![]",
+        "outcome": "killed"
+      },
+      {
+        "name": "crates/agent-xcode-skeleton/src/l10n.rs:792:5: replace catalog -> String with \"xyzzy\".into()",
+        "outcome": "killed"
+      },
+      {
+        "name": "crates/agent-xcode-skeleton/src/support.rs:19:5: replace needs -> Vec<Fault> with vec![Default::default()]",
+        "outcome": "unviable"
+      },
+      {
+        "name": "crates/agent-xcode-skeleton/src/lib.rs:968:13: delete match arm \"support\" in add",
+        "outcome": "killed"
+      }
+    ]
+  }
+}
