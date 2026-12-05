@@ -4,8 +4,11 @@
 # pool: crates/agent-xcode/tests/simulator.rs. Its state is a directory,
 # $FAKE_XCRUN_STATE: devices/<udid>/{state,kind,apps/<bundle id>}, a
 # devices/<udid>/silent making its launchd tell nothing (getenv fails while
-# listapps answers), and `calls`, one line per call that changes a device.
-# FAKE_XCRUN_BOOT_SECONDS makes a boot take that long;
+# listapps answers), and `calls`, one line per call that changes a device,
+# written once the change is made: a test waits on it.
+# FAKE_XCRUN_BOOTED_WHEN=<file> holds each boot until that file exists, so a
+# test decides when a boot ends rather than a clock (one never made: a boot
+# that never ends);
 # FAKE_XCRUN_NO_RUNTIMES lists no runtime.
 # A real device's reset is held by tests/simulator_device.rs.
 set -eu
@@ -52,7 +55,9 @@ create)
 	;;
 bootstatus)
 	exists "$1"
-	sleep "${FAKE_XCRUN_BOOT_SECONDS:-0}"
+	if [ -n "${FAKE_XCRUN_BOOTED_WHEN:-}" ]; then
+		while [ ! -e "$FAKE_XCRUN_BOOTED_WHEN" ]; do sleep 0.1; done
+	fi
 	echo Booted >"$(device "$1")/state"
 	called boot "$1"
 	;;
