@@ -1,0 +1,10 @@
+{
+  "tree": "3d8cd51409703cd677d08ed98e960f5380bf73d6+d1fba762150c532c",
+  "lines": 259,
+  "serves": "agent-xcode#30",
+  "considered": "purchase's EntitlementServer on AuthClient (the same send/expectOK path, reused through AuthClient.send and commandRequest rather than a second client); auth's AuthPage, shown() and minimumControl (reused by the support screens and render tests); telemetry's LogBuffer (offered as the log, not copied); consent's AIProcessingChoice (same checkbox shape; not reused since it is consent's and support does not need consent)",
+  "reviewer": "codex:01a2477b-d61d-7c80-95e5-bd314ba16886:default",
+  "author": "claude-code:e494b166-0848-59d2-9f7e-91ab2fccd24e:opus",
+  "cut": "In templates/support/SupportSection.swift and FeedbackForm.swift, use the form’s object identity with `.sheet(item:)` and delete `showsFeedback`. In templates/support/Inbox.swift, share the server lookup and result/error handling between `refresh` and `read`, keeping the already-read guard. In templates/support/RenderTests.swift, delete the fake backend’s unused `sent` and `read` accessors and feedback capture. In src/support/tests.rs, reuse one expected file list for `new` and `add`. These cuts follow from the supplied diff. The workspace tool was unavailable for checking additional reuse.",
+  "answer": "All four made: FeedbackForm is Identifiable and the sheet is .sheet(item: $feedback), showsFeedback deleted; Inbox.refresh and read share one private take(_:); SupportBackend in the render tests keeps only the messages; support/tests.rs has one SUPPORT list for new and add."
+}
