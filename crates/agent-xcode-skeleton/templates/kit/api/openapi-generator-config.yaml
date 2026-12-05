@@ -1,0 +1,9 @@
+# How swift-openapi-generator's plugin makes the backend's client from
+# openapi.json beside it, at each build: the types and the client, public to
+# the app's targets. Neither is committed: the backend's types are the
+# contract's one home (`agent-xcode help backend`).
+generate:
+  - types
+  - client
+accessModifier: public
+namingStrategy: idiomatic

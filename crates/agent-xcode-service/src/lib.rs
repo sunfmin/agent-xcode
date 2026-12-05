@@ -7,6 +7,7 @@ use std::path::PathBuf;
 use agent_xcode_core::{Answer, Fault, Refusal, Request};
 
 mod add;
+mod api;
 mod doctor;
 mod inventory;
 mod new;
@@ -19,6 +20,7 @@ pub fn handle(request: Request) -> Answer {
         Request::Add(asked) => add::add(&asked),
         Request::Doctor(asked) => doctor::doctor(&asked),
         Request::Inventory(asked) => inventory::inventory(&asked),
+        Request::Api(asked) => api::api(&asked),
     }
 }
 

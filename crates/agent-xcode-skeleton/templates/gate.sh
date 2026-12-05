@@ -34,6 +34,10 @@ slimfit check
 # Each xcodebuild run builds into a directory of its own inside this tree, so
 # worktrees never share a build, a package cache or a result bundle
 # (`agent-xcode help build-and-test`).
+{{#api}}
+# Each runs the package's OpenAPI generator plugin, which Xcode would stop to
+# ask about (`agent-xcode help backend`).
+{{/api}}
 build=.build/gate
 {{#macos}}
 
@@ -41,6 +45,9 @@ build=.build/gate
 rm -rf "$build/macos.xcresult"
 xcodebuild test -quiet -project {{Name}}.xcodeproj -scheme {{Name}}Mac \
 	-destination platform=macOS -only-testing:{{Name}}MacRenderTests \
+{{#api}}
+	-skipPackagePluginValidation \
+{{/api}}
 	-derivedDataPath "$build/macos" -clonedSourcePackagesDirPath "$build/packages" \
 	-resultBundlePath "$build/macos.xcresult" CODE_SIGNING_ALLOWED=NO
 {{/macos}}
@@ -61,6 +68,9 @@ trap 'xcrun simctl shutdown "$udid" >/dev/null 2>&1 || true; xcrun simctl delete
 rm -rf "$build/ios.xcresult"
 xcodebuild test -quiet -project {{Name}}.xcodeproj -scheme {{Name}} \
 	-destination "id=$udid" -only-testing:{{Name}}RenderTests \
+{{#api}}
+	-skipPackagePluginValidation \
+{{/api}}
 	-derivedDataPath "$build/ios" -clonedSourcePackagesDirPath "$build/packages" \
 	-resultBundlePath "$build/ios.xcresult" CODE_SIGNING_ALLOWED=NO
 {{/ios}}

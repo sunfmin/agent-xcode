@@ -65,7 +65,13 @@ const NEEDED: [(&str, &str); 3] = [
 /// Answers `agent-xcode new`.
 pub fn new(new: &New) -> Answer {
     let dir = PathBuf::from(new.dir.clone().unwrap_or_else(|| format!("./{}", new.name)));
-    let files = match plan(new, &dir.display().to_string(), target(&dir), COMMIT) {
+    let files = match plan(
+        new,
+        &dir.display().to_string(),
+        target(&dir),
+        COMMIT,
+        crate::api::given(&new.openapi),
+    ) {
         Ok(files) => files,
         Err(faults) => return Answer::refused(faults),
     };

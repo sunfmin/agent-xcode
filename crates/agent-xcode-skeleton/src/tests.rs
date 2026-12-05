@@ -1,6 +1,9 @@
-use agent_xcode_core::{New, Refusal};
+use agent_xcode_core::{Fault, New, Refusal};
 
-use super::{Added, File, MARK, Target, VERSION, add, hash, headed, plan, sections};
+use super::{
+    Added, Document, File, MARK, Pulled, Target, VERSION, add, hash, headed, plan, pull,
+    recorded_source, sections,
+};
 
 /// A request for `name` on `platforms` with `ui`, the rest as `new`'s defaults.
 fn new(name: &str, platforms: &str, ui: &str) -> New {
@@ -14,6 +17,7 @@ fn new(name: &str, platforms: &str, ui: &str) -> New {
         bundle_id_prefix: String::from("com.example"),
         with: String::new(),
         languages: String::new(),
+        openapi: String::new(),
         dry_run: false,
     }
 }
@@ -24,6 +28,7 @@ fn made(platforms: &str, ui: &str) -> Vec<File> {
         "Tally",
         Target::Missing,
         "abc123",
+        None,
     )
     .unwrap()
 }
@@ -42,7 +47,7 @@ fn every_fault_is_named_at_once() {
     asked.min_ios = String::from("17.0");
     asked.min_macos = String::from("fifteen");
     asked.bundle_id_prefix = String::from("example");
-    let faults = plan(&asked, "here", Target::NotEmpty, "abc123").unwrap_err();
+    let faults = plan(&asked, "here", Target::NotEmpty, "abc123", None).unwrap_err();
     let codes: Vec<Refusal> = faults.iter().map(|fault| fault.code).collect();
     assert_eq!(
         codes,
@@ -69,13 +74,20 @@ fn a_name_is_refused_when_it_is_no_swift_type_or_shadows_an_import() {
         "SwiftUI",
         &"A".repeat(41),
     ] {
-        let faults = plan(&new(name, "ios", "swiftui"), "x", Target::Missing, "c").unwrap_err();
+        let faults = plan(
+            &new(name, "ios", "swiftui"),
+            "x",
+            Target::Missing,
+            "c",
+            None,
+        )
+        .unwrap_err();
         assert_eq!(faults.len(), 1, "{name}");
         assert_eq!(faults[0].code, Refusal::BadName, "{name}");
     }
     for name in ["Tally", "notes2", &"A".repeat(40)] {
         assert!(
-            plan(&new(name, "ios", "swiftui"), "x", Target::Empty, "c").is_ok(),
+            plan(&new(name, "ios", "swiftui"), "x", Target::Empty, "c", None).is_ok(),
             "{name}"
         );
     }
@@ -83,7 +95,7 @@ fn a_name_is_refused_when_it_is_no_swift_type_or_shadows_an_import() {
 
 #[test]
 fn no_platform_and_a_file_as_the_target_are_refused() {
-    let faults = plan(&new("Tally", "", "native"), "x", Target::File, "c").unwrap_err();
+    let faults = plan(&new("Tally", "", "native"), "x", Target::File, "c", None).unwrap_err();
     let codes: Vec<Refusal> = faults.iter().map(|fault| fault.code).collect();
     assert_eq!(codes, [Refusal::UnknownPlatform, Refusal::NotADirectory]);
 }
@@ -93,7 +105,7 @@ fn a_version_is_written_with_its_minor() {
     let mut asked = new("Tally", "ios,macos", "swiftui");
     asked.min_ios = String::from("26");
     asked.min_macos = String::from("15.4");
-    let files = plan(&asked, "x", Target::Missing, "c").unwrap();
+    let files = plan(&asked, "x", Target::Missing, "c", None).unwrap();
     let project = file(&files, "project.yml");
     assert!(
         project.contains("    iOS: \"26.0\"\n    macOS: \"15.4\"\n"),
@@ -267,13 +279,13 @@ fn a_bundle_id_prefix_is_refused_when_any_part_is_not_a_name() {
     ] {
         let mut asked = new("Tally", "ios", "swiftui");
         asked.bundle_id_prefix = String::from(prefix);
-        let faults = plan(&asked, "x", Target::Missing, "c").unwrap_err();
+        let faults = plan(&asked, "x", Target::Missing, "c", None).unwrap_err();
         let codes: Vec<Refusal> = faults.iter().map(|fault| fault.code).collect();
         assert_eq!(codes, [Refusal::BadBundleIdPrefix], "{prefix}");
     }
     let mut asked = new("Tally", "ios", "swiftui");
     asked.bundle_id_prefix = String::from("com.example-co.app9");
-    assert!(plan(&asked, "x", Target::Missing, "c").is_ok());
+    assert!(plan(&asked, "x", Target::Missing, "c", None).is_ok());
 }
 
 #[test]
@@ -301,7 +313,7 @@ const STORE: [&str; 4] = [
 fn made_with(with: &str) -> Vec<File> {
     let mut asked = new("Tally", "ios,macos", "swiftui");
     asked.with = String::from(with);
-    plan(&asked, "Tally", Target::Missing, "abc123").unwrap()
+    plan(&asked, "Tally", Target::Missing, "abc123", None).unwrap()
 }
 
 /// The store is SwiftData, versioned from its first release: a
@@ -344,7 +356,7 @@ fn with_store_writes_a_versioned_store_and_its_tests() {
 fn an_unknown_capability_is_refused_with_the_others() {
     let mut asked = new("Tally", "ios", "swiftui");
     asked.with = String::from("store,cloud");
-    let faults = plan(&asked, "x", Target::Missing, "c").unwrap_err();
+    let faults = plan(&asked, "x", Target::Missing, "c", None).unwrap_err();
     let codes: Vec<Refusal> = faults.iter().map(|fault| fault.code).collect();
     assert_eq!(codes, [Refusal::UnknownCapability]);
     assert!(
@@ -361,7 +373,7 @@ fn add_store_writes_what_new_with_store_writes() {
     let plain = made("ios,macos", "swiftui");
     let record = file(&plain, "agent-xcode.toml");
     let none = |_: &str| false;
-    let Added { files, kept, .. } = add("store", "", "Tally", Some(record), &none).unwrap();
+    let Added { files, kept, .. } = add("store", "", None, "Tally", Some(record), &none).unwrap();
     assert!(kept.is_empty(), "{kept:?}");
     let with = made_with("store");
     let mut paths: Vec<&str> = files.iter().map(|file| file.path.as_str()).collect();
@@ -375,7 +387,7 @@ fn add_store_writes_what_new_with_store_writes() {
     }
     let recorded = file(&with, "agent-xcode.toml");
     let all = |path: &str| STORE.contains(&path);
-    let again = add("store", "", "Tally", Some(recorded), &all).unwrap();
+    let again = add("store", "", None, "Tally", Some(recorded), &all).unwrap();
     assert_eq!(again, Added::default());
 }
 
@@ -385,7 +397,7 @@ fn add_store_writes_what_new_with_store_writes() {
 fn add_leaves_a_file_the_app_has_and_names_it() {
     let record = file(&made("ios", "swiftui"), "agent-xcode.toml").to_owned();
     let tests = |path: &str| path == STORE[3];
-    let Added { files, kept, .. } = add("store", "", "Tally", Some(&record), &tests).unwrap();
+    let Added { files, kept, .. } = add("store", "", None, "Tally", Some(&record), &tests).unwrap();
     assert_eq!(kept, [STORE[3]]);
     assert!(files.iter().all(|file| file.path != STORE[3]));
 }
@@ -393,10 +405,10 @@ fn add_leaves_a_file_the_app_has_and_names_it() {
 #[test]
 fn add_refuses_a_directory_with_no_app_and_an_unknown_capability() {
     let none = |_: &str| false;
-    let faults = add("cloud", "", "here", None, &none).unwrap_err();
+    let faults = add("cloud", "", None, "here", None, &none).unwrap_err();
     let codes: Vec<Refusal> = faults.iter().map(|fault| fault.code).collect();
     assert_eq!(codes, [Refusal::UnknownCapability, Refusal::NotAnApp]);
-    let faults = add("store", "", "here", Some("ui = \"swiftui\"\n"), &none).unwrap_err();
+    let faults = add("store", "", None, "here", Some("ui = \"swiftui\"\n"), &none).unwrap_err();
     assert_eq!(faults[0].code, Refusal::NotAnApp);
 }
 
@@ -405,7 +417,7 @@ fn add_refuses_a_directory_with_no_app_and_an_unknown_capability() {
 fn add_records_the_capability_in_a_record_without_with() {
     let record = "name = \"Tally\"\nui = \"swiftui\"\nskeleton = 1\n";
     let none = |_: &str| false;
-    let Added { files, .. } = add("store", "", "Tally", Some(record), &none).unwrap();
+    let Added { files, .. } = add("store", "", None, "Tally", Some(record), &none).unwrap();
     let written = file(&files, "agent-xcode.toml");
     assert_eq!(
         written,
@@ -431,7 +443,7 @@ fn localized(platforms: &str, ui: &str, languages: &str) -> Vec<File> {
     let mut asked = new("Tally", platforms, ui);
     asked.with = String::from("l10n");
     asked.languages = String::from(languages);
-    plan(&asked, "Tally", Target::Missing, "abc123").unwrap()
+    plan(&asked, "Tally", Target::Missing, "abc123", None).unwrap()
 }
 
 /// The catalog's keys, and for each the languages it is translated into.
@@ -554,7 +566,7 @@ fn a_language_there_is_no_words_for_twice_or_without_l10n_is_refused() {
     let mut asked = new("Tally", "ios", "swiftui");
     asked.with = String::from("l10n");
     asked.languages = String::from("en,xx,en");
-    let faults = plan(&asked, "x", Target::Missing, "c").unwrap_err();
+    let faults = plan(&asked, "x", Target::Missing, "c", None).unwrap_err();
     let messages: Vec<&str> = faults.iter().map(|fault| fault.message.as_str()).collect();
     assert!(
         faults
@@ -569,7 +581,7 @@ fn a_language_there_is_no_words_for_twice_or_without_l10n_is_refused() {
     assert!(faults[0].fix.contains("`en`, `de`, "), "{}", faults[0].fix);
     asked.with = String::new();
     asked.languages = String::from("en");
-    let faults = plan(&asked, "x", Target::Missing, "c").unwrap_err();
+    let faults = plan(&asked, "x", Target::Missing, "c", None).unwrap_err();
     assert_eq!(faults[0].code, Refusal::BadLanguages);
 }
 
@@ -587,6 +599,7 @@ fn add_l10n_writes_what_new_with_l10n_writes_and_names_what_is_left() {
     } = add(
         "l10n",
         "en,ja",
+        None,
         "Tally",
         Some(file(&plain, "agent-xcode.toml")),
         &none,
@@ -608,10 +621,201 @@ fn add_l10n_writes_what_new_with_l10n_writes_and_names_what_is_left() {
     let faults = add(
         "store",
         "en",
+        None,
         "Tally",
         Some(file(&plain, "agent-xcode.toml")),
         &none,
     )
     .unwrap_err();
     assert_eq!(faults[0].code, Refusal::BadLanguages);
+}
+
+/// A backend's document, as the effect crate reads one.
+fn document(source: &str, contents: &str) -> Document {
+    Document {
+        source: String::from(source),
+        version: String::from("0.1.0"),
+        contents: String::from(contents),
+    }
+}
+
+const API: [&str; 3] = [
+    "Packages/TallyKit/Sources/TallyKit/openapi.json",
+    "Packages/TallyKit/Sources/TallyKit/openapi-generator-config.yaml",
+    "Packages/TallyKit/Sources/TallyKit/Backend.swift",
+];
+
+fn with_api(contents: &str) -> Vec<File> {
+    let mut asked = new("Tally", "ios,macos", "swiftui");
+    asked.with = String::from("api");
+    let given = document("https://api.example/openapi.json", contents);
+    plan(&asked, "Tally", Target::Missing, "abc123", Some(Ok(given))).unwrap()
+}
+
+/// `--with api` keeps the document as fetched where the generator's plugin
+/// reads it, the package generating its client on the runtime's transport at
+/// the pinned commit, and the record saying where the document came from.
+#[test]
+fn with_api_keeps_the_document_and_generates_the_client_from_it() {
+    let contents = "{\"openapi\":\"3.1.0\",\"paths\":{}}\n{{#ios}}\n";
+    let with = with_api(contents);
+    assert_eq!(file(&with, API[0]), contents);
+    assert!(file(&with, API[1]).contains("  - client\n"));
+    assert!(
+        file(&with, API[2])
+            .contains("Client(serverURL: server, transport: Transport(token: token))")
+    );
+    let package = file(&with, "Packages/TallyKit/Package.swift");
+    assert!(
+        package.contains(
+            ".package(url: \"https://github.com/sunfmin/agent-xcode\", revision: \"abc123\")"
+        ) && package
+            .contains(".plugin(name: \"OpenAPIGenerator\", package: \"swift-openapi-generator\")")
+            && package.contains(".product(name: \"AgentXcodeHTTP\", package: \"agent-xcode\")"),
+        "{package}"
+    );
+    let record = file(&with, "agent-xcode.toml");
+    assert!(record.contains("\nwith = [\"api\"]\n"), "{record}");
+    assert!(
+        record.ends_with(&format!(
+            "[api]\n# The backend's OpenAPI document the package's client is generated from at each\n# build: where `agent-xcode api` fetches it again, and what it fetched last.\nopenapi = \"https://api.example/openapi.json\"\nversion = \"0.1.0\"\nfnv = \"{:016x}\"\n",
+            hash(contents)
+        )),
+        "{record}"
+    );
+    assert_eq!(
+        recorded_source(record).as_deref(),
+        Some("https://api.example/openapi.json")
+    );
+    assert_eq!(
+        file(&with, "gate.sh")
+            .matches("\t-skipPackagePluginValidation \\\n")
+            .count(),
+        2
+    );
+    let plain = made("ios,macos", "swiftui");
+    for path in API {
+        assert!(plain.iter().all(|written| written.path != path), "{path}");
+    }
+    let package = file(&plain, "Packages/TallyKit/Package.swift");
+    assert!(
+        !package.contains("openapi") && !package.contains(".package("),
+        "{package}"
+    );
+    assert!(!file(&plain, "gate.sh").contains("Plugin"));
+    assert_eq!(recorded_source(file(&plain, "agent-xcode.toml")), None);
+}
+
+#[test]
+fn api_without_a_document_a_document_without_api_and_an_unread_one_are_refused() {
+    let mut asked = new("Tally", "ios", "swiftui");
+    asked.with = String::from("api");
+    let faults = plan(&asked, "x", Target::Missing, "c", None).unwrap_err();
+    assert_eq!(faults[0].code, Refusal::BadOpenapi);
+    let unread = Fault {
+        code: Refusal::BadOpenapi,
+        message: String::from("--openapi `x.json` could not be read"),
+        fix: String::from("give it a file"),
+    };
+    let faults = plan(&asked, "x", Target::Missing, "c", Some(Err(unread.clone()))).unwrap_err();
+    assert_eq!(faults, [unread]);
+    asked.with = String::from("store");
+    let given = Some(Ok(document("/x.json", "{}")));
+    let faults = plan(&asked, "x", Target::Missing, "c", given).unwrap_err();
+    assert_eq!(faults[0].code, Refusal::BadOpenapi);
+    assert!(faults[0].message.contains("without `api`"), "{faults:?}");
+}
+
+/// `add api` writes what `new --with api` would have, and names the changes
+/// to the package's manifest and the gate it leaves to be done by hand.
+#[test]
+fn add_api_writes_what_new_with_api_writes_and_names_what_is_left() {
+    let contents = "{\"openapi\":\"3.1.0\",\"paths\":{}}";
+    let plain = made("ios,macos", "swiftui");
+    let none = |_: &str| false;
+    let given = Some(Ok(document("https://api.example/openapi.json", contents)));
+    let Added {
+        files,
+        kept,
+        by_hand,
+    } = add(
+        "api",
+        "",
+        given,
+        "Tally",
+        Some(file(&plain, "agent-xcode.toml")),
+        &none,
+    )
+    .unwrap();
+    assert!(kept.is_empty(), "{kept:?}");
+    let with = with_api(contents);
+    let mut paths: Vec<&str> = files.iter().map(|file| file.path.as_str()).collect();
+    paths.sort_unstable();
+    let mut expected: Vec<&str> = API.to_vec();
+    expected.push("agent-xcode.toml");
+    expected.sort_unstable();
+    assert_eq!(paths, expected);
+    for added in &files {
+        assert_eq!(added.contents, file(&with, &added.path), "{}", added.path);
+    }
+    assert_eq!(by_hand.len(), 2, "{by_hand:?}");
+    assert!(
+        by_hand[0]
+            .finding
+            .contains("Packages/TallyKit/Package.swift"),
+        "{by_hand:?}"
+    );
+    assert!(
+        by_hand[1].fix.contains("-skipPackagePluginValidation"),
+        "{by_hand:?}"
+    );
+    let faults = add(
+        "api",
+        "",
+        None,
+        "Tally",
+        Some(file(&plain, "agent-xcode.toml")),
+        &none,
+    )
+    .unwrap_err();
+    assert_eq!(faults[0].code, Refusal::BadOpenapi);
+}
+
+/// `agent-xcode api` rewrites the document and its record, the record's
+/// other lines kept, and names the package to build.
+#[test]
+fn pull_rewrites_the_document_and_its_record() {
+    let with = with_api("{\"openapi\":\"3.1.0\",\"paths\":{}}");
+    let record = file(&with, "agent-xcode.toml");
+    let changed = "{\"openapi\":\"3.1.0\",\"paths\":{\"/doctor\":{}}}";
+    let fetched = Some(Ok(document("/srv/openapi \"v2\".json", changed)));
+    let Pulled { files, package } = pull("Tally", Some(record), fetched).unwrap();
+    assert_eq!(package, "Packages/TallyKit");
+    assert_eq!(files[0].path, API[0]);
+    assert_eq!(files[0].contents, changed);
+    let rerecorded = &files[1].contents;
+    assert_eq!(files[1].path, "agent-xcode.toml");
+    assert_eq!(rerecorded.matches("[api]").count(), 1, "{rerecorded}");
+    assert!(
+        rerecorded.starts_with(record.split("[api]").next().unwrap()),
+        "{rerecorded}"
+    );
+    assert!(rerecorded.contains(&format!("fnv = \"{:016x}\"", hash(changed))));
+    assert_eq!(
+        recorded_source(rerecorded).as_deref(),
+        Some("/srv/openapi \"v2\".json")
+    );
+}
+
+#[test]
+fn pull_refuses_no_app_an_app_without_api_and_no_document() {
+    let faults = pull("here", None, None).unwrap_err();
+    assert_eq!(faults[0].code, Refusal::NotAnApp);
+    let plain = made("ios", "swiftui");
+    let given = Some(Ok(document("/x.json", "{}")));
+    let faults = pull("here", Some(file(&plain, "agent-xcode.toml")), given).unwrap_err();
+    assert_eq!(faults[0].code, Refusal::NoApi);
+    let with = with_api("{}");
+    let faults = pull("here", Some(file(&with, "agent-xcode.toml")), None).unwrap_err();
+    assert_eq!(faults[0].code, Refusal::BadOpenapi);
 }

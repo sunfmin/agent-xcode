@@ -7,8 +7,34 @@ let package = Package(
     name: "{{Name}}Kit",
     platforms: [.iOS("{{min_ios}}"), .macOS("{{min_macos}}")],
     products: [.library(name: "{{Name}}Kit", targets: ["{{Name}}Kit"])],
+{{#api}}
+    dependencies: [
+        // The backend's transport, at the revision project.yml pins, and the generator that
+        // makes the client from openapi.json at each build (`agent-xcode help backend`).
+        .package(url: "{{runtime_url}}", revision: "{{runtime}}"),
+        .package(url: "https://github.com/apple/swift-openapi-generator", from: "1.14.4"),
+        .package(url: "https://github.com/apple/swift-openapi-runtime", from: "1.13.4"),
+    ],
+{{/api}}
     targets: [
-        .target(name: "{{Name}}Kit"),
-        .testTarget(name: "{{Name}}KitTests", dependencies: ["{{Name}}Kit"]),
+        .target(
+            name: "{{Name}}Kit",
+{{#api}}
+            dependencies: [
+                .product(name: "OpenAPIRuntime", package: "swift-openapi-runtime"),
+                .product(name: "AgentXcodeHTTP", package: "agent-xcode"),
+            ],
+            plugins: [.plugin(name: "OpenAPIGenerator", package: "swift-openapi-generator")]
+{{/api}}
+        ),
+        .testTarget(
+            name: "{{Name}}KitTests",
+            dependencies: [
+                "{{Name}}Kit",
+{{#api}}
+                .product(name: "AgentXcodeHTTP", package: "agent-xcode"),
+{{/api}}
+            ]
+        ),
     ]
 )
