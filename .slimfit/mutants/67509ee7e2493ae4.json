@@ -1,0 +1,40 @@
+{
+  "tree": "01bf8f55437e845c7fc1104d4ddd07bc423ce65d+781c0c99edebbb7c",
+  "picker": "codex:01a24491-a23c-7da3-8837-c3210c99aa98:default",
+  "author": "claude-code:308242a5-d47d-59f0-a461-3f22ecaecc32:opus",
+  "picks": {
+    "rust": [
+      {
+        "name": "crates/agent-xcode-service/src/new.rs:162:5: replace missing -> Vec<Finding> with vec![]",
+        "why": "The in-repo tests check root setup guidance and staged files, so they could miss the loss of warnings for tools the app's gate still needs.",
+        "outcome": "killed",
+        "first_outcome": "survived"
+      },
+      {
+        "name": "crates/agent-xcode-service/src/resources.rs:96:9: delete match arm \"ios-simulator\" in note",
+        "why": "The resource test checks the declaration command through `--slots 1`, leaving the simulator-specific note unasserted.",
+        "outcome": "killed",
+        "first_outcome": "survived"
+      },
+      {
+        "name": "crates/agent-xcode-service/src/connect.rs:244:48: replace && with || in md5",
+        "why": "The upload fixtures use successful OpenSSL output with a valid digest, so they miss acceptance of a short token or a digest from a failed process.",
+        "outcome": "killed",
+        "first_outcome": "survived"
+      },
+      {
+        "name": "crates/agent-xcode-service/src/store.rs:331:21: replace || with && in push",
+        "why": "The upload fixture pairs its screenshot with a locale in the edition and a display on the editable platform, so it misses screenshots that match only one of those conditions.",
+        "outcome": "killed",
+        "first_outcome": "survived"
+      },
+      {
+        "name": "crates/agent-xcode-skeleton/src/store.rs:205:67: replace > with >= in edition",
+        "why": "The malformed listing test rejects an overlong name but never checks that a name of exactly 30 characters is accepted.",
+        "outcome": "killed",
+        "first_outcome": "survived"
+      }
+    ]
+  },
+  "added_lines": 2074
+}

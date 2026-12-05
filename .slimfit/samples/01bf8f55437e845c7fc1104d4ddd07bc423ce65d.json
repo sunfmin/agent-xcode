@@ -1,0 +1,29 @@
+{
+  "tip": "01bf8f55437e845c7fc1104d4ddd07bc423ce65d",
+  "from": "1ea2e7697289d395da42cf74a58a1ff2fb93a148",
+  "pool": 333,
+  "drawn": {
+    "rust": [
+      {
+        "name": "crates/agent-xcode-skeleton/src/store.rs:759:5: replace text -> Option<String> with Some(String::new())",
+        "outcome": "killed"
+      },
+      {
+        "name": "crates/agent-xcode-service/src/simctl.rs:84:5: replace device_type -> Result<Option<String>, String> with Ok(None)",
+        "outcome": "survived"
+      },
+      {
+        "name": "crates/agent-xcode-skeleton/src/connect.rs:363:5: replace fix_for -> &'static str with \"xyzzy\"",
+        "outcome": "survived"
+      },
+      {
+        "name": "crates/agent-xcode-service/src/release.rs:350:9: replace Signing::wait -> Result<(Option<String>, String), Fault> with Ok((Some(\"xyzzy\".into()), \"xyzzy\".into()))",
+        "outcome": "survived"
+      },
+      {
+        "name": "crates/agent-xcode-skeleton/src/store.rs:245:5: replace keys -> String with \"xyzzy\".into()",
+        "outcome": "survived"
+      }
+    ]
+  }
+}

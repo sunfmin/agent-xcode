@@ -476,6 +476,14 @@ mod tests {
     }
 
     #[test]
+    fn an_answer_that_is_no_json_says_to_fix_what_the_failed_command_reads() {
+        let release = parsed(Refusal::UploadFailed, "<html>", "uploading").unwrap_err();
+        assert_eq!(release.fix, FIX);
+        let store = parsed(Refusal::StoreFailed, "<html>", "patching").unwrap_err();
+        assert!(store.fix.contains("the app's `store/`"), "{store:?}");
+    }
+
+    #[test]
     fn an_app_is_found_by_its_bundle_id_or_refused_with_who_makes_it() {
         let answer = r#"{"data": [{"id": "1", "attributes": {"bundleId": "com.example.other"}}, {"id": "2", "attributes": {"bundleId": "com.example.tally"}}]}"#;
         assert_eq!(
