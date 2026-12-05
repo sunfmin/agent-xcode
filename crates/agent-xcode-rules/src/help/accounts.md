@@ -46,6 +46,7 @@ With `auth-cn`: `/sms/send` (`phone`; answering `{"retry_after": <seconds>}`, or
 
 - `SignInScreen` (each way `appSignIn` lists, and why the last sign-in failed) and `AccountScreen` (signing out, the deletion's steps) are SwiftUI, their words keys of the String Catalog ([l10n](help:l10n)); `--with auth` needs `l10n`, and a native app writes its own on the same `Account`. The entry shows the sign-in screen while `account.state == .signedOut`, after the consent screen with `consent` ([privacy](help:privacy)).
 - With `purchase`, the account screen reaches the paywall ([purchases](help:purchases)).
+- With `support`, it reaches the feedback form and the inbox ([support](help:support)).
 - Each is drawn by render tests across the matrix against a fake backend: the sign-in screen signing in without an account through accessibility, and the deletion's last question reached from its first step ([render](help:render)).
 
 ## The checks

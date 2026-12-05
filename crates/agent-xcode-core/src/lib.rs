@@ -27,7 +27,7 @@ pub const VERSION: &str = match option_env!("AGENT_XCODE_RELEASE") {
 /// The skeleton's version, recorded in each new app's `agent-xcode.toml`
 /// and in the header of each file that is the skeleton's: raised whenever a
 /// template changes what a new app gets.
-pub const SKELETON: u32 = 18;
+pub const SKELETON: u32 = 19;
 
 /// The oldest skeleton an app may be at and still pass `doctor`: a file of
 /// a skeleton from this one up to [`SKELETON`] is debt, answered on stderr
@@ -529,6 +529,8 @@ pub enum Refusal {
     BadPurchase,
     /// `telemetry` is chosen without `consent`, the gate nothing is collected or sent before (for `add telemetry`, the app's `agent-xcode.toml` lists no `consent`); or `agent-xcode telemetry`'s directory holds an app whose `agent-xcode.toml` lists no `telemetry` in `with`.
     BadTelemetry,
+    /// `support` is chosen without `auth`, whose signed-in user each feedback comes from and each message of the inbox is for, and whose client sends them (for `add support`, the app's `agent-xcode.toml` lists no `auth`).
+    BadSupport,
     /// `agent-xcode telemetry`'s directory lacks `tracking-plan.yaml` or `data-inventory.yaml`, or one breaks its format ([telemetry](help:telemetry)): each fault names the file and the place in it.
     BadTrackingPlan,
     /// `--openapi` is missing with `api` in `--with` (or for `add api`), is given without it, or names a file or URL that could not be read or holds no OpenAPI 3 document: a JSON object whose `openapi` starts `3.` and which has `paths`, as an agent-cli tool's `help openapi` answers.

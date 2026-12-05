@@ -7,6 +7,10 @@ import {{Name}}Kit
 {{#purchase}}
 /// With the entitlements in its environment, it reaches the paywall (`agent-xcode help purchases`).
 {{/purchase}}
+{{#support}}
+/// It reaches support: the feedback form, the inbox in its environment, and the edition's own way
+/// (`agent-xcode help support`).
+{{/support}}
 struct AccountScreen: View {
     let account: Account
 {{#purchase}}
@@ -31,6 +35,14 @@ struct AccountScreen: View {
                     .sheet(isPresented: $showsPaywall) { Paywall(entitlements: entitlements) }
                 }
 {{/purchase}}
+{{#support}}
+{{#telemetry}}
+                SupportSection(account: account, log: { LogBuffer.shared.lines })
+{{/telemetry}}
+{{^telemetry}}
+                SupportSection(account: account, log: nil)
+{{/telemetry}}
+{{/support}}
                 Button { Task { await account.signOut() } } label: {
                     Text(.signOut).frame(maxWidth: .infinity, minHeight: 44)
                 }
