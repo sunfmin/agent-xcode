@@ -33,7 +33,14 @@ fn commit() -> String {
             println!("cargo:rerun-if-changed={}", root.join(path).display());
         }
     }
-    git(&["rev-parse", "HEAD"])
+    // Unpinned is never cached: with only the directives above, cargo would
+    // keep it until AGENT_XCODE_COMMIT changes, even once git answers. A
+    // path that never exists is stale to cargo at every build.
+    let pinned = git(&["rev-parse", "HEAD"]);
+    if pinned.is_none() {
+        println!("cargo:rerun-if-changed={}", root.join(NEVER).display());
+    }
+    pinned
         .or_else(|| {
             (std::env::var("PROFILE").as_deref() != Ok("release")).then(|| UNPINNED.to_owned())
         })
@@ -41,6 +48,10 @@ fn commit() -> String {
             "agent-xcode is built from a git checkout, or with AGENT_XCODE_COMMIT=<the commit it is built from>",
         )
 }
+
+/// A path no tree holds, which makes cargo run this script at every build
+/// while it pins no commit.
+const NEVER: &str = ".agent-xcode-unpinned-runs-again";
 
 /// What a build that is not a release pins outside a git checkout: no commit,
 /// so an app it writes fails at its first fetch of the runtime.

@@ -17,6 +17,7 @@ mod resources;
 mod simctl;
 mod simulator;
 mod store;
+mod upgrade;
 mod walk;
 
 /// Answers `request`: the one function every command runs through.
@@ -24,6 +25,7 @@ pub fn handle(request: Request) -> Answer {
     match request {
         Request::New(asked) => new::new(&asked),
         Request::Add(asked) => add::add(&asked),
+        Request::Upgrade(asked) => upgrade::upgrade(&asked),
         Request::Doctor(asked) => doctor::doctor(&asked),
         Request::Inventory(asked) => inventory::inventory(&asked),
         Request::Api(asked) => api::api(&asked),
