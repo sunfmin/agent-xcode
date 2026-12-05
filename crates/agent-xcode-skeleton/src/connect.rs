@@ -6,6 +6,10 @@
 //! and hands back what it was answered.
 
 use agent_xcode_core::{Fault, Refusal};
+use base64::{
+    Engine,
+    engine::general_purpose::{STANDARD_NO_PAD, URL_SAFE_NO_PAD},
+};
 use serde_json::Value;
 
 use crate::fault;
@@ -16,9 +20,6 @@ pub const API: &str = "https://api.appstoreconnect.apple.com";
 /// How long a token lives, in seconds: App Store Connect takes at most 20
 /// minutes, and `release` signs a fresh one for each request.
 const TOKEN_SECONDS: u64 = 1200;
-
-/// The base64 alphabet; base64url swaps its last two for `-` and `_`.
-const ALPHABET: &[u8; 64] = b"ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789+/";
 
 /// What a token signs, `<header>.<claims>`, each base64url: for the key
 /// `key_id` of the issuer `issuer`, issued at `now` (Unix seconds).
@@ -92,47 +93,17 @@ fn padded(bytes: &[u8]) -> Option<Vec<u8>> {
 
 /// `bytes` as base64url, unpadded.
 fn base64url(bytes: &[u8]) -> String {
-    let mut text = String::new();
-    for chunk in bytes.chunks(3) {
-        let at = |index: usize| u32::from(chunk.get(index).copied().unwrap_or(0));
-        let word = (at(0) << 16) | (at(1) << 8) | at(2);
-        let kept = chunk.len().saturating_add(1);
-        for (place, shift) in [18u32, 12, 6, 0].into_iter().enumerate() {
-            if place < kept {
-                let digit = ALPHABET
-                    .get(((word >> shift) & 63) as usize)
-                    .copied()
-                    .unwrap_or(b'A');
-                text.push(char::from(match digit {
-                    b'+' => b'-',
-                    b'/' => b'_',
-                    other => other,
-                }));
-            }
-        }
-    }
-    text
+    URL_SAFE_NO_PAD.encode(bytes)
 }
 
-/// `text`, base64 (whitespace and padding ignored), decoded; none when it
-/// holds a character that is not base64.
+/// `text`, base64, decoded, whitespace and padding ignored (a credential
+/// pasted with its line breaks); none when it is not base64.
 pub fn base64_decoded(text: &str) -> Option<Vec<u8>> {
-    let mut bytes = Vec::new();
-    let mut word = 0u32;
-    let mut held = 0u32;
-    for character in text
-        .bytes()
-        .filter(|byte| !byte.is_ascii_whitespace() && *byte != b'=')
-    {
-        let digit = ALPHABET.iter().position(|&letter| letter == character)?;
-        word = ((word << 6) | digit as u32) & 0x00ff_ffff;
-        held = held.saturating_add(6);
-        if held >= 8 {
-            held = held.saturating_sub(8);
-            bytes.push(((word >> held) & 0xff) as u8);
-        }
-    }
-    Some(bytes)
+    let bare: String = text
+        .chars()
+        .filter(|character| !character.is_ascii_whitespace() && *character != '=')
+        .collect();
+    STANDARD_NO_PAD.decode(bare).ok()
 }
 
 /// The path that looks up the app whose bundle identifier is `bundle_id`.

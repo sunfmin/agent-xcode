@@ -69,8 +69,6 @@ pub struct Archive {
     pub scheme: String,
     pub archive: String,
     pub export: String,
-    /// The file the export writes, in `export`.
-    pub package: String,
 }
 
 /// What a release of an app does, decided from its record and `project.yml`.
@@ -82,6 +80,8 @@ pub struct Plan {
     pub bundle_id: String,
     /// The version, as `MARKETING_VERSION` takes it: `1.2.3`.
     pub version: String,
+    /// The build number, as `CURRENT_PROJECT_VERSION` takes it.
+    pub build: String,
     /// `project.yml` with the version and the build stamped.
     pub project: String,
     pub archives: Vec<Archive>,
@@ -171,6 +171,7 @@ pub fn plan(
             name: String::from(name),
             bundle_id: String::from(bundle_id),
             version,
+            build: String::from(build),
             project,
             archives,
         }),
@@ -231,12 +232,10 @@ fn bundle_id(project: &str) -> Option<&str> {
 /// The archive of `name` for `platform`.
 fn archive(name: &str, platform: Platform) -> Archive {
     let scheme = platform.scheme(name);
-    let (extension, _) = platform.package();
     let export = format!("{BUILD_DIR}/{scheme}");
     Archive {
         platform,
         archive: format!("{BUILD_DIR}/{scheme}.xcarchive"),
-        package: format!("{export}/{scheme}.{extension}"),
         export,
         scheme,
     }
@@ -403,7 +402,7 @@ mod tests {
         let schemes: Vec<(&str, &str, &str)> = plan
             .archives
             .iter()
-            .map(|a| (a.scheme.as_str(), a.archive.as_str(), a.package.as_str()))
+            .map(|a| (a.scheme.as_str(), a.archive.as_str(), a.export.as_str()))
             .collect();
         assert_eq!(
             schemes,
@@ -411,12 +410,12 @@ mod tests {
                 (
                     "Tally",
                     ".build/release/Tally.xcarchive",
-                    ".build/release/Tally/Tally.ipa"
+                    ".build/release/Tally"
                 ),
                 (
                     "TallyMac",
                     ".build/release/TallyMac.xcarchive",
-                    ".build/release/TallyMac/TallyMac.pkg"
+                    ".build/release/TallyMac"
                 ),
             ]
         );

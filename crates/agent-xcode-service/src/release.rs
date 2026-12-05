@@ -97,14 +97,15 @@ pub fn release(asked: &Release) -> Answer {
     }
     let outcome = if signed {
         let values: Vec<String> = credentials.into_iter().flatten().collect();
-        Signing::open(&values).and_then(|signing| signing.release(&dir, &plan, asked.dry_run))
+        Signing::open(&values)
+            .and_then(|signing| each_platform(&dir, &plan, Some(&signing), asked.dry_run))
     } else {
-        unsigned(&dir, &plan)
+        each_platform(&dir, &plan, None, true)
     };
     match outcome {
         Ok((exported, uploaded)) => Answer::Release {
             version: plan.version,
-            build,
+            build: plan.build,
             exported: exported
                 .iter()
                 .map(|path| dir.join(path).display().to_string())
@@ -132,18 +133,40 @@ fn credentials() -> Vec<Option<String>> {
         .collect()
 }
 
-/// Each platform archived with signing off: no export, no upload.
-fn unsigned(dir: &Path, plan: &Plan) -> Result<(Vec<String>, Vec<Uploaded>), Fault> {
+/// Archives each platform, signed through `signing` or, with none, with
+/// signing off; with `signing`, exports each too and, but for a dry run,
+/// uploads each package and waits until TestFlight has processed it.
+fn each_platform(
+    dir: &Path,
+    plan: &Plan,
+    signing: Option<&Signing>,
+    dry_run: bool,
+) -> Result<(Vec<String>, Vec<Uploaded>), Fault> {
+    let mut exported = Vec::new();
     for archive in &plan.archives {
-        let args = release::archive_args(&plan.name, archive, None);
+        let args = release::archive_args(&plan.name, archive, signing.map(|s| &s.key));
         step(
             dir,
             "xcodebuild",
             &args,
             &format!("archive-{}", archive.scheme),
         )?;
+        if let Some(signing) = signing {
+            exported.push(signing.export(dir, archive)?);
+        }
     }
-    Ok((Vec::new(), Vec::new()))
+    let Some(signing) = signing.filter(|_| !dry_run) else {
+        return Ok((exported, Vec::new()));
+    };
+    let app = connect::app_id(
+        &signing.call("GET", &connect::app_lookup(&plan.bundle_id), None)?,
+        &plan.bundle_id,
+    )?;
+    let mut uploaded = Vec::new();
+    for (archive, package) in plan.archives.iter().zip(&exported) {
+        uploaded.push(signing.upload(&app, plan, archive, &dir.join(package))?);
+    }
+    Ok((exported, uploaded))
 }
 
 /// What a signed release signs with: the API key and the development
@@ -243,14 +266,8 @@ impl Signing {
         Ok(signing)
     }
 
-    /// Archives and exports each platform, then, but for a dry run, uploads
-    /// each package and waits until TestFlight has processed it.
-    fn release(
-        &self,
-        dir: &Path,
-        plan: &Plan,
-        dry_run: bool,
-    ) -> Result<(Vec<String>, Vec<Uploaded>), Fault> {
+    /// Exports `archive` for App Store Connect: the package it wrote.
+    fn export(&self, dir: &Path, archive: &Archive) -> Result<String, Fault> {
         let options = self.keys.join("ExportOptions.plist");
         fs::write(&options, release::export_options(&self.key.team)).map_err(|error| {
             no_key(format!(
@@ -258,37 +275,15 @@ impl Signing {
                 options.display()
             ))
         })?;
-        let mut exported = Vec::new();
-        for archive in &plan.archives {
-            let args = release::archive_args(&plan.name, archive, Some(&self.key));
-            step(
-                dir,
-                "xcodebuild",
-                &args,
-                &format!("archive-{}", archive.scheme),
-            )?;
-            let _ = fs::remove_dir_all(dir.join(&archive.export));
-            let args = release::export_args(archive, &options.display().to_string(), &self.key);
-            step(
-                dir,
-                "xcodebuild",
-                &args,
-                &format!("export-{}", archive.scheme),
-            )?;
-            exported.push(exported_package(dir, archive)?);
-        }
-        if dry_run {
-            return Ok((exported, Vec::new()));
-        }
-        let app = connect::app_id(
-            &self.call("GET", &connect::app_lookup(&plan.bundle_id), None)?,
-            &plan.bundle_id,
+        let _ = fs::remove_dir_all(dir.join(&archive.export));
+        let args = release::export_args(archive, &options.display().to_string(), &self.key);
+        step(
+            dir,
+            "xcodebuild",
+            &args,
+            &format!("export-{}", archive.scheme),
         )?;
-        let mut uploaded = Vec::new();
-        for (archive, package) in plan.archives.iter().zip(&exported) {
-            uploaded.push(self.upload(&app, plan, archive, &dir.join(package))?);
-        }
-        Ok((exported, uploaded))
+        exported_package(dir, archive)
     }
 
     /// Uploads `package`, `archive`'s export, as a build of `app`, and waits
@@ -300,9 +295,8 @@ impl Signing {
         archive: &Archive,
         package: &Path,
     ) -> Result<Uploaded, Fault> {
-        let build = stamped_build(&plan.project);
         let platform = archive.platform.connect();
-        let body = connect::upload_body(app, &plan.version, &build, platform);
+        let body = connect::upload_body(app, &plan.version, &plan.build, platform);
         let upload = connect::created(
             &self.call("POST", "/v1/buildUploads", Some(&body))?,
             "starting the build upload",
@@ -495,15 +489,6 @@ fn search_list() -> Vec<String> {
                 .filter(|line| !line.is_empty())
                 .collect()
         })
-        .unwrap_or_default()
-}
-
-/// The build number `project` was stamped with.
-fn stamped_build(project: &str) -> String {
-    project
-        .lines()
-        .find_map(|line| line.trim_start().strip_prefix("CURRENT_PROJECT_VERSION:"))
-        .map(|value| value.trim().trim_matches('"').to_owned())
         .unwrap_or_default()
 }
 
