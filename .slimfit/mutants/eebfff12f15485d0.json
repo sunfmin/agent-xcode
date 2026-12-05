@@ -1,0 +1,28 @@
+{
+  "tree": "ac766020eb080a9ec99178b0e54c0f2e7d45b9a4+a32f4b03fc0b84a1",
+  "picker": "codex:01a2445a-e1a7-7de2-9262-ad22894013b0:default",
+  "author": "claude-code:9ce65902-6cc3-5127-b5af-9ecb35c04166:opus",
+  "picks": {
+    "rust": [
+      {
+        "name": "crates/agent-xcode-service/src/simctl.rs:84:5: replace knows -> Result<bool, String> with Ok(true)",
+        "why": "The lease tests exercise default simulator discovery and a missing runtime, so they could miss acceptance of an unknown explicit runtime or device type.",
+        "outcome": "killed",
+        "first_outcome": "killed"
+      },
+      {
+        "name": "crates/agent-xcode-service/src/simctl.rs:113:5: replace answers -> Result<(), String> with Ok(())",
+        "why": "The broken-device test shuts the simulator down, which also makes listapps fail, so replacement can still succeed with the separate launchd check removed.",
+        "outcome": "killed",
+        "first_outcome": "killed"
+      },
+      {
+        "name": "crates/agent-xcode-service/src/simulator.rs:285:24: replace match guard !cache.is_empty() with true in directory",
+        "why": "The fake-host tests set XDG_CACHE_HOME to a nonempty path, so an explicitly empty value could stop falling back to the home cache without failing those tests.",
+        "outcome": "killed",
+        "first_outcome": "killed"
+      }
+    ]
+  },
+  "added_lines": 683
+}

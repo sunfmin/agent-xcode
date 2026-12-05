@@ -23,6 +23,10 @@ const IPHONE: &str = "com.apple.CoreSimulator.SimDeviceType.iPhone-18-Pro";
 /// directory.
 struct Host {
     dir: PathBuf,
+    /// The `XDG_CACHE_HOME` the binary is given: `cache` under `dir`.
+    xdg_cache: PathBuf,
+    /// Where the binary keeps the pool's file under it.
+    caches: PathBuf,
 }
 
 impl Host {
@@ -35,7 +39,22 @@ impl Host {
         fs::create_dir_all(dir.join("bin")).unwrap();
         let fake = Path::new(env!("CARGO_MANIFEST_DIR")).join("tests/fake/xcrun");
         std::os::unix::fs::symlink(fake, dir.join("bin/xcrun")).unwrap();
-        Host { dir }
+        Host {
+            xdg_cache: dir.join("cache"),
+            caches: dir.join("cache"),
+            dir,
+        }
+    }
+
+    /// A host whose `XDG_CACHE_HOME` is set and empty: the pool falls back
+    /// to `~/Library/Caches`.
+    fn empty_xdg_cache(test: &str) -> Host {
+        let host = Host::new(test);
+        Host {
+            xdg_cache: PathBuf::new(),
+            caches: host.dir.join("Library/Caches"),
+            ..host
+        }
     }
 
     /// The binary with `args`, on this host's pool and stand-in.
@@ -44,8 +63,9 @@ impl Host {
         command
             .args(args)
             .env_clear()
+            .current_dir(&self.dir)
             .env("HOME", &self.dir)
-            .env("XDG_CACHE_HOME", self.dir.join("cache"))
+            .env("XDG_CACHE_HOME", &self.xdg_cache)
             .env("FAKE_XCRUN_STATE", self.dir.join("xcrun"))
             .env(
                 "PATH",
@@ -88,7 +108,7 @@ impl Host {
 
     /// The pool's file, read as it is, by no command of the binary.
     fn pool(&self) -> serde_json::Value {
-        let file = self.dir.join("cache/agent-xcode/simulators.json");
+        let file = self.caches.join("agent-xcode/simulators.json");
         serde_json::from_str(&fs::read_to_string(file).unwrap()).unwrap()
     }
 
@@ -276,4 +296,48 @@ fn a_lease_with_no_ios_runtime_is_refused_with_its_fix() {
     );
     assert!(host.calls("create").is_empty());
     fs::remove_dir_all(&host.dir).unwrap();
+}
+
+#[test]
+fn a_device_whose_launchd_does_not_answer_is_deleted_and_replaced() {
+    let host = Host::new("silent");
+    let udid = host.lease();
+    let (answer, code) = host.run(&["simulator", "release", &udid, "--idle", "30"]);
+    assert_eq!(code, 0, "{answer}");
+    // Booted, and listing its apps, but its launchd tells nothing.
+    fs::write(host.device(&udid).join("silent"), "").unwrap();
+    let replaced = host.lease();
+    assert_ne!(replaced, udid);
+    assert!(!host.device(&udid).exists());
+    host.end(&replaced);
+}
+
+#[test]
+fn a_lease_of_a_runtime_simctl_does_not_list_is_refused_with_its_fix() {
+    let host = Host::new("unknown");
+    let (answer, code) = host.run(&[
+        "simulator",
+        "lease",
+        "--runtime",
+        "com.apple.CoreSimulator.SimRuntime.iOS-99-0",
+    ]);
+    assert_eq!(code, 1, "{answer}");
+    assert_eq!(answer["faults"][0]["code"], "no_simulator");
+    assert!(
+        answer["faults"][0]["message"]
+            .as_str()
+            .unwrap()
+            .contains("iOS-99-0"),
+        "{answer}"
+    );
+    assert!(host.calls("create").is_empty());
+    fs::remove_dir_all(&host.dir).unwrap();
+}
+
+#[test]
+fn an_empty_xdg_cache_home_keeps_the_pool_under_library_caches() {
+    let host = Host::empty_xdg_cache("emptyxdg");
+    let udid = host.lease();
+    assert_eq!(host.pool()["devices"][0]["udid"], udid.as_str());
+    host.end(&udid);
 }
