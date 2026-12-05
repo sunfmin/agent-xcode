@@ -254,10 +254,7 @@ fn outside(value: &serde_json::Value, at: &str) -> Option<String> {
                 _ => outside(inner, &here),
             }
         }),
-        serde_json::Value::Array(list) => list
-            .iter()
-            .enumerate()
-            .find_map(|(index, inner)| outside(inner, &format!("{at}[{index}]"))),
+        serde_json::Value::Array(list) => each(list, at, outside),
         _ => None,
     }
 }
@@ -273,14 +270,21 @@ fn schema(value: &serde_json::Value, at: &str) -> Option<String> {
         match key.as_str() {
             "items" | "not" => schema(inner, &here),
             "properties" => schemas(inner, &here),
-            "allOf" | "anyOf" | "oneOf" => inner
-                .as_array()?
-                .iter()
-                .enumerate()
-                .find_map(|(index, one)| schema(one, &format!("{here}[{index}]"))),
+            "allOf" | "anyOf" | "oneOf" => each(inner.as_array()?, &here, schema),
             _ => None,
         }
     })
+}
+
+/// The first place `find` answers in an item of `list`, a list at `at`.
+fn each(
+    list: &[serde_json::Value],
+    at: &str,
+    find: fn(&serde_json::Value, &str) -> Option<String>,
+) -> Option<String> {
+    list.iter()
+        .enumerate()
+        .find_map(|(index, inner)| find(inner, &format!("{at}[{index}]")))
 }
 
 /// The first boolean schema in `value`, a map of schemas by name at `at`.

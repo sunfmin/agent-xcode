@@ -444,12 +444,9 @@ struct Choices {
     document: Option<Document>,
     /// Written into a subdirectory of an existing git repository.
     in_repo: bool,
-    /// The app's directory as the repository's root reads it, ending in
-    /// `/`: empty for an app that is a repository of its own.
-    in_repo_path: String,
-    /// The number its decision takes, four digits: `0001` in a repository of
-    /// its own, else the next free number of the repository's ADRs.
-    adr: String,
+    /// Where it is in that repository; none for an app that is a
+    /// repository of its own.
+    place: Option<Place>,
     /// Its editions, in the order chosen; none for an app that is one
     /// edition, unnamed.
     editions: Vec<edition::Edition>,
@@ -548,10 +545,7 @@ pub fn plan(
         languages,
         document,
         in_repo: new.in_repo,
-        in_repo_path: place
-            .map(|place| format!("{}/", place.path))
-            .unwrap_or_default(),
-        adr: format!("{:04}", place.map_or(1, |place| next_adr(&place.adrs))),
+        place: place.cloned(),
         editions,
     };
     Ok(files(&choices, runtime))
@@ -1131,8 +1125,24 @@ fn values(
     };
     [
         ("{{Name}}", choices.name.clone()),
-        ("{{in_repo_path}}", choices.in_repo_path.clone()),
-        ("{{adr}}", choices.adr.clone()),
+        (
+            "{{in_repo_path}}",
+            choices
+                .place
+                .as_ref()
+                .map(|place| format!("{}/", place.path))
+                .unwrap_or_default(),
+        ),
+        (
+            "{{adr}}",
+            format!(
+                "{:04}",
+                choices
+                    .place
+                    .as_ref()
+                    .map_or(1, |place| next_adr(&place.adrs))
+            ),
+        ),
         ("{{bundle_id_prefix}}", choices.bundle_id_prefix.clone()),
         (
             "{{editions_toml}}",

@@ -18,9 +18,9 @@ use crate::add::put_and_stage;
 const FETCH_SECONDS: &str = "30";
 
 /// The document at `source`, a path or an `http(s)` URL, checked, for the
-/// app at `app`: a relative path is read from the current directory and
-/// recorded from `app`'s. Else the fault that names why it is none.
-pub(crate) fn fetch(source: &str, app: &Path) -> Result<Document, Fault> {
+/// app at `app`: a relative path is read from `base` and recorded from
+/// `app`. Else the fault that names why it is none.
+pub(crate) fn fetch(source: &str, base: &Path, app: &Path) -> Result<Document, Fault> {
     let unread = |why: String| Fault {
         code: Refusal::BadOpenapi,
         message: format!("--openapi `{source}` {why}"),
@@ -43,7 +43,8 @@ pub(crate) fn fetch(source: &str, app: &Path) -> Result<Document, Fault> {
             String::from_utf8(output.stdout).map_err(|_| unread(String::from("is not UTF-8")))?;
         (String::from(source), contents)
     } else {
-        let path = fs::canonicalize(source)
+        let joined = base.join(source);
+        let path = fs::canonicalize(&joined)
             .map_err(|error| unread(format!("could not be read: {error}")))?;
         let contents = fs::read_to_string(&path)
             .map_err(|error| unread(format!("could not be read: {error}")))?;
@@ -52,7 +53,7 @@ pub(crate) fn fetch(source: &str, app: &Path) -> Result<Document, Fault> {
         } else {
             let cwd = std::env::current_dir()
                 .map_err(|error| unread(format!("could not be read: {error}")))?;
-            recorded(&cwd, app, source)
+            recorded(&cwd, app, &joined)
         };
         (recorded, contents)
     };
@@ -90,12 +91,12 @@ pub(crate) fn fetch(source: &str, app: &Path) -> Result<Document, Fault> {
 
 /// The document `given` names for the app at `app`, none when it is empty.
 pub(crate) fn given(openapi: &str, app: &Path) -> Option<Result<Document, Fault>> {
-    (!openapi.is_empty()).then(|| fetch(openapi, app))
+    (!openapi.is_empty()).then(|| fetch(openapi, Path::new("."), app))
 }
 
 /// `source`, a path relative to `cwd`, as a path relative to `app`, itself
 /// relative to `cwd` or absolute: read lexically, `/`-separated.
-fn recorded(cwd: &Path, app: &Path, source: &str) -> String {
+fn recorded(cwd: &Path, app: &Path, source: &Path) -> String {
     let from = lexical(&cwd.join(app));
     let to = lexical(&cwd.join(source));
     let shared = from
@@ -127,19 +128,13 @@ fn lexical(path: &Path) -> Vec<String> {
 pub fn api(asked: &Api) -> Answer {
     let dir = PathBuf::from(asked.dir.clone().unwrap_or_else(|| String::from(".")));
     let record = fs::read_to_string(dir.join("agent-xcode.toml")).ok();
-    // A path the record holds is relative to the app, and `fetch` reads a
-    // relative one from the current directory.
-    let source = match asked.openapi.as_str() {
-        "" => record.as_deref().and_then(recorded_source).map(|source| {
-            if source.contains("://") {
-                source
-            } else {
-                dir.join(source).display().to_string()
-            }
-        }),
-        given => Some(String::from(given)),
+    // A path the record holds is relative to the app; one given, to the
+    // current directory.
+    let (source, base) = match asked.openapi.as_str() {
+        "" => (record.as_deref().and_then(recorded_source), dir.as_path()),
+        given => (Some(String::from(given)), Path::new(".")),
     };
-    let fetched = source.as_deref().map(|source| fetch(source, &dir));
+    let fetched = source.as_deref().map(|source| fetch(source, base, &dir));
     let Pulled { files, package } =
         match pull(&dir.display().to_string(), record.as_deref(), fetched) {
             Ok(pulled) => pulled,
@@ -253,7 +248,7 @@ mod tests {
         ] {
             let path = dir.join(name);
             std::fs::write(&path, contents).unwrap();
-            let fault = super::fetch(&path.display().to_string(), &dir).unwrap_err();
+            let fault = super::fetch(&path.display().to_string(), &dir, &dir).unwrap_err();
             assert!(
                 fault.message.contains("is no OpenAPI 3 document"),
                 "{name}: {}",
@@ -262,7 +257,7 @@ mod tests {
         }
         let path = dir.join("good.json");
         std::fs::write(&path, r#"{"openapi":"3.1.0","paths":{}}"#).unwrap();
-        let fetched = super::fetch(&path.display().to_string(), &dir).unwrap();
+        let fetched = super::fetch(&path.display().to_string(), &dir, &dir).unwrap();
         assert_eq!(
             fetched.source,
             path.canonicalize().unwrap().display().to_string()
@@ -285,7 +280,7 @@ mod tests {
             r#"{"openapi":"3.1.0","paths":{},"components":{"schemas":{"Answer":{"properties":{"tables":true}}}}}"#,
         )
         .unwrap();
-        let fault = super::fetch(&path.display().to_string(), &dir).unwrap_err();
+        let fault = super::fetch(&path.display().to_string(), &dir, &dir).unwrap_err();
         assert_eq!(fault.code, agent_xcode_core::Refusal::BadOpenapi);
         assert!(
             fault
@@ -304,7 +299,8 @@ mod tests {
     fn a_relative_path_is_recorded_from_the_app() {
         use std::path::Path;
         let cwd = Path::new("/work/repo");
-        let recorded = |app: &str, source: &str| super::recorded(cwd, Path::new(app), source);
+        let recorded =
+            |app: &str, source: &str| super::recorded(cwd, Path::new(app), Path::new(source));
         assert_eq!(
             recorded("apps", "server/target/openapi.json"),
             "../server/target/openapi.json"
