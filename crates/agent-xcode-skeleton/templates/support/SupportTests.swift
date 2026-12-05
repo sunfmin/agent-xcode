@@ -57,7 +57,7 @@ let pickedScreenshot = Data([0x89, 0x50, 0x4e, 0x47])
     form.screenshot = pickedScreenshot
 
     #expect(form.attachesScreenshot)
-    #expect(!form.attachesLog)
+    #expect(form.attachesLog == false)
     form.attachesScreenshot = false
     await form.send(to: server)
     form.attachesScreenshot = true
@@ -79,7 +79,7 @@ let pickedScreenshot = Data([0x89, 0x50, 0x4e, 0x47])
     form.attachesLog = true
     form.text = " \n"
 
-    #expect(!form.canSend)
+    #expect(form.canSend == false)
     await form.send(to: server)
     form.text = "Hello"
     await form.send(to: server)

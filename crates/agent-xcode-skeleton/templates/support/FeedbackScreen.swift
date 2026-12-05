@@ -6,7 +6,7 @@ import {{Name}}Kit
 /// sent only while its box is ticked, and the box saying what it attaches (`agent-xcode help
 /// support`).
 struct FeedbackScreen: View {
-    @State var form: FeedbackForm
+    @Bindable var form: FeedbackForm
     let server: any SupportServer
     @State private var picked: PhotosPickerItem?
     @Environment(\.dismiss) private var dismiss
