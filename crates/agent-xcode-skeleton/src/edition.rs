@@ -24,14 +24,22 @@ use crate::{CAPABILITIES, fault, recorded_list, sections};
 pub const OF_AN_EDITION: [&str; 2] = ["appstore", "auth-cn"];
 
 /// The capabilities of the package, which are the whole app's.
-pub const WHOLE_APP: [&str; 6] = ["store", "l10n", "api", "consent", "auth", "purchase"];
+pub const WHOLE_APP: [&str; 7] = [
+    "store",
+    "l10n",
+    "api",
+    "consent",
+    "auth",
+    "purchase",
+    "telemetry",
+];
 
 /// The longest name an edition may have.
 const MAX_EDITION: usize = 16;
 
 /// Swift's keywords an edition, a case of the package's `Edition`, cannot
 /// be called without backticks.
-const KEYWORDS: [&str; 24] = [
+pub(crate) const KEYWORDS: [&str; 24] = [
     "as", "case", "catch", "class", "default", "defer", "do", "else", "enum", "false", "for",
     "func", "if", "import", "in", "init", "is", "let", "nil", "return", "self", "switch", "true",
     "var",

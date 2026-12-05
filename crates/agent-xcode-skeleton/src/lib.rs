@@ -31,12 +31,17 @@ mod purchase;
 pub mod release;
 mod root;
 pub mod store;
+mod telemetry;
 mod upgrade;
 
 pub use api::{Document, Pulled, pull, recorded_source, unparsable};
 pub use edition::{OF_AN_EDITION, WHOLE_APP, quoted};
 pub use l10n::listed as listed_languages;
 pub use root::{ROLE, needs as root_needs};
+pub use telemetry::{
+    HEADER as TELEMETRY_HEADER, INVENTORY as DATA_INVENTORY, PLAN as TRACKING_PLAN, regenerate,
+    tracked_events,
+};
 pub use upgrade::{Upgraded, upgrade};
 
 /// The skeleton's version: its home is `agent_xcode_core::SKELETON`, which
@@ -44,8 +49,16 @@ pub use upgrade::{Upgraded, upgrade};
 pub use agent_xcode_core::{MARK, SKELETON as VERSION};
 
 /// Each capability `new --with` and `add` take, as they name it.
-pub const CAPABILITIES: [&str; 8] = [
-    "store", "l10n", "api", "appstore", "consent", "auth", "auth-cn", "purchase",
+pub const CAPABILITIES: [&str; 9] = [
+    "store",
+    "l10n",
+    "api",
+    "appstore",
+    "consent",
+    "auth",
+    "auth-cn",
+    "purchase",
+    "telemetry",
 ];
 
 /// What `add l10n` leaves to be done by hand, since it writes only files the
@@ -72,7 +85,7 @@ const APPSTORE_BY_HAND: (&str, &str) = (
 pub const COMMIT: &str = env!("AGENT_XCODE_COMMIT");
 
 /// Modules a new app imports: an app of one of these names would shadow it.
-const IMPORTED: [&str; 17] = [
+const IMPORTED: [&str; 19] = [
     "AgentXcodeHTTP",
     "AgentXcodeRenderTesting",
     "AppKit",
@@ -80,6 +93,7 @@ const IMPORTED: [&str; 17] = [
     "CryptoKit",
     "Foundation",
     "HTTPTypes",
+    "MetricKit",
     "Observation",
     "OpenAPIRuntime",
     "StoreKit",
@@ -87,6 +101,7 @@ const IMPORTED: [&str; 17] = [
     "Swift",
     "SwiftData",
     "SwiftUI",
+    "Synchronization",
     "Testing",
     "UIKit",
     "XCTest",
@@ -134,7 +149,7 @@ macro_rules! templates {
     };
 }
 
-const TEMPLATES: [(&str, &str, &[&str], Mode); 87] = templates![
+const TEMPLATES: [(&str, &str, &[&str], Mode); 94] = templates![
     (".gitignore", "gitignore", [], Seed),
     ("agent-xcode.toml", "agent-xcode.toml", [], Seed),
     ("factorium.toml", "factorium.toml", ["^in_repo"], Seed),
@@ -511,6 +526,48 @@ const TEMPLATES: [(&str, &str, &[&str], Mode); 87] = templates![
         Seed
     ),
     (
+        "tracking-plan.yaml",
+        "telemetry/tracking-plan.yaml",
+        ["telemetry"],
+        Seed
+    ),
+    (
+        "data-inventory.yaml",
+        "telemetry/data-inventory.yaml",
+        ["telemetry"],
+        Seed
+    ),
+    (
+        "Packages/{{Name}}Kit/Sources/{{Name}}Kit/Telemetry/Telemetry.swift",
+        "telemetry/Telemetry.swift",
+        ["telemetry"],
+        Seed
+    ),
+    (
+        "Packages/{{Name}}Kit/Sources/{{Name}}Kit/Telemetry/Diagnostics.swift",
+        "telemetry/Diagnostics.swift",
+        ["telemetry"],
+        Seed
+    ),
+    (
+        "Packages/{{Name}}Kit/Tests/{{Name}}KitTests/TelemetryTests.swift",
+        "telemetry/TelemetryTests.swift",
+        ["telemetry"],
+        Seed
+    ),
+    (
+        "Apps/Shared/AppTelemetry.swift",
+        "telemetry/AppTelemetry.swift",
+        ["telemetry", "^editions"],
+        Seed
+    ),
+    (
+        "Apps/Editions/{{edition}}/AppTelemetry.swift",
+        "telemetry/AppTelemetry.swift",
+        ["telemetry", "editions"],
+        Seed
+    ),
+    (
         "store/screenshots.toml",
         "appstore/screenshots.toml",
         ["appstore"],
@@ -736,6 +793,9 @@ pub fn plan(
     if with.contains(&"purchase") {
         faults.extend(purchase::needs(with.contains(&"auth"), "--with"));
     }
+    if with.contains(&"telemetry") {
+        faults.extend(telemetry::needs(with.contains(&"consent"), "--with"));
+    }
     match target {
         Target::Missing | Target::Empty => {}
         Target::NotEmpty => faults.push(fault(
@@ -832,6 +892,7 @@ pub fn add(
             "auth" => auth::SCREENS.needs(had.contains(&"l10n"), native, given),
             "auth-cn" => auth::china_needs(had.contains(&"auth"), given),
             "purchase" => purchase::needs(had.contains(&"auth"), given),
+            "telemetry" => telemetry::needs(had.contains(&"consent"), given),
             _ => Vec::new(),
         };
         if !faults.is_empty() {
@@ -875,6 +936,9 @@ pub fn add(
     if let Some(document) = &document {
         wanted.push(api::file(name, document));
     }
+    if *capability == "telemetry" {
+        wanted.extend(telemetry::generated(&wanted, record));
+    }
     for file in wanted {
         if !exists(&file.path) {
             added.files.push(file);
@@ -900,6 +964,9 @@ pub fn add(
         }
         if *capability == "purchase" {
             added.by_hand.extend(purchase::SCREENS.by_hand());
+        }
+        if *capability == "telemetry" {
+            added.by_hand.extend(by_hand_findings(&telemetry::BY_HAND));
         }
         if *capability == "appstore" && platforms.contains(&"ios") {
             added.by_hand.push(Finding {
@@ -1319,6 +1386,11 @@ fn files(choices: &Choices, runtime: &str) -> Vec<File> {
             }
         }
         files.push(api::file(&choices.name, document));
+    }
+    if choices.with.contains(&"telemetry") {
+        let record = files.iter().find(|file| file.path == "agent-xcode.toml");
+        let record = record.map(|file| file.contents.clone()).unwrap_or_default();
+        files.extend(telemetry::generated(&files, &record));
     }
     files
 }

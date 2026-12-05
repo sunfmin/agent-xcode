@@ -6,7 +6,16 @@ struct {{Name}}App: App {
 {{#consent}}
     /// The user's consent: until they answer, the consent screen, and nothing that reports starts
     /// (`agent-xcode help privacy`).
+{{^telemetry}}
     @State private var consent = Consent(terms: appTerms)
+{{/telemetry}}
+{{#telemetry}}
+    @State private var consent: Consent
+    /// The events of tracking-plan.yaml and MetricKit's diagnostics, collected and sent only once
+    /// the user agreed (`agent-xcode help telemetry`).
+    @State private var telemetry: Telemetry
+    @State private var diagnostics: Diagnostics
+{{/telemetry}}
 {{/consent}}
 {{#auth}}
     /// The user's account: until they sign in, the sign-in screen (`agent-xcode help accounts`).
@@ -26,6 +35,16 @@ struct {{Name}}App: App {
     /// transaction reported before it is finished (`agent-xcode help purchases`).
     @State private var entitlements = EntitlementStore(client: StoreKitPurchaseClient())
 {{/purchase}}
+{{#telemetry}}
+
+    init() {
+        let consent = Consent(terms: appTerms)
+        let telemetry = Telemetry(consent: consent, endpoint: appTelemetry, network: URLSessionUplink())
+        _consent = State(initialValue: consent)
+        _telemetry = State(initialValue: telemetry)
+        _diagnostics = State(initialValue: Diagnostics(telemetry: telemetry, consent: consent))
+    }
+{{/telemetry}}
 {{#consent}}
 
 {{/consent}}
@@ -56,6 +75,10 @@ struct {{Name}}App: App {
                     .environment(entitlements)
                     .task { await entitlements.start(for: account) }
 {{/purchase}}
+{{#telemetry}}
+                    .environment(telemetry)
+                    .task { telemetry.track(.appOpened(platform: "ios")) }
+{{/telemetry}}
             }
         }
 {{/consent}}

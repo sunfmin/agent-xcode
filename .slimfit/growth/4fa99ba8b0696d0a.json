@@ -1,0 +1,10 @@
+{
+  "tree": "f25e178a72e1daefb34d07c6c2339a2aa572ca22+d1fba762150c532c",
+  "lines": 817,
+  "serves": "agent-xcode#29",
+  "considered": "purchase's and consent's capability modules (needs, by_hand) and api's regenerate-a-file path, reused in shape; doctor's yaml reading; the api pull's missing-record checks",
+  "reviewer": "codex:01a2474f-bbb9-7901-b879-93fc70ddd61b:default",
+  "author": "claude-code:52363d2e-cacb-5b93-8444-301d68a5d764:opus",
+  "cut": "Share one missing-file check and validator between agent-xcode-skeleton/src/telemetry.rs and agent-xcode-doctor/src/telemetry.rs, preserving their distinct diagnostics. In the skeleton's telemetry.rs, reuse one mapping and unknown-key check for events, properties, and inventory items, and use one table for accepted property types and their Swift spellings. In templates/telemetry/AppTelemetry.swift, share endpoint construction and vary only the backend and edition values.",
+  "answer": "made all four: tracked_events takes the plan and inventory as Option and names a missing one, used by the command and doctor alike; one mapping() checks shape and unknown keys of the plan, events, properties and inventory items; KINDS holds each type's plan name and Swift spelling; AppTelemetry.swift makes appTelemetry once from telemetryBackend and telemetryEdition (net -97 lines)"
+}

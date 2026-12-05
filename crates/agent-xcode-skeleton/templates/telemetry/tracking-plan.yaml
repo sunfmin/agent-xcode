@@ -1,0 +1,13 @@
+# {{Name}}'s tracking plan: every event the app may send, the one home of the Swift API
+# `agent-xcode telemetry` generates from it, Packages/{{Name}}Kit/Sources/{{Name}}Kit/Telemetry/
+# TrackedEvents.swift, and of the schema the backend checks each report against. An event it
+# lacks does not compile. Change it here, then run `agent-xcode telemetry`; each property that
+# holds personal information is listed in data-inventory.yaml (`agent-xcode help telemetry`).
+events:
+  app_opened:
+    description: The app showed its first screen, once the user agreed to the terms.
+    properties:
+      platform:
+        type: string
+        description: The platform it runs on, `ios` or `macos`.
+        personal: false

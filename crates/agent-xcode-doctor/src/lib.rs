@@ -25,6 +25,7 @@ mod gate;
 mod project;
 mod settings;
 mod stored;
+mod telemetry;
 #[cfg(test)]
 mod tests;
 mod written;
@@ -71,6 +72,8 @@ pub fn reads(path: &str) -> bool {
         || name == "project.yml"
         || name == "project.pbxproj"
         || path == RECORD
+        || path == agent_xcode_skeleton::TRACKING_PLAN
+        || path == agent_xcode_skeleton::DATA_INVENTORY
 }
 
 /// What [`doctor`] finds: each drift that fails the app's gate, in the
@@ -138,6 +141,7 @@ pub fn doctor(files: &[File]) -> Judged {
     let record = record(&repo);
     let table = record.as_ref().cloned().unwrap_or_default();
     drifts.extend(dependency::third_party(&repo, &remotes, &table));
+    drifts.extend(telemetry::plan(&repo, &table));
     let (departed, declared) = departures(&repo, record);
     drifts.retain(|drift| !departed.contains(&drift.rule));
     debt.retain(|drift| !departed.contains(&drift.rule));

@@ -111,6 +111,7 @@ fn every_app_new_writes_keeps_every_rule() {
         ("ios,macos", "native", "store"),
         ("ios,macos", "swiftui", "store,l10n"),
         ("ios,macos", "native", "l10n"),
+        ("ios,macos", "swiftui", "l10n,consent,telemetry"),
     ] {
         let app = made(platforms, ui, with);
         assert_eq!(
@@ -993,4 +994,62 @@ fn an_upgrade_task_takes_only_skeleton_drifts_beside_another_finding() {
             ),
         ]
     );
+}
+
+/// The events generated from the tracking plan.
+const TRACKED: &str = "Packages/TallyKit/Sources/TallyKit/Telemetry/TrackedEvents.swift";
+
+#[test]
+fn generated_events_the_plan_no_longer_generates_drift_and_a_broken_plan_names_its_place() {
+    let app = made("ios", "swiftui", "l10n,consent,telemetry");
+    let plan = text(&app, "tracking-plan.yaml");
+
+    let grown = with(
+        app.clone(),
+        "tracking-plan.yaml",
+        &format!("{plan}  app_closed:\n    description: The app went to the background.\n"),
+    );
+    assert_eq!(drifts(&grown), [drift(Rule::TelemetryPlan, TRACKED, None)]);
+    let edited = with(
+        app.clone(),
+        TRACKED,
+        &format!(
+            "{}\nextension TrackedEvent {{ public static let mine = 1 }}\n",
+            text(&app, TRACKED)
+        ),
+    );
+    assert_eq!(drifts(&edited), [drift(Rule::TelemetryPlan, TRACKED, None)]);
+    assert_eq!(
+        drifts(&without(app.clone(), TRACKED)),
+        [drift(Rule::TelemetryPlan, TRACKED, None)]
+    );
+
+    let broken = with(
+        app.clone(),
+        "tracking-plan.yaml",
+        &plan.replace("type: string", "type: text"),
+    );
+    let judged = doctor(&broken);
+    assert_eq!(
+        drifts(&broken),
+        [drift(Rule::TelemetryPlan, "tracking-plan.yaml", None)]
+    );
+    assert!(
+        judged.findings[0]
+            .finding
+            .contains("events.app_opened.properties.platform.type: `text`"),
+        "{judged:?}"
+    );
+    assert_eq!(
+        drifts(&without(app.clone(), "data-inventory.yaml")),
+        [drift(Rule::TelemetryPlan, "data-inventory.yaml", None)]
+    );
+
+    // A plan in an app not made `--with telemetry` is the app's own.
+    let plain = with(
+        made("ios", "swiftui", ""),
+        "tracking-plan.yaml",
+        "events: 1\n",
+    );
+    assert_eq!(drifts(&plain), []);
 }

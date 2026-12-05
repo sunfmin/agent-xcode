@@ -25,3 +25,4 @@ ignore = [
 "docs/adr/0010-china-signs-in-with-a-phone-number-and-wechat.md" = "adr"
 "docs/adr/0011-an-older-skeleton-is-debt-not-a-red-gate.md" = "adr"
 "docs/adr/0012-the-backend-judges-every-purchase.md" = "adr"
+"docs/adr/0013-one-tracking-plan-the-events-are-generated-from.md" = "adr"
