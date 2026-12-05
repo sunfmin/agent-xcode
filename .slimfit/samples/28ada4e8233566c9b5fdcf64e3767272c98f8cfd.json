@@ -1,0 +1,25 @@
+{
+  "tip": "28ada4e8233566c9b5fdcf64e3767272c98f8cfd",
+  "from": "b0772247ff2cd1df3a2970cbb100da3360172991",
+  "pool": 4,
+  "drawn": {
+    "rust": [
+      {
+        "name": "crates/agent-xcode-service/src/api.rs:100:5: replace build -> Option<Finding> with None",
+        "outcome": "killed"
+      },
+      {
+        "name": "crates/agent-xcode-service/src/api.rs:100:5: replace build -> Option<Finding> with Some(Default::default())",
+        "outcome": "unviable"
+      },
+      {
+        "name": "crates/agent-xcode-service/src/api.rs:137:5: replace first_error -> &str with \"xyzzy\"",
+        "outcome": "killed"
+      },
+      {
+        "name": "crates/agent-xcode-service/src/api.rs:137:5: replace first_error -> &str with \"\"",
+        "outcome": "killed"
+      }
+    ]
+  }
+}
