@@ -24,9 +24,9 @@ AGENT_XCODE_SKILL=write cargo test -p agent-xcode --test binary
 
 The Swift package apps depend on at a commit, for what each app would otherwise write for itself, has its manifest at the root (`Package.swift`, so SwiftPM can fetch it by URL) and its code in `swift/AgentXcodeRuntime`; its product `AgentXcodeRenderTesting` renders a screen in a test and answers what it says and where, and `AgentXcodeHTTP` is the transport of the backend client an app `--with api` generates. `swift/test.sh` runs its tests, macOS on this host and iOS on a leased simulator, as the gate does.
 
-`agent-xcode new` writes an app from the templates in `crates/agent-xcode-skeleton/templates/`. Seven apps are made with it, each taking the runtime and `agent-xcode doctor` from this tree, and each one's own `./gate.sh` run (`samples.sh`).
+`agent-xcode new` writes an app from the templates in `crates/agent-xcode-skeleton/templates/`. Seven apps are made with it, each taking the runtime and `agent-xcode doctor` from this tree, and each one's `./gate.sh` run (`samples.sh`).
 
-`gate.sh` runs one, `--platforms ios --with api`; `slow.sh` the other six, `--platforms ios --with appstore`, `--platforms ios,macos`, `--platforms ios,macos --ui native`, `--platforms ios,macos --with store,l10n`, `--platforms ios,macos --ui native --with l10n` and `--platforms ios,macos --with l10n,consent --editions global,cn` (the three with l10n `--languages en,zh-Hans,de`), whose gate runs both editions' render tests ([ADR 0007](docs/adr/0007-editions-an-app-target-each-sharing-the-package.md)).
+`gate.sh` runs one, `--platforms ios --with api`; `slow.sh` the other six, `--platforms ios --with appstore`, `--platforms ios,macos`, `--platforms ios,macos --ui native`, `--platforms ios,macos --with store,l10n`, `--platforms ios,macos --ui native --with l10n` and `--platforms ios,macos --with l10n,consent,auth --editions global,cn` (the three with l10n `--languages en,zh-Hans,de`), whose gate runs both editions' render tests ([ADR 0007](docs/adr/0007-editions-an-app-target-each-sharing-the-package.md)).
 
 `agent-xcode upgrade` brings an app `new` made to the current skeleton, which is why a change to what `new` writes raises the skeleton's version ([ADR 0006](docs/adr/0006-upgrade-brings-an-app-to-the-current-skeleton.md)).
 

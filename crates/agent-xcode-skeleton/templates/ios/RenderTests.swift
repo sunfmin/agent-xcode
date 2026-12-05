@@ -10,6 +10,11 @@ import Testing
 {{#consent}}
 import {{Name}}Kit
 {{/consent}}
+{{^consent}}
+{{#auth}}
+import {{Name}}Kit
+{{/auth}}
+{{/consent}}
 
 @testable import {{Name}}
 
@@ -87,12 +92,18 @@ struct CounterScreenRenderTests {
             },
 {{#swiftui}}
 {{#l10n}}
+            of: {
 {{#consent}}
-            of: { CounterScreen(consent: Consent(terms: appTerms, defaults: firstLaunch())).dynamicTypeSize(row.text).environment(\.locale, Locale(identifier: row.language)) })
+                CounterScreen(consent: Consent(terms: appTerms, defaults: firstLaunch()))
 {{/consent}}
 {{^consent}}
-            of: { CounterScreen().dynamicTypeSize(row.text).environment(\.locale, Locale(identifier: row.language)) })
+                CounterScreen()
 {{/consent}}
+{{#auth}}
+                    .environment(Account(backend: appBackend, store: MemoryTokenStore()))
+{{/auth}}
+                    .dynamicTypeSize(row.text).environment(\.locale, Locale(identifier: row.language))
+            })
 {{/l10n}}
 {{^l10n}}
             of: { CounterScreen().dynamicTypeSize(row.text) })
@@ -113,17 +124,26 @@ struct CounterScreenRenderTests {
 
         #expect(rendered.says(one))
         // What `agent-xcode inventory` lists of this screen, and a script finds it by.
+        #expect(
+            Set(rendered.identifiers) == [
+                "counter.count", "counter.remove", "counter.add",
 {{#consent}}
-        #expect(Set(rendered.identifiers) == ["counter.count", "counter.remove", "counter.add", "counter.privacy"], "\(rendered.identified)")
+                "counter.privacy",
 {{/consent}}
-{{^consent}}
-        #expect(Set(rendered.identifiers) == ["counter.count", "counter.remove", "counter.add"], "\(rendered.identified)")
-{{/consent}}
+{{#auth}}
+                "counter.account",
+{{/auth}}
+            ], "\(rendered.identified)")
+        expectLaidOut(
+            rendered, in: row.size,
+            controls: [
+                add, remove,
 {{#consent}}
-        expectLaidOut(rendered, in: row.size, controls: [add, remove, word(.privacy, in: row.language)], minimumControl: 44)
+                word(.privacy, in: row.language),
 {{/consent}}
-{{^consent}}
-        expectLaidOut(rendered, in: row.size, controls: [add, remove], minimumControl: 44)
-{{/consent}}
+{{#auth}}
+                word(.account, in: row.language),
+{{/auth}}
+            ], minimumControl: 44)
     }
 }

@@ -22,6 +22,7 @@ extern crate flux_core;
 use agent_xcode_core::{Deployment, Fault, Finding, MAX_NAME, New, Os, Refusal};
 
 mod api;
+mod auth;
 pub mod connect;
 mod consent;
 mod edition;
@@ -42,7 +43,7 @@ pub use upgrade::{Upgraded, upgrade};
 pub use agent_xcode_core::{MARK, SKELETON as VERSION};
 
 /// Each capability `new --with` and `add` take, as they name it.
-pub const CAPABILITIES: [&str; 5] = ["store", "l10n", "api", "appstore", "consent"];
+pub const CAPABILITIES: [&str; 6] = ["store", "l10n", "api", "appstore", "consent", "auth"];
 
 /// What `add l10n` leaves to be done by hand, since it writes only files the
 /// app lacks: the finding, and its fix.
@@ -127,7 +128,7 @@ macro_rules! templates {
     };
 }
 
-const TEMPLATES: [(&str, &str, &[&str], Mode); 52] = templates![
+const TEMPLATES: [(&str, &str, &[&str], Mode); 67] = templates![
     (".gitignore", "gitignore", [], Seed),
     ("agent-xcode.toml", "agent-xcode.toml", [], Seed),
     ("factorium.toml", "factorium.toml", ["^in_repo"], Seed),
@@ -291,6 +292,96 @@ const TEMPLATES: [(&str, &str, &[&str], Mode); 52] = templates![
         "Tests/Render/macOS/ConsentScreenRenderTests.swift",
         "consent/macOSRenderTests.swift",
         ["consent", "macos"],
+        Seed
+    ),
+    (
+        "Packages/{{Name}}Kit/Sources/{{Name}}Kit/Auth/AuthClient.swift",
+        "auth/AuthClient.swift",
+        ["auth"],
+        Seed
+    ),
+    (
+        "Packages/{{Name}}Kit/Sources/{{Name}}Kit/Auth/TokenStore.swift",
+        "auth/TokenStore.swift",
+        ["auth"],
+        Seed
+    ),
+    (
+        "Packages/{{Name}}Kit/Sources/{{Name}}Kit/Auth/Account.swift",
+        "auth/Account.swift",
+        ["auth"],
+        Seed
+    ),
+    (
+        "Packages/{{Name}}Kit/Sources/{{Name}}Kit/Auth/AppAttest.swift",
+        "auth/AppAttest.swift",
+        ["auth"],
+        Seed
+    ),
+    (
+        "Packages/{{Name}}Kit/Tests/{{Name}}KitTests/AuthTests.swift",
+        "auth/AuthTests.swift",
+        ["auth"],
+        Seed
+    ),
+    (
+        "Apps/Shared/AppAuth.swift",
+        "auth/AppAuth.swift",
+        ["auth", "^editions"],
+        Seed
+    ),
+    (
+        "Apps/Editions/{{edition}}/AppAuth.swift",
+        "auth/AppAuth.swift",
+        ["auth", "editions"],
+        Seed
+    ),
+    (
+        "Apps/Shared/Info.plist",
+        "editions/Info.plist",
+        ["auth", "^editions"],
+        Seed
+    ),
+    (
+        "Apps/Shared/{{Name}}.entitlements",
+        "auth/App.entitlements",
+        ["auth"],
+        Seed
+    ),
+    (
+        "Apps/Shared/SignInScreen.swift",
+        "auth/SignInScreen.swift",
+        ["auth"],
+        Seed
+    ),
+    (
+        "Apps/Shared/AccountScreen.swift",
+        "auth/AccountScreen.swift",
+        ["auth"],
+        Seed
+    ),
+    (
+        "Apps/Shared/SignInWithAppleProvider.swift",
+        "auth/SignInWithAppleProvider.swift",
+        ["auth"],
+        Seed
+    ),
+    (
+        "Apps/Shared/GoogleProvider.swift",
+        "auth/GoogleProvider.swift",
+        ["auth"],
+        Seed
+    ),
+    (
+        "Tests/Render/iOS/AuthRenderTests.swift",
+        "auth/iOSRenderTests.swift",
+        ["auth", "ios"],
+        Seed
+    ),
+    (
+        "Tests/Render/macOS/AuthRenderTests.swift",
+        "auth/macOSRenderTests.swift",
+        ["auth", "macos"],
         Seed
     ),
     (
@@ -479,6 +570,9 @@ pub fn plan(
     if with.contains(&"consent") {
         faults.extend(consent::needs(with.contains(&"l10n"), native, "--with"));
     }
+    if with.contains(&"auth") {
+        faults.extend(auth::needs(with.contains(&"l10n"), native, "--with"));
+    }
     match target {
         Target::Missing | Target::Empty => {}
         Target::NotEmpty => faults.push(fault(
@@ -567,8 +661,13 @@ pub fn add(
     };
     let had = recorded_with(record);
     let native = record.lines().any(|line| line == "ui = \"native\"");
-    if *capability == "consent" && !had.contains(capability) {
-        let faults = consent::needs(had.contains(&"l10n"), native, "the app's agent-xcode.toml");
+    if !had.contains(capability) {
+        let given = "the app's agent-xcode.toml";
+        let faults = match *capability {
+            "consent" => consent::needs(had.contains(&"l10n"), native, given),
+            "auth" => auth::needs(had.contains(&"l10n"), native, given),
+            _ => Vec::new(),
+        };
         if !faults.is_empty() {
             return Err(faults);
         }
@@ -615,18 +714,16 @@ pub fn add(
     }
     if !had.contains(capability) {
         if *capability == "l10n" {
-            for (finding, fix) in L10N_BY_HAND {
-                added.by_hand.push(Finding {
-                    finding: String::from(finding),
-                    fix: String::from(fix),
-                });
-            }
+            added.by_hand.extend(by_hand_findings(&L10N_BY_HAND));
         }
         if *capability == "api" {
             added.by_hand.extend(api::by_hand(name));
         }
         if *capability == "consent" {
             added.by_hand.extend(consent::by_hand());
+        }
+        if *capability == "auth" {
+            added.by_hand.extend(auth::by_hand());
         }
         if *capability == "appstore" && platforms.contains(&"ios") {
             added.by_hand.push(Finding {
@@ -639,6 +736,9 @@ pub fn add(
         let mut contents = rerecorded(record, "with", &with_toml(&with, &editions));
         if let Some(document) = &document {
             contents = api::rerecorded(&contents, document);
+        }
+        if *capability == "auth" {
+            contents.push_str(auth::DEPENDENCY);
         }
         added.files.push(File {
             path: String::from("agent-xcode.toml"),
@@ -853,6 +953,64 @@ fn rerecorded(record: &str, field: &str, listed: &str) -> String {
     written
 }
 
+/// A capability whose screens are SwiftUI and whose words are keys of the
+/// String Catalog `l10n` seeds: what the check of what it needs names.
+pub(crate) struct SwiftuiScreens {
+    /// The capability, as `--with` names it.
+    pub(crate) capability: &'static str,
+    /// Its refusal when the app lacks what it needs.
+    pub(crate) refusal: Refusal,
+    /// Its screens, as a refusal names them.
+    pub(crate) screens: &'static str,
+    /// The package's type a native app writes its own screens on.
+    pub(crate) model: &'static str,
+    /// The help topic that says how.
+    pub(crate) topic: &'static str,
+}
+
+impl SwiftuiScreens {
+    /// What the capability needs of an app with `l10n` or not and `native`
+    /// or not, as `given` names where they came from: `l10n`, whose
+    /// catalog holds its words, and SwiftUI, which its screens are written
+    /// in; a fault for each it lacks.
+    pub(crate) fn needs(&self, l10n: bool, native: bool, given: &str) -> Vec<Fault> {
+        let Self {
+            capability,
+            refusal,
+            screens,
+            model,
+            topic,
+        } = self;
+        let mut faults = Vec::new();
+        if !l10n {
+            faults.push(fault(
+                *refusal,
+                format!("{given} has `{capability}` but no `l10n`: the words of {screens} are keys of the String Catalog"),
+                &format!("add `l10n` to --with (`--with l10n,{capability}`), or `agent-xcode add l10n` first"),
+            ));
+        }
+        if native {
+            faults.push(fault(
+                *refusal,
+                format!("{given} has `{capability}` with the native UI: {screens} are SwiftUI"),
+                &format!("make the app `--ui swiftui` to take `{capability}`, or write {screens} in UIKit or AppKit by hand on the package's `{model}` (`agent-xcode help {topic}`)"),
+            ));
+        }
+        faults
+    }
+}
+
+/// Each finding of `by_hand` and its fix, as `add` answers them.
+pub(crate) fn by_hand_findings(by_hand: &[(&str, &str)]) -> Vec<Finding> {
+    by_hand
+        .iter()
+        .map(|(finding, fix)| Finding {
+            finding: String::from(*finding),
+            fix: String::from(*fix),
+        })
+        .collect()
+}
+
 /// A refusal's fault.
 pub(crate) fn fault(code: Refusal, message: String, fix: &str) -> Fault {
     Fault {
@@ -1058,7 +1216,7 @@ fn values(
     choices: &Choices,
     runtime: &str,
     on: &impl Fn(&str) -> bool,
-) -> [(&'static str, String); 20] {
+) -> [(&'static str, String); 21] {
     let both = choices.ios && choices.macos;
     let platforms_words = match (choices.ios, choices.macos) {
         (true, true) => "iOS, iPadOS and macOS",
@@ -1126,6 +1284,10 @@ fn values(
         (
             "{{catalog}}",
             l10n::catalog(&choices.name, &choices.languages, on),
+        ),
+        (
+            "{{dependencies}}",
+            String::from(if on("auth") { auth::DEPENDENCY } else { "" }),
         ),
     ]
 }

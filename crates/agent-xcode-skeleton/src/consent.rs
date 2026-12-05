@@ -5,7 +5,7 @@
 
 use agent_xcode_core::{Fault, Finding, Refusal};
 
-use crate::fault;
+use crate::{SwiftuiScreens, by_hand_findings};
 
 /// What `add consent` leaves to be done by hand, since it writes only files
 /// the app lacks: the finding, and its fix.
@@ -20,38 +20,24 @@ const BY_HAND: [(&str, &str); 2] = [
     ),
 ];
 
-/// What `consent` needs of an app with `l10n` or not and `native` or not,
-/// as `given` names where they came from: `l10n`, whose catalog holds its
-/// words, and SwiftUI, which its screens are written in; a fault for each
-/// it lacks.
+/// What `consent` is to the check of what its screens need.
+const SCREENS: SwiftuiScreens = SwiftuiScreens {
+    capability: "consent",
+    refusal: Refusal::BadConsent,
+    screens: "the consent screen and the privacy settings",
+    model: "Consent",
+    topic: "privacy",
+};
+
+/// What `consent` needs of an app with `l10n` or not and `native` or not:
+/// `l10n` and SwiftUI, a fault for each it lacks.
 pub(crate) fn needs(l10n: bool, native: bool, given: &str) -> Vec<Fault> {
-    let mut faults = Vec::new();
-    if !l10n {
-        faults.push(fault(
-            Refusal::BadConsent,
-            format!("{given} has `consent` but no `l10n`: the consent screen's words are keys of the String Catalog"),
-            "add `l10n` to --with (`--with l10n,consent`), or `agent-xcode add l10n` first",
-        ));
-    }
-    if native {
-        faults.push(fault(
-            Refusal::BadConsent,
-            format!("{given} has `consent` with the native UI: the consent screen and the privacy settings are SwiftUI"),
-            "make the app `--ui swiftui` to take `consent`, or write its consent screen in UIKit or AppKit by hand on the package's `Consent` (`agent-xcode help privacy`)",
-        ));
-    }
-    faults
+    SCREENS.needs(l10n, native, given)
 }
 
 /// What `add consent` leaves to be done by hand, each with its fix.
 pub(crate) fn by_hand() -> Vec<Finding> {
-    BY_HAND
-        .iter()
-        .map(|(finding, fix)| Finding {
-            finding: String::from(*finding),
-            fix: String::from(*fix),
-        })
-        .collect()
+    by_hand_findings(&BY_HAND)
 }
 
 #[cfg(test)]
