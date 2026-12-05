@@ -7,24 +7,36 @@ struct PrivacySettings: View {
     let consent: Consent
 
     var body: some View {
-        Form {
-            Section { PolicyLinks(terms: consent.terms, screen: "privacy") }
-            Section {
+        ScrollView {
+            VStack(alignment: .leading, spacing: 20) {
+                Text(.privacy)
+                    .font(.largeTitle.bold())
+                    .accessibilityIdentifier("privacy.title")
+                PolicyLinks(terms: consent.terms, screen: "privacy")
                 if case .agreed(let aiProcessing) = consent.state {
-                    Toggle(isOn: Binding(get: { aiProcessing }, set: { consent.agree(aiProcessing: $0) })) {
-                        Text(.consentAI(consent.terms.aiProcessor))
-                    }
+                    AIProcessingChoice(
+                        isOn: Binding(get: { aiProcessing }, set: { consent.agree(aiProcessing: $0) }),
+                        processor: consent.terms.aiProcessor
+                    )
                     .accessibilityIdentifier("privacy.ai")
-                    Button(role: .destructive) { consent.withdraw() } label: { Text(.withdraw) }
-                        .accessibilityIdentifier("privacy.withdraw")
+                    Button(role: .destructive) { consent.withdraw() } label: {
+                        Text(.withdraw).frame(maxWidth: .infinity, minHeight: 44)
+                    }
+                    .buttonStyle(.bordered)
+                    .accessibilityIdentifier("privacy.withdraw")
                 } else {
-                    Button { consent.agree(aiProcessing: false) } label: { Text(.agree) }
-                        .accessibilityIdentifier("privacy.agree")
+                    Button { consent.agree(aiProcessing: false) } label: {
+                        Text(.agree).frame(maxWidth: .infinity, minHeight: 44)
+                    }
+                    .buttonStyle(.borderedProminent)
+                    .accessibilityIdentifier("privacy.agree")
                 }
             }
+            .padding()
+            .frame(maxWidth: 560)
+            .frame(maxWidth: .infinity)
         }
-        .formStyle(.grouped)
-        .navigationTitle(Text(.privacy))
+        .scrollIndicators(.hidden)
     }
 }
 

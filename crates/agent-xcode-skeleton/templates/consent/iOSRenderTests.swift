@@ -23,23 +23,25 @@ struct ConsentScreenRenderTests {
     func theConsentScreenSaysWhatIsSentAndToWhomAndTakesTheAnswer(_ row: Case) async {
         let consent = Consent(terms: appTerms, defaults: firstLaunch())
         let (agree, decline) = (word(.agree, in: row.language), word(.decline, in: row.language))
+        let ai = word(.consentAI(appTerms.aiProcessor), in: row.language)
         let rendered = await render(
             "consent-\(row.name)", size: row.size, style: row.style, into: pictures,
             interact: { screen in
+                screen.activate(ai)
                 screen.activate(agree)
                 await screen.settle(Settle { _ in consent.state != .undecided })
             },
             of: { ConsentScreen(consent: consent).dynamicTypeSize(row.text).environment(\.locale, Locale(identifier: row.language)) })
 
-        #expect(consent.state == .agreed(aiProcessing: false))
-        #expect(rendered.says(word(.consentAI(appTerms.aiProcessor), in: row.language)))
+        #expect(consent.state == .agreed(aiProcessing: true))
+        #expect(rendered.says(ai))
         // What `agent-xcode inventory` lists of this screen, and a script finds it by.
         #expect(
             Set(rendered.identifiers) == [
                 "consent.title", "consent.body", "consent.ai", "consent.terms", "consent.privacyPolicy",
                 "consent.agree", "consent.decline",
             ], "\(rendered.identified)")
-        expectLaidOut(rendered, in: row.size, controls: [agree, decline], minimumControl: 44)
+        expectLaidOut(rendered, in: row.size, controls: [agree, decline], minimumControl: 44, scrolls: true)
     }
 
     @Test(arguments: Case.all)
@@ -54,13 +56,12 @@ struct ConsentScreenRenderTests {
                 await screen.settle(Settle { _ in consent.state == .undecided })
             },
             of: {
-                NavigationStack { PrivacySettings(consent: consent) }
-                    .dynamicTypeSize(row.text).environment(\.locale, Locale(identifier: row.language))
+                PrivacySettings(consent: consent).dynamicTypeSize(row.text).environment(\.locale, Locale(identifier: row.language))
             })
 
         #expect(consent.state == .undecided)
         #expect(rendered.says(word(.agree, in: row.language)))
-        #expect(Set(rendered.identifiers) == ["privacy.terms", "privacy.privacyPolicy", "privacy.agree"], "\(rendered.identified)")
-        expectLaidOut(rendered, in: row.size, controls: [word(.agree, in: row.language)], minimumControl: 44)
+        #expect(Set(rendered.identifiers) == ["privacy.title", "privacy.terms", "privacy.privacyPolicy", "privacy.agree"], "\(rendered.identified)")
+        expectLaidOut(rendered, in: row.size, controls: [word(.agree, in: row.language)], minimumControl: 44, scrolls: true)
     }
 }

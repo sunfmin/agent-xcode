@@ -12,6 +12,8 @@ struct ConsentScreen: View {
     @State private var aiProcessing = false
 
     var body: some View {
+        // At an accessibility text size it is longer than the screen, and scrolls; its indicator
+        // is hidden, being elements that overlap the words (`agent-xcode help render`).
         ScrollView {
             VStack(alignment: .leading, spacing: 20) {
                 // Each element a script finds has an identifier, `<screen>.<element>`
@@ -21,8 +23,7 @@ struct ConsentScreen: View {
                     .accessibilityIdentifier("consent.title")
                 Text(.consentBody)
                     .accessibilityIdentifier("consent.body")
-                Toggle(isOn: $aiProcessing) { Text(.consentAI(consent.terms.aiProcessor)) }
-                    .frame(minHeight: 44)
+                AIProcessingChoice(isOn: $aiProcessing, processor: consent.terms.aiProcessor)
                     .accessibilityIdentifier("consent.ai")
                 PolicyLinks(terms: consent.terms, screen: "consent")
                 VStack(spacing: 12) {
@@ -42,6 +43,27 @@ struct ConsentScreen: View {
             .frame(maxWidth: 560)
             .frame(maxWidth: .infinity)
         }
+        .scrollIndicators(.hidden)
+    }
+}
+
+/// Whether the user's photos go to the AI processor, a box they tick: one element, its words
+/// naming who receives them, selected while on.
+struct AIProcessingChoice: View {
+    @Binding var isOn: Bool
+    let processor: String
+
+    var body: some View {
+        Button { isOn.toggle() } label: {
+            Label {
+                Text(.consentAI(processor)).multilineTextAlignment(.leading)
+            } icon: {
+                Image(systemName: isOn ? "checkmark.square.fill" : "square")
+            }
+            .frame(maxWidth: .infinity, minHeight: 44, alignment: .leading)
+        }
+        .buttonStyle(.borderless)
+        .accessibilityAddTraits(isOn ? .isSelected : [])
     }
 }
 

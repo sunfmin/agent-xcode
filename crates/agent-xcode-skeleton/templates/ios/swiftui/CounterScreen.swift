@@ -54,7 +54,7 @@ struct CounterScreen: View {
         .padding()
         .frame(maxWidth: .infinity, maxHeight: .infinity)
 {{#consent}}
-        .sheet(isPresented: $showsPrivacy) { NavigationStack { PrivacySettings(consent: consent) } }
+        .sheet(isPresented: $showsPrivacy) { PrivacySettings(consent: consent) }
 {{/consent}}
     }
 }
