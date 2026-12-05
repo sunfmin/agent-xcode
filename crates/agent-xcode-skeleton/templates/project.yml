@@ -68,6 +68,19 @@ targets:
     settings:
       base:
         PRODUCT_BUNDLE_IDENTIFIER: {{bundle_id}}.render-tests
+{{#appstore}}
+  # The App Store's screenshots, taken by `agent-xcode store shots` in a
+  # scheme of their own, which the gate does not run.
+  {{Name}}Screenshots:
+    type: bundle.ui-testing
+    platform: iOS
+    sources: [Tests/Screenshots/iOS]
+    dependencies:
+      - target: {{Name}}
+    settings:
+      base:
+        PRODUCT_BUNDLE_IDENTIFIER: {{bundle_id}}.screenshots
+{{/appstore}}
 {{/ios}}
 {{#macos}}
   {{Name}}Mac:
@@ -111,6 +124,15 @@ schemes:
       targets:
         - {{Name}}RenderTests
         - package: {{Name}}Kit/{{Name}}KitTests
+{{#appstore}}
+  {{Name}}Screenshots:
+    build:
+      targets:
+        {{Name}}: all
+    test:
+      targets:
+        - {{Name}}Screenshots
+{{/appstore}}
 {{/ios}}
 {{#macos}}
   {{Name}}Mac:

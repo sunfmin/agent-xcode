@@ -1,0 +1,524 @@
+//! `agent-xcode store`, the real binary on a stand-in of App Store Connect's
+//! API (tests/fake/curl, its contract in truefit.toml): what `push` finds
+//! differs and what it writes, the screenshots it uploads and replaces,
+//! `status`, and `submit` and `publish`, which only the owner runs. Each
+//! test has an app, a state of App Store Connect and an API key of its own.
+
+use std::{
+    fs,
+    path::{Path, PathBuf},
+    process::Command,
+};
+
+use serde_json::{Value, json};
+
+/// The binary cargo built for these tests.
+const BINARY: &str = env!("CARGO_BIN_EXE_agent-xcode");
+
+/// What App Store Connect holds when a test starts: the app, its info in
+/// English, an iOS version being prepared with an English listing, and a
+/// live Mac version.
+fn connect() -> Value {
+    json!({
+        "next": 10,
+        "apps": {"1": {"bundleId": "com.example.tally", "name": "Tally"}},
+        "appInfos": {"2": {"app": "1", "state": "PREPARE_FOR_SUBMISSION"}},
+        "appInfoLocalizations": {"3": {"appInfo": "2", "locale": "en-US", "name": "Tally", "subtitle": "Old"}},
+        "appStoreVersions": {
+            "4": {"app": "1", "platform": "IOS", "versionString": "1.0", "appStoreState": "PREPARE_FOR_SUBMISSION"},
+            "5": {"app": "1", "platform": "MAC_OS", "versionString": "0.9", "appStoreState": "READY_FOR_DISTRIBUTION"}
+        },
+        "appStoreVersionLocalizations": {"6": {"appStoreVersion": "4", "locale": "en-US", "description": "old", "supportUrl": "https://example.com/help"}}
+    })
+}
+
+/// One test's app, App Store Connect and key, under the system's temporary
+/// directory.
+struct Host {
+    root: PathBuf,
+    app: PathBuf,
+    p8: String,
+}
+
+impl Host {
+    fn new(test: &str) -> Host {
+        let root =
+            std::env::temp_dir().join(format!("agent-xcode-store-{test}-{}", std::process::id()));
+        let _ = fs::remove_dir_all(&root);
+        let app = root.join("Tally");
+        fs::create_dir_all(app.join("store/main")).unwrap();
+        fs::create_dir_all(root.join("bin")).unwrap();
+        let fake = Path::new(env!("CARGO_MANIFEST_DIR")).join("tests/fake/curl");
+        std::os::unix::fs::symlink(fake, root.join("bin/curl")).unwrap();
+        fs::write(
+            app.join("agent-xcode.toml"),
+            "name = \"Tally\"\nplatforms = [\"ios\", \"macos\"]\n",
+        )
+        .unwrap();
+        fs::write(
+            app.join("project.yml"),
+            "targets:\n  Tally:\n    settings:\n      base:\n        PRODUCT_BUNDLE_IDENTIFIER: com.example.tally\n",
+        )
+        .unwrap();
+        fs::write(
+            app.join("store/main/en-US.toml"),
+            "name = \"Tally\"\nsubtitle = \"Counts\"\ndescription = \"Counts things.\"\nkeywords = \"count,tally\"\nsupport_url = \"https://example.com/help\"\n",
+        )
+        .unwrap();
+        fs::write(
+            app.join("store/main/de-DE.toml"),
+            "name = \"Zähler\"\ndescription = \"Zählt.\"\n",
+        )
+        .unwrap();
+        fs::write(root.join("asc.json"), connect().to_string()).unwrap();
+        Host {
+            p8: key(&root),
+            root,
+            app,
+        }
+    }
+
+    /// The binary with `args`, on this host's app, stand-in and key.
+    fn command(&self, args: &[&str]) -> Command {
+        let mut command = Command::new(BINARY);
+        command
+            .args(args)
+            .args(["--dir", self.app.to_str().unwrap()])
+            .env(
+                "PATH",
+                format!(
+                    "{}:{}",
+                    self.root.join("bin").display(),
+                    std::env::var("PATH").unwrap()
+                ),
+            )
+            .env("FAKE_ASC_STATE", self.root.join("asc.json"))
+            .env("ASC_KEY_ID", "KEY")
+            .env("ASC_ISSUER_ID", "ISSUER")
+            .env("ASC_PRIVATE_KEY_B64", &self.p8)
+            .env_remove("FACTORIUM_WORKER")
+            .env_remove("TRUEFIT_FAULT");
+        command
+    }
+
+    /// Runs `command`: its answer and its exit code.
+    fn answer(&self, mut command: Command) -> (Value, i32) {
+        let output = command.output().unwrap();
+        let stdout = String::from_utf8_lossy(&output.stdout);
+        let answer = serde_json::from_str(&stdout).unwrap_or_else(|_| {
+            panic!(
+                "no JSON: {stdout} {}",
+                String::from_utf8_lossy(&output.stderr)
+            )
+        });
+        (answer, output.status.code().unwrap())
+    }
+
+    fn run(&self, args: &[&str]) -> (Value, i32) {
+        self.answer(self.command(args))
+    }
+
+    /// What App Store Connect holds now.
+    fn connect(&self) -> Value {
+        serde_json::from_str(&fs::read_to_string(self.root.join("asc.json")).unwrap()).unwrap()
+    }
+
+    /// Each request the stand-in answered, `<method> <path>`.
+    fn calls(&self) -> Vec<String> {
+        fs::read_to_string(self.root.join("asc.json.calls"))
+            .unwrap_or_default()
+            .lines()
+            .map(String::from)
+            .collect()
+    }
+
+    /// Writes a screenshot `name` of `locale` on `display`, a PNG header of
+    /// `width` by `height` (RGB) and then `body`.
+    fn shot(
+        &self,
+        locale: &str,
+        display: &str,
+        name: &str,
+        (width, height): (u32, u32),
+        body: &str,
+    ) {
+        let dir = self
+            .app
+            .join(".build/store/shots")
+            .join(locale)
+            .join(display);
+        fs::create_dir_all(&dir).unwrap();
+        let mut bytes = vec![0x89, b'P', b'N', b'G', 0x0d, 0x0a, 0x1a, 0x0a, 0, 0, 0, 13];
+        bytes.extend(b"IHDR");
+        bytes.extend(width.to_be_bytes());
+        bytes.extend(height.to_be_bytes());
+        bytes.extend([8, 2, 0, 0, 0, 0, 0, 0, 0]);
+        bytes.extend(body.as_bytes());
+        fs::write(dir.join(name), bytes).unwrap();
+    }
+}
+
+impl Drop for Host {
+    fn drop(&mut self) {
+        let _ = fs::remove_dir_all(&self.root);
+    }
+}
+
+/// A P-256 key's `.p8`, base64, made by `openssl` for one test.
+fn key(root: &Path) -> String {
+    let pem = root.join("key.pem");
+    let made = Command::new("sh")
+        .arg("-c")
+        .arg(format!(
+            "openssl ecparam -name prime256v1 -genkey -noout | openssl pkcs8 -topk8 -nocrypt -out '{}'",
+            pem.display()
+        ))
+        .status()
+        .unwrap();
+    assert!(made.success());
+    let output = Command::new("base64").arg("-i").arg(&pem).output().unwrap();
+    String::from_utf8(output.stdout).unwrap().trim().to_owned()
+}
+
+/// Each change of an answer, as `<platform or info> <locale> <field>: <was> -> <now>`.
+fn changes(answer: &Value) -> Vec<String> {
+    answer["changes"]
+        .as_array()
+        .unwrap_or_else(|| panic!("no changes: {answer}"))
+        .iter()
+        .map(|change| {
+            format!(
+                "{} {} {}: {} -> {}",
+                change["platform"].as_str().unwrap_or("info"),
+                change["locale"].as_str().unwrap(),
+                change["field"].as_str().unwrap(),
+                change["was"].as_str().unwrap_or("none"),
+                change["now"].as_str().unwrap()
+            )
+        })
+        .collect()
+}
+
+#[test]
+fn a_dry_run_answers_each_difference_and_changes_nothing() {
+    let host = Host::new("dry-run");
+    let (answer, code) = host.run(&["store", "push", "--dry-run"]);
+    assert_eq!(code, 0, "{answer}");
+    assert_eq!(answer["pushed"], false);
+    assert_eq!(
+        changes(&answer),
+        [
+            "info de-DE name: none -> Zähler",
+            "info en-US subtitle: Old -> Counts",
+            "IOS de-DE description: none -> Zählt.",
+            "IOS en-US description: old -> Counts things.",
+            "IOS en-US keywords: none -> count,tally",
+        ]
+    );
+    let findings = answer["findings"].to_string();
+    assert!(findings.contains("no version on MAC_OS"), "{findings}");
+    assert!(
+        findings.contains("no screenshots under .build/store/shots"),
+        "{findings}"
+    );
+    assert_eq!(host.connect(), connect());
+    assert!(
+        host.calls().iter().all(|call| call.starts_with("GET ")),
+        "{:?}",
+        host.calls()
+    );
+}
+
+#[test]
+fn a_push_makes_app_store_connect_hold_the_listing_and_the_next_finds_no_change() {
+    let host = Host::new("push");
+    let (answer, code) = host.run(&["store", "push"]);
+    assert_eq!(
+        (code, answer["pushed"].clone()),
+        (0, json!(true)),
+        "{answer}"
+    );
+    assert_eq!(changes(&answer).len(), 5, "{answer}");
+    let held = host.connect();
+    assert_eq!(held["appInfoLocalizations"]["3"]["subtitle"], "Counts");
+    assert_eq!(
+        held["appStoreVersionLocalizations"]["6"]["keywords"],
+        "count,tally"
+    );
+    let german: Vec<&Value> = held["appStoreVersionLocalizations"]
+        .as_object()
+        .unwrap()
+        .values()
+        .filter(|l| l["locale"] == "de-DE")
+        .collect();
+    assert_eq!(german.len(), 1);
+    assert_eq!(german[0]["description"], "Zählt.");
+    assert_eq!(german[0]["appStoreVersion"], "4");
+    // The live Mac version is never written.
+    assert!(
+        !host
+            .calls()
+            .iter()
+            .any(|call| call.contains("/appStoreVersions/5/") && !call.starts_with("GET"))
+    );
+
+    let (again, code) = host.run(&["store", "push"]);
+    assert_eq!(
+        (code, changes(&again)),
+        (0, Vec::<String>::new()),
+        "{again}"
+    );
+}
+
+#[test]
+fn screenshots_are_uploaded_in_order_and_replaced_only_when_they_differ() {
+    let host = Host::new("screenshots");
+    host.shot(
+        "en-US",
+        "APP_IPHONE_67",
+        "01-counter.png",
+        (1320, 2868),
+        "first",
+    );
+    host.shot(
+        "en-US",
+        "APP_IPHONE_67",
+        "02-counted.png",
+        (1320, 2868),
+        "second",
+    );
+    let (answer, code) = host.run(&["store", "push"]);
+    assert_eq!(code, 0, "{answer}");
+    assert!(
+        changes(&answer).contains(&String::from(
+            "IOS en-US screenshots APP_IPHONE_67: none -> 2 screenshots"
+        )),
+        "{answer}"
+    );
+    let shots = |held: &Value| -> Vec<(String, String, String)> {
+        held["appScreenshots"]
+            .as_object()
+            .map(|shots| {
+                let mut listed: Vec<(u64, (String, String, String))> = shots
+                    .iter()
+                    .map(|(id, shot)| {
+                        (
+                            id.parse().unwrap(),
+                            (
+                                shot["fileName"].as_str().unwrap().to_owned(),
+                                shot["assetDeliveryState"]["state"].as_str().unwrap().to_owned(),
+                                held["appScreenshotSets"][shot["appScreenshotSet"].as_str().unwrap()]["screenshotDisplayType"]
+                                    .as_str()
+                                    .unwrap()
+                                    .to_owned(),
+                            ),
+                        )
+                    })
+                    .collect();
+                listed.sort();
+                listed.into_iter().map(|(_, shot)| shot).collect()
+            })
+            .unwrap_or_default()
+    };
+    let complete = |name: &str| {
+        (
+            String::from(name),
+            String::from("COMPLETE"),
+            String::from("APP_IPHONE_67"),
+        )
+    };
+    assert_eq!(
+        shots(&host.connect()),
+        [complete("01-counter.png"), complete("02-counted.png")]
+    );
+
+    let (same, _) = host.run(&["store", "push", "--dry-run"]);
+    assert!(
+        !changes(&same).iter().any(|c| c.contains("screenshots")),
+        "{same}"
+    );
+
+    host.shot(
+        "en-US",
+        "APP_IPHONE_67",
+        "02-counted.png",
+        (1320, 2868),
+        "changed",
+    );
+    let (changed, code) = host.run(&["store", "push"]);
+    assert_eq!(code, 0, "{changed}");
+    assert!(
+        changes(&changed).contains(&String::from(
+            "IOS en-US screenshots APP_IPHONE_67: 2 screenshots -> 2 screenshots"
+        )),
+        "{changed}"
+    );
+    assert_eq!(
+        shots(&host.connect()),
+        [complete("01-counter.png"), complete("02-counted.png")]
+    );
+    let deleted = host
+        .calls()
+        .iter()
+        .filter(|call| call.starts_with("DELETE /v1/appScreenshots/"))
+        .count();
+    assert_eq!(deleted, 2);
+}
+
+#[test]
+fn a_screenshot_of_a_size_its_display_does_not_take_is_refused_before_any_request() {
+    let host = Host::new("screenshot-size");
+    host.shot(
+        "en-US",
+        "APP_IPAD_PRO_3GEN_129",
+        "01-counter.png",
+        (1320, 2868),
+        "iphone-sized",
+    );
+    let (answer, code) = host.run(&["store", "push"]);
+    assert_eq!(code, 1, "{answer}");
+    assert_eq!(answer["faults"][0]["code"], "bad_screenshot");
+    assert!(
+        answer["error"]
+            .as_str()
+            .unwrap()
+            .contains("is 1320x2868: App Store Connect takes 2064x2752"),
+        "{answer}"
+    );
+    assert!(host.calls().is_empty());
+}
+
+#[test]
+fn a_key_app_store_connect_does_not_take_is_refused_quoting_it() {
+    let host = Host::new("unauthorized");
+    let mut command = host.command(&["store", "push", "--dry-run"]);
+    command.env("TRUEFIT_FAULT", "unauthorized");
+    let (answer, code) = host.answer(command);
+    assert_eq!(code, 1, "{answer}");
+    assert_eq!(answer["faults"][0]["code"], "store_failed");
+    assert!(
+        answer["error"]
+            .as_str()
+            .unwrap()
+            .contains("401 NOT_AUTHORIZED"),
+        "{answer}"
+    );
+}
+
+#[test]
+fn without_the_key_each_credential_missing_is_named() {
+    let host = Host::new("no-key");
+    let mut command = host.command(&["store", "status"]);
+    command
+        .env_remove("ASC_ISSUER_ID")
+        .env("ASC_PRIVATE_KEY_B64", "");
+    let (answer, code) = host.answer(command);
+    assert_eq!(code, 1, "{answer}");
+    assert_eq!(answer["faults"][0]["code"], "no_credentials");
+    assert_eq!(
+        answer["error"],
+        "the environment lacks ASC_ISSUER_ID, ASC_PRIVATE_KEY_B64"
+    );
+    assert!(host.calls().is_empty());
+}
+
+#[test]
+fn a_malformed_store_is_refused_naming_each_file() {
+    let host = Host::new("malformed");
+    fs::write(host.app.join("store/main/en-US.toml"), "colour = \"red\"\n").unwrap();
+    let (answer, code) = host.run(&["store", "push", "--dry-run"]);
+    assert_eq!(code, 1, "{answer}");
+    assert_eq!(answer["faults"][0]["code"], "bad_store");
+    assert!(
+        answer["error"]
+            .as_str()
+            .unwrap()
+            .contains("store/main/en-US.toml holds `colour`"),
+        "{answer}"
+    );
+    let (answer, _) = host.run(&["store", "status", "--edition", "cn"]);
+    assert!(
+        answer["error"]
+            .as_str()
+            .unwrap()
+            .contains("has no edition `cn`: its editions are main"),
+        "{answer}"
+    );
+}
+
+#[test]
+fn status_answers_each_platforms_newest_version_and_its_state() {
+    let host = Host::new("status");
+    let (answer, code) = host.run(&["store", "status"]);
+    assert_eq!(code, 0, "{answer}");
+    assert_eq!(
+        answer["versions"],
+        json!([
+            {"edition": "main", "platform": "IOS", "version": "1.0", "state": "PREPARE_FOR_SUBMISSION"},
+            {"edition": "main", "platform": "MAC_OS", "version": "0.9", "state": "READY_FOR_DISTRIBUTION"}
+        ])
+    );
+}
+
+#[test]
+fn only_the_owner_submits_for_review_and_never_a_factorium_worker() {
+    let host = Host::new("submit");
+    let (answer, code) = host.run(&["store", "submit"]);
+    assert_eq!(
+        (code, answer["faults"][0]["code"].clone()),
+        (1, json!("not_the_owner")),
+        "{answer}"
+    );
+    let mut worker = host.command(&["store", "submit", "--owner"]);
+    worker.env("FACTORIUM_WORKER", "some-worker");
+    let (answer, code) = host.answer(worker);
+    assert_eq!(
+        (code, answer["faults"][0]["code"].clone()),
+        (1, json!("not_the_owner")),
+        "{answer}"
+    );
+    assert!(
+        answer["error"]
+            .as_str()
+            .unwrap()
+            .contains("FACTORIUM_WORKER"),
+        "{answer}"
+    );
+    assert!(host.calls().is_empty(), "{:?}", host.calls());
+
+    let (answer, code) = host.run(&["store", "submit", "--owner"]);
+    assert_eq!(code, 0, "{answer}");
+    assert_eq!(
+        answer["submitted"],
+        json!([{"edition": "main", "platform": "IOS", "version": "1.0", "state": "WAITING_FOR_REVIEW"}])
+    );
+    let (again, code) = host.run(&["store", "submit", "--owner"]);
+    assert_eq!(code, 1, "{again}");
+    assert!(
+        again["error"]
+            .as_str()
+            .unwrap()
+            .contains("no version of main is ready to submit"),
+        "{again}"
+    );
+}
+
+#[test]
+fn only_the_owner_releases_a_version_that_passed_review() {
+    let host = Host::new("publish");
+    let mut held = connect();
+    held["appStoreVersions"]["4"]["appStoreState"] = json!("PENDING_DEVELOPER_RELEASE");
+    fs::write(host.root.join("asc.json"), held.to_string()).unwrap();
+    let (answer, code) = host.run(&["store", "publish"]);
+    assert_eq!(
+        (code, answer["faults"][0]["code"].clone()),
+        (1, json!("not_the_owner")),
+        "{answer}"
+    );
+    let (answer, code) = host.run(&["store", "publish", "--owner"]);
+    assert_eq!(code, 0, "{answer}");
+    assert_eq!(
+        answer["published"],
+        json!([{"edition": "main", "platform": "IOS", "version": "1.0", "state": "READY_FOR_DISTRIBUTION"}])
+    );
+}

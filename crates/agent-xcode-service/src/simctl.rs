@@ -78,6 +78,25 @@ pub(crate) fn first_iphone() -> Result<Option<String>, String> {
         .map(String::from))
 }
 
+/// The first device type `simctl` lists whose name holds `named`: the
+/// newest of its kind, since it lists them newest first.
+pub(crate) fn device_type(named: &str) -> Result<Option<String>, String> {
+    let listed = listed(&["devicetypes"])?;
+    let types = listed["devicetypes"]
+        .as_array()
+        .cloned()
+        .unwrap_or_default();
+    Ok(types
+        .iter()
+        .find(|kind| {
+            kind["name"]
+                .as_str()
+                .is_some_and(|name| name.contains(named))
+        })
+        .and_then(|kind| kind["identifier"].as_str())
+        .map(String::from))
+}
+
 /// Whether `simctl` lists `identifier` among its available runtimes or its
 /// device types.
 pub(crate) fn knows(identifier: &str) -> Result<bool, String> {

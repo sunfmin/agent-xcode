@@ -220,7 +220,7 @@ pub fn stamp(project: &str, version: &str, build: &str) -> Option<String> {
 /// The bundle identifier of `project`'s app targets: its first
 /// `PRODUCT_BUNDLE_IDENTIFIER`, which `new` writes for the iOS app (or, in
 /// a macOS-only app, the Mac's), before its tests'.
-fn bundle_id(project: &str) -> Option<&str> {
+pub(crate) fn bundle_id(project: &str) -> Option<&str> {
     project
         .lines()
         .filter_map(|line| line.trim_start().strip_prefix(BUNDLE_ID))
