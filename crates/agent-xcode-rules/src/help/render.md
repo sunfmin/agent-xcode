@@ -297,6 +297,8 @@ Do not multiply every row by every other. Cover each row once, and add combinati
 
 After the run, open each PNG of the screens your change touched. In the hand-in, write one plain line per picture saying what it shows. A picture that contradicts its assertions (blank, clipped, the wrong screen) is a failure to fix, even when the test passed. A model's opinion of a picture is never the gate.
 
+The gate keeps them in lightbox when `lightbox` is on its PATH: after the render tests it runs `lightbox add --submitter "agent-xcode gate" Tests/Render/out`, the simulator's pictures there and the Mac's exported from each result bundle into `Tests/Render/out/macOS<edition>`, each named as `render` named it. Each picture is known by the repo's origin and its path, so every worktree shares one history, and a run that draws the same bytes adds no version (`unchanged`). Look at them, every version and the change between two, on lightbox's browse pages, where a person reviews them; `lightbox feedback` prints what they said (`lightbox --help`). Without lightbox, or when it refuses, the gate prints one line saying so and goes on: the pictures are then only in `Tests/Render/out` and the result bundles under `.build/gate/`.
+
 ## Off the simulator
 
 On the Mac and on a device the test bundle runs in the app's sandbox, so it cannot write into the repo. When the test runs off the simulator (`#if !targetEnvironment(simulator)`, which a macOS test is too), the harness:
