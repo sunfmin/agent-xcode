@@ -85,8 +85,9 @@ pub fn reads(path: &str) -> bool {
 
 /// What [`doctor`] finds: each drift that fails the app's gate, in the
 /// order of the rules, then of the files, then of the lines; and the debt,
-/// each file of an older skeleton the app may still be at, which fails
-/// nothing and `agent-xcode upgrade` clears.
+/// in the same order, which fails nothing: each file of an older skeleton
+/// the app may still be at, which `agent-xcode upgrade` clears, and each
+/// drift of a rule a skeleton newer than the app's brought.
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct Judged {
     pub findings: Vec<Drift>,
@@ -160,12 +161,39 @@ pub fn doctor(files: &[File]) -> Judged {
     drifts.retain(|drift| !departed.contains(&drift.rule));
     debt.retain(|drift| !departed.contains(&drift.rule));
     drifts.extend(declared);
-    drifts.sort_by(|a, b| (a.rule, &a.file, a.line).cmp(&(b.rule, &b.file, b.line)));
-    debt.sort_by(|a, b| (&a.file, a.line).cmp(&(&b.file, b.line)));
-    Judged {
-        findings: drifts,
-        debt,
+    let (mut findings, not_taken) = not_taken_yet(drifts, &table);
+    debt.extend(not_taken);
+    findings.sort_by(|a, b| (a.rule, &a.file, a.line).cmp(&(b.rule, &b.file, b.line)));
+    debt.sort_by(|a, b| (a.rule, &a.file, a.line).cmp(&(b.rule, &b.file, b.line)));
+    Judged { findings, debt }
+}
+
+/// `drifts` parted into the findings and the debt: a drift of a rule a
+/// skeleton newer than the one `agent-xcode.toml`, read as `record`,
+/// records brought ([`Rule::since`]) is debt, which says so, until the app
+/// takes that skeleton. An app whose record records none is held to every
+/// rule.
+fn not_taken_yet(drifts: Vec<Drift>, record: &toml::Table) -> (Vec<Drift>, Vec<Drift>) {
+    let taken = record
+        .get("skeleton")
+        .and_then(toml::Value::as_integer)
+        .and_then(|version| u32::try_from(version).ok())
+        .unwrap_or(SKELETON);
+    let mut findings = Vec::new();
+    let mut debt = Vec::new();
+    for mut drift in drifts {
+        let since = drift.rule.since();
+        if since <= taken {
+            findings.push(drift);
+        } else {
+            drift.finding = format!(
+                "{}; a rule skeleton {since} brought, and {RECORD} records skeleton {taken}: debt to schedule, failing no gate until the app takes skeleton {since} (`agent-xcode upgrade`), when it fails",
+                drift.finding
+            );
+            debt.push(drift);
+        }
     }
+    (findings, debt)
 }
 
 /// `judged` as tasks of `next`, one per drift that lands alone: every file

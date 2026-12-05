@@ -974,6 +974,74 @@ fn an_app_behind_the_skeleton_is_debt_that_fails_nothing_and_next_schedules_its_
 }
 
 #[test]
+fn a_rule_a_newer_skeleton_brought_is_debt_in_an_app_at_an_older_one_and_fails_once_it_takes_it() {
+    use agent_xcode_core::SKELETON;
+    let brought = Rule::RequiredReason.since();
+    let uptime = "Apps/iOS/Uptime.swift";
+    let app = with(
+        made("ios", "swiftui", ""),
+        uptime,
+        "let up = ProcessInfo.processInfo.systemUptime\n",
+    );
+    let record = text(&app, "agent-xcode.toml");
+    let made_at = format!("skeleton = {SKELETON}\n");
+    assert!(record.contains(&made_at), "{record}");
+    let at = |version: u32| {
+        let recorded = record.replace(&made_at, &format!("skeleton = {version}\n"));
+        doctor(&with(app.clone(), "agent-xcode.toml", &recorded))
+    };
+
+    let behind = at(brought - 1);
+    assert_eq!(
+        behind.findings,
+        vec![],
+        "a rule not taken yet fails nothing"
+    );
+    assert_eq!(
+        behind
+            .debt
+            .iter()
+            .map(|drift| (drift.rule, drift.file.clone(), drift.line))
+            .collect::<Vec<_>>(),
+        vec![drift(Rule::RequiredReason, uptime, Some(1))]
+    );
+    let debt = &behind.debt[0];
+    for said in [
+        format!("skeleton {brought} brought"),
+        format!("skeleton {}", brought - 1),
+    ] {
+        assert!(debt.finding.contains(&said), "{said}: {debt:?}");
+    }
+    assert!(debt.fix.contains("PrivacyInfo.xcprivacy"), "{debt:?}");
+    let tasks = crate::tasks(&behind);
+    assert_eq!(tasks.len(), 1, "{tasks:?}");
+    assert_eq!(tasks[0].kind, "drift-required_reason");
+    assert_eq!(tasks[0].files, [uptime]);
+
+    let taken = at(brought);
+    assert_eq!(taken.debt, vec![]);
+    assert_eq!(
+        taken
+            .findings
+            .iter()
+            .map(|drift| (drift.rule, drift.file.clone(), drift.line))
+            .collect::<Vec<_>>(),
+        vec![drift(Rule::RequiredReason, uptime, Some(1))],
+        "taken, the rule fails the gate"
+    );
+
+    // An app no record says the skeleton of is held to every rule.
+    let unrecorded = doctor(&without(app.clone(), "agent-xcode.toml"));
+    assert!(
+        unrecorded
+            .findings
+            .iter()
+            .any(|drift| drift.rule == Rule::RequiredReason),
+        "{unrecorded:?}"
+    );
+}
+
+#[test]
 fn a_file_below_the_required_skeleton_is_a_finding_and_one_at_it_debt() {
     use agent_xcode_core::SKELETON;
     let (files, swift) = at_skeletons(SKELETON - 1, 6);
