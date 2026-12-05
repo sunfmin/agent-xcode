@@ -22,6 +22,11 @@ struct {{Name}}MacApp: App {
 {{/auth-cn}}
     )
 {{/auth}}
+{{#purchase}}
+    /// What the user may use, as the backend says: kept while they are signed in, each
+    /// transaction reported before it is finished (`agent-xcode help purchases`).
+    @State private var entitlements = EntitlementStore(client: StoreKitPurchaseClient())
+{{/purchase}}
 
     var body: some Scene {
         WindowGroup {
@@ -44,6 +49,9 @@ struct {{Name}}MacApp: App {
 {{/auth}}
             CounterScreen(model: model)
                 .frame(minWidth: CounterScreen.minimumSize.width, minHeight: CounterScreen.minimumSize.height)
+{{#purchase}}
+                .task { await entitlements.start(for: account) }
+{{/purchase}}
 {{#auth}}
             }
 {{/auth}}
@@ -73,7 +81,12 @@ struct {{Name}}MacApp: App {
         Settings {
             TabView {
                 Tab { PrivacySettings(consent: consent) } label: { Label(.privacy, systemImage: "hand.raised") }
-                Tab { AccountScreen(account: account) } label: { Label(.account, systemImage: "person.crop.circle") }
+                Tab {
+                    AccountScreen(account: account)
+{{#purchase}}
+                        .environment(entitlements)
+{{/purchase}}
+                } label: { Label(.account, systemImage: "person.crop.circle") }
             }
             .frame(minWidth: 420, minHeight: 280)
         }
@@ -86,7 +99,13 @@ struct {{Name}}MacApp: App {
 {{^consent}}
 {{#auth}}
         // The account, in the app's Settings window (`agent-xcode help accounts`).
-        Settings { AccountScreen(account: account).frame(minWidth: 420, minHeight: 280) }
+        Settings {
+            AccountScreen(account: account)
+{{#purchase}}
+                .environment(entitlements)
+{{/purchase}}
+                .frame(minWidth: 420, minHeight: 280)
+        }
 {{/auth}}
 {{/consent}}
     }

@@ -53,6 +53,10 @@ swift test --quiet --package-path Packages/{{Name}}Kit
 # ask about (`agent-xcode help backend`).
 {{/api}}
 build=.build/gate
+# A test that hangs (a sheet nobody answers, a wait that never ends) fails at
+# its time limit instead of holding the simulator and every gate queued
+# behind it.
+limits="-test-timeouts-enabled YES -default-test-execution-time-allowance 300 -maximum-test-execution-time-allowance 300"
 {{#macos}}
 
 # The Mac's render tests, in the app on this host (`agent-xcode help render`).
@@ -63,6 +67,7 @@ build=.build/gate
 rm -rf "$build/macos{{Edition}}.xcresult"
 xcodebuild test -quiet -project {{Name}}.xcodeproj -scheme {{Name}}{{Edition}}Mac \
 	-destination platform=macOS -only-testing:{{Name}}{{Edition}}MacRenderTests \
+	$limits \
 {{#api}}
 	-skipPackagePluginValidation \
 {{/api}}
@@ -93,6 +98,7 @@ fi
 rm -rf "$build/ios{{Edition}}.xcresult"
 xcodebuild test -quiet -project {{Name}}.xcodeproj -scheme {{Name}}{{Edition}} \
 	-destination "id=$udid" -only-testing:{{Name}}{{Edition}}RenderTests \
+	$limits \
 {{#api}}
 	-skipPackagePluginValidation \
 {{/api}}

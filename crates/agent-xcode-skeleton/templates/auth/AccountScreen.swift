@@ -4,8 +4,15 @@ import {{Name}}Kit
 /// The account: signing out, and deleting it, which App Review asks the app itself to offer
 /// (Guideline 5.1.1(v)): first that a subscription is Apple's to cancel, then the last question,
 /// then what came of it (`agent-xcode help accounts`).
+{{#purchase}}
+/// With the entitlements in its environment, it reaches the paywall (`agent-xcode help purchases`).
+{{/purchase}}
 struct AccountScreen: View {
     let account: Account
+{{#purchase}}
+    @Environment(EntitlementStore.self) private var entitlements: EntitlementStore?
+    @State private var showsPaywall = false
+{{/purchase}}
 
     var body: some View {
         AuthPage {
@@ -14,6 +21,16 @@ struct AccountScreen: View {
                 .accessibilityIdentifier("account.title")
             switch account.deletion {
             case nil:
+{{#purchase}}
+                if let entitlements {
+                    Button { showsPaywall = true } label: {
+                        Text(.subscription).frame(maxWidth: .infinity, minHeight: 44)
+                    }
+                    .buttonStyle(.borderedProminent)
+                    .accessibilityIdentifier("account.subscription")
+                    .sheet(isPresented: $showsPaywall) { Paywall(entitlements: entitlements) }
+                }
+{{/purchase}}
                 Button { Task { await account.signOut() } } label: {
                     Text(.signOut).frame(maxWidth: .infinity, minHeight: 44)
                 }

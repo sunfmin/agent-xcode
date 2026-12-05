@@ -122,7 +122,7 @@ fn with_auth_the_entry_signs_in_and_the_package_keeps_the_session() {
     }
     assert!(
         file(&with, "Apps/macOS/TallyMacApp.swift")
-            .contains("Settings { AccountScreen(account: account)")
+            .contains("Settings {\n            AccountScreen(account: account)\n")
     );
     let screen = file(&with, "Apps/iOS/CounterScreen.swift");
     assert!(
@@ -220,7 +220,7 @@ fn with_consent_the_user_agrees_before_signing_in() {
     let mac = file(&both, "Apps/macOS/TallyMacApp.swift");
     assert!(
         mac.contains("Tab { PrivacySettings(consent: consent) }")
-            && mac.contains("Tab { AccountScreen(account: account) }"),
+            && mac.contains("Tab {\n                    AccountScreen(account: account)\n                } label:"),
         "{mac}"
     );
     let counter = file(&both, "Tests/Render/iOS/CounterScreenRenderTests.swift");

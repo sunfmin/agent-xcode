@@ -8,9 +8,9 @@ use agent_xcode_core::{Fault, Refusal};
 use crate::fault;
 
 /// Each key of the seeded catalog the languages translate, and the choices
-/// it is written for (all of them): the views name each by the symbol Xcode
-/// generates from it, `.addOne`.
-const KEYS: [(&str, &[&str]); 40] = [
+/// it is written for (all of them; `a|b`, either): the views name each by
+/// the symbol Xcode generates from it, `.addOne`.
+const KEYS: [(&str, &[&str]); 45] = [
     ("addOne", &[]),
     ("count", &[]),
     ("countMenu", &["macos"]),
@@ -22,8 +22,8 @@ const KEYS: [(&str, &[&str]); 40] = [
     ("consentTitle", &["consent"]),
     ("decline", &["consent"]),
     ("privacy", &["consent"]),
-    ("privacyPolicy", &["consent"]),
-    ("terms", &["consent"]),
+    ("privacyPolicy", &["consent|purchase"]),
+    ("terms", &["consent|purchase"]),
     ("withdraw", &["consent"]),
     ("account", &["auth"]),
     ("cancel", &["auth"]),
@@ -51,6 +51,11 @@ const KEYS: [(&str, &[&str]); 40] = [
     ("phoneSignIn", &["auth-cn"]),
     ("phoneTooSoon", &["auth-cn"]),
     ("signInWeChat", &["auth-cn"]),
+    ("manageSubscription", &["purchase"]),
+    ("paywallBody", &["purchase"]),
+    ("paywallTitle", &["purchase"]),
+    ("restorePurchases", &["purchase"]),
+    ("subscription", &["purchase"]),
 ];
 
 /// The key holding the app's name, the same in each language, and the
@@ -59,7 +64,7 @@ const NAME: (&str, &[&str]) = ("appName", &["macos", "native"]);
 
 /// Each language agent-xcode has the skeleton's words in, by the code
 /// Apple's platforms name it, and those words in [`KEYS`]' order.
-pub const LANGUAGES: [(&str, [&str; 40]); 10] = [
+pub const LANGUAGES: [(&str, [&str; 45]); 10] = [
     (
         "en",
         [
@@ -103,6 +108,11 @@ pub const LANGUAGES: [(&str, [&str; 40]); 10] = [
             "Sign in with the code",
             "Too many codes asked for. Try again in %llds.",
             "Continue with WeChat",
+            "Manage subscription",
+            "Count without limits on all your devices. Cancel anytime in your Apple Account’s subscriptions.",
+            "Unlock everything",
+            "Restore purchases",
+            "Subscription",
         ],
     ),
     (
@@ -148,6 +158,11 @@ pub const LANGUAGES: [(&str, [&str; 40]); 10] = [
             "Mit dem Code anmelden",
             "Zu viele Codes angefordert. Versuche es in %lld s erneut.",
             "Mit WeChat fortfahren",
+            "Abo verwalten",
+            "Zähle ohne Grenzen auf all deinen Geräten. Jederzeit in den Abos deines Apple Accounts kündbar.",
+            "Alles freischalten",
+            "Käufe wiederherstellen",
+            "Abo",
         ],
     ),
     (
@@ -193,6 +208,11 @@ pub const LANGUAGES: [(&str, [&str; 40]); 10] = [
             "Iniciar sesión con el código",
             "Demasiados códigos solicitados. Inténtalo de nuevo en %lld s.",
             "Continuar con WeChat",
+            "Gestionar suscripción",
+            "Cuenta sin límites en todos tus dispositivos. Cancela cuando quieras en las suscripciones de tu cuenta de Apple.",
+            "Desbloquéalo todo",
+            "Restaurar compras",
+            "Suscripción",
         ],
     ),
     (
@@ -238,6 +258,11 @@ pub const LANGUAGES: [(&str, [&str; 40]); 10] = [
             "Se connecter avec le code",
             "Trop de codes demandés. Réessayez dans %lld s.",
             "Continuer avec WeChat",
+            "Gérer l’abonnement",
+            "Comptez sans limites sur tous vos appareils. Résiliez à tout moment dans les abonnements de votre compte Apple.",
+            "Tout débloquer",
+            "Restaurer les achats",
+            "Abonnement",
         ],
     ),
     (
@@ -283,6 +308,11 @@ pub const LANGUAGES: [(&str, [&str; 40]); 10] = [
             "Accedi con il codice",
             "Troppi codici richiesti. Riprova tra %lld s.",
             "Continua con WeChat",
+            "Gestisci abbonamento",
+            "Conta senza limiti su tutti i tuoi dispositivi. Annulla quando vuoi negli abbonamenti del tuo Account Apple.",
+            "Sblocca tutto",
+            "Ripristina acquisti",
+            "Abbonamento",
         ],
     ),
     (
@@ -328,6 +358,11 @@ pub const LANGUAGES: [(&str, [&str; 40]); 10] = [
             "コードでサインイン",
             "コードのリクエストが多すぎます。%lld秒後にもう一度お試しください。",
             "WeChatで続ける",
+            "サブスクリプションを管理",
+            "すべてのデバイスで無制限にカウント。Apple アカウントのサブスクリプションからいつでも解約できます。",
+            "すべての機能を解放",
+            "購入を復元",
+            "サブスクリプション",
         ],
     ),
     (
@@ -373,6 +408,11 @@ pub const LANGUAGES: [(&str, [&str; 40]); 10] = [
             "코드로 로그인",
             "코드를 너무 많이 요청했습니다. %lld초 후 다시 시도하세요.",
             "WeChat으로 계속하기",
+            "구독 관리",
+            "모든 기기에서 제한 없이 세어 보세요. Apple 계정의 구독에서 언제든지 취소할 수 있습니다.",
+            "모든 기능 잠금 해제",
+            "구매 복원",
+            "구독",
         ],
     ),
     (
@@ -418,6 +458,11 @@ pub const LANGUAGES: [(&str, [&str; 40]); 10] = [
             "Log masuk dengan kod",
             "Terlalu banyak kod diminta. Cuba lagi dalam %lld s.",
             "Teruskan dengan WeChat",
+            "Urus langganan",
+            "Kira tanpa had pada semua peranti anda. Batalkan bila-bila masa dalam langganan Akaun Apple anda.",
+            "Buka semua ciri",
+            "Pulihkan pembelian",
+            "Langganan",
         ],
     ),
     (
@@ -463,6 +508,11 @@ pub const LANGUAGES: [(&str, [&str; 40]); 10] = [
             "用验证码登录",
             "获取验证码过于频繁，请在 %lld 秒后再试。",
             "微信登录",
+            "管理订阅",
+            "在你的所有设备上无限计数。可随时在 Apple 账户的订阅中取消。",
+            "解锁全部功能",
+            "恢复购买",
+            "订阅",
         ],
     ),
     (
@@ -508,16 +558,23 @@ pub const LANGUAGES: [(&str, [&str; 40]); 10] = [
             "使用驗證碼登入",
             "取得驗證碼過於頻繁，請在 %lld 秒後再試。",
             "使用微信登入",
+            "管理訂閱",
+            "在你所有的裝置上無限計數。可隨時在 Apple 帳號的訂閱項目中取消。",
+            "解鎖全部功能",
+            "回復購買",
+            "訂閱",
         ],
     ),
 ];
 
-/// Each key of the seeded catalog written only for `capability`, in
-/// [`KEYS`]' order.
+/// Each key of the seeded catalog written for `capability` and nothing
+/// else, alone or as one of its either-ors, in [`KEYS`]' order.
 pub(crate) fn keys_of(capability: &str) -> Vec<&'static str> {
     let mut keys = Vec::new();
     for (key, needs) in KEYS {
-        if needs == [capability] {
+        if let [only] = needs
+            && only.split('|').any(|one| one == capability)
+        {
             keys.push(key);
         }
     }
@@ -579,12 +636,12 @@ pub(crate) fn languages(list: &str, chosen: bool, faults: &mut Vec<Fault>) -> Ve
 /// changes nothing.
 pub(crate) fn catalog(name: &str, languages: &[&str], on: &impl Fn(&str) -> bool) -> String {
     let source = languages.first().copied().unwrap_or("en");
-    let mut rows: Vec<&(&str, [&str; 40])> = LANGUAGES
+    let mut rows: Vec<&(&str, [&str; 45])> = LANGUAGES
         .iter()
         .filter(|(code, _)| languages.contains(code))
         .collect();
     rows.sort_unstable_by_key(|(code, _)| *code);
-    let chosen = |needs: &[&str]| needs.iter().all(|choice| on(choice));
+    let chosen = |needs: &[&str]| needs.iter().all(|choice| choice.split('|').any(on));
     let mut keys: Vec<(&str, Vec<(&str, &str)>)> = Vec::new();
     for (index, (key, needs)) in KEYS.iter().enumerate() {
         if chosen(needs) {
