@@ -1,0 +1,28 @@
+{
+  "tree": "2d5e7ff07df6f41daf5614fb728a858bd73588e8+d1fba762150c532c",
+  "picker": "codex:01a24402-edd1-7fe1-a28b-0a9dec8b433d:default",
+  "author": "claude-code:8cfeb817-9704-58dc-bae0-7c25b62d939f:opus",
+  "picks": {
+    "rust": [
+      {
+        "name": "crates/agent-xcode-service/src/api.rs:52:15: replace || with && in fetch",
+        "why": "The invalid fixture fails both checks, so it would miss acceptance of an OpenAPI 3 document without object-valued paths or a wrong-version document with valid paths.",
+        "outcome": "killed",
+        "first_outcome": "survived"
+      },
+      {
+        "name": "crates/agent-xcode-service/src/api.rs:140:52: delete ! in first_error",
+        "why": "The tests exercise recognizable build errors and may miss a failed build whose only useful diagnostic is its last nonblank line.",
+        "outcome": "killed",
+        "first_outcome": "killed"
+      },
+      {
+        "name": "crates/agent-xcode-skeleton/src/api.rs:97:8: delete ! in rerecorded",
+        "why": "The fixtures end with a newline, so they may miss a refresh that appends [api] directly to the last line of a record without a trailing newline.",
+        "outcome": "killed",
+        "first_outcome": "survived"
+      }
+    ]
+  },
+  "added_lines": 444
+}
