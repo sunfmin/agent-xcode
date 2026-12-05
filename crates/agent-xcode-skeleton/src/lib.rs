@@ -697,10 +697,7 @@ fn is_bundle_id_prefix(prefix: &str) -> bool {
 
 /// Every file of the skeleton the app chose, filled and headed.
 fn files(choices: &Choices, runtime: &str) -> Vec<File> {
-    let mut files: Vec<File> = chosen(choices, runtime)
-        .into_iter()
-        .map(|(file, _)| file)
-        .collect();
+    let mut files = chosen(choices, runtime, |_| true);
     if let Some(document) = &choices.document {
         for file in &mut files {
             if file.path == "agent-xcode.toml" {
@@ -712,8 +709,8 @@ fn files(choices: &Choices, runtime: &str) -> Vec<File> {
     files
 }
 
-/// Each template the app chose, filled and headed, and how it is written.
-fn chosen(choices: &Choices, runtime: &str) -> Vec<(File, Mode)> {
+/// Each template the app chose written as `keep` takes, filled and headed.
+fn chosen(choices: &Choices, runtime: &str, keep: impl Fn(Mode) -> bool) -> Vec<File> {
     let on = |name: &str| match name {
         "ios" => choices.ios,
         "macos" => choices.macos,
@@ -733,8 +730,8 @@ fn chosen(choices: &Choices, runtime: &str) -> Vec<(File, Mode)> {
             Some(name) => !on(name),
             None => on(need),
         };
-        if needs.iter().all(chosen) {
-            files.push((rendered(path, template, mode, &values, &on), mode));
+        if keep(mode) && needs.iter().all(chosen) {
+            files.push(rendered(path, template, mode, &values, &on));
         }
     }
     files

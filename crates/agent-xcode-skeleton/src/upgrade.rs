@@ -31,9 +31,7 @@ pub fn upgrade(
     runtime: Option<&str>,
     read: &impl Fn(&str) -> Option<String>,
 ) -> Result<Upgraded, Vec<Fault>> {
-    let Some(record) = record else {
-        return Err(vec![no_skeleton(dir)]);
-    };
+    let record = record.unwrap_or_default();
     let Some(recorded) = recorded_skeleton(record) else {
         return Err(vec![no_skeleton(dir)]);
     };
@@ -58,10 +56,8 @@ pub fn upgrade(
     };
     let at = |path: &str| format!("{}/{path}", dir.trim_end_matches('/'));
     let mut upgraded = Upgraded::default();
-    for (file, mode) in chosen(&choices, runtime.unwrap_or_default()) {
-        if mode == Mode::Seed {
-            continue;
-        }
+    let headed = |mode| mode != Mode::Seed;
+    for file in chosen(&choices, runtime.unwrap_or_default(), headed) {
         match read(&file.path) {
             None => upgraded.files.push(file),
             Some(held) if held == file.contents => {}
