@@ -11,29 +11,22 @@ import {{Name}}Kit
 @testable import {{Name}}Mac
 #endif
 
-/// A support backend on no network: it holds `messages` and marks one read when asked, keeping
-/// what it was sent.
+/// A support backend on no network: it holds `messages` and marks one read when asked.
 final class SupportBackend: SupportServer {
-    private let state = Mutex<(sent: [Feedback], messages: [SupportMessage])>(([], []))
+    private let state = Mutex<[SupportMessage]>([])
 
     init(messages: [SupportMessage] = []) {
-        state.withLock { $0.messages = messages }
+        state.withLock { $0 = messages }
     }
 
-    var sent: [Feedback] { state.withLock { $0.sent } }
-    var read: [String] { state.withLock { $0.messages.filter(\.read).map(\.id) } }
+    func submit(_ feedback: Feedback) async throws -> String { "t1" }
 
-    func submit(_ feedback: Feedback) async throws -> String {
-        state.withLock { $0.sent.append(feedback) }
-        return "t1"
-    }
-
-    func inbox() async throws -> [SupportMessage] { state.withLock { $0.messages } }
+    func inbox() async throws -> [SupportMessage] { state.withLock { $0 } }
 
     func markRead(_ id: String) async throws -> [SupportMessage] {
         state.withLock {
-            for index in $0.messages.indices where $0.messages[index].id == id { $0.messages[index].read = true }
-            return $0.messages
+            for index in $0.indices where $0[index].id == id { $0[index].read = true }
+            return $0
         }
     }
 }

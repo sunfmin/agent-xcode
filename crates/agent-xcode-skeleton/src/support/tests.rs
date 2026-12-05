@@ -2,9 +2,9 @@ use agent_xcode_core::{Fault, New, Refusal};
 
 use crate::{Added, File, Target, add, plan};
 
-/// The files `--with support` writes whatever else the app chose, the
-/// platforms' and the editions' apart.
-const SUPPORT: [&str; 7] = [
+/// The files `--with support` writes into an app of one edition on iOS and
+/// macOS.
+const SUPPORT: [&str; 10] = [
     "Packages/TallyKit/Sources/TallyKit/Support/SupportServer.swift",
     "Packages/TallyKit/Sources/TallyKit/Support/FeedbackForm.swift",
     "Packages/TallyKit/Sources/TallyKit/Support/Inbox.swift",
@@ -12,6 +12,9 @@ const SUPPORT: [&str; 7] = [
     "Apps/Shared/FeedbackScreen.swift",
     "Apps/Shared/InboxScreen.swift",
     "Apps/Shared/SupportSection.swift",
+    "Apps/Shared/AppSupport.swift",
+    "Tests/Render/iOS/SupportRenderTests.swift",
+    "Tests/Render/macOS/SupportRenderTests.swift",
 ];
 
 /// Each key of the catalog the feedback form, the inbox and the account's
@@ -79,11 +82,7 @@ fn paths(files: &[File]) -> Vec<&str> {
 fn with_support_the_account_reaches_the_feedback_form_and_the_inbox() {
     let with = made("ios,macos", "l10n,auth,support", "").unwrap();
     let written = paths(&with);
-    for path in SUPPORT.iter().chain(&[
-        "Apps/Shared/AppSupport.swift",
-        "Tests/Render/iOS/SupportRenderTests.swift",
-        "Tests/Render/macOS/SupportRenderTests.swift",
-    ]) {
+    for path in &SUPPORT {
         assert!(written.contains(path), "{path}: {written:?}");
         assert!(!file(&with, path).contains("{{"), "{path}");
     }
@@ -212,12 +211,7 @@ fn add_support_writes_what_new_writes_and_names_the_account_and_the_entries() {
     let mut added = paths(&files);
     added.sort_unstable();
     let mut expected: Vec<&str> = SUPPORT.to_vec();
-    expected.extend([
-        "Apps/Shared/AppSupport.swift",
-        "Tests/Render/iOS/SupportRenderTests.swift",
-        "Tests/Render/macOS/SupportRenderTests.swift",
-        "agent-xcode.toml",
-    ]);
+    expected.push("agent-xcode.toml");
     expected.sort_unstable();
     assert_eq!(added, expected);
     for one in &files {

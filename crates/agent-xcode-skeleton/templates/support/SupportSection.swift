@@ -10,23 +10,17 @@ struct SupportSection: View {
     let log: (@Sendable () -> [String])?
     var weChatService = appWeChatService
     @Environment(Inbox.self) private var inbox: Inbox?
-    /// The form the user is writing, made when they open it and kept while the sheet is up.
+    /// The form the user is writing, made when they open it: its sheet is up while it is there.
     @State private var feedback: FeedbackForm?
-    @State private var showsFeedback = false
     @State private var showsInbox = false
 
     var body: some View {
-        Button {
-            feedback = FeedbackForm(log: log)
-            showsFeedback = true
-        } label: {
+        Button { feedback = FeedbackForm(log: log) } label: {
             Text(.supportContact).frame(maxWidth: .infinity, minHeight: 44)
         }
         .buttonStyle(.bordered)
         .accessibilityIdentifier("account.support")
-        .sheet(isPresented: $showsFeedback) {
-            if let feedback { FeedbackScreen(form: feedback, server: account.client) }
-        }
+        .sheet(item: $feedback) { FeedbackScreen(form: $0, server: account.client) }
         if let inbox {
             Button { showsInbox = true } label: {
                 Text(.supportMessages(inbox.unread)).frame(maxWidth: .infinity, minHeight: 44)

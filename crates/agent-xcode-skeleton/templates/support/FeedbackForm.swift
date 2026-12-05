@@ -6,7 +6,7 @@ import Observation
 /// (`agent-xcode help support`).
 @MainActor
 @Observable
-public final class FeedbackForm {
+public final class FeedbackForm: Identifiable {
     /// Where the form is: being written, on its way, sent as a ticket, or refused.
     public enum Phase: Equatable, Sendable {
         case editing

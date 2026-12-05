@@ -39,20 +39,20 @@ public final class Inbox {
 
     /// The messages, as the backend holds them now.
     public func refresh() async {
-        guard let server else { return }
-        do {
-            messages = try await server.inbox()
-            failure = nil
-        } catch {
-            failure = error
-        }
+        await take { try await $0.inbox() }
     }
 
     /// Marks `message` read, once the backend has recorded it: refused, it stays unread.
     public func read(_ message: SupportMessage) async {
-        guard let server, !message.read else { return }
+        guard !message.read else { return }
+        await take { try await $0.markRead(message.id) }
+    }
+
+    /// The messages `asked` answers of the server, or why it failed.
+    private func take(_ asked: (any SupportServer) async throws -> [SupportMessage]) async {
+        guard let server else { return }
         do {
-            messages = try await server.markRead(message.id)
+            messages = try await asked(server)
             failure = nil
         } catch {
             failure = error
