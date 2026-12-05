@@ -89,7 +89,9 @@ impl Pool {
     /// passed. Answers the devices dropped, to shut down and delete.
     pub fn settle(&mut self, now: u64, dead: &[u32]) -> Vec<String> {
         for device in &mut self.devices {
-            let died = device.leased_by.is_some_and(|holder| dead.contains(&holder));
+            let died = device
+                .leased_by
+                .is_some_and(|holder| dead.contains(&holder));
             if died && device.state == State::Leased {
                 device.state = State::Stale;
                 device.leased_by = None;
@@ -238,7 +240,10 @@ mod tests {
         assert_eq!(pool.releasing("A"), Some(vec![]));
         assert!(pool.release("A", 100, 600));
         assert_eq!(pool.lease(RUNTIME, IPHONE, 12), Lease::Ready("A".into()));
-        assert_eq!(pool.lease("com.apple.CoreSimulator.SimRuntime.iOS-26-0", IPHONE, 13), Lease::Create);
+        assert_eq!(
+            pool.lease("com.apple.CoreSimulator.SimRuntime.iOS-26-0", IPHONE, 13),
+            Lease::Create
+        );
     }
 
     #[test]

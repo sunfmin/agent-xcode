@@ -96,10 +96,23 @@ pub(crate) fn render_gate(repo: &Repo, gate: &Gate) -> Vec<Drift> {
     )]
 }
 
+/// How a gate takes a simulator of its own: leased from agent-xcode's pool,
+/// and released in its trap.
+const LEASE: &str = "lease a simulator for the run with `agent-xcode simulator lease --holder $$`, pass it as `-destination id=<udid>`, and release it in the gate's `trap '… agent-xcode simulator release \"$udid\"' EXIT` (`agent-xcode simulator --help`)";
+
 /// `gate_isolation`: each `xcodebuild` run of the gate that builds without a
 /// directory of its own for its build or its packages, or on a simulator
-/// named by `name=`.
+/// named by `name=`; each line that uses the `booted` simulator; and a lease
+/// from the pool no `trap` releases.
 pub(crate) fn gate_isolation(gate: &Gate) -> Vec<Drift> {
+    let mut drifts = isolated_builds(gate);
+    drifts.extend(shared_simulators(gate));
+    drifts
+}
+
+/// `gate_isolation`'s `xcodebuild` runs: each without a directory of its own
+/// for its build or its packages, or on a simulator named by `name=`.
+fn isolated_builds(gate: &Gate) -> Vec<Drift> {
     let (Ok(run), Ok(asks), Ok(destination)) = (
         Regex::new(
             r#"(^|[\s;&|(])xcodebuild\s+(-\w|"?\$|test\b|build\b|build-for-testing\b|test-without-building\b|archive\b|clean\b|analyze\b|docbuild\b)"#,
@@ -144,7 +157,46 @@ pub(crate) fn gate_isolation(gate: &Gate) -> Vec<Drift> {
                 script,
                 Some(*number),
                 String::from("this xcodebuild run names its simulator by `name=`, so runs in parallel share one device"),
-                String::from("make a simulator for the run with `xcrun simctl create`, pass it as `-destination id=<udid>`, and delete it when the run ends"),
+                String::from(LEASE),
+            ));
+        }
+    }
+    drifts
+}
+
+/// `gate_isolation`'s simulators: each line, not one only printed, that
+/// uses the `booted` simulator, the one every run on the host shares; and
+/// each lease from the pool when no `trap` of the gate releases one.
+fn shared_simulators(gate: &Gate) -> Vec<Drift> {
+    let (Ok(booted), Ok(lease), Ok(release)) = (
+        Regex::new(r#"(\bsimctl\b.*|-destination\s+\S*)\bbooted\b"#),
+        Regex::new(r"\bsimulator\s+lease\b"),
+        Regex::new(r"^\s*trap\s.*\bsimulator\s+release\b"),
+    ) else {
+        return Vec::new();
+    };
+    let released = gate.lines.iter().any(|(_, _, line)| release.is_match(line));
+    let mut drifts = Vec::new();
+    for (script, number, line) in &gate.lines {
+        if said(line) {
+            continue;
+        }
+        if booted.is_match(line) {
+            drifts.push(at(
+                Rule::GateIsolation,
+                script,
+                Some(*number),
+                String::from("this line uses the `booted` simulator, so runs in parallel share one device and its state"),
+                String::from(LEASE),
+            ));
+        }
+        if lease.is_match(line) && !released {
+            drifts.push(at(
+                Rule::GateIsolation,
+                script,
+                Some(*number),
+                String::from("this lease of a simulator is released by no `trap … EXIT`, so its device stays leased, unreset, until its holder ends, and the next run boots another"),
+                String::from(LEASE),
             ));
         }
     }

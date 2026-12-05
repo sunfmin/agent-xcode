@@ -230,7 +230,7 @@ pub enum Rule {
     Storyboard,
     /// A model (`.mlmodel`, `.mlpackage`, `.mlmodelc`) is committed, or a single file over 5 MB ([prohibitions](help:prohibitions)).
     CommittedData,
-    /// An `xcodebuild` run of the gate lacks `-derivedDataPath` or `-clonedSourcePackagesDirPath`, or names its simulator by `name=` and not `id=` ([build-and-test](help:build-and-test)).
+    /// An `xcodebuild` run of the gate lacks `-derivedDataPath` or `-clonedSourcePackagesDirPath`, or names its simulator by `name=` and not `id=`; a line of the gate uses the `booted` simulator; or the gate leases one (`agent-xcode simulator lease`) and no `trap` releases it ([build-and-test](help:build-and-test)).
     GateIsolation,
     /// The gate signs with an identity (`CODE_SIGN_IDENTITY` other than `-`), a team, a profile or a certificate ([build-and-test](help:build-and-test)).
     GateSigning,

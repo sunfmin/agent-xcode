@@ -48,8 +48,9 @@ swift/test.sh
 # One app `agent-xcode new` makes, green on its own gate (samples.sh): `--with
 # api`, its package's tests calling a backend served on loopback through the
 # client generated from its document. The other five apps are the slow gate's
-# (slow.sh), run at promotion: each app's gate makes and boots a simulator of
-# its own, so a landing runs one.
+# (slow.sh), run at promotion, so a landing runs one. Each leases its
+# simulator from the pool swift/test.sh released it to, so the gate boots one
+# only when the pool has none idle.
 samples=$(mktemp -d)
 backend_pid=
 trap '[ -z "$backend_pid" ] || kill "$backend_pid" 2>/dev/null; rm -rf "$samples"' EXIT

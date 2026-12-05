@@ -39,7 +39,10 @@ fn agent_xcode(args: &[&str]) -> serde_json::Value {
 /// The one number `query` counts in the SQLite database at `db`.
 fn count(db: &Path, query: &str) -> u64 {
     let output = ran("sqlite3", &[&db.display().to_string(), query]);
-    String::from_utf8_lossy(&output.stdout).trim().parse().unwrap()
+    String::from_utf8_lossy(&output.stdout)
+        .trim()
+        .parse()
+        .unwrap()
 }
 
 /// An app for the simulator in `dir`: an executable that prints a word,
@@ -66,12 +69,24 @@ fn probe_app(dir: &Path) -> String {
     .unwrap();
     let main = dir.join("main.swift");
     fs::write(&main, "print(\"probe\")\n").unwrap();
-    let target = format!("{}-apple-ios18.0-simulator", std::env::consts::ARCH.replace("aarch64", "arm64"));
+    let target = format!(
+        "{}-apple-ios18.0-simulator",
+        std::env::consts::ARCH.replace("aarch64", "arm64")
+    );
     let executable = app.join("Probe").display().to_string();
     let main = main.display().to_string();
     ran(
         "xcrun",
-        &["--sdk", "iphonesimulator", "swiftc", "-target", &target, &main, "-o", &executable],
+        &[
+            "--sdk",
+            "iphonesimulator",
+            "swiftc",
+            "-target",
+            &target,
+            &main,
+            "-o",
+            &executable,
+        ],
     );
     let app = app.display().to_string();
     ran("codesign", &["--force", "--sign", "-", &app]);
@@ -109,8 +124,19 @@ fn a_release_takes_away_the_app_the_keychain_item_and_the_grant_its_lease_left()
     ran(
         "openssl",
         &[
-            "req", "-x509", "-newkey", "rsa:2048", "-nodes", "-days", "1", "-subj",
-            "/CN=agent-xcode pool probe", "-keyout", &key, "-out", &certificate,
+            "req",
+            "-x509",
+            "-newkey",
+            "rsa:2048",
+            "-nodes",
+            "-days",
+            "1",
+            "-subj",
+            "/CN=agent-xcode pool probe",
+            "-keyout",
+            &key,
+            "-out",
+            &certificate,
         ],
     );
 
@@ -120,13 +146,27 @@ fn a_release_takes_away_the_app_the_keychain_item_and_the_grant_its_lease_left()
     let data = std::path::PathBuf::from(String::from_utf8_lossy(&home.stdout).trim());
 
     ran("xcrun", &["simctl", "install", &udid, &app]);
-    ran("xcrun", &["simctl", "privacy", &udid, "grant", "photos", PROBE]);
-    ran("xcrun", &["simctl", "keychain", &udid, "add-cert", &certificate]);
+    ran(
+        "xcrun",
+        &["simctl", "privacy", &udid, "grant", "photos", PROBE],
+    );
+    ran(
+        "xcrun",
+        &["simctl", "keychain", &udid, "add-cert", &certificate],
+    );
     let (installed, grants, certificates) = held(&udid, &data);
-    assert!(installed && grants == 1 && certificates >= 1, "the lease left {:?}", (installed, grants, certificates));
+    assert!(
+        installed && grants == 1 && certificates >= 1,
+        "the lease left {:?}",
+        (installed, grants, certificates)
+    );
 
     let released = agent_xcode(&["simulator", "release", &udid]);
-    assert_eq!(released["uninstalled"], serde_json::json!([PROBE]), "{released}");
+    assert_eq!(
+        released["uninstalled"],
+        serde_json::json!([PROBE]),
+        "{released}"
+    );
     // What the next lease of this device sees.
     assert_eq!(held(&udid, &data), (false, 0, 0));
     fs::remove_dir_all(&dir).unwrap();

@@ -113,8 +113,8 @@ impl Host {
 fn answer(mut command: Command) -> (serde_json::Value, i32) {
     let output = command.output().expect("the binary runs");
     let stdout = String::from_utf8(output.stdout).expect("stdout is UTF-8");
-    let answer = serde_json::from_str(&stdout)
-        .unwrap_or_else(|_| panic!("one JSON object: {stdout:?}"));
+    let answer =
+        serde_json::from_str(&stdout).unwrap_or_else(|_| panic!("one JSON object: {stdout:?}"));
     (answer, output.status.code().expect("the binary exits"))
 }
 
@@ -165,7 +165,11 @@ fn a_released_device_is_reset_and_leased_again_without_a_boot() {
         answer,
         serde_json::json!({"released": udid, "uninstalled": ["com.example.tally"]})
     );
-    assert!(host.device(&udid).join("apps/com.apple.mobilesafari").exists());
+    assert!(
+        host.device(&udid)
+            .join("apps/com.apple.mobilesafari")
+            .exists()
+    );
     for reset in [
         format!("privacy {udid} reset all"),
         format!("keychain {udid} reset"),

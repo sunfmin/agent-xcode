@@ -41,8 +41,12 @@ fn listed(what: &[&str]) -> Result<serde_json::Value, String> {
     let mut args = vec!["list", "-j"];
     args.extend(what);
     let output = simctl(&args)?;
-    serde_json::from_slice(&output.stdout)
-        .map_err(|error| format!("`xcrun simctl list -j {}` is not JSON: {error}", what.join(" ")))
+    serde_json::from_slice(&output.stdout).map_err(|error| {
+        format!(
+            "`xcrun simctl list -j {}` is not JSON: {error}",
+            what.join(" ")
+        )
+    })
 }
 
 /// The newest available iOS runtime, the last `simctl` lists.
@@ -52,18 +56,24 @@ pub(crate) fn newest_ios() -> Result<Option<String>, String> {
     Ok(runtimes
         .iter()
         .filter_map(|runtime| runtime["identifier"].as_str())
-        .filter(|identifier| plain_ios(identifier))
-        .last()
+        .rfind(|identifier| plain_ios(identifier))
         .map(String::from))
 }
 
 /// The first iPhone device type `simctl` lists.
 pub(crate) fn first_iphone() -> Result<Option<String>, String> {
     let listed = listed(&["devicetypes"])?;
-    let types = listed["devicetypes"].as_array().cloned().unwrap_or_default();
+    let types = listed["devicetypes"]
+        .as_array()
+        .cloned()
+        .unwrap_or_default();
     Ok(types
         .iter()
-        .find(|kind| kind["name"].as_str().is_some_and(|name| name.starts_with("iPhone")))
+        .find(|kind| {
+            kind["name"]
+                .as_str()
+                .is_some_and(|name| name.starts_with("iPhone"))
+        })
         .and_then(|kind| kind["identifier"].as_str())
         .map(String::from))
 }
@@ -180,10 +190,14 @@ pub(crate) fn delete(udid: &str) -> Result<(), String> {
 mod tests {
     #[test]
     fn only_a_plain_ios_runtime_is_the_newest() {
-        assert!(super::plain_ios("com.apple.CoreSimulator.SimRuntime.iOS-27-2"));
+        assert!(super::plain_ios(
+            "com.apple.CoreSimulator.SimRuntime.iOS-27-2"
+        ));
         assert!(!super::plain_ios(
             "com.apple.CoreSimulator.SimRuntime.iOS-27-2-iPhone19-4"
         ));
-        assert!(!super::plain_ios("com.apple.CoreSimulator.SimRuntime.watchOS-12-0"));
+        assert!(!super::plain_ios(
+            "com.apple.CoreSimulator.SimRuntime.watchOS-12-0"
+        ));
     }
 }

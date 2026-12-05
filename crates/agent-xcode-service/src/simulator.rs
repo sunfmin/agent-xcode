@@ -85,9 +85,7 @@ fn lease(runtime: Option<&str>, device_type: Option<&str>, holder: u32) -> Answe
         delete_all(&dropped);
         let ready = match lease {
             Lease::Ready(_) => simctl::answers(&udid),
-            Lease::Reset { apps, .. } => {
-                reset(&udid, &apps).and_then(|_| simctl::answers(&udid))
-            }
+            Lease::Reset { apps, .. } => reset(&udid, &apps).and_then(|_| simctl::answers(&udid)),
             Lease::Create => simctl::boot(&udid).and_then(|()| simctl::answers(&udid)),
         }
         .and_then(|()| simctl::apps(&udid));
@@ -116,7 +114,10 @@ fn lease(runtime: Option<&str>, device_type: Option<&str>, holder: u32) -> Answe
         }
     }
     Answer::refused(vec![failed(
-        format!("no device of the pool booted and answered: {}", said.join("; ")),
+        format!(
+            "no device of the pool booted and answered: {}",
+            said.join("; ")
+        ),
         "see that `xcrun simctl bootstatus <udid> -b` boots a simulator here; each device that failed is deleted",
     )])
 }
@@ -133,7 +134,9 @@ fn kind(runtime: Option<&str>, device_type: Option<&str>) -> Result<(String, Str
     };
     let listed = |found: Result<Option<String>, String>, what: &str| match found {
         Ok(Some(found)) => Ok(found),
-        Ok(None) => Err(none(format!("this Xcode has no {what} (`xcrun simctl list`)"))),
+        Ok(None) => Err(none(format!(
+            "this Xcode has no {what} (`xcrun simctl list`)"
+        ))),
         Err(why) => Err(failed(why, "see that `xcrun simctl list` works here")),
     };
     let given = |given: &str| match simctl::knows(given) {
