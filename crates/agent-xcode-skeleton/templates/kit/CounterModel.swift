@@ -14,7 +14,9 @@ public final class CounterModel {
     public func add() { count = count.adding() }
 
     public func remove() { count = count.removing() }
+{{^l10n}}
 
     /// What the screen says the count is.
     public var label: String { "Count: \(count.value)" }
+{{/l10n}}
 }

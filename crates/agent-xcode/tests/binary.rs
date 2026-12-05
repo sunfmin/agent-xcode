@@ -294,6 +294,58 @@ fn add_refuses_a_directory_with_no_app_and_exits_1() {
     assert_eq!(left, 0, "add wrote into a directory with no app");
 }
 
+/// `add l10n` writes the catalog, its tests and the render rows' languages
+/// into an app, records it, and names in its findings what is left to do by
+/// hand in the app's own files.
+#[test]
+fn add_l10n_writes_the_catalog_and_names_what_is_left() {
+    let root = scratch("add-l10n");
+    let app = root.join("Tally");
+    let app_arg = app.to_str().unwrap();
+    std::fs::create_dir_all(&app).unwrap();
+    let record = "name = \"Tally\"\nplatforms = [\"ios\"]\nui = \"swiftui\"\nwith = [\"store\"]\nskeleton = 3\n";
+    std::fs::write(app.join("agent-xcode.toml"), record).unwrap();
+    let git = std::process::Command::new("git")
+        .args(["init", "--quiet"])
+        .current_dir(&app)
+        .status()
+        .unwrap();
+    assert!(git.success());
+    let (answer, code) = run(binary(&[
+        "add",
+        "l10n",
+        "--dir",
+        app_arg,
+        "--languages",
+        "en,ko",
+    ]));
+    let catalog =
+        std::fs::read_to_string(app.join("Apps/Shared/Localizable.xcstrings")).unwrap_or_default();
+    let recorded = std::fs::read_to_string(app.join("agent-xcode.toml")).unwrap();
+    let (refused, refused_code) = run(binary(&[
+        "add",
+        "store",
+        "--dir",
+        app_arg,
+        "--languages",
+        "en",
+    ]));
+    std::fs::remove_dir_all(&root).unwrap();
+    assert_eq!(code, 0, "{answer}");
+    assert_eq!(answer["written"].as_array().unwrap().len(), 4, "{answer}");
+    assert_eq!(answer["findings"].as_array().unwrap().len(), 2, "{answer}");
+    assert!(
+        catalog.contains("\"ko\" : {") && catalog.contains("하나 추가"),
+        "{catalog}"
+    );
+    assert!(
+        recorded.contains("\nwith = [\"store\", \"l10n\"]\n"),
+        "{recorded}"
+    );
+    assert_eq!(refused_code, 1, "{refused}");
+    assert_eq!(refused["faults"][0]["code"], "bad_languages", "{refused}");
+}
+
 /// A repository made by hand, on disk: `doctor --dir` answers each drift with
 /// its rule, its file, and its line only where one line is it.
 #[test]
@@ -338,6 +390,29 @@ fn doctor_answers_each_drift_of_the_repository_at_dir() {
     );
 }
 
+/// Where git does not say, `doctor` reads a file's own `x` bits: `gate.sh`
+/// without them drifts from `gate_executable`, and with them does not.
+#[test]
+fn doctor_reads_the_execute_bits_of_a_file_git_does_not_track() {
+    use std::os::unix::fs::PermissionsExt;
+    let root = scratch("doctor-executable");
+    std::fs::write(root.join("gate.sh"), "#!/bin/sh\n").unwrap();
+    let dir = root.to_str().unwrap();
+    let gate_drifts = |mode: u32| {
+        std::fs::set_permissions(root.join("gate.sh"), std::fs::Permissions::from_mode(mode))
+            .unwrap();
+        let (answer, _) = run(binary(&["doctor", "--dir", dir]));
+        answer["findings"]
+            .as_array()
+            .unwrap()
+            .iter()
+            .any(|drift| drift["rule"] == "gate_executable" && drift["file"] == "gate.sh")
+    };
+    let (plain, runnable) = (gate_drifts(0o644), gate_drifts(0o755));
+    std::fs::remove_dir_all(&root).unwrap();
+    assert_eq!((plain, runnable), (true, false));
+}
+
 #[test]
 fn doctor_refuses_a_dir_that_is_no_directory() {
     let (answer, code) = run(binary(&["doctor", "--dir", "/no/such/repository"]));
@@ -380,6 +455,15 @@ fn inventory_answers_each_screen_the_render_tests_wrote() {
     std::fs::write(
         out.join("alone.json"),
         r#"{"screen": "alone", "file": "", "elements": []}"#,
+    )
+    .unwrap();
+    // A link named like a PNG, a sidecar beside it: no file of the
+    // repository's own, so no screen.
+    std::os::unix::fs::symlink(out.join("counter-largest-dark.png"), out.join("linked.png"))
+        .unwrap();
+    std::fs::write(
+        out.join("linked.json"),
+        r#"{"screen": "linked", "file": "", "elements": []}"#,
     )
     .unwrap();
     std::fs::write(out.join("other.png"), "").unwrap();

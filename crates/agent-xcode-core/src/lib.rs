@@ -1,9 +1,6 @@
 //! What `agent-xcode` decides: each command as data (a `Request`), what it
 //! answers (an `Answer`) and why it refuses (a `Refusal`). Pure: no I/O;
-//! Flux checks every function, none trusted or ignored. Only each type's
-//! JSON Schema, for `help openapi`, is derived where Flux does not look:
-//! `schemars` unwraps a JSON literal Flux cannot prove, and `verify.sh
-//! --gate` refuses any other code behind `not(flux)`.
+//! Flux checks every function, none trusted or ignored.
 
 // Flux's refinements of the standard library: without them a slice has no
 // length Flux knows of. Both are empty outside Flux.
@@ -19,7 +16,6 @@ agent_help::binary!(BINARY);
 
 /// A command, as data: what the binary parsed, and the body of its HTTP call.
 #[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
-#[cfg_attr(not(flux), derive(schemars::JsonSchema))]
 #[serde(tag = "command", rename_all = "snake_case")]
 pub enum Request {
     /// `agent-xcode new`.
@@ -34,7 +30,6 @@ pub enum Request {
 
 /// What `agent-xcode inventory` was asked for.
 #[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
-#[cfg_attr(not(flux), derive(schemars::JsonSchema))]
 pub struct Inventory {
     /// The app's repository; `.` when not given.
     pub dir: Option<String>,
@@ -42,7 +37,6 @@ pub struct Inventory {
 
 /// What `agent-xcode doctor` was asked for.
 #[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
-#[cfg_attr(not(flux), derive(schemars::JsonSchema))]
 pub struct Doctor {
     /// The app's repository; `.` when not given.
     pub dir: Option<String>,
@@ -51,7 +45,6 @@ pub struct Doctor {
 /// What `agent-xcode new` was asked for, as given: checked whole by the
 /// skeleton, so every fault is named at once.
 #[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
-#[cfg_attr(not(flux), derive(schemars::JsonSchema))]
 pub struct New {
     /// The app's name.
     pub name: String,
@@ -69,16 +62,20 @@ pub struct New {
     pub bundle_id_prefix: String,
     /// The capabilities, comma-separated; none when empty.
     pub with: String,
+    /// The languages `l10n` seeds its catalog with, comma-separated, the
+    /// development language first; `en` when empty.
+    pub languages: String,
     /// Write nothing; answer what would be written.
     pub dry_run: bool,
 }
 
 /// What `agent-xcode add` was asked for, as given.
 #[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
-#[cfg_attr(not(flux), derive(schemars::JsonSchema))]
 pub struct Add {
     /// The capability to add.
     pub capability: String,
+    /// The languages `l10n` seeds its catalog with, as `New`'s.
+    pub languages: String,
     /// The app's repository; `.` when not given.
     pub dir: Option<String>,
     /// Write nothing; answer what would be written.
@@ -87,7 +84,6 @@ pub struct Add {
 
 /// What a command answers: the one JSON object it prints.
 #[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
-#[cfg_attr(not(flux), derive(schemars::JsonSchema))]
 #[serde(untagged)]
 pub enum Answer {
     /// `new`'s answer, and `add`'s: every file it wrote (or would write),
@@ -106,7 +102,6 @@ pub enum Answer {
 
 /// What `new` found the new app still lacks, and the line that fixes it.
 #[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
-#[cfg_attr(not(flux), derive(schemars::JsonSchema))]
 pub struct Finding {
     pub finding: String,
     pub fix: String,
@@ -116,7 +111,6 @@ pub struct Finding {
 /// path in the repository) and the line there when one line is it, what was
 /// found, and how to fix it.
 #[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
-#[cfg_attr(not(flux), derive(schemars::JsonSchema))]
 pub struct Drift {
     pub rule: Rule,
     pub file: String,
@@ -131,7 +125,6 @@ pub struct Drift {
 /// repository when it is in it), and the accessibility identifiers on
 /// screen, each once, in the order the harness walked them.
 #[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
-#[cfg_attr(not(flux), derive(schemars::JsonSchema))]
 pub struct Screen {
     pub name: String,
     pub file: String,
@@ -143,7 +136,6 @@ pub struct Screen {
 #[derive(
     Clone, Copy, Debug, PartialEq, Eq, PartialOrd, Ord, Serialize, Deserialize, agent_help::Help,
 )]
-#[cfg_attr(not(flux), derive(schemars::JsonSchema))]
 #[serde(rename_all = "snake_case")]
 pub enum Rule {
     /// The repository holds no Xcode project, neither a `project.yml` nor a `.xcodeproj`, so the rules that read one have nothing to read.
@@ -198,7 +190,6 @@ pub enum Rule {
 
 /// One reason a command was refused: its code, what happened, its fix.
 #[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
-#[cfg_attr(not(flux), derive(schemars::JsonSchema))]
 pub struct Fault {
     pub code: Refusal,
     pub message: String,
@@ -207,7 +198,6 @@ pub struct Fault {
 
 /// Why `agent-xcode` refused a command.
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize, agent_help::Help)]
-#[cfg_attr(not(flux), derive(schemars::JsonSchema))]
 #[serde(rename_all = "snake_case")]
 pub enum Refusal {
     /// The arguments do not parse: the message names what is wrong, and the command's `--help` says what it takes.
@@ -228,6 +218,8 @@ pub enum Refusal {
     NotADirectory,
     /// `--with` or `add` names a capability there is not: the capabilities are {const:CAPABILITIES}.
     UnknownCapability,
+    /// `--languages` names a language agent-xcode has no words for (it seeds {const:LANGUAGES}), names one twice, or is given without `l10n` in `--with`.
+    BadLanguages,
     /// `add`'s directory holds no app `agent-xcode new` made: it has no `agent-xcode.toml`, or one that names no app.
     NotAnApp,
     /// `doctor --dir` or `inventory --dir` names no directory.

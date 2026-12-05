@@ -13,14 +13,27 @@ struct CounterScreen: View {
         VStack(spacing: 24) {
             // Each element a script finds has an identifier, `<screen>.<element>`
             // (`agent-xcode help render`).
+{{#l10n}}
+            Text(.count(model.count.value))
+{{/l10n}}
+{{^l10n}}
             Text(model.label)
+{{/l10n}}
                 .font(.largeTitle)
                 .accessibilityIdentifier("counter.count")
             buttons {
+{{#l10n}}
+                Button(.removeOne, systemImage: "minus") { model.remove() }
+                    .accessibilityIdentifier("counter.remove")
+                Button(.addOne, systemImage: "plus") { model.add() }
+                    .accessibilityIdentifier("counter.add")
+{{/l10n}}
+{{^l10n}}
                 Button("Remove one", systemImage: "minus") { model.remove() }
                     .accessibilityIdentifier("counter.remove")
                 Button("Add one", systemImage: "plus") { model.add() }
                     .accessibilityIdentifier("counter.add")
+{{/l10n}}
             }
             .labelStyle(.titleAndIcon)
             .buttonStyle(.borderedProminent)

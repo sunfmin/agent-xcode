@@ -13,6 +13,7 @@ fn new(name: &str, platforms: &str, ui: &str) -> New {
         min_macos: String::from("15.0"),
         bundle_id_prefix: String::from("com.example"),
         with: String::new(),
+        languages: String::new(),
         dry_run: false,
     }
 }
@@ -360,7 +361,7 @@ fn add_store_writes_what_new_with_store_writes() {
     let plain = made("ios,macos", "swiftui");
     let record = file(&plain, "agent-xcode.toml");
     let none = |_: &str| false;
-    let Added { files, kept } = add("store", "Tally", Some(record), &none).unwrap();
+    let Added { files, kept, .. } = add("store", "", "Tally", Some(record), &none).unwrap();
     assert!(kept.is_empty(), "{kept:?}");
     let with = made_with("store");
     let mut paths: Vec<&str> = files.iter().map(|file| file.path.as_str()).collect();
@@ -374,14 +375,8 @@ fn add_store_writes_what_new_with_store_writes() {
     }
     let recorded = file(&with, "agent-xcode.toml");
     let all = |path: &str| STORE.contains(&path);
-    let again = add("store", "Tally", Some(recorded), &all).unwrap();
-    assert_eq!(
-        again,
-        Added {
-            files: Vec::new(),
-            kept: Vec::new()
-        }
-    );
+    let again = add("store", "", "Tally", Some(recorded), &all).unwrap();
+    assert_eq!(again, Added::default());
 }
 
 /// A file the app already has is never written: when the record does not
@@ -390,7 +385,7 @@ fn add_store_writes_what_new_with_store_writes() {
 fn add_leaves_a_file_the_app_has_and_names_it() {
     let record = file(&made("ios", "swiftui"), "agent-xcode.toml").to_owned();
     let tests = |path: &str| path == STORE[3];
-    let Added { files, kept } = add("store", "Tally", Some(&record), &tests).unwrap();
+    let Added { files, kept, .. } = add("store", "", "Tally", Some(&record), &tests).unwrap();
     assert_eq!(kept, [STORE[3]]);
     assert!(files.iter().all(|file| file.path != STORE[3]));
 }
@@ -398,10 +393,10 @@ fn add_leaves_a_file_the_app_has_and_names_it() {
 #[test]
 fn add_refuses_a_directory_with_no_app_and_an_unknown_capability() {
     let none = |_: &str| false;
-    let faults = add("cloud", "here", None, &none).unwrap_err();
+    let faults = add("cloud", "", "here", None, &none).unwrap_err();
     let codes: Vec<Refusal> = faults.iter().map(|fault| fault.code).collect();
     assert_eq!(codes, [Refusal::UnknownCapability, Refusal::NotAnApp]);
-    let faults = add("store", "here", Some("ui = \"swiftui\"\n"), &none).unwrap_err();
+    let faults = add("store", "", "here", Some("ui = \"swiftui\"\n"), &none).unwrap_err();
     assert_eq!(faults[0].code, Refusal::NotAnApp);
 }
 
@@ -410,10 +405,213 @@ fn add_refuses_a_directory_with_no_app_and_an_unknown_capability() {
 fn add_records_the_capability_in_a_record_without_with() {
     let record = "name = \"Tally\"\nui = \"swiftui\"\nskeleton = 1\n";
     let none = |_: &str| false;
-    let Added { files, .. } = add("store", "Tally", Some(record), &none).unwrap();
+    let Added { files, .. } = add("store", "", "Tally", Some(record), &none).unwrap();
     let written = file(&files, "agent-xcode.toml");
     assert_eq!(
         written,
         "name = \"Tally\"\nui = \"swiftui\"\nwith = [\"store\"]\nskeleton = 1\n"
     );
+}
+
+#[test]
+fn an_inverted_section_is_kept_while_its_choice_is_not() {
+    let template = "a\n{{#l10n}}\nkey\n{{/l10n}}\n{{^l10n}}\nliteral\n{{/l10n}}\nz\n";
+    assert_eq!(sections(template, &|name| name == "l10n"), "a\nkey\nz\n");
+    assert_eq!(sections(template, &|_| false), "a\nliteral\nz\n");
+}
+
+/// The files `--with l10n` writes and nothing else does.
+const L10N: [&str; 3] = [
+    "Apps/Shared/Localizable.xcstrings",
+    "Packages/TallyKit/Tests/TallyKitTests/LocalizationTests.swift",
+    "Tests/Render/Layout/Languages.swift",
+];
+
+fn localized(platforms: &str, ui: &str, languages: &str) -> Vec<File> {
+    let mut asked = new("Tally", platforms, ui);
+    asked.with = String::from("l10n");
+    asked.languages = String::from(languages);
+    plan(&asked, "Tally", Target::Missing, "abc123").unwrap()
+}
+
+/// The catalog's keys, and for each the languages it is translated into.
+fn catalog(files: &[File]) -> (String, Vec<(String, Vec<String>)>) {
+    let catalog: serde_json::Value = serde_json::from_str(file(files, L10N[0])).unwrap();
+    let keys = catalog["strings"]
+        .as_object()
+        .unwrap()
+        .iter()
+        .map(|(key, entry)| {
+            assert_eq!(entry["extractionState"], "manual", "{key}");
+            let languages = entry["localizations"]
+                .as_object()
+                .unwrap()
+                .iter()
+                .filter(|(_, unit)| {
+                    unit["stringUnit"]["state"] == "translated"
+                        && unit["stringUnit"]["value"]
+                            .as_str()
+                            .is_some_and(|value| !value.is_empty())
+                })
+                .map(|(language, _)| language.clone())
+                .collect();
+            (key.clone(), languages)
+        })
+        .collect();
+    (catalog["sourceLanguage"].as_str().unwrap().to_owned(), keys)
+}
+
+/// Every key of the seeded catalog is translated into every language chosen,
+/// and holds the words of the screens chosen, no more.
+#[test]
+fn with_l10n_seeds_a_catalog_translated_into_each_language() {
+    let (source, keys) = catalog(&localized("ios", "swiftui", "de,en,zh-Hans"));
+    assert_eq!(source, "de");
+    let names: Vec<&str> = keys.iter().map(|(key, _)| key.as_str()).collect();
+    assert_eq!(names, ["addOne", "count", "removeOne"]);
+    for (key, languages) in &keys {
+        assert_eq!(languages, &["de", "en", "zh-Hans"], "{key}");
+    }
+    let mac = localized("macos", "native", "");
+    let (source, keys) = catalog(&mac);
+    assert_eq!(source, "en");
+    assert_eq!(keys.len(), 6, "{keys:?}");
+    assert!(file(&mac, L10N[0]).contains("\"value\" : \"Tally\""));
+    for (code, words) in super::l10n::LANGUAGES {
+        for word in words {
+            assert!(
+                !word.contains(['"', '\\']) && !word.is_empty(),
+                "{code}: {word}"
+            );
+        }
+    }
+}
+
+/// With l10n, each app target builds the shared catalog and Xcode generates a
+/// symbol for each key; the views name their words by those symbols, never a
+/// literal. Without it, none of that.
+#[test]
+fn with_l10n_the_targets_build_the_catalog_and_the_views_name_its_keys() {
+    let plain: Vec<String> = made("ios,macos", "swiftui")
+        .into_iter()
+        .map(|file| file.path)
+        .collect();
+    for path in L10N {
+        assert!(!plain.iter().any(|written| written == path), "{path}");
+    }
+    for ui in ["swiftui", "native"] {
+        let files = localized("ios,macos", ui, "en,de");
+        for path in L10N {
+            file(&files, path);
+        }
+        let project = file(&files, "project.yml");
+        assert_eq!(
+            project.matches("      - Apps/Shared\n").count(),
+            2,
+            "{project}"
+        );
+        assert!(
+            project.contains("STRING_CATALOG_GENERATE_SYMBOLS: YES")
+                && project.contains("developmentLanguage: en")
+        );
+        for app in files
+            .iter()
+            .filter(|file| file.path.starts_with("Apps/") && file.path.ends_with(".swift"))
+        {
+            for literal in [
+                "\"Add one\"",
+                "\"Add One\"",
+                "\"Remove one\"",
+                "\"Count\"",
+                "\"Count: ",
+            ] {
+                assert!(
+                    !app.contents.contains(literal),
+                    "{ui}: {} writes {literal}",
+                    app.path
+                );
+            }
+        }
+        let screens: String = files
+            .iter()
+            .filter(|file| file.path.starts_with("Apps/"))
+            .map(|file| file.contents.as_str())
+            .collect();
+        assert!(
+            screens.contains(".addOne") && screens.contains(".count("),
+            "{ui}"
+        );
+    }
+    let project = file(&made("ios,macos", "swiftui"), "project.yml").to_owned();
+    assert!(
+        !project.contains("Apps/Shared") && !project.contains("STRING_CATALOG"),
+        "{project}"
+    );
+}
+
+#[test]
+fn a_language_there_is_no_words_for_twice_or_without_l10n_is_refused() {
+    let mut asked = new("Tally", "ios", "swiftui");
+    asked.with = String::from("l10n");
+    asked.languages = String::from("en,xx,en");
+    let faults = plan(&asked, "x", Target::Missing, "c").unwrap_err();
+    let messages: Vec<&str> = faults.iter().map(|fault| fault.message.as_str()).collect();
+    assert!(
+        faults
+            .iter()
+            .all(|fault| fault.code == Refusal::BadLanguages),
+        "{messages:?}"
+    );
+    assert!(
+        messages[0].contains("`xx`") && messages[1].contains("twice"),
+        "{messages:?}"
+    );
+    assert!(faults[0].fix.contains("`en`, `de`, "), "{}", faults[0].fix);
+    asked.with = String::new();
+    asked.languages = String::from("en");
+    let faults = plan(&asked, "x", Target::Missing, "c").unwrap_err();
+    assert_eq!(faults[0].code, Refusal::BadLanguages);
+}
+
+/// `add l10n` writes what `new --with l10n` would have, the catalog's keys
+/// from the platforms and UI the app recorded, and names what it leaves to be
+/// done by hand.
+#[test]
+fn add_l10n_writes_what_new_with_l10n_writes_and_names_what_is_left() {
+    let plain = made("ios,macos", "native");
+    let none = |_: &str| false;
+    let Added {
+        files,
+        kept,
+        by_hand,
+    } = add(
+        "l10n",
+        "en,ja",
+        "Tally",
+        Some(file(&plain, "agent-xcode.toml")),
+        &none,
+    )
+    .unwrap();
+    assert!(kept.is_empty(), "{kept:?}");
+    let with = localized("ios,macos", "native", "en,ja");
+    let mut paths: Vec<&str> = files.iter().map(|file| file.path.as_str()).collect();
+    paths.sort_unstable();
+    let mut expected: Vec<&str> = L10N.to_vec();
+    expected.push("agent-xcode.toml");
+    expected.sort_unstable();
+    assert_eq!(paths, expected);
+    for added in &files {
+        assert_eq!(added.contents, file(&with, &added.path), "{}", added.path);
+    }
+    assert_eq!(by_hand.len(), 2, "{by_hand:?}");
+    assert!(by_hand[0].fix.contains("Apps/Shared"), "{by_hand:?}");
+    let faults = add(
+        "store",
+        "en",
+        "Tally",
+        Some(file(&plain, "agent-xcode.toml")),
+        &none,
+    )
+    .unwrap_err();
+    assert_eq!(faults[0].code, Refusal::BadLanguages);
 }

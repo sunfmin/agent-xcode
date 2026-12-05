@@ -21,6 +21,7 @@ fn made(platforms: &str, ui: &str, with: &str) -> Vec<File> {
         min_macos: String::from("15.0"),
         bundle_id_prefix: String::from("com.example"),
         with: String::from(with),
+        languages: String::new(),
         dry_run: true,
     };
     plan(&new, "Tally", Target::Missing, "0123456")
@@ -88,6 +89,8 @@ fn every_app_new_writes_keeps_every_rule() {
         ("macos", "swiftui", ""),
         ("ios,macos", "swiftui", "store"),
         ("ios,macos", "native", "store"),
+        ("ios,macos", "swiftui", "store,l10n"),
+        ("ios,macos", "native", "l10n"),
     ] {
         let app = made(platforms, ui, with);
         assert_eq!(doctor(&app), vec![], "{platforms} {ui} {with}");
@@ -401,6 +404,12 @@ fn a_package_platform_other_than_the_deployment_target_drifts() {
     let older = manifest.replace(".iOS(\"18.0\")", ".iOS(.v17)");
     assert_eq!(
         drifts(&with(app(), MANIFEST, &older)),
+        vec![drift(Rule::DeploymentTarget, MANIFEST, line)]
+    );
+    let yml = text(&app(), "project.yml");
+    let whole = yml.replace("    iOS: \"18.0\"\n", "    iOS: 19\n");
+    assert_eq!(
+        drifts(&with(app(), "project.yml", &whole)),
         vec![drift(Rule::DeploymentTarget, MANIFEST, line)]
     );
     let same = manifest.replace(".iOS(\"18.0\")", ".iOS(.v18)");
