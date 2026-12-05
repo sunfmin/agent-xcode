@@ -1,0 +1,16 @@
+{
+  "tree": "44566e10efc8103451e84ed5fb46e87a3b1b5d0e+d1fba762150c532c",
+  "picker": "codex:01a24524-fb25-72b1-9122-c066bc9c80ac:default",
+  "author": "claude-code:0847f8be-f2cb-58e2-a61e-e16b498a8cb4:opus",
+  "picks": {
+    "rust": [
+      {
+        "name": "crates/agent-xcode-skeleton/src/lib.rs:570:33: replace && with || in add",
+        "why": "The added tests cover first-time consent installs, so they could miss this guard revalidating consent on a repeat install or imposing consent prerequisites on unrelated capability installs.",
+        "outcome": "killed",
+        "first_outcome": "killed"
+      }
+    ]
+  },
+  "added_lines": 243
+}
