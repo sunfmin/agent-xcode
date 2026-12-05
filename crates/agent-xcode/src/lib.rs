@@ -12,7 +12,7 @@ use agent_help::{DryRun, Help};
 use clap::{CommandFactory, FromArgMatches, Parser, Subcommand, error::ErrorKind};
 
 // Apart from the imports above, so its place does not hang on the name.
-use agent_xcode_core::{Add, Answer, Api, Doctor, Inventory, New, Refusal, Request, Rule};
+use agent_xcode_core::{Add, Answer, Api, Doctor, Inventory, New, Refusal, Release, Request, Rule};
 #[cfg(feature = "local")]
 use agent_xcode_service as service;
 
@@ -223,6 +223,35 @@ enum Command {
         #[arg(long, value_name = "PATH", verbatim_doc_comment)]
         dir: Option<String>,
     },
+    /// Uploads a version of an app `agent-xcode new` made to TestFlight: stamps it into `project.yml`, archives and exports each platform for App Store Connect, uploads each through App Store Connect's API and waits until TestFlight has processed it. Submitting for review and releasing on the App Store stay a person's, in App Store Connect.
+    ///
+    /// factorium's cut runs it, as the `[cut]` of the `factorium.toml` `new` writes says: `(eval "$(optokens env apple-dev-signing)"; agent-xcode release $FACTORIUM_VERSION)`, in a clone of the base's tip. An agent working on an app never runs it but with `--dry-run`: an upload happens only in a cut.
+    ///
+    /// It reads `agent-xcode.toml` at `--dir`, `.` when not given, for the app's name and platforms, and `project.yml` for its bundle identifier, its first `PRODUCT_BUNDLE_IDENTIFIER`. Then, in order:
+    ///
+    /// 1. It writes the version into `project.yml`'s `MARKETING_VERSION`, the leading `v` dropped, and the build number, the Unix time in seconds, into its `CURRENT_PROJECT_VERSION`, so each run's build is later than the last; and runs `xcodegen generate`.
+    /// 2. It writes the App Store Connect API key's `.p8` and the team's development identity into a directory only this user reads, and imports the identity into a keychain of its own, added to the user's search list while it runs; on its end, refused or not, the search list is as it was and both are deleted.
+    /// 3. For each platform, the scheme `<Name>` for iOS and `<Name>Mac` for macOS: `xcodebuild archive` to `.build/release/<scheme>.xcarchive`, signed automatically (`CODE_SIGN_STYLE=Automatic`, `DEVELOPMENT_TEAM`, `-allowProvisioningUpdates` with `-authenticationKeyPath`, `-authenticationKeyID` and `-authenticationKeyIssuerID`), which registers the bundle identifier on its first run; then `xcodebuild -exportArchive` for App Store Connect (`method` `app-store-connect`, `destination` `export`, signed automatically, Xcode's cloud-managed distribution certificate) to `.build/release/<scheme>/`, an `.ipa` for iOS and a `.pkg` for macOS. Each run's whole output is in `.build/release/<step>.log`.
+    /// 4. It looks the app up by its bundle identifier, `GET /v1/apps`; starts a build upload, `POST /v1/buildUploads`, with the version, the build and the platform; reserves its file, `POST /v1/buildUploadFiles`; sends each part as the answer's `uploadOperations` say; commits it with its MD5, `PATCH /v1/buildUploadFiles/<id>`; then asks every 20 s, at most 45 minutes, until the upload is `COMPLETE` and its build's `processingState` is `VALID`, ready for TestFlight. Each request carries a fresh token, ES256, signed by `openssl`. No fastlane, no altool.
+    ///
+    /// It reads from the environment, as the optokens profile `apple-dev-signing` holds them: `ASC_KEY_ID`, `ASC_ISSUER_ID`, `ASC_PRIVATE_KEY_B64` (the key's `.p8`, base64), `APPLE_DEV_TEAM`, `APPLE_DEV_P12_B64` (the development identity's `.p12`, base64) and `APPLE_DEV_P12_PASSWORD`.
+    ///
+    /// With `--dry-run` it does steps 1 to 3 and uploads nothing. Without the credentials, a dry run goes as far as an archive goes without an account: each platform archived with `CODE_SIGNING_ALLOWED=NO`, no export, and a finding naming what the environment lacks. That is what a gate can run.
+    ///
+    /// It answers `{"version": "1.2.3", "build": "…", "exported": ["<dir>/.build/release/<scheme>/<scheme>.ipa", …], "uploaded": [{"platform": "IOS", "build": "<its id in App Store Connect>", "processing": "VALID"}], "findings": [{"finding": "…", "fix": "…"}]}`.
+    ///
+    /// It refuses, exiting 1: a version that is not one to three integers (`bad_release`); a `--dir` holding no app `new` made, or a `project.yml` without the settings it stamps (`not_an_app`); a credential the environment lacks without `--dry-run`, or one it could not use (`no_credentials`); a step of the build that failed, naming its last error and its log (`build_failed`); no app record in App Store Connect for the bundle identifier, which a person makes once in App Store Connect, since its API makes none (`no_app_record`); and App Store Connect refusing the upload, failing to process the build or taking longer than it waits, quoting what it answered (`upload_failed`). A refused release leaves `project.yml` stamped and `.build/release` as it was; run it again with the same version, and it stamps a later build.
+    #[command(next_help_heading = "Run by factorium", verbatim_doc_comment)]
+    Release {
+        /// The version, `v1.2.3` or `1.2.3`, as factorium's cut gives `$FACTORIUM_VERSION`.
+        #[arg(verbatim_doc_comment)]
+        version: String,
+        /// The app's repository; `.` when not given.
+        #[arg(long, value_name = "PATH", verbatim_doc_comment)]
+        dir: Option<String>,
+        #[command(flatten)]
+        dry_run: DryRun,
+    },
     /// Shows one topic of this manual, or all of it.
     ///
     /// `agent-xcode help all` shows the whole manual. With no topic it answers what `agent-xcode --help` does.
@@ -344,6 +373,15 @@ fn run(args: impl IntoIterator<Item = OsString>) -> Printed {
         Command::Api { dir, openapi } => Request::Api(Api { dir, openapi }),
         Command::Doctor { dir } => Request::Doctor(Doctor { dir }),
         Command::Inventory { dir } => Request::Inventory(Inventory { dir }),
+        Command::Release {
+            version,
+            dir,
+            dry_run: DryRun { dry_run },
+        } => Request::Release(Release {
+            version,
+            dir,
+            dry_run,
+        }),
     };
     Printed::Answer(transport(request))
 }

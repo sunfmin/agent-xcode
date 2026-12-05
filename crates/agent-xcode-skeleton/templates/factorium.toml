@@ -14,6 +14,15 @@ resources = ["ios-simulator"]
 # run it again.
 regenerated = [".slimfit/baseline.json", ".docfit/baseline.json"]
 
+# A release, as `agent-xcode release --help` says: the version stamped into
+# project.yml, archived, exported for App Store Connect and uploaded to
+# TestFlight, waited on until processed. Review and the App Store are a
+# person's to click in App Store Connect. The credentials come from the
+# optokens profile apple-dev-signing, never from the repository.
+[cut]
+steps = ['(eval "$(optokens env apple-dev-signing)"; agent-xcode release $FACTORIUM_VERSION)']
+limit = 3600
+
 # What finds debt, not regressions: each fit files its tasks as issues here.
 [idle]
 tasks = "slimfit --version && truefit --version && docfit --version && slimfit next --all --sample 5 && truefit next --all && docfit next --all"

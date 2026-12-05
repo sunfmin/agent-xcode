@@ -9,8 +9,6 @@ publish.workspace = true
 agent-xcode-core = { path = "../agent-xcode-core" }
 flux-alloc.workspace = true
 flux-core.workspace = true
-
-[dev-dependencies]
 serde_json.workspace = true
 
 # `cargo flux` (through ../../verify.sh) checks every function of this crate,

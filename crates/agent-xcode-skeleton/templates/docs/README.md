@@ -19,5 +19,6 @@ The project is generated from `project.yml` and never committed: run `xcodegen g
 - The package's tests, on this Mac: `swift test --package-path Packages/{{Name}}Kit`.
 - The render tests: each screen drawn across `agent-xcode help render`'s matrix, as `./gate.sh` runs them with `xcodebuild test -only-testing:<the platform's render target>`; their pictures are in `Tests/Render/out/` on the simulator, and in the result bundle under `.build/gate/` on the Mac.
 - `./gate.sh` is the definition of "may land": the same for a person and for factorium.
+- A version reaches TestFlight only through factorium's cut, `factorium.toml`'s `[cut]`, which runs `agent-xcode release`; review and the App Store are a person's to click in App Store Connect.
 
 How an app is built here is `agent-xcode --help`, and the words this app uses are its [GLOSSARY](GLOSSARY.md).

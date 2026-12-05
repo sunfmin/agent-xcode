@@ -1,7 +1,9 @@
 //! How a new app's files look: the skeleton `agent-xcode new` writes, each
 //! file an embedded template under `templates/`, filled with what the app
 //! chose. Pure: the effect crate reads the target directory and writes what
-//! [`plan`] answers.
+//! [`plan`] answers. What a release of such an app does is decided here too,
+//! where the app's record and its schemes are known: [`release`] for the
+//! project and its `xcodebuild` runs, [`connect`] for App Store Connect.
 //!
 //! A template holds every choice's code in sections, each kept or dropped
 //! whole: a line ending in `{{#ios}}` opens one kept when the app chose iOS,
@@ -17,14 +19,16 @@ extern crate flux_core;
 use agent_xcode_core::{Deployment, Fault, Finding, MAX_NAME, New, Os, Refusal};
 
 mod api;
+pub mod connect;
 mod l10n;
+pub mod release;
 
 pub use api::{Document, Pulled, pull, recorded_source};
 pub use l10n::listed as listed_languages;
 
 /// The skeleton's version, recorded in each new app's `agent-xcode.toml`:
 /// raised whenever a template changes what a new app gets.
-pub const VERSION: u32 = 6;
+pub const VERSION: u32 = 7;
 
 /// Each capability `new --with` and `add` take, as they name it.
 pub const CAPABILITIES: [&str; 3] = ["store", "l10n", "api"];

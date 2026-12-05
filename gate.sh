@@ -145,6 +145,25 @@ for choice in "ios swiftui" "ios,macos swiftui" "ios,macos native" "ios,macos sw
 	fi
 done
 
+# A release of the iOS and macOS app, as far as it goes without an account
+# (`agent-xcode release --help`): with no credentials in its environment, a
+# dry run stamps the version and archives each platform's scheme with
+# signing off, each archive holding its app at that version.
+release_sample="$samples/Sample-ios-macos-swiftui"
+env -u ASC_KEY_ID -u ASC_ISSUER_ID -u ASC_PRIVATE_KEY_B64 -u APPLE_DEV_TEAM -u APPLE_DEV_P12_B64 -u APPLE_DEV_P12_PASSWORD \
+	target/debug/agent-xcode release v0.0.1 --dry-run --dir "$release_sample" >"$samples/release.json"
+for app in Sample.xcarchive/Products/Applications/Sample.app/Info.plist SampleMac.xcarchive/Products/Applications/SampleMac.app/Contents/Info.plist; do
+	plist="$release_sample/.build/release/$app"
+	if [ "$(/usr/libexec/PlistBuddy -c 'Print :CFBundleShortVersionString' "$plist" 2>/dev/null)" != 0.0.1 ]; then
+		echo "gate: agent-xcode release --dry-run left no archive at version 0.0.1 at $plist: $(cat "$samples/release.json")" >&2
+		exit 1
+	fi
+done
+if ! grep -q '"exported":\[\],"uploaded":\[\],"findings":\[{"finding":"archived with signing off' "$samples/release.json"; then
+	echo "gate: agent-xcode release --dry-run without credentials answered no finding that it archived unsigned: $(cat "$samples/release.json")" >&2
+	exit 1
+fi
+
 # The contract has one home, the backend's types: the backend renames its
 # answer's field, `agent-xcode api` fetches its document again, and the app's
 # package, reading the old name, no longer builds, which its answer names.
