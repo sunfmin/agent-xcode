@@ -1330,6 +1330,14 @@ fn values(
     on: &impl Fn(&str) -> bool,
 ) -> [(&'static str, String); 21] {
     let both = choices.ios && choices.macos;
+    // Each third-party package a capability chosen fetches, declared.
+    let mut dependencies = String::new();
+    if on("auth") {
+        dependencies.push_str(auth::DEPENDENCY);
+    }
+    if on("auth-cn") {
+        dependencies.push_str(auth::CHINA_DEPENDENCY);
+    }
     let platforms_words = match (choices.ios, choices.macos) {
         (true, true) => "iOS, iPadOS and macOS",
         (true, false) => "iOS and iPadOS",
@@ -1397,17 +1405,7 @@ fn values(
             "{{catalog}}",
             l10n::catalog(&choices.name, &choices.languages, on),
         ),
-        (
-            "{{dependencies}}",
-            [
-                ("auth", auth::DEPENDENCY),
-                ("auth-cn", auth::CHINA_DEPENDENCY),
-            ]
-            .into_iter()
-            .filter(|(capability, _)| on(capability))
-            .map(|(_, dependency)| dependency)
-            .collect(),
-        ),
+        ("{{dependencies}}", dependencies),
     ]
 }
 
