@@ -12,7 +12,10 @@ use agent_help::{DryRun, Help};
 use clap::{CommandFactory, FromArgMatches, Parser, Subcommand, error::ErrorKind};
 
 // Apart from the imports above, so its place does not hang on the name.
-use agent_xcode_core::{Add, Answer, Api, Doctor, Inventory, New, Refusal, Release, Request, Rule};
+use agent_xcode_core::{
+    Add, Answer, Api, Doctor, Inventory, New, Refusal, Release, Request, Rule, Simulator,
+    pool::IDLE_SECONDS,
+};
 #[cfg(feature = "local")]
 use agent_xcode_service as service;
 
@@ -54,7 +57,7 @@ enum Command {
     /// - `Packages/<Name>Kit`, the app's logic: a Swift package for iOS and macOS that imports no SwiftUI, UIKit or AppKit, holding an example rule, `Count`, never below zero, and the screen's `@Observable` model, with Swift Testing tests run on the host ([beliefs](help:beliefs), [shape](help:shape)).
     /// - `Apps/iOS` and `Apps/macOS`, for each platform chosen: the app's entry and one screen, the counter, laid out only, its controls labelled for VoiceOver, its count and controls given accessibility identifiers (`counter.count`, `counter.remove`, `counter.add`) and its text in Dynamic Type styles; with `--ui swiftui` a SwiftUI `App` and view, with `--ui native` UIKit's app and scene delegates and a view controller on iOS, AppKit's app delegate, menu and a view controller on macOS ([current-swiftui](help:current-swiftui), [uikit-appkit](help:uikit-appkit)).
     /// - `Tests/Render`: the screen rendered by the runtime's harness across [render](help:render)'s matrix, light and dark, the default and the AX3 text size (on iOS), the smallest and the largest width, each asserting what it says, its identifiers, that each word is inside the window, that no two overlap and, on iOS, that each control is 44×44 pt or more.
-    /// - `gate.sh`: `xcodegen generate`, `docfit check`, `truefit contract`, `slimfit check` (the package's `swift test`, on the host), then each platform's render tests through `xcodebuild test` with `CODE_SIGNING_ALLOWED=NO` and a DerivedData of its own, the iOS ones on a simulator it makes and deletes ([build-and-test](help:build-and-test), [hand-in](help:hand-in)).
+    /// - `gate.sh`: `xcodegen generate`, `docfit check`, `truefit contract`, `slimfit check` (the package's `swift test`, on the host), then each platform's render tests through `xcodebuild test` with `CODE_SIGNING_ALLOWED=NO` and a DerivedData of its own, the iOS ones on a simulator it leases from `agent-xcode simulator`'s pool and releases when it ends ([build-and-test](help:build-and-test), [hand-in](help:hand-in)).
     /// - With `--with store`, the store, in `Packages/<Name>Kit/Sources/<Name>Kit/Store`: SwiftData, versioned from its first release, `StoreSchemaV1` (a `VersionedSchema` holding an example model, `SavedCount`) and `StoreMigrationPlan` (a `SchemaMigrationPlan` with that one version and no stage); `Store.open(.memory)` and `Store.open(.file(url))`, one path for tests, previews and the app; and `StoreTests`, a count saved in memory and read back, and a store written to a file and read back when opened again. `Store`'s comment says how a changed model becomes a new version with its migration and its test ([shape](help:shape)).
     /// - With `--with l10n`, the app's words in a String Catalog, `Apps/Shared/Localizable.xcstrings`, which every app target builds, seeded with a key for each word the skeleton's screens show, translated into each of `--languages` (the first the catalog's sourceLanguage and `project.yml`'s `developmentLanguage`); `STRING_CATALOG_GENERATE_SYMBOLS` in `project.yml`, so the views name their words by the symbols Xcode generates, `Text(.addOne)`, never a literal; `LocalizationTests` in the package, holding every key translated into every language the catalog has, and no Swift file under `Apps/` writing words as a literal, each fault named by its key, or its file and line; and `Tests/Render/Layout/Languages.swift`, which adds to each platform's render matrix a row for each language the app ships and one for the longest ([l10n](help:l10n)).
     /// - With `--with api`, the backend's client: the OpenAPI document `--openapi` names, a path or an `http(s)` URL, as a backend agent-cli tool's `help openapi` answers it, in `Packages/<Name>Kit/Sources/<Name>Kit/openapi.json` beside `openapi-generator-config.yaml`, from which swift-openapi-generator's plugin generates the client at each build; the package depending on it and on agent-xcode's runtime at the same commit as `project.yml`, whose `AgentXcodeHTTP` is the transport; `Backend.swift`, which builds the `Client` on it; `agent-xcode.toml`'s `[api]`, recording where the document came from, its version and its hash, for `agent-xcode api`; and `-skipPackagePluginValidation` on each `xcodebuild` of `gate.sh` ([backend](help:backend)).
@@ -253,6 +256,23 @@ enum Command {
         #[command(flatten)]
         dry_run: DryRun,
     },
+    /// Leases and releases the booted iOS simulators a gate runs its tests on, from a pool this user's gates share: a boot is paid once, not once per run.
+    ///
+    /// A gate leases a device, runs on it by `-destination id=<udid>`, and releases it in its `trap … EXIT`; the release resets the device to what a fresh one has, so no run sees another's apps, keychain or grants ([build-and-test](help:build-and-test)):
+    ///
+    /// ```sh
+    /// udid=
+    /// trap '[ -z "$udid" ] || agent-xcode simulator release "$udid" >/dev/null' EXIT
+    /// lease=$(agent-xcode simulator lease --holder $$)
+    /// udid=$(printf '%s' "$lease" | sed -n 's/^{"udid":"\([^"]*\)"}$/\1/p')
+    /// ```
+    ///
+    /// The pool is one file, `agent-xcode/simulators.json` under the user's cache directory (`XDG_CACHE_HOME`, else `~/Library/Caches`), each change made under the lock of `simulators.lock` beside it, so leases at once each get a device of their own. It runs no daemon: each `lease` and `release` first shuts down and deletes every device idle past its time, and each `release` starts a detached `simulator reap` that does so when the device's idle time has passed. A device leased to a process that no longer runs (a gate killed before its trap) is reset and leased again as an idle one. The pool holds no more devices than it has leased at once, and sizes itself no further: factorium's host resource `ios-simulator` bounds how many gates lease at once. Every device it creates is named `agent-xcode pool <holder>`, and only those it deletes.
+    #[command(next_help_heading = "Run by the agent", verbatim_doc_comment)]
+    Simulator {
+        #[command(subcommand)]
+        action: SimulatorCommand,
+    },
     /// Shows one topic of this manual, or all of it.
     ///
     /// `agent-xcode help all` shows the whole manual. With no topic it answers what `agent-xcode --help` does.
@@ -261,6 +281,52 @@ enum Command {
         /// The topic, or `all`.
         #[arg(verbatim_doc_comment)]
         topic: Option<String>,
+    },
+}
+
+#[derive(Subcommand)]
+enum SimulatorCommand {
+    /// Leases a booted simulator: answers `{"udid": "…"}`, a device of the runtime and the device type asked for, booted, answering, and leased to `--holder` until it is released.
+    ///
+    /// It takes an idle device of the pool, else one whose holder no longer runs (reset first, as a release resets), else creates one (`xcrun simctl create`) and boots it. Before it answers it checks the device is booted and answers (`simctl getenv <udid> HOME`); a device that fails is deleted and replaced, once. It records the apps the device lists, so its release uninstalls each other one. It refuses: no iOS runtime or iPhone device type in this Xcode, or a `--runtime` or `--device-type` `simctl` does not list (`no_simulator`); and `simctl` failing twice to create, boot or check a device, naming what it said (`simulator_failed`).
+    #[command(verbatim_doc_comment)]
+    Lease {
+        /// The runtime's identifier, as `xcrun simctl list runtimes available` lists it; the newest iOS runtime when not given.
+        #[arg(long, value_name = "ID", verbatim_doc_comment)]
+        runtime: Option<String>,
+        /// The device type's identifier, as `xcrun simctl list devicetypes` lists it; the first iPhone when not given.
+        #[arg(long, value_name = "ID", verbatim_doc_comment)]
+        device_type: Option<String>,
+        /// The process the device is leased to, a gate's `$$`; the process that ran this when not given, which in a pipeline or a `$( … | … )` is a subshell that ends at once, so a gate gives its own.
+        #[arg(long, value_name = "PID", verbatim_doc_comment)]
+        holder: Option<u32>,
+    },
+    /// Releases a leased simulator: resets it to what a fresh device has, then keeps it booted and idle for the next lease.
+    ///
+    /// The reset uninstalls each app the device lists that it did not list at its lease, revokes every privacy grant (`simctl privacy <udid> reset all`), empties its keychain (`simctl keychain <udid> reset`), and sets the light appearance, the default text size and no increased contrast, clears any status bar override and simulated location, and empties the pasteboard. Then it starts a detached `agent-xcode simulator reap --after <idle>`, which shuts the device down and deletes it if it is still idle then. It answers `{"released": "<udid>", "uninstalled": ["<bundle id>", …]}`. It refuses a udid the pool holds no lease of (`not_leased`), and a reset `simctl` fails, deleting the device (`simulator_failed`).
+    #[command(verbatim_doc_comment)]
+    Release {
+        /// The udid `simulator lease` answered.
+        #[arg(verbatim_doc_comment)]
+        udid: String,
+        /// How long the device stays booted and idle before it is shut down and deleted, in seconds.
+        #[arg(long, value_name = "SECONDS", default_value_t = IDLE_SECONDS, verbatim_doc_comment)]
+        idle: u64,
+    },
+    /// Lists the pool: `{"devices": [{"udid", "runtime", "device_type", "state", "leased_by", "idle_since", "idle_for", "apps"}]}`, `state` one of `booting`, `leased`, `idle` and `stale` (its holder died before releasing it), `leased_by` the holder's process while booting or leased, `idle_since` when it became idle or stale, in seconds since the epoch. It reads the pool and changes nothing.
+    #[command(verbatim_doc_comment)]
+    Status,
+    /// Waits `--after` seconds, then shuts down and deletes each device of the pool idle past its time, and each booting for a holder that no longer runs: answers `{"reaped": ["<udid>", …]}`. `release` starts one, detached; run by hand it reaps at once.
+    #[command(verbatim_doc_comment)]
+    Reap {
+        /// How long to wait first, in seconds.
+        #[arg(
+            long,
+            value_name = "SECONDS",
+            default_value_t = 0,
+            verbatim_doc_comment
+        )]
+        after: u64,
     },
 }
 
@@ -382,6 +448,20 @@ fn run(args: impl IntoIterator<Item = OsString>) -> Printed {
             version,
             dir,
             dry_run,
+        }),
+        Command::Simulator { action } => Request::Simulator(match action {
+            SimulatorCommand::Lease {
+                runtime,
+                device_type,
+                holder,
+            } => Simulator::Lease {
+                runtime,
+                device_type,
+                holder,
+            },
+            SimulatorCommand::Release { udid, idle } => Simulator::Release { udid, idle },
+            SimulatorCommand::Status => Simulator::Status,
+            SimulatorCommand::Reap { after } => Simulator::Reap { after },
         }),
     };
     Printed::Answer(transport(request))

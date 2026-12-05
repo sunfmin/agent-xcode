@@ -6,8 +6,9 @@
 #
 # Each app takes the runtime from this tree, pinned in project.yml to the
 # commit this binary was built from, which may not be pushed yet, and its
-# `agent-xcode doctor` is the binary built here. Each app's gate makes and
-# deletes its own simulator, under the caller's ios-simulator resource. An app
+# `agent-xcode doctor` and `agent-xcode simulator` are the binary built here.
+# Each app's gate leases its simulator from the pool and releases it reset,
+# under the caller's ios-simulator resource. An app
 # `--with l10n` is made in three languages (its tests every key translated
 # into each and no view writing words as a literal, its render rows one per
 # language); `--with store`, its tests a round trip through a file and one in

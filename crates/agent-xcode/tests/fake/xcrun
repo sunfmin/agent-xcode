@@ -1,0 +1,90 @@
+#!/bin/sh
+# A stand-in for `xcrun simctl`, as `agent-xcode simulator` calls it
+# (crates/agent-xcode-service/src/simctl.rs), for the binary's tests of the
+# pool: crates/agent-xcode/tests/simulator.rs. Its state is a directory,
+# $FAKE_XCRUN_STATE: devices/<udid>/{state,kind,apps/<bundle id>}, and
+# `calls`, one line per call that changes a device. FAKE_XCRUN_BOOT_SECONDS
+# makes a boot take that long; FAKE_XCRUN_NO_RUNTIMES lists no runtime.
+# A real device's reset is held by tests/simulator_device.rs.
+set -eu
+state=${FAKE_XCRUN_STATE:?}
+mkdir -p "$state/devices"
+[ "${1:-}" = simctl ] || { echo "xcrun: only simctl here" >&2; exit 2; }
+shift
+command=${1:-}
+[ $# -gt 0 ] && shift
+device() { echo "$state/devices/$1"; }
+exists() {
+	[ -d "$(device "$1")" ] || { echo "Invalid device: $1" >&2; exit 164; }
+}
+booted() {
+	exists "$1"
+	[ "$(cat "$(device "$1")/state")" = Booted ] || { echo "Unable to $command: device is not booted" >&2; exit 149; }
+}
+called() { echo "$*" >>"$state/calls"; }
+
+case $command in
+list)
+	case "$*" in
+	"-j runtimes available")
+		if [ -n "${FAKE_XCRUN_NO_RUNTIMES:-}" ]; then
+			echo '{"runtimes":[]}'
+		else
+			echo '{"runtimes":[{"identifier":"com.apple.CoreSimulator.SimRuntime.iOS-26-0","name":"iOS 26.0"},{"identifier":"com.apple.CoreSimulator.SimRuntime.iOS-27-2-iPhone19-4","name":"iOS 27.2"},{"identifier":"com.apple.CoreSimulator.SimRuntime.iOS-27-2","name":"iOS 27.2"},{"identifier":"com.apple.CoreSimulator.SimRuntime.watchOS-12-0","name":"watchOS 12.0"}]}'
+		fi
+		;;
+	"-j devicetypes")
+		echo '{"devicetypes":[{"identifier":"com.apple.CoreSimulator.SimDeviceType.iPad-Pro-13-inch-M5","name":"iPad Pro 13-inch (M5)"},{"identifier":"com.apple.CoreSimulator.SimDeviceType.iPhone-18-Pro","name":"iPhone 18 Pro"},{"identifier":"com.apple.CoreSimulator.SimDeviceType.iPhone-17","name":"iPhone 17"}]}'
+		;;
+	*) echo "xcrun simctl list: not here: $*" >&2; exit 2 ;;
+	esac
+	;;
+create)
+	udid=$(uuidgen)
+	mkdir -p "$(device "$udid")/apps"
+	echo Shutdown >"$(device "$udid")/state"
+	echo "$2 $3" >"$(device "$udid")/kind"
+	touch "$(device "$udid")/apps/com.apple.mobilesafari"
+	called create "$udid"
+	echo "$udid"
+	;;
+bootstatus)
+	exists "$1"
+	sleep "${FAKE_XCRUN_BOOT_SECONDS:-0}"
+	echo Booted >"$(device "$1")/state"
+	called boot "$1"
+	;;
+getenv)
+	booted "$1"
+	echo "$(device "$1")/data"
+	;;
+listapps)
+	booted "$1"
+	printf '{\n'
+	for app in "$(device "$1")"/apps/*; do
+		[ -e "$app" ] || continue
+		id=${app##*/}
+		printf '    "%s" =     {\n        CFBundleIdentifier = "%s";\n    };\n' "$id" "$id"
+	done
+	printf '}\n'
+	;;
+uninstall)
+	booted "$1"
+	rm -f "$(device "$1")/apps/$2"
+	called uninstall "$1" "$2"
+	;;
+privacy | keychain | ui | status_bar | location | pbcopy)
+	booted "$1"
+	called "$command" "$@"
+	;;
+shutdown)
+	exists "$1"
+	echo Shutdown >"$(device "$1")/state"
+	;;
+delete)
+	exists "$1"
+	rm -rf "$(device "$1")"
+	called delete "$1"
+	;;
+*) echo "xcrun simctl: not here: $command" >&2; exit 2 ;;
+esac

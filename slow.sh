@@ -3,8 +3,8 @@
 # (factorium.toml's [gate] slow). Five apps `agent-xcode new` makes, each green
 # on its own gate (samples.sh): `--platforms ios`, `ios,macos`, `ios,macos
 # --ui native`, `ios,macos --with store,l10n` and `ios,macos --ui native
-# --with l10n`. gate.sh runs the sixth, `--with api`: each app's gate makes and
-# boots a simulator of its own, so a landing runs one and a promotion the rest.
+# --with l10n`. gate.sh runs the sixth, `--with api`: each app's gate leases a
+# simulator from the pool, so a landing runs one and a promotion the rest.
 set -euo pipefail
 cd "$(dirname "$0")"
 

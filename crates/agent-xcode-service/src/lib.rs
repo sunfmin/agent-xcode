@@ -12,6 +12,8 @@ mod doctor;
 mod inventory;
 mod new;
 mod release;
+mod simctl;
+mod simulator;
 mod walk;
 
 /// Answers `request`: the one function every command runs through.
@@ -23,6 +25,7 @@ pub fn handle(request: Request) -> Answer {
         Request::Inventory(asked) => inventory::inventory(&asked),
         Request::Api(asked) => api::api(&asked),
         Request::Release(asked) => release::release(&asked),
+        Request::Simulator(asked) => simulator::simulator(&asked),
     }
 }
 

@@ -53,18 +53,19 @@ xcodebuild test -quiet -project {{Name}}.xcodeproj -scheme {{Name}}Mac \
 {{/macos}}
 {{#ios}}
 
-# The iOS build and its render tests, on a simulator this run makes and
-# deletes, so no run shares a device or its state with another: the newest
-# iOS runtime and the first iPhone this Xcode has
-# (`agent-xcode help build-and-test`).
-runtime=$(xcrun simctl list runtimes available | sed -n 's/^iOS .* - \(com\.apple\.CoreSimulator\.SimRuntime\.iOS-[0-9-]*\)$/\1/p' | tail -1)
-device=$(xcrun simctl list devicetypes | sed -n 's/^iPhone.*(\(com\.apple\.CoreSimulator\.SimDeviceType\.[^)]*\))$/\1/p' | head -1)
-if [ -z "$runtime" ] || [ -z "$device" ]; then
-	echo "gate: no iOS simulator runtime or iPhone device type in this Xcode (\`xcrun simctl list\`); install one: \`xcodebuild -downloadPlatform iOS\`" >&2
+# The iOS build and its render tests, on a simulator leased from agent-xcode's
+# pool: booted once for this user's gates, the newest iOS runtime and the
+# first iPhone this Xcode has, and released when the run ends, which resets
+# it to what a fresh device has, so no run sees another's apps, keychain or
+# privacy grants (`agent-xcode simulator --help`).
+udid=
+trap '[ -z "$udid" ] || agent-xcode simulator release "$udid" >/dev/null' EXIT
+lease=$(agent-xcode simulator lease --holder $$)
+udid=$(printf '%s' "$lease" | sed -n 's/^{"udid":"\([^"]*\)"}$/\1/p')
+if [ -z "$udid" ]; then
+	echo "gate: agent-xcode simulator lease leased no simulator: $lease" >&2
 	exit 1
 fi
-udid=$(xcrun simctl create "{{Name}} gate $$" "$device" "$runtime")
-trap 'xcrun simctl shutdown "$udid" >/dev/null 2>&1 || true; xcrun simctl delete "$udid" || true' EXIT
 rm -rf "$build/ios.xcresult"
 xcodebuild test -quiet -project {{Name}}.xcodeproj -scheme {{Name}} \
 	-destination "id=$udid" -only-testing:{{Name}}RenderTests \

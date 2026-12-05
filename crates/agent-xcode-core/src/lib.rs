@@ -9,6 +9,8 @@ extern crate flux_core;
 
 use serde::{Deserialize, Serialize};
 
+pub mod pool;
+
 /// The binary's name, as its messages write it.
 pub const BINARY: &str = "agent-xcode";
 
@@ -30,6 +32,8 @@ pub enum Request {
     Api(Api),
     /// `agent-xcode release`.
     Release(Release),
+    /// `agent-xcode simulator`.
+    Simulator(Simulator),
 }
 
 /// What `agent-xcode release` was asked for.
@@ -42,6 +46,28 @@ pub struct Release {
     pub dir: Option<String>,
     /// Archive and export, upload nothing.
     pub dry_run: bool,
+}
+
+/// What `agent-xcode simulator` was asked for: one action on the pool of
+/// booted simulators gates lease.
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(tag = "action", rename_all = "snake_case")]
+pub enum Simulator {
+    /// `simulator lease`: a booted device of `runtime` and `device_type`,
+    /// the newest iOS runtime and the first iPhone when not given, leased to
+    /// `holder`, the process that called it when not given.
+    Lease {
+        runtime: Option<String>,
+        device_type: Option<String>,
+        holder: Option<u32>,
+    },
+    /// `simulator release`: `udid` reset, then idle for `idle` seconds.
+    Release { udid: String, idle: u64 },
+    /// `simulator status`: every device of the pool.
+    Status,
+    /// `simulator reap`: after `after` seconds, each device idle past its
+    /// time shut down and deleted.
+    Reap { after: u64 },
 }
 
 /// What `agent-xcode api` was asked for.
@@ -137,6 +163,18 @@ pub enum Answer {
         uploaded: Vec<Uploaded>,
         findings: Vec<Finding>,
     },
+    /// `simulator lease`'s answer: the device leased.
+    Leased { udid: String },
+    /// `simulator release`'s answer: the device released, and each app its
+    /// lease installed, uninstalled.
+    Released {
+        released: String,
+        uninstalled: Vec<String>,
+    },
+    /// `simulator status`'s answer: every device of the pool.
+    Pool { devices: Vec<pool::Device> },
+    /// `simulator reap`'s answer: each device shut down and deleted.
+    Reaped { reaped: Vec<String> },
     /// A refused command: what went wrong, every fault at once.
     Refused { error: String, faults: Vec<Fault> },
 }
@@ -229,7 +267,7 @@ pub enum Rule {
     Storyboard,
     /// A model (`.mlmodel`, `.mlpackage`, `.mlmodelc`) is committed, or a single file over 5 MB ([prohibitions](help:prohibitions)).
     CommittedData,
-    /// An `xcodebuild` run of the gate lacks `-derivedDataPath` or `-clonedSourcePackagesDirPath`, or names its simulator by `name=` and not `id=` ([build-and-test](help:build-and-test)).
+    /// An `xcodebuild` run of the gate lacks `-derivedDataPath` or `-clonedSourcePackagesDirPath`, or names its simulator by `name=` and not `id=`; a line of the gate uses the `booted` simulator; or the gate leases one (`agent-xcode simulator lease`) and no `trap` releases it ([build-and-test](help:build-and-test)).
     GateIsolation,
     /// The gate signs with an identity (`CODE_SIGN_IDENTITY` other than `-`), a team, a profile or a certificate ([build-and-test](help:build-and-test)).
     GateSigning,
@@ -293,6 +331,12 @@ pub enum Refusal {
     BuildFailed,
     /// App Store Connect refused the upload, or failed to process the build, or did not finish within the time `release` waits: the message holds what it answered.
     UploadFailed,
+    /// `simulator lease` found no iOS runtime or iPhone device type in this Xcode, or none of the `--runtime` or `--device-type` given.
+    NoSimulator,
+    /// `simctl` failed on a device of the pool: its create, its boot, its check that it answers or its reset, twice for a lease; the message says what it said, and a device that failed is deleted.
+    SimulatorFailed,
+    /// `simulator release` names a device the pool holds no lease of: it was never leased, was released already, or was reaped.
+    NotLeased,
     /// `inventory --dir` holds no render test's output, no `<name>.json` beside a `<name>.png`: its render tests have not run on the iOS simulator, or ran on a runtime that writes no `<name>.json`.
     NotRendered,
 }

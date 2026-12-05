@@ -1,0 +1,329 @@
+//! `agent-xcode simulator`: the pool of booted simulators gates lease, its
+//! file under the user's cache directory, changed under a lock of its own.
+//! What each action decides is `agent_xcode_core::pool`'s; this reads the
+//! file, the clock and which holders run, and does it through `simctl`.
+
+use std::{
+    fs::{self, File},
+    os::unix::process::CommandExt,
+    path::PathBuf,
+    process::{Command, Stdio},
+    thread,
+    time::{Duration, SystemTime, UNIX_EPOCH},
+};
+
+use agent_xcode_core::{
+    Answer, Fault, Refusal, Simulator,
+    pool::{Lease, Pool},
+};
+
+use crate::simctl;
+
+/// The pool's file, in its directory.
+const FILE: &str = "simulators.json";
+
+/// How many devices one lease tries before it gives up: one that fails its
+/// boot, its check or its reset is deleted and replaced, once.
+const TRIES: usize = 2;
+
+/// Answers `agent-xcode simulator`.
+pub fn simulator(asked: &Simulator) -> Answer {
+    match asked {
+        Simulator::Lease {
+            runtime,
+            device_type,
+            holder,
+        } => lease(
+            runtime.as_deref(),
+            device_type.as_deref(),
+            holder.unwrap_or_else(std::os::unix::process::parent_id),
+        ),
+        Simulator::Release { udid, idle } => release(udid, *idle),
+        Simulator::Status => locked(|pool| Ok(pool.clone())).map_or_else(
+            |fault| Answer::refused(vec![fault]),
+            |pool| Answer::Pool {
+                devices: pool.devices,
+            },
+        ),
+        Simulator::Reap { after } => {
+            thread::sleep(Duration::from_secs(*after));
+            match settle() {
+                Ok(reaped) => Answer::Reaped { reaped },
+                Err(fault) => Answer::refused(vec![fault]),
+            }
+        }
+    }
+}
+
+/// Leases a booted device of `runtime` and `device_type` to `holder`.
+fn lease(runtime: Option<&str>, device_type: Option<&str>, holder: u32) -> Answer {
+    let (runtime, device_type) = match kind(runtime, device_type) {
+        Ok(kind) => kind,
+        Err(fault) => return Answer::refused(vec![fault]),
+    };
+    let mut said = Vec::new();
+    for _ in 0..TRIES {
+        let taken = locked(|pool| {
+            let dropped = settled(pool);
+            let lease = pool.lease(&runtime, &device_type, holder);
+            let udid = match &lease {
+                Lease::Ready(udid) | Lease::Reset { udid, .. } => udid.clone(),
+                Lease::Create => {
+                    let name = format!("agent-xcode pool {holder}");
+                    let udid = simctl::create(&name, &device_type, &runtime)
+                        .map_err(|why| failed(why, "see that `xcrun simctl create` works here"))?;
+                    pool.booting(udid.clone(), runtime.clone(), device_type.clone(), holder);
+                    udid
+                }
+            };
+            Ok((dropped, lease, udid))
+        });
+        let (dropped, lease, udid) = match taken {
+            Ok(taken) => taken,
+            Err(fault) => return Answer::refused(vec![fault]),
+        };
+        delete_all(&dropped);
+        let ready = match lease {
+            Lease::Ready(_) => simctl::answers(&udid),
+            Lease::Reset { apps, .. } => reset(&udid, &apps).and_then(|_| simctl::answers(&udid)),
+            Lease::Create => simctl::boot(&udid).and_then(|()| simctl::answers(&udid)),
+        }
+        .and_then(|()| simctl::apps(&udid));
+        match ready {
+            Ok(apps) => {
+                let recorded = locked(|pool| Ok(pool.leased(&udid, apps)));
+                return match recorded {
+                    Ok(true) => Answer::Leased { udid },
+                    Ok(false) => Answer::refused(vec![failed(
+                        format!("{udid} left the pool while it was leased"),
+                        "run `agent-xcode simulator lease` again",
+                    )]),
+                    Err(fault) => Answer::refused(vec![fault]),
+                };
+            }
+            Err(why) => {
+                said.push(why);
+                if let Err(fault) = discard(&udid) {
+                    return Answer::refused(vec![fault]);
+                }
+            }
+        }
+    }
+    Answer::refused(vec![failed(
+        format!(
+            "no device of the pool booted and answered: {}",
+            said.join("; ")
+        ),
+        "see that `xcrun simctl bootstatus <udid> -b` boots a simulator here; each device that failed is deleted",
+    )])
+}
+
+/// The runtime and the device type a lease asks for, each checked; the
+/// newest iOS runtime and the first iPhone when not given.
+fn kind(runtime: Option<&str>, device_type: Option<&str>) -> Result<(String, String), Fault> {
+    let none = |what: String| Fault {
+        code: Refusal::NoSimulator,
+        message: what,
+        fix: String::from(
+            "install an iOS simulator runtime, `xcodebuild -downloadPlatform iOS`, or name one `xcrun simctl list runtimes available` and `xcrun simctl list devicetypes` list",
+        ),
+    };
+    let listed = |found: Result<Option<String>, String>, what: &str| match found {
+        Ok(Some(found)) => Ok(found),
+        Ok(None) => Err(none(format!(
+            "this Xcode has no {what} (`xcrun simctl list`)"
+        ))),
+        Err(why) => Err(failed(why, "see that `xcrun simctl list` works here")),
+    };
+    let given = |given: &str| match simctl::knows(given) {
+        Ok(true) => Ok(String::from(given)),
+        Ok(false) => Err(none(format!("`xcrun simctl list` lists no `{given}`"))),
+        Err(why) => Err(failed(why, "see that `xcrun simctl list` works here")),
+    };
+    let runtime = match runtime {
+        Some(runtime) => given(runtime)?,
+        None => listed(simctl::newest_ios(), "iOS simulator runtime")?,
+    };
+    let device_type = match device_type {
+        Some(device_type) => given(device_type)?,
+        None => listed(simctl::first_iphone(), "iPhone device type")?,
+    };
+    Ok((runtime, device_type))
+}
+
+/// Releases `udid`: resets it, marks it idle for `idle` seconds, and starts
+/// the reaper that deletes it if it is still idle then.
+fn release(udid: &str, idle: u64) -> Answer {
+    let apps = locked(|pool| Ok((settled(pool), pool.releasing(udid))));
+    let (dropped, apps) = match apps {
+        Ok(found) => found,
+        Err(fault) => return Answer::refused(vec![fault]),
+    };
+    delete_all(&dropped);
+    let Some(apps) = apps else {
+        return Answer::refused(vec![Fault {
+            code: Refusal::NotLeased,
+            message: format!("the pool holds no lease of {udid}"),
+            fix: String::from(
+                "release only the udid `agent-xcode simulator lease` answered, once; `agent-xcode simulator status` lists the pool",
+            ),
+        }]);
+    };
+    let uninstalled = match reset(udid, &apps) {
+        Ok(uninstalled) => uninstalled,
+        Err(why) => {
+            let _ = discard(udid);
+            return Answer::refused(vec![failed(
+                format!("{udid} could not be reset, so it was deleted: {why}"),
+                "nothing to do: the next lease makes a device in its place",
+            )]);
+        }
+    };
+    let released = locked(|pool| Ok(pool.release(udid, now(), idle)));
+    if let Err(fault) = released {
+        return Answer::refused(vec![fault]);
+    }
+    reaper(idle);
+    Answer::Released {
+        released: String::from(udid),
+        uninstalled,
+    }
+}
+
+/// Resets `udid` to what a fresh device has: each app it lists that `apps`,
+/// what it listed at its lease, does not, uninstalled, then the rest of
+/// [`simctl::reset`]. Answers the apps uninstalled.
+fn reset(udid: &str, apps: &[String]) -> Result<Vec<String>, String> {
+    let installed: Vec<String> = simctl::apps(udid)?
+        .into_iter()
+        .filter(|app| !apps.contains(app))
+        .collect();
+    for app in &installed {
+        simctl::uninstall(udid, app)?;
+    }
+    simctl::reset(udid)?;
+    Ok(installed)
+}
+
+/// Starts `agent-xcode simulator reap --after <idle>`, detached: in a
+/// process group of its own, so the gate's end does not end it, with nothing
+/// to read or write.
+fn reaper(idle: u64) {
+    let Ok(binary) = std::env::current_exe() else {
+        return;
+    };
+    let _ = Command::new(binary)
+        .args(["simulator", "reap", "--after", &idle.to_string()])
+        .stdin(Stdio::null())
+        .stdout(Stdio::null())
+        .stderr(Stdio::null())
+        .process_group(0)
+        .spawn();
+}
+
+/// Settles the pool and deletes what it dropped: each device idle past its
+/// time, and each booting for a holder that died. A pool with no file holds
+/// nothing, and is left without one.
+fn settle() -> Result<Vec<String>, Fault> {
+    if !directory().join(FILE).exists() {
+        return Ok(Vec::new());
+    }
+    let dropped = locked(|pool| Ok(settled(pool)))?;
+    delete_all(&dropped);
+    Ok(dropped)
+}
+
+/// Settles `pool` now, with the holders that no longer run: the devices it
+/// dropped, to delete once the lock is let go.
+fn settled(pool: &mut Pool) -> Vec<String> {
+    pool.settle(now(), &dead(&pool.holders()))
+}
+
+/// Deletes `udid`, which failed its check or its reset, and drops it from
+/// the pool.
+fn discard(udid: &str) -> Result<(), Fault> {
+    let _ = simctl::delete(udid);
+    locked(|pool| {
+        pool.remove(udid);
+        Ok(())
+    })
+}
+
+/// Deletes each of `udids`, which the pool no longer holds.
+fn delete_all(udids: &[String]) {
+    for udid in udids {
+        let _ = simctl::delete(udid);
+    }
+}
+
+/// Which of `holders` no longer run.
+fn dead(holders: &[u32]) -> Vec<u32> {
+    holders
+        .iter()
+        .copied()
+        .filter(|holder| {
+            !Command::new("kill")
+                .args(["-0", &holder.to_string()])
+                .stderr(Stdio::null())
+                .status()
+                .is_ok_and(|status| status.success())
+        })
+        .collect()
+}
+
+/// Seconds since the epoch.
+fn now() -> u64 {
+    SystemTime::now()
+        .duration_since(UNIX_EPOCH)
+        .map_or(0, |since| since.as_secs())
+}
+
+/// The pool's directory: `agent-xcode` under the user's cache directory,
+/// `XDG_CACHE_HOME` when set, else `~/Library/Caches`.
+fn directory() -> PathBuf {
+    let cache = match std::env::var_os("XDG_CACHE_HOME") {
+        Some(cache) if !cache.is_empty() => PathBuf::from(cache),
+        _ => PathBuf::from(std::env::var_os("HOME").unwrap_or_default()).join("Library/Caches"),
+    };
+    cache.join("agent-xcode")
+}
+
+/// Runs `change` on the pool under its lock, and writes the pool back whole
+/// when `change` succeeds.
+fn locked<T>(change: impl FnOnce(&mut Pool) -> Result<T, Fault>) -> Result<T, Fault> {
+    let dir = directory();
+    let unwritable = |why: String| {
+        failed(
+            format!("the pool's file in {} {why}", dir.display()),
+            "see that the user's cache directory is writable",
+        )
+    };
+    fs::create_dir_all(&dir).map_err(|error| unwritable(format!("could not be made: {error}")))?;
+    let lock = File::create(dir.join("simulators.lock"))
+        .map_err(|error| unwritable(format!("could not be locked: {error}")))?;
+    lock.lock()
+        .map_err(|error| unwritable(format!("could not be locked: {error}")))?;
+    let file = dir.join(FILE);
+    let mut pool: Pool = match fs::read_to_string(&file) {
+        Ok(text) => serde_json::from_str(&text)
+            .map_err(|error| unwritable(format!("is not the pool's: {error}")))?,
+        Err(_) => Pool::default(),
+    };
+    let answer = change(&mut pool)?;
+    let text = serde_json::to_string_pretty(&pool)
+        .map_err(|error| unwritable(format!("could not be written: {error}")))?;
+    let beside = dir.join("simulators.json.new");
+    fs::write(&beside, text)
+        .and_then(|()| fs::rename(&beside, &file))
+        .map_err(|error| unwritable(format!("could not be written: {error}")))?;
+    Ok(answer)
+}
+
+/// A `simulator_failed` fault: `why`, and its fix.
+fn failed(why: String, fix: &str) -> Fault {
+    Fault {
+        code: Refusal::SimulatorFailed,
+        message: why,
+        fix: String::from(fix),
+    }
+}
