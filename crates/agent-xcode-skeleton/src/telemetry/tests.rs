@@ -128,8 +128,8 @@ fn each_edition_has_its_endpoint() {
         );
         assert!(
             values.contains(&format!(
-                "URL(string: \"https://{edition}.example.com/telemetry\")!, edition: \"{edition}\")"
-            )),
+                "let telemetryBackend = \"https://{edition}.example.com\"\n"
+            )) && values.contains(&format!("edition: \"{edition}\")")),
             "{values}"
         );
     }
