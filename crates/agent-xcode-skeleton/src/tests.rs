@@ -807,6 +807,18 @@ fn pull_rewrites_the_document_and_its_record() {
     );
 }
 
+/// A record whose last line has no newline keeps that line whole, the
+/// `[api]` table on a line of its own after it.
+#[test]
+fn rerecording_a_record_without_a_last_newline_keeps_its_last_line() {
+    let rerecorded =
+        super::api::rerecorded("name = \"Tally\"", &document("/srv/openapi.json", "{}"));
+    assert!(
+        rerecorded.starts_with("name = \"Tally\"\n[api]\n"),
+        "{rerecorded}"
+    );
+}
+
 #[test]
 fn pull_refuses_no_app_an_app_without_api_and_no_document() {
     let faults = pull("here", None, None).unwrap_err();
