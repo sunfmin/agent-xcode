@@ -1,0 +1,45 @@
+{
+  "tip": "c51bb992849d52fa4735d793b3a72a091eef0717",
+  "from": "5369245fba609bd36f6d7afaceeea04e0405aa71",
+  "pool": 25,
+  "drawn": {
+    "rust": [
+      {
+        "name": "crates/agent-xcode-doctor/src/lib.rs:335:44: replace < with == in skeleton_version",
+        "outcome": "killed"
+      },
+      {
+        "name": "crates/agent-xcode-doctor/src/lib.rs:322:5: replace skeleton_version -> (Vec<Drift>, Vec<Drift>) with (vec![Default::default()], vec![])",
+        "outcome": "unviable"
+      },
+      {
+        "name": "crates/agent-xcode-service/src/doctor.rs:44:55: replace += with *= in next",
+        "outcome": "killed"
+      },
+      {
+        "name": "crates/agent-xcode-service/src/doctor.rs:37:5: replace next -> Answer with Default::default()",
+        "outcome": "unviable"
+      },
+      {
+        "name": "crates/agent-xcode-service/src/lib.rs:25:5: replace handle -> Answer with Default::default()",
+        "outcome": "unviable"
+      },
+      {
+        "name": "crates/agent-xcode-doctor/src/lib.rs:322:5: replace skeleton_version -> (Vec<Drift>, Vec<Drift>) with (vec![], vec![])",
+        "outcome": "killed"
+      },
+      {
+        "name": "crates/agent-xcode-doctor/src/lib.rs:88:5: replace doctor -> Judged with Default::default()",
+        "outcome": "unviable"
+      },
+      {
+        "name": "crates/agent-xcode-doctor/src/lib.rs:335:44: replace < with <= in skeleton_version",
+        "outcome": "killed"
+      },
+      {
+        "name": "crates/agent-xcode-doctor/src/lib.rs:190:5: replace kind -> String with String::new()",
+        "outcome": "killed"
+      }
+    ]
+  }
+}
