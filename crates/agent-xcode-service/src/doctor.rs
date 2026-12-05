@@ -8,7 +8,7 @@
 
 use std::{fs, path::Path, process::Command};
 
-use agent_xcode_core::{Answer, BINARY, Doctor, Drift, Next, Rule, VERSION};
+use agent_xcode_core::{Answer, BINARY, Doctor, Drift, Next, Rule, Tasks, VERSION};
 use agent_xcode_doctor::{File, Judged, doctor as judge, reads, tasks};
 
 use crate::{repository, resources, walk::walk};
@@ -49,20 +49,18 @@ pub fn next(asked: &Next) -> Answer {
     } else {
         "do each task by its steps, then check its accept and commit"
     });
-    if asked.all {
-        Answer::Tasks {
-            by,
-            tasks,
-            counts,
-            next,
-        }
+    let tasks = if asked.all {
+        Tasks::All { tasks }
     } else {
-        Answer::Task {
-            by,
+        Tasks::First {
             task: tasks.into_iter().next().map(Box::new),
-            counts,
-            next,
         }
+    };
+    Answer::Next {
+        by,
+        tasks,
+        counts,
+        next,
     }
 }
 

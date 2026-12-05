@@ -474,15 +474,7 @@ fn an_app_one_skeleton_behind_passes_doctor_with_its_debt_on_stderr_and_next_lis
     for file in files {
         let path = root.join(&file.path);
         std::fs::create_dir_all(path.parent().unwrap()).unwrap();
-        let contents = match file.path.as_str() {
-            "gate.sh" => file.contents.replacen(
-                &format!("{MARK}{SKELETON}, "),
-                &format!("{MARK}{}, ", SKELETON - 1),
-                1,
-            ),
-            _ => file.contents,
-        };
-        std::fs::write(&path, contents).unwrap();
+        std::fs::write(&path, &file.contents).unwrap();
         #[cfg(unix)]
         if file.executable {
             use std::os::unix::fs::PermissionsExt;
@@ -490,30 +482,27 @@ fn an_app_one_skeleton_behind_passes_doctor_with_its_debt_on_stderr_and_next_lis
         }
     }
     let dir = root.to_str().unwrap();
-    // No factorium on the PATH: `doctor` asks this host's for no resource.
-    let doctor = binary(&["doctor", "--dir", dir])
-        .env("PATH", "/usr/bin:/bin")
-        .output()
-        .unwrap();
     let next_of = |args: &[&str]| {
         let mut command = binary(args);
         command.env("PATH", "/usr/bin:/bin");
         run(command)
     };
+    let (current, _) = next_of(&["next", "--dir", dir]);
+    let gate = root.join("gate.sh");
+    let written = std::fs::read_to_string(&gate).unwrap();
+    let behind = written.replacen(
+        &format!("{MARK}{SKELETON}, "),
+        &format!("{MARK}{}, ", SKELETON - 1),
+        1,
+    );
+    std::fs::write(&gate, behind).unwrap();
+    // No factorium on the PATH: `doctor` asks this host's for no resource.
+    let doctor = binary(&["doctor", "--dir", dir])
+        .env("PATH", "/usr/bin:/bin")
+        .output()
+        .unwrap();
     let (next, code) = next_of(&["next", "--all", "--dir", dir]);
     let (first, _) = next_of(&["next", "--dir", dir]);
-    let gate = root.join("gate.sh");
-    let behind = std::fs::read_to_string(&gate).unwrap();
-    std::fs::write(
-        &gate,
-        behind.replacen(
-            &format!("{MARK}{}, ", SKELETON - 1),
-            &format!("{MARK}{SKELETON}, "),
-            1,
-        ),
-    )
-    .unwrap();
-    let (current, _) = next_of(&["next", "--dir", dir]);
     std::fs::remove_dir_all(&root).unwrap();
     let (refused, refused_code) = next_of(&["next", "--dir", "/no/such/repository"]);
     assert_eq!(first["task"], next["tasks"][0], "{first}");

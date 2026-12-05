@@ -253,17 +253,11 @@ pub enum Answer {
     },
     /// `doctor`'s answer: each drift from the rules, with its rule and fix.
     Doctor { findings: Vec<Drift> },
-    /// `next --all`'s answer: every task, how many of each kind, what to do.
-    Tasks {
+    /// `next`'s answer: its tasks, how many of each kind, what to do.
+    Next {
         by: String,
-        tasks: Vec<Task>,
-        counts: std::collections::BTreeMap<String, usize>,
-        next: String,
-    },
-    /// `next`'s answer: the first task, none when there is none.
-    Task {
-        by: String,
-        task: Option<Box<Task>>,
+        #[serde(flatten)]
+        tasks: Tasks,
         counts: std::collections::BTreeMap<String, usize>,
         next: String,
     },
@@ -379,6 +373,15 @@ pub struct Drift {
     pub line: Option<usize>,
     pub finding: String,
     pub fix: String,
+}
+
+/// `next`'s tasks: every one with `--all`, else the first, none when there
+/// is none.
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(untagged)]
+pub enum Tasks {
+    All { tasks: Vec<Task> },
+    First { task: Option<Box<Task>> },
 }
 
 /// A task of `next`, in the form factorium's idle work files: one change
