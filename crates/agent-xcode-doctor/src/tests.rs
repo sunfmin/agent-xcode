@@ -637,3 +637,92 @@ fn a_third_party_package_undeclared_drifts_and_apples_or_one_declared_do_not() {
         )]
     );
 }
+
+#[test]
+fn task_detached_or_assume_isolated_with_no_comment_drifts_and_one_commented_does_not() {
+    let path = "Apps/iOS/Work.swift";
+    let bare = "func work() {\n    Task.detached { await crunch() }\n    MainActor.assumeIsolated { draw() }\n}\n";
+    assert_eq!(
+        drifts(&with(app(), path, bare)),
+        vec![
+            drift(Rule::UnsafeConcurrency, path, Some(2)),
+            drift(Rule::UnsafeConcurrency, path, Some(3)),
+        ]
+    );
+    let said = "func work() {\n    // Off the actor: the decode must not inherit its priority.\n    Task.detached { await crunch() }\n    MainActor.assumeIsolated { draw() } // the delegate is called on main\n    // Task.detached was here.\n}\n";
+    assert_eq!(drifts(&with(app(), path, said)), vec![]);
+}
+
+#[test]
+fn gcd_drifts_unless_in_a_comment_or_departed_from() {
+    let path = "Apps/iOS/Old.swift";
+    let old = "import Foundation\n\nlet queue = DispatchQueue(label: \"q\")\nlet done = DispatchSemaphore(value: 0)\nlet group = DispatchGroup()\nfunc later() { DispatchQueue.main.async { } }\n";
+    assert_eq!(
+        drifts(&with(app(), path, old)),
+        (3..=6)
+            .map(|line| drift(Rule::Gcd, path, Some(line)))
+            .collect::<Vec<_>>()
+    );
+    let commented =
+        "import Foundation\n\n// DispatchQueue was here.\nlet x = 1 // not a DispatchGroup\n";
+    assert_eq!(drifts(&with(app(), path, commented)), vec![]);
+    let record = "[[departure]]\nrule = \"gcd\"\nadr = \"docs/adr/0002-gcd.md\"\n";
+    let departed = with(
+        with(with(app(), path, old), "agent-xcode.toml", record),
+        "docs/adr/0002-gcd.md",
+        "# The camera delegate keeps its queue\n",
+    );
+    assert_eq!(drifts(&departed), vec![]);
+}
+
+#[test]
+fn swiftui_state_breaks_drift_and_their_keeping_does_not() {
+    let path = "Apps/iOS/Screen.swift";
+    let broken = "import SwiftUI\n\nstruct Screen: View {\n    @State var count = 0\n    var body: some View {\n        ForEach(items.indices, id: \\.self) { Text(\"\\($0)\") }\n        ForEach(Array(items.enumerated()), id: \\.offset) { Text($0.element) }\n    }\n}\n\nextension EnvironmentValues {\n    @Entry var now = Date()\n    @Entry var id: UUID = UUID()\n    @Entry var model: Model = Model()\n}\n";
+    assert_eq!(
+        drifts(&with(app(), path, broken)),
+        [4, 6, 7, 12, 13, 14]
+            .into_iter()
+            .map(|line| drift(Rule::SwiftuiState, path, Some(line)))
+            .collect::<Vec<_>>()
+    );
+    let kept = "import SwiftUI\n\nstruct Screen: View {\n    @State private var count = 0\n    @StateObject var legacy = 0 // another rule's\n    var body: some View {\n        ForEach(items) { Text($0.name) }\n        // ForEach(items.indices) is what not to write.\n    }\n}\n\nextension EnvironmentValues {\n    @Entry var spacing: CGFloat = 8\n    @Entry var tint = Color.blue\n    @Entry var model: Model? = nil\n}\n";
+    assert_eq!(
+        drifts(&with(app(), path, kept)),
+        vec![drift(Rule::CurrentSwiftui, path, Some(5))]
+    );
+}
+
+#[test]
+fn swift_testing_breaks_drift_and_their_keeping_does_not() {
+    let path = "Packages/TallyKit/Tests/TallyKitTests/CountTests.swift";
+    let broken = "import Testing\n@testable import TallyKit\n\nstruct CountTests {\n    func setUp() {}\n\n    @Test func testAdds() {\n        #expect(!Count().isEmpty)\n    }\n\n    @Test(arguments: [1, 2])\n    func testEach(n: Int) {}\n}\n";
+    assert_eq!(
+        drifts(&with(app(), path, broken)),
+        [5, 7, 8, 12]
+            .into_iter()
+            .map(|line| drift(Rule::SwiftTesting, path, Some(line)))
+            .collect::<Vec<_>>()
+    );
+    let kept = "import Testing\n@testable import TallyKit\n\nstruct CountTests {\n    init() {}\n\n    func testHelper() {}\n\n    @Test func adds() {\n        #expect(Count().isEmpty == false)\n        #expect(1 != 2)\n        // #expect(!x) shows no value.\n    }\n}\n";
+    assert_eq!(drifts(&with(app(), path, kept)), vec![]);
+    let journey = "Apps/iOS/UITests/Journey.swift";
+    let xctest =
+        "import XCTest\n\nfinal class Journey: XCTestCase {\n    override func setUp() {}\n}\n";
+    assert_eq!(drifts(&with(app(), journey, xctest)), vec![]);
+}
+
+#[test]
+fn a_ui_test_finding_by_position_drifts_and_by_identifier_does_not() {
+    let path = "Apps/iOS/UITests/Journey.swift";
+    let broken = "import XCTest\n\nfinal class Journey: XCTestCase {\n    func testTabs() {\n        let app = XCUIApplication()\n        app.tabBars.buttons[\"Log\"].tap()\n        app.cells.element(boundBy: 0).tap()\n        app.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.5)).tap()\n    }\n}\n";
+    assert_eq!(
+        drifts(&with(app(), path, broken)),
+        [6, 7, 8]
+            .into_iter()
+            .map(|line| drift(Rule::UiTestQuery, path, Some(line)))
+            .collect::<Vec<_>>()
+    );
+    let kept = "import XCTest\n\nfinal class Journey: XCTestCase {\n    func testTabs() {\n        let app = XCUIApplication()\n        // not app.tabBars: the iPad has none\n        app.buttons[\"tab.log\"].tap()\n    }\n}\n";
+    assert_eq!(drifts(&with(app(), path, kept)), vec![]);
+}

@@ -1,0 +1,10 @@
+{
+  "tree": "85b3e305188bc6834a9e1a0a93a3df809dc98148+d1fba762150c532c",
+  "lines": 136,
+  "serves": "agent-xcode#20",
+  "considered": "lines() and current_swiftui's scan for the per-line checks (reused through written::checked); unsafe_concurrency's comment check (widened for Task.detached and MainActor.assumeIsolated, not copied); a stateful matcher only where a line alone can't tell (@Test on the line above its func, import Testing per file)",
+  "reviewer": "codex:01a240bb-af8b-7290-bbb6-38155b40b0c0:default",
+  "author": "claude-code:d03732bb-2c73-541e-aeba-7b4f22474623:opus",
+  "cut": "In crates/agent-xcode-doctor/src/lib.rs and crates/agent-xcode-doctor/src/written.rs, share the numbered Swift code-line iterator and line-finding constructor between `lines` and `swift_testing`. Delete the duplicate comment filter and `found` closure, preserving each rule’s displayed text and the state that tracks multiline `@Test` declarations.",
+  "answer": "Done: lib.rs's swift_lines (each non-comment Swift line, numbered) and found (the drift of a line) are shared by lines and swift_testing; swift_testing's own comment filter and drift-building closure are gone, and the @Test state is kept. swift_lines returns a Vec, since Flux crashes on a returned filter iterator."
+}

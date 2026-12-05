@@ -164,16 +164,24 @@ pub enum Rule {
     LogicPackage,
     /// A source of a local package the project depends on imports SwiftUI, UIKit or AppKit ([shape](help:shape)).
     UiImport,
-    /// `@unchecked Sendable`, `nonisolated(unsafe)` or `@preconcurrency` with no comment on its line or just above it stating the invariant that makes it safe ([concurrency](help:concurrency)).
+    /// `@unchecked Sendable`, `nonisolated(unsafe)`, `@preconcurrency`, `MainActor.assumeIsolated` or `Task.detached` with no comment on its line or just above it saying why it is right ([concurrency](help:concurrency)).
     UnsafeConcurrency,
+    /// `DispatchQueue` (`.main` among them), `DispatchSemaphore` or `DispatchGroup` in the code; old interop code that keeps one behind a function is a `[[departure]]` ([concurrency](help:concurrency)).
+    Gcd,
     /// A line, not a comment, that [current-swiftui](help:current-swiftui)'s scan finds: an API with a current replacement.
     CurrentSwiftui,
+    /// A break of [current-swiftui](help:current-swiftui)'s SwiftUI rules a line shows: an `@State var` that is not `private`, a `ForEach` over `.indices` or `\.offset`, an `@Entry` whose default is made by a type's initializer (`Date()`, `UUID()`, `Model()`).
+    SwiftuiState,
     /// `gate.sh`, and the scripts it names, run no `xcodebuild test`, so no gate runs the render tests; or there is no `gate.sh` ([render](help:render)).
     RenderGate,
     /// A test target of the project is in no scheme's test action, so no `xcodebuild test -scheme` runs it ([shape](help:shape)).
     SchemeTests,
     /// A test of a local package the project depends on imports XCTest, not Swift Testing ([current-swiftui](help:current-swiftui)).
     Xctest,
+    /// A break of [current-swiftui](help:current-swiftui)'s Swift Testing rules: a `@Test` function named `test…`, an `#expect(!…)`, a `func setUp(` in a file that imports Testing.
+    SwiftTesting,
+    /// A UI test that finds an element by position or by a bar one device size lacks: `.tabBars`, `element(boundBy:`, a tap at `coordinate(withNormalizedOffset:` ([build-and-test](help:build-and-test)).
+    UiTestQuery,
     /// The Swift language mode or the strict-concurrency level is lowered: `SWIFT_VERSION` below 6 or `SWIFT_STRICT_CONCURRENCY` other than `complete` in the project, a `Package.swift` whose tools version is below 6 or whose language modes name `.v5`, or a flag that does the same ([concurrency](help:concurrency)).
     LanguageMode,
     /// A local package's `Package.swift` names a platform's version other than the project's `deploymentTarget` for it ([platforms](help:platforms)).

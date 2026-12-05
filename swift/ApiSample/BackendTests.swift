@@ -28,5 +28,5 @@ let doctor = Components.Schemas.Request.case1(.init(command: .doctor))
     let refused = try #require(error.flatMap { Refused($0) }, "not a refusal: \(String(describing: error))")
     #expect(refused.status == 404)
     #expect(refused.faults.map(\.code) == ["unknown_path"])
-    #expect(!refused.requestID.isEmpty)
+    #expect(refused.requestID.isEmpty == false)
 }
