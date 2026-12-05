@@ -121,9 +121,14 @@ pub fn build_lookup(app: &str, build: &str, platform: &str) -> String {
 }
 
 /// The id of the app `answer` lists with `bundle_id`, else the refusal that
-/// App Store Connect holds no record of it.
-pub fn app_id(answer: &str, bundle_id: &str) -> Result<String, Fault> {
-    let value = parsed(answer, "looking up the app")?;
+/// App Store Connect holds no record of it; App Store Connect's refusal,
+/// under `code`, when it answered an error.
+pub fn app_id(code: Refusal, answer: &str, bundle_id: &str) -> Result<String, Fault> {
+    let during = "looking up the app";
+    let value = parsed(code, answer, during)?;
+    if !value["errors"].is_null() {
+        return Err(refused(code, during, &value));
+    }
     let found = value["data"].as_array().and_then(|apps| {
         apps.iter()
             .find(|app| app["attributes"]["bundleId"] == bundle_id)
@@ -135,7 +140,7 @@ pub fn app_id(answer: &str, bundle_id: &str) -> Result<String, Fault> {
             Refusal::NoAppRecord,
             format!("App Store Connect holds no app with the bundle identifier {bundle_id}"),
             &format!(
-                "a person makes it once: in App Store Connect, Apps, +, New App, the platforms the app has, Bundle ID {bundle_id} (which the first signed archive registered), any name and SKU; then run `release` again"
+                "a person makes it once: in App Store Connect, Apps, +, New App, the platforms the app has, Bundle ID {bundle_id} (which the first signed archive registered), any name and SKU; then run the command again"
             ),
         )),
     }
@@ -180,7 +185,7 @@ pub fn commit_body(file: &str, md5: &str) -> String {
 }
 
 /// A JSON object of `pairs`.
-fn object<const N: usize>(pairs: [(&str, Value); N]) -> Value {
+pub(crate) fn object<const N: usize>(pairs: [(&str, Value); N]) -> Value {
     Value::Object(
         pairs
             .into_iter()
@@ -190,7 +195,7 @@ fn object<const N: usize>(pairs: [(&str, Value); N]) -> Value {
 }
 
 /// A relationship's linkage to the `kind` resource `id`.
-fn linked(kind: &str, id: &str) -> Value {
+pub(crate) fn linked(kind: &str, id: &str) -> Value {
     object([(
         "data",
         object([("type", Value::from(kind)), ("id", Value::from(id))]),
@@ -198,7 +203,7 @@ fn linked(kind: &str, id: &str) -> Value {
 }
 
 /// A request's body: one resource of `kind`, its `id` when it has one.
-fn data(kind: &str, id: Option<&str>, attributes: Value, relationships: Option<Value>) -> String {
+pub(crate) fn data(kind: &str, id: Option<&str>, attributes: Value, relationships: Option<Value>) -> String {
     let mut resource = serde_json::Map::new();
     resource.insert(String::from("type"), Value::from(kind));
     if let Some(id) = id {
@@ -213,10 +218,10 @@ fn data(kind: &str, id: Option<&str>, attributes: Value, relationships: Option<V
 
 /// The id of what `answer`, to a request made while `during`, created.
 pub fn created(answer: &str, during: &str) -> Result<String, Fault> {
-    let value = parsed(answer, during)?;
+    let value = parsed(Refusal::UploadFailed, answer, during)?;
     match value["data"]["id"].as_str() {
         Some(id) => Ok(String::from(id)),
-        None => Err(refused(during, &value)),
+        None => Err(refused(Refusal::UploadFailed, during, &value)),
     }
 }
 
@@ -234,13 +239,13 @@ pub struct Part {
 /// its reservation.
 pub fn parts(answer: &str) -> Result<(String, Vec<Part>), Fault> {
     let during = "reserving the build's file";
-    let value = parsed(answer, during)?;
+    let value = parsed(Refusal::UploadFailed, answer, during)?;
     let data = &value["data"];
     let (Some(id), Some(operations)) = (
         data["id"].as_str(),
         data["attributes"]["uploadOperations"].as_array(),
     ) else {
-        return Err(refused(during, &value));
+        return Err(refused(Refusal::UploadFailed, during, &value));
     };
     let parts = operations
         .iter()
@@ -285,7 +290,7 @@ pub enum State {
 /// Where the upload is, from the answer to reading it.
 pub fn upload_state(answer: &str) -> State {
     let during = "processing the upload";
-    let value = match parsed(answer, during) {
+    let value = match parsed(Refusal::UploadFailed, answer, during) {
         Ok(value) => value,
         Err(fault) => return State::Failed(fault),
     };
@@ -298,7 +303,7 @@ pub fn upload_state(answer: &str) -> State {
             state: named,
         },
         "FAILED" => State::Failed(failed(during, &named, &state["errors"])),
-        "" => State::Failed(refused(during, &value)),
+        "" => State::Failed(refused(Refusal::UploadFailed, during, &value)),
         _ => State::Waiting(named),
     }
 }
@@ -307,7 +312,7 @@ pub fn upload_state(answer: &str) -> State {
 /// it is not listed yet, done once TestFlight may hand it out (`VALID`).
 pub fn build_state(answer: &str) -> State {
     let during = "processing the build for TestFlight";
-    let value = match parsed(answer, during) {
+    let value = match parsed(Refusal::UploadFailed, answer, during) {
         Ok(value) => value,
         Err(fault) => return State::Failed(fault),
     };
@@ -326,20 +331,20 @@ pub fn build_state(answer: &str) -> State {
             state: named,
         },
         "PROCESSING" => State::Waiting(named),
-        "" => State::Failed(refused(during, value)),
+        "" => State::Failed(refused(Refusal::UploadFailed, during, value)),
         _ => State::Failed(failed(during, &named, &Value::Null)),
     }
 }
 
 /// `answer` as JSON, else the refusal that App Store Connect answered
 /// something else.
-fn parsed(answer: &str, during: &str) -> Result<Value, Fault> {
+pub(crate) fn parsed(code: Refusal, answer: &str, during: &str) -> Result<Value, Fault> {
     serde_json::from_str(answer).map_err(|_| {
         let said: String = answer.chars().take(500).collect();
         fault(
-            Refusal::UploadFailed,
+            code,
             format!("App Store Connect answered no JSON while {during}: {said}"),
-            FIX,
+            fix_for(code),
         )
     })
 }
@@ -347,8 +352,17 @@ fn parsed(answer: &str, during: &str) -> Result<Value, Fault> {
 /// What `release` says to do when App Store Connect refused.
 const FIX: &str = "read what App Store Connect said; fix the app or its record, then run `release` again with a later version or the same one, which stamps a new build number";
 
+/// What to do when App Store Connect refused a command that failed with
+/// `code`: `release`'s [`FIX`], or `store`'s.
+fn fix_for(code: Refusal) -> &'static str {
+    match code {
+        Refusal::UploadFailed => FIX,
+        _ => "read what App Store Connect said, fix the app's `store/` or its record there, then run the command again: it changes only what still differs",
+    }
+}
+
 /// The refusal App Store Connect's `errors` in `value` name.
-fn refused(during: &str, value: &Value) -> Fault {
+pub(crate) fn refused(code: Refusal, during: &str, value: &Value) -> Fault {
     let said = described(&value["errors"], &["status", "code", "title", "detail"]);
     let said = if said.is_empty() {
         value.to_string().chars().take(500).collect()
@@ -356,9 +370,9 @@ fn refused(during: &str, value: &Value) -> Fault {
         said
     };
     fault(
-        Refusal::UploadFailed,
+        code,
         format!("App Store Connect refused while {during}: {said}"),
-        FIX,
+        fix_for(code),
     )
 }
 
@@ -378,7 +392,7 @@ fn failed(during: &str, state: &str, errors: &Value) -> Fault {
 }
 
 /// Each error of `errors` as its `fields` say it, `; `-separated.
-fn described(errors: &Value, fields: &[&str]) -> String {
+pub(crate) fn described(errors: &Value, fields: &[&str]) -> String {
     let each: Vec<String> = errors
         .as_array()
         .map(|errors| {
@@ -457,8 +471,8 @@ mod tests {
     #[test]
     fn an_app_is_found_by_its_bundle_id_or_refused_with_who_makes_it() {
         let answer = r#"{"data": [{"id": "1", "attributes": {"bundleId": "com.example.other"}}, {"id": "2", "attributes": {"bundleId": "com.example.tally"}}]}"#;
-        assert_eq!(app_id(answer, "com.example.tally").unwrap(), "2");
-        let fault = app_id(r#"{"data": []}"#, "com.example.tally").unwrap_err();
+        assert_eq!(app_id(Refusal::UploadFailed, answer, "com.example.tally").unwrap(), "2");
+        let fault = app_id(Refusal::UploadFailed, r#"{"data": []}"#, "com.example.tally").unwrap_err();
         assert_eq!(fault.code, Refusal::NoAppRecord);
         assert!(
             fault.fix.contains("New App") && fault.fix.contains("com.example.tally"),

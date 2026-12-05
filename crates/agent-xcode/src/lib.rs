@@ -13,8 +13,8 @@ use clap::{CommandFactory, FromArgMatches, Parser, Subcommand, error::ErrorKind}
 
 // Apart from the imports above, so its place does not hang on the name.
 use agent_xcode_core::{
-    Add, Answer, Api, Doctor, Inventory, New, Refusal, Release, Request, Rule, Simulator,
-    pool::IDLE_SECONDS,
+    Add, Answer, Api, Doctor, Inventory, New, Refusal, Release, Request, Rule, Simulator, Store,
+    StoreAction, pool::IDLE_SECONDS,
 };
 #[cfg(feature = "local")]
 use agent_xcode_service as service;
@@ -273,6 +273,19 @@ enum Command {
         #[command(subcommand)]
         action: SimulatorCommand,
     },
+    /// Keeps an app's App Store listing in its repository and App Store Connect holding it, through App Store Connect's API (no fastlane): the name, subtitle, description, keywords, support and privacy policy URLs of each edition in each language, and the screenshots of each language on each display.
+    ///
+    /// It reads the app's `agent-xcode.toml` at `--dir`, `.` when not given, for its name and platforms, `project.yml` for its bundle identifier, and `store/`:
+    ///
+    /// - `store/<edition>/<locale>.toml`, one per language, the locale as App Store Connect names it (`en-US`, `zh-Hans`, `de-DE`): each of `name` and `subtitle` (at most 30 characters), `privacy_policy_url`, `description` (4000), `keywords` (100, comma-separated) and `support_url` it gives. A field a file does not give is App Store Connect's, never changed. An edition is one app record, such as a store region's: `store/<edition>/edition.toml` gives its `bundle_id` when it is not `project.yml`'s.
+    /// - `store/screenshots.toml`: `scenes = ["…"]`, the scenes the screenshots show, in the order the store shows them.
+    ///
+    /// The API key is read from the environment, as the optokens profile `apple-dev-signing` holds it: `ASC_KEY_ID`, `ASC_ISSUER_ID` and `ASC_PRIVATE_KEY_B64` (the key's `.p8`, base64); run it as `(eval "$(optokens env apple-dev-signing)"; agent-xcode store <action>)`. Each request carries a fresh ES256 token signed by `openssl` and is sent by `curl`. `--edition` limits any action to one edition. The age rating, the privacy labels, China's compliance filings and the app record itself stay a person's, in App Store Connect.
+    #[command(next_help_heading = "Run by the agent", verbatim_doc_comment)]
+    Store {
+        #[command(subcommand)]
+        action: StoreCommand,
+    },
     /// Shows one topic of this manual, or all of it.
     ///
     /// `agent-xcode help all` shows the whole manual. With no topic it answers what `agent-xcode --help` does.
@@ -327,6 +340,75 @@ enum SimulatorCommand {
             verbatim_doc_comment
         )]
         after: u64,
+    },
+}
+
+/// What every action of `agent-xcode store` takes.
+#[derive(clap::Args)]
+struct StoreArgs {
+    /// The app's repository; `.` when not given.
+    #[arg(long, value_name = "PATH", verbatim_doc_comment)]
+    dir: Option<String>,
+    /// The edition, a directory of `store/`; every one when not given.
+    #[arg(long, value_name = "NAME", verbatim_doc_comment)]
+    edition: Option<String>,
+}
+
+#[derive(Subcommand)]
+enum StoreCommand {
+    /// Compares each edition's listing and screenshots with what App Store Connect holds, and makes App Store Connect hold them; with `--dry-run`, only answers how they differ.
+    ///
+    /// For each edition it looks the app up by its bundle identifier (`GET /v1/apps`). The name, the subtitle and the privacy policy URL go to the app info App Store Connect takes changes of (`appInfoLocalizations`); the description, the keywords and the support URL, and the screenshots, to each platform's version in `PREPARE_FOR_SUBMISSION` or rejected (`appStoreVersionLocalizations`). A language App Store Connect lacks is created; a field that differs is patched. The screenshots of a language on a display are those `store shots` left under `.build/store/shots/<locale>/<display>/`, in their files' order, each checked to be a PNG of a size the display takes, without alpha: when their MD5s, in order, are not those App Store Connect holds, its set's screenshots are deleted and these uploaded in order, each reserved, sent as its `uploadOperations` say and committed with its MD5. A display with no directory there is not compared.
+    ///
+    /// It answers `{"changes": [{"edition", "platform", "locale", "field", "was", "now"}], "pushed": bool, "findings": [{"finding", "fix"}]}`: `platform` absent for the info's fields, `field` a listing's key or `screenshots <display>`, `was` null where App Store Connect held nothing; `pushed` false with `--dry-run`. Run again, it answers no change. What it could not compare is a finding: no app info or no version App Store Connect takes changes of (a person prepares one), or no screenshots taken yet.
+    ///
+    /// It refuses, exiting 1: a `--dir` holding no app (`no_repository`, `not_an_app`); a `store/` malformed, each file named (`bad_store`); a screenshot that is no PNG, a size its display does not take or with alpha (`bad_screenshot`); the key missing or unusable (`no_credentials`); no app record for the bundle identifier (`no_app_record`); and App Store Connect refusing, quoted (`store_failed`). A refused push leaves what it already wrote; run it again and it writes what still differs.
+    #[command(verbatim_doc_comment)]
+    Push {
+        #[command(flatten)]
+        store: StoreArgs,
+        #[command(flatten)]
+        dry_run: DryRun,
+    },
+    /// Takes the screenshots: the app's screenshot test run on the 6.9" iPhone and the 13" iPad, each language and scene, each checked and its alpha removed.
+    ///
+    /// It runs `xcodegen generate`, then, for each display, leases a simulator of its newest device type from `agent-xcode simulator`'s pool (the newest `Pro Max` iPhone, the newest `iPad Pro 13-inch`) and runs `xcodebuild test -scheme <Name>Screenshots -destination id=<udid>`, building into `.build/store/`. The test is the app's own, a UI test target in that scheme's test action: it reads `AGENT_XCODE_LOCALES` and `AGENT_XCODE_SCENES` (comma-separated: every locale of `store/`'s editions, and `store/screenshots.toml`'s scenes) and `AGENT_XCODE_SHOTS`, a directory, from its environment (`xcodebuild` passes them as `TEST_RUNNER_AGENT_XCODE_*`), launches the app in each locale (`-AppleLanguages (<locale>)`, `-AppleLocale <locale>`), brings each scene on screen, and writes `XCUIScreen.main.screenshot()`'s PNG to `<AGENT_XCODE_SHOTS>/<locale>/<scene>.png`. Each run's output is in `.build/store/raw/test-<display>.log`. It then writes each as 8-bit RGB laid over white to `.build/store/shots/<locale>/<display>/<nn>-<scene>.png`, `nn` its scene's place, and checks its size is one App Store Connect takes for the display (`APP_IPHONE_67`: 1320x2868 or 1290x2796; `APP_IPAD_PRO_3GEN_129`: 2064x2752 or 2048x2732; either way up).
+    ///
+    /// It answers `{"shots": [{"locale", "display", "scene", "png"}], "findings": [{"finding", "fix"}]}`, `png` a path in the repository. The Mac's screenshots (`APP_DESKTOP`, 2880x1800, 2560x1600, 1440x900 or 1280x800) it does not take: a finding says to put them under `.build/store/shots/<locale>/APP_DESKTOP/`, which `push` uploads.
+    ///
+    /// It refuses, exiting 1: a malformed `store/` or no `store/screenshots.toml` (`bad_store`); no simulator of a display's kind (`no_simulator`, `simulator_failed`); `xcodegen` or the test failing, naming its last error and its log (`build_failed`); and a screenshot the test did not write, or of a size its display does not take (`bad_screenshot`).
+    #[command(verbatim_doc_comment)]
+    Shots {
+        #[command(flatten)]
+        store: StoreArgs,
+    },
+    /// Answers each edition's newest version on each platform and where it is in review: `{"versions": [{"edition", "platform", "version", "state"}]}`, `state` App Store Connect's `appVersionState` (`PREPARE_FOR_SUBMISSION`, `WAITING_FOR_REVIEW`, `IN_REVIEW`, `PENDING_DEVELOPER_RELEASE`, `READY_FOR_DISTRIBUTION`, `REJECTED`, …). It changes nothing, and refuses as `push` does.
+    #[command(verbatim_doc_comment)]
+    Status {
+        #[command(flatten)]
+        store: StoreArgs,
+    },
+    /// Submits each edition's version in `PREPARE_FOR_SUBMISSION` or rejected on each platform for review: the owner's to run, never an agent's.
+    ///
+    /// It refuses without `--owner`, and under a factorium worker (`FACTORIUM_WORKER` set) even with it (`not_the_owner`): a worker says in its report which version waits, as `store status` answers it. It starts a review submission (`POST /v1/reviewSubmissions`), adds the version to it (`POST /v1/reviewSubmissionItems`) and submits it (`PATCH /v1/reviewSubmissions/<id>`, `submitted`), and answers `{"submitted": [{"edition", "platform", "version", "state"}]}`, each version as App Store Connect then holds it. It refuses when no version is ready to submit, and when App Store Connect refuses, quoting it (`store_failed`).
+    #[command(verbatim_doc_comment)]
+    Submit {
+        #[command(flatten)]
+        store: StoreArgs,
+        /// Says the owner runs it: without it, nothing is submitted.
+        #[arg(long, verbatim_doc_comment)]
+        owner: bool,
+    },
+    /// Releases on the App Store each edition's version that passed review and waits for its developer (`PENDING_DEVELOPER_RELEASE`): the owner's to run, never an agent's.
+    ///
+    /// It refuses as `submit` does without `--owner` or under a factorium worker (`not_the_owner`). It asks for the release (`POST /v1/appStoreVersionReleaseRequests`) and answers `{"published": [{"edition", "platform", "version", "state"}]}`. It refuses when no version waits for its release, and when App Store Connect refuses (`store_failed`).
+    #[command(verbatim_doc_comment)]
+    Publish {
+        #[command(flatten)]
+        store: StoreArgs,
+        /// Says the owner runs it: without it, nothing is released.
+        #[arg(long, verbatim_doc_comment)]
+        owner: bool,
     },
 }
 
@@ -463,6 +545,23 @@ fn run(args: impl IntoIterator<Item = OsString>) -> Printed {
             SimulatorCommand::Status => Simulator::Status,
             SimulatorCommand::Reap { after } => Simulator::Reap { after },
         }),
+        Command::Store { action } => {
+            let (action, StoreArgs { dir, edition }) = match action {
+                StoreCommand::Push {
+                    store,
+                    dry_run: DryRun { dry_run },
+                } => (StoreAction::Push { dry_run }, store),
+                StoreCommand::Shots { store } => (StoreAction::Shots, store),
+                StoreCommand::Status { store } => (StoreAction::Status, store),
+                StoreCommand::Submit { store, owner } => (StoreAction::Submit { owner }, store),
+                StoreCommand::Publish { store, owner } => (StoreAction::Publish { owner }, store),
+            };
+            Request::Store(Store {
+                action,
+                dir,
+                edition,
+            })
+        }
     };
     Printed::Answer(transport(request))
 }

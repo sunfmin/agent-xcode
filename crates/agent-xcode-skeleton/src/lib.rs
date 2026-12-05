@@ -22,6 +22,7 @@ mod api;
 pub mod connect;
 mod l10n;
 pub mod release;
+pub mod store;
 
 pub use api::{Document, Pulled, pull, recorded_source};
 pub use l10n::listed as listed_languages;

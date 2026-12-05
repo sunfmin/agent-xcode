@@ -7,12 +7,11 @@
 
 use std::{
     env, fs,
-    io::{Read, Seek, SeekFrom, Write},
-    os::unix::fs::{OpenOptionsExt, PermissionsExt},
+    os::unix::fs::PermissionsExt,
     path::{Path, PathBuf},
-    process::{Command, Stdio},
+    process::Command,
     thread,
-    time::{Duration, Instant, SystemTime, UNIX_EPOCH},
+    time::{Duration, Instant},
 };
 
 use agent_xcode_core::{Answer, Fault, Finding, Refusal, Release, Uploaded};
@@ -21,12 +20,14 @@ use agent_xcode_skeleton::{
     release::{self, Archive, Key, Plan},
 };
 
+use crate::connect::{Client, KEY, md5, no_key, now, secret};
+
 /// The credentials a release reads from its environment, as the optokens
 /// profile `apple-dev-signing` holds them.
 const CREDENTIALS: [&str; 6] = [
-    "ASC_KEY_ID",
-    "ASC_ISSUER_ID",
-    "ASC_PRIVATE_KEY_B64",
+    KEY[0],
+    KEY[1],
+    KEY[2],
     "APPLE_DEV_TEAM",
     "APPLE_DEV_P12_B64",
     "APPLE_DEV_P12_PASSWORD",
@@ -37,9 +38,6 @@ const PROCESSING: Duration = Duration::from_secs(45 * 60);
 
 /// How often it asks while it waits.
 const POLL: Duration = Duration::from_secs(20);
-
-/// The longest one request to App Store Connect may take, in seconds.
-const REQUEST_SECONDS: &str = "120";
 
 /// Answers `agent-xcode release`.
 pub fn release(asked: &Release) -> Answer {
@@ -117,14 +115,6 @@ pub fn release(asked: &Release) -> Answer {
     }
 }
 
-/// Unix seconds now: the build number, rising with every release.
-fn now() -> u64 {
-    SystemTime::now()
-        .duration_since(UNIX_EPOCH)
-        .map(|elapsed| elapsed.as_secs())
-        .unwrap_or_default()
-}
-
 /// Each of [`CREDENTIALS`] from the environment, none where unset or empty.
 fn credentials() -> Vec<Option<String>> {
     CREDENTIALS
@@ -159,6 +149,7 @@ fn each_platform(
         return Ok((exported, Vec::new()));
     };
     let app = connect::app_id(
+        Refusal::UploadFailed,
         &signing.call("GET", &connect::app_lookup(&plan.bundle_id), None)?,
         &plan.bundle_id,
     )?;
@@ -173,9 +164,9 @@ fn each_platform(
 /// identity, written into a directory only this user reads, and the
 /// keychain made for the run, in the user's search list while it lives.
 struct Signing {
+    client: Client,
     keys: PathBuf,
     key: Key,
-    p8: String,
     searched: Vec<String>,
 }
 
@@ -194,22 +185,20 @@ impl Signing {
         let decoded = |name: &str, value: &str| {
             connect::base64_decoded(value).ok_or_else(|| no_key(format!("{name} is not base64")))
         };
-        let p8_bytes = decoded("ASC_PRIVATE_KEY_B64", p8)?;
-        let p8_path = keys.join("AuthKey.p8");
-        secret(&p8_path, &p8_bytes)?;
+        let client = Client::open(id, issuer, p8, Refusal::UploadFailed)?;
         let p12_path = keys.join("identity.p12");
         secret(&p12_path, &decoded("APPLE_DEV_P12_B64", p12)?)?;
         let keychain = keys.join("release.keychain-db");
         let searched = search_list();
         let signing = Signing {
             key: Key {
-                path: p8_path.display().to_string(),
+                path: client.key().display().to_string(),
                 keychain: keychain.display().to_string(),
                 id: id.clone(),
                 issuer: issuer.clone(),
                 team: team.clone(),
             },
-            p8: String::from_utf8_lossy(&p8_bytes).into_owned(),
+            client,
             keys,
             searched,
         };
@@ -317,7 +306,7 @@ impl Signing {
         for part in &parts {
             self.send(package, part)?;
         }
-        let body = connect::commit_body(&file, &md5(package)?);
+        let body = connect::commit_body(&file, &md5(package, Refusal::UploadFailed)?);
         let path = format!("/v1/buildUploadFiles/{file}");
         connect::created(
             &self.call("PATCH", &path, Some(&body))?,
@@ -369,94 +358,13 @@ impl Signing {
     /// Sends `part` of `package` as App Store Connect's upload operation
     /// says.
     fn send(&self, package: &Path, part: &Part) -> Result<(), Fault> {
-        let mut bytes = vec![0u8; usize::try_from(part.length).unwrap_or_default()];
-        fs::File::open(package)
-            .and_then(|mut file| {
-                file.seek(SeekFrom::Start(part.offset))?;
-                file.read_exact(&mut bytes)
-            })
-            .map_err(|error| {
-                upload_failed(format!("{} could not be read: {error}", package.display()))
-            })?;
-        let piece = self.keys.join("part");
-        fs::write(&piece, &bytes).map_err(|error| {
-            upload_failed(format!("{} could not be written: {error}", piece.display()))
-        })?;
-        let mut curl = Command::new("curl");
-        curl.args(["--fail", "--silent", "--show-error", "--max-time", "1800"])
-            .args(["--request", &part.method, "--data-binary"])
-            .arg(format!("@{}", piece.display()));
-        for (name, value) in &part.headers {
-            curl.arg("--header").arg(format!("{name}: {value}"));
-        }
-        let output = curl
-            .arg(&part.url)
-            .output()
-            .map_err(|error| upload_failed(format!("curl could not run: {error}")))?;
-        if output.status.success() {
-            return Ok(());
-        }
-        Err(upload_failed(format!(
-            "sending bytes {} to {} of the build failed: {}",
-            part.offset,
-            part.offset.saturating_add(part.length),
-            String::from_utf8_lossy(&output.stderr).trim()
-        )))
+        self.client.send(package, part)
     }
 
-    /// Calls App Store Connect's `path` with `method` and `body`, a fresh
-    /// token signed by `openssl`: what it answered, error or not.
+    /// Calls App Store Connect's `path` with `method` and `body`: what it
+    /// answered, error or not.
     fn call(&self, method: &str, path: &str, body: Option<&str>) -> Result<String, Fault> {
-        let input = connect::signing_input(&self.key.id, &self.key.issuer, now());
-        let mut openssl = Command::new("openssl")
-            .args(["dgst", "-sha256", "-sign", &self.key.path])
-            .stdin(Stdio::piped())
-            .stdout(Stdio::piped())
-            .stderr(Stdio::piped())
-            .spawn()
-            .map_err(|error| no_key(format!("openssl could not run: {error}")))?;
-        if let Some(mut stdin) = openssl.stdin.take() {
-            let _ = stdin.write_all(input.as_bytes());
-        }
-        let signed = openssl
-            .wait_with_output()
-            .map_err(|error| no_key(format!("openssl failed: {error}")))?;
-        let token = connect::token(&input, &signed.stdout).ok_or_else(|| {
-            no_key(format!(
-                "openssl signed nothing with ASC_PRIVATE_KEY_B64: {}{}",
-                String::from_utf8_lossy(&signed.stderr).trim(),
-                if self.p8.contains("PRIVATE KEY") {
-                    ""
-                } else {
-                    " (it holds no PEM private key)"
-                }
-            ))
-        })?;
-        let mut curl = Command::new("curl");
-        curl.args([
-            "--globoff",
-            "--silent",
-            "--show-error",
-            "--max-time",
-            REQUEST_SECONDS,
-        ])
-        .args(["--request", method])
-        .arg("--header")
-        .arg(format!("Authorization: Bearer {token}"));
-        if let Some(body) = body {
-            curl.args(["--header", "Content-Type: application/json", "--data", body]);
-        }
-        let output = curl
-            .arg(format!("{}{path}", connect::API))
-            .output()
-            .map_err(|error| upload_failed(format!("curl could not run: {error}")))?;
-        if !output.status.success() {
-            return Err(upload_failed(format!(
-                "{method} {path} failed: {}",
-                String::from_utf8_lossy(&output.stderr).trim()
-            )));
-        }
-        Ok(String::from_utf8_lossy(&output.stdout).into_owned())
+        self.client.call(method, path, body)
     }
 }
 
@@ -515,39 +423,7 @@ fn exported_package(dir: &Path, archive: &Archive) -> Result<String, Fault> {
 /// `.build/release/<log>.log`: the refusal naming its last error when it
 /// fails.
 fn step(dir: &Path, program: &str, args: &[String], log: &str) -> Result<(), Fault> {
-    let logs = dir.join(release::BUILD_DIR);
-    let path = logs.join(format!("{log}.log"));
-    let failed = |message: String| Fault {
-        code: Refusal::BuildFailed,
-        message,
-        fix: format!(
-            "read {} for the whole run, fix what it names, and run `release` again",
-            path.display()
-        ),
-    };
-    fs::create_dir_all(&logs)
-        .map_err(|error| failed(format!("{} could not be made: {error}", logs.display())))?;
-    let output = Command::new(program)
-        .args(args)
-        .current_dir(dir)
-        .output()
-        .map_err(|error| failed(format!("`{program}` could not run: {error}")))?;
-    let said = [output.stdout.as_slice(), output.stderr.as_slice()].concat();
-    let _ = fs::write(&path, &said);
-    if output.status.success() {
-        return Ok(());
-    }
-    let said = String::from_utf8_lossy(&said);
-    let first = said
-        .lines()
-        .find(|line| line.contains("error:"))
-        .or_else(|| said.lines().rev().find(|line| !line.trim().is_empty()))
-        .unwrap_or("it said nothing");
-    Err(failed(format!(
-        "`{program} {}` failed: {}",
-        args.first().map(String::as_str).unwrap_or_default(),
-        first.trim()
-    )))
+    crate::logged(dir, release::BUILD_DIR, program, args, &[], log)
 }
 
 /// `contents` written to `path` beside it, then moved there.
@@ -560,43 +436,6 @@ fn put(path: &Path, contents: &str) -> Result<(), Fault> {
             message: format!("{} could not be written: {error}", path.display()),
             fix: String::from("give `release` an app repository it may write"),
         })
-}
-
-/// `bytes` written to `path`, which only this user may read.
-fn secret(path: &Path, bytes: &[u8]) -> Result<(), Fault> {
-    fs::OpenOptions::new()
-        .write(true)
-        .create_new(true)
-        .mode(0o600)
-        .open(path)
-        .and_then(|mut file| file.write_all(bytes))
-        .map_err(|error| no_key(format!("{} could not be written: {error}", path.display())))
-}
-
-/// The MD5 of `path`, hex, as `openssl dgst -md5 -r` answers it.
-fn md5(path: &Path) -> Result<String, Fault> {
-    let output = Command::new("openssl")
-        .args(["dgst", "-md5", "-r"])
-        .arg(path)
-        .output()
-        .map_err(|error| upload_failed(format!("openssl could not run: {error}")))?;
-    String::from_utf8_lossy(&output.stdout)
-        .split_whitespace()
-        .next()
-        .filter(|hash| output.status.success() && hash.len() == 32)
-        .map(String::from)
-        .ok_or_else(|| upload_failed(format!("openssl gave no MD5 of {}", path.display())))
-}
-
-/// The refusal that the credentials could not be used.
-fn no_key(message: String) -> Fault {
-    Fault {
-        code: Refusal::NoCredentials,
-        message,
-        fix: String::from(
-            "check the optokens profile apple-dev-signing: ASC_PRIVATE_KEY_B64 a base64 `.p8`, APPLE_DEV_P12_B64 a base64 `.p12` with APPLE_DEV_P12_PASSWORD",
-        ),
-    }
 }
 
 /// The refusal that the upload failed.
