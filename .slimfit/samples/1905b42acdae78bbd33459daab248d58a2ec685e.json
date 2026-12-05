@@ -1,0 +1,37 @@
+{
+  "tip": "1905b42acdae78bbd33459daab248d58a2ec685e",
+  "from": "bb8b7814f63fd476283bd53a4b14e9b4d22b42c3",
+  "pool": 7,
+  "drawn": {
+    "rust": [
+      {
+        "name": "crates/agent-xcode-skeleton/src/push.rs:16:5: replace needs -> Vec<Fault> with vec![]",
+        "outcome": "killed"
+      },
+      {
+        "name": "crates/agent-xcode-skeleton/src/lib.rs:838:5: replace plan -> Result<Vec<File>, Vec<Fault>> with Ok(vec![Default::default()])",
+        "outcome": "unviable"
+      },
+      {
+        "name": "crates/agent-xcode-skeleton/src/lib.rs:1003:13: delete match arm \"push\" in add",
+        "outcome": "killed"
+      },
+      {
+        "name": "crates/agent-xcode-skeleton/src/lib.rs:975:5: replace add -> Result<Added, Vec<Fault>> with Ok(Default::default())",
+        "outcome": "killed"
+      },
+      {
+        "name": "crates/agent-xcode-skeleton/src/push.rs:16:5: replace needs -> Vec<Fault> with vec![Default::default()]",
+        "outcome": "unviable"
+      },
+      {
+        "name": "crates/agent-xcode-skeleton/src/lib.rs:1082:24: replace == with != in add",
+        "outcome": "killed"
+      },
+      {
+        "name": "crates/agent-xcode-skeleton/src/lib.rs:838:5: replace plan -> Result<Vec<File>, Vec<Fault>> with Ok(vec![])",
+        "outcome": "killed"
+      }
+    ]
+  }
+}
