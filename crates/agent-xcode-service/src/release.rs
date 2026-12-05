@@ -7,7 +7,6 @@
 
 use std::{
     env, fs,
-    os::unix::fs::PermissionsExt,
     path::{Path, PathBuf},
     process::Command,
     thread,
@@ -20,7 +19,7 @@ use agent_xcode_skeleton::{
     release::{self, Archive, Key, Plan},
 };
 
-use crate::connect::{Client, KEY, md5, no_key, now, secret};
+use crate::connect::{Client, KEY, md5, no_key, now, private, secret};
 
 /// The credentials a release reads from its environment, as the optokens
 /// profile `apple-dev-signing` holds them.
@@ -182,7 +181,7 @@ impl Signing {
         let keys = env::temp_dir().join(format!("agent-xcode-release-{}", std::process::id()));
         let _ = fs::remove_dir_all(&keys);
         fs::create_dir_all(&keys)
-            .and_then(|()| fs::set_permissions(&keys, fs::Permissions::from_mode(0o700)))
+            .and_then(|()| private(&keys))
             .map_err(|error| no_key(format!("{} could not be made: {error}", keys.display())))?;
         let decoded = |name: &str, value: &str| {
             connect::base64_decoded(value).ok_or_else(|| no_key(format!("{name} is not base64")))
