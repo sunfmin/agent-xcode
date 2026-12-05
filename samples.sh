@@ -223,6 +223,17 @@ STANDIN
 		rm "$kit/Sources/SampleKit/Planned.swift"
 		;;
 	esac
+	# With push (`agent-xcode help push`), the package's host tests held the
+	# token to the consent, to one registration per change, and to sign-out.
+	case $with in *push*)
+		for test in beforeTheUserAgreesNothingIsAskedOrRegistered aTokenIsRegisteredOnceAndAChangedOneOnceMoreAcrossLaunches signingOutUnregistersTheTokenWhileTheSessionStillHoldsIt; do
+			if ! grep -q "Test $test() passed" "$sample/.slimfit/out/kit/test.log"; then
+				echo "gate: the push sample's test $test did not pass in its gate: see $sample/.slimfit/out/kit/test.log" >&2
+				exit 1
+			fi
+		done
+		;;
+	esac
 	# In a repository, the app wrote nothing outside its directory (what the
 	# root keeps, the binary's tests hold): release and inventory read the app's directory
 	# as they read a repository of its own, so they are not run again here.
