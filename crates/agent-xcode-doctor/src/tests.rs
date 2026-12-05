@@ -972,3 +972,25 @@ fn a_file_below_the_required_skeleton_is_a_finding_and_one_at_it_debt() {
     assert_eq!(tasks.len(), 1, "{tasks:?}");
     assert_eq!(tasks[0].files, [swift.as_str(), "gate.sh"]);
 }
+
+#[test]
+fn an_upgrade_task_takes_only_skeleton_drifts_beside_another_finding() {
+    use agent_xcode_core::SKELETON;
+    let (files, swift) = at_skeletons(SKELETON - 1, 6);
+    let board = "Apps/iOS/LaunchScreen.storyboard";
+    let judged = doctor(&sized(files, board, 900));
+    let tasks: Vec<_> = crate::tasks(&judged)
+        .into_iter()
+        .map(|task| (task.kind, task.files))
+        .collect();
+    assert_eq!(
+        tasks,
+        vec![
+            (String::from("drift-storyboard"), vec![String::from(board)]),
+            (
+                String::from("drift-skeleton_version"),
+                vec![swift, String::from("gate.sh")]
+            ),
+        ]
+    );
+}
