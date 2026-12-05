@@ -1,0 +1,16 @@
+{
+  "tree": "2dff023bcf05960316838a36596633016b710cd5+d1fba762150c532c",
+  "picker": "codex:01a24644-66ad-7343-b974-b670d250b032:default",
+  "author": "claude-code:c5389775-7ed9-5022-ba1a-3a8ff7fa2914:opus",
+  "picks": {
+    "rust": [
+      {
+        "name": "crates/agent-xcode-skeleton/src/lib.rs:1266:13: delete match arm \"in_repo\" in chosen",
+        "why": "The new edition tests never generate into an existing repository, so they can pass even if an in-repo app incorrectly receives its own factorium.toml.",
+        "outcome": "killed",
+        "first_outcome": "killed"
+      }
+    ]
+  },
+  "added_lines": 255
+}
