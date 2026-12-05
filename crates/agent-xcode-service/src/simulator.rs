@@ -5,7 +5,6 @@
 
 use std::{
     fs::{self, File},
-    os::unix::process::CommandExt,
     path::PathBuf,
     process::{Command, Stdio},
     thread,
@@ -36,7 +35,7 @@ pub fn simulator(asked: &Simulator) -> Answer {
         } => lease(
             runtime.as_deref(),
             device_type.as_deref(),
-            holder.unwrap_or_else(std::os::unix::process::parent_id),
+            holder.unwrap_or_else(parent),
         ),
         Simulator::Release { udid, idle } => release(udid, *idle),
         Simulator::Status => locked(|pool| Ok(pool.clone())).map_or_else(
@@ -53,6 +52,16 @@ pub fn simulator(asked: &Simulator) -> Answer {
             }
         }
     }
+}
+
+/// The process that ran this one, the lease's holder when none is given. Only
+/// Unix names it; elsewhere, where no `simctl` runs and every lease is refused,
+/// this process stands in.
+fn parent() -> u32 {
+    #[cfg(unix)]
+    return std::os::unix::process::parent_id();
+    #[cfg(not(unix))]
+    return std::process::id();
 }
 
 /// Leases a booted device of `runtime` and `device_type` to `holder`.
@@ -212,13 +221,14 @@ fn reaper(idle: u64) {
     let Ok(binary) = std::env::current_exe() else {
         return;
     };
-    let _ = Command::new(binary)
-        .args(["simulator", "reap", "--after", &idle.to_string()])
+    let mut reap = Command::new(binary);
+    reap.args(["simulator", "reap", "--after", &idle.to_string()])
         .stdin(Stdio::null())
         .stdout(Stdio::null())
-        .stderr(Stdio::null())
-        .process_group(0)
-        .spawn();
+        .stderr(Stdio::null());
+    #[cfg(unix)]
+    std::os::unix::process::CommandExt::process_group(&mut reap, 0);
+    let _ = reap.spawn();
 }
 
 /// Settles the pool and deletes what it dropped: each device idle past its

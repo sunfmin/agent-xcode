@@ -8,7 +8,6 @@
 use std::{
     env, fs,
     io::{Read, Seek, SeekFrom, Write},
-    os::unix::fs::{OpenOptionsExt, PermissionsExt},
     path::{Path, PathBuf},
     process::{Command, Stdio},
     thread,
@@ -189,7 +188,7 @@ impl Signing {
         let keys = env::temp_dir().join(format!("agent-xcode-release-{}", std::process::id()));
         let _ = fs::remove_dir_all(&keys);
         fs::create_dir_all(&keys)
-            .and_then(|()| fs::set_permissions(&keys, fs::Permissions::from_mode(0o700)))
+            .and_then(|()| private(&keys))
             .map_err(|error| no_key(format!("{} could not be made: {error}", keys.display())))?;
         let decoded = |name: &str, value: &str| {
             connect::base64_decoded(value).ok_or_else(|| no_key(format!("{name} is not base64")))
@@ -562,12 +561,26 @@ fn put(path: &Path, contents: &str) -> Result<(), Fault> {
         })
 }
 
+/// `dir` made such that only this user may enter it. Only Unix has the bits;
+/// elsewhere, where no `xcodebuild` runs and a release is refused, it is left
+/// as made.
+fn private(dir: &Path) -> std::io::Result<()> {
+    #[cfg(unix)]
+    return fs::set_permissions(dir, std::os::unix::fs::PermissionsExt::from_mode(0o700));
+    #[cfg(not(unix))]
+    return {
+        let _ = dir;
+        Ok(())
+    };
+}
+
 /// `bytes` written to `path`, which only this user may read.
 fn secret(path: &Path, bytes: &[u8]) -> Result<(), Fault> {
-    fs::OpenOptions::new()
-        .write(true)
-        .create_new(true)
-        .mode(0o600)
+    let mut options = fs::OpenOptions::new();
+    options.write(true).create_new(true);
+    #[cfg(unix)]
+    std::os::unix::fs::OpenOptionsExt::mode(&mut options, 0o600);
+    options
         .open(path)
         .and_then(|mut file| file.write_all(bytes))
         .map_err(|error| no_key(format!("{} could not be written: {error}", path.display())))
