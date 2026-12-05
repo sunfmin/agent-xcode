@@ -26,20 +26,7 @@ pub(crate) fn plan(repo: &Repo, table: &toml::Table) -> Vec<Drift> {
         fix: String::from(fix),
     };
     let mut drifts = Vec::new();
-    for file in [TRACKING_PLAN, DATA_INVENTORY] {
-        if repo.text(file).is_none() {
-            drifts.push(drift(
-                file,
-                format!("the app is made `--with telemetry`, and holds no {file}"),
-                "write it as `agent-xcode help telemetry` says, then run `agent-xcode telemetry`",
-            ));
-        }
-    }
-    let (Some(plan), Some(inventory)) = (repo.text(TRACKING_PLAN), repo.text(DATA_INVENTORY))
-    else {
-        return drifts;
-    };
-    match tracked_events(record, plan, inventory) {
+    match tracked_events(record, repo.text(TRACKING_PLAN), repo.text(DATA_INVENTORY)) {
         Err(faults) => {
             for fault in faults {
                 let file = if fault.starts_with(DATA_INVENTORY) {

@@ -194,7 +194,7 @@ STANDIN
 			fi
 		done
 		printf 'let unplanned = TrackedEvent.notInThePlan()\n' >"$kit/Sources/SampleKit/Unplanned.swift"
-		if swift build --quiet --package-path "$kit" >"$samples/unplanned.log" 2>&1; then
+		if swift build --package-path "$kit" >"$samples/unplanned.log" 2>&1; then
 			echo "gate: the telemetry sample's package built with an event its tracking plan lacks: TrackedEvent must be made only by the functions generated from the plan" >&2
 			exit 1
 		fi
@@ -216,7 +216,7 @@ STANDIN
 			exit 1
 		fi
 		printf 'let planned = TrackedEvent.photoLogged()\n' >"$kit/Sources/SampleKit/Planned.swift"
-		if ! swift build --quiet --package-path "$kit" >"$samples/planned.log" 2>&1; then
+		if ! swift build --package-path "$kit" >"$samples/planned.log" 2>&1; then
 			echo "gate: the event agent-xcode telemetry generated from the plan does not compile: $(cat "$samples/planned.log")" >&2
 			exit 1
 		fi

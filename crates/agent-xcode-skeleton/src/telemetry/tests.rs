@@ -75,7 +75,8 @@ fn with_telemetry_the_plan_generates_the_events_each_entry_tracks() {
         "{generated}"
     );
     assert!(
-        file(&with, "Apps/Shared/AppTelemetry.swift").contains("edition: nil)"),
+        file(&with, "Apps/Shared/AppTelemetry.swift")
+            .contains("let telemetryEdition: String? = nil\n"),
         "no edition"
     );
     for (entry, platform) in [
@@ -129,7 +130,7 @@ fn each_edition_has_its_endpoint() {
         assert!(
             values.contains(&format!(
                 "let telemetryBackend = \"https://{edition}.example.com\"\n"
-            )) && values.contains(&format!("edition: \"{edition}\")")),
+            )) && values.contains(&format!("let telemetryEdition: String? = \"{edition}\"\n")),
             "{values}"
         );
     }
@@ -315,7 +316,7 @@ fn a_plan_or_inventory_that_breaks_its_format_names_each_place() {
         "tracking-plan.yaml: events.default: an event's name",
         "tracking-plan.yaml: events.a1: its Swift name, `a1`, is another event's too",
         "tracking-plan.yaml: events.counted.editions: `moon` is no edition of the app's agent-xcode.toml, which has global",
-        "tracking-plan.yaml: events.counted: `colour` is no key of an event",
+        "tracking-plan.yaml: events.counted: `colour` is none of its keys, `description`, `properties`, `editions`",
         "tracking-plan.yaml: events.counted.properties.count.type: `integer` is none of string, int, double and bool",
         "tracking-plan.yaml: events.counted.properties.count.personal: say whether it holds personal information",
         "tracking-plan.yaml: events.counted.properties.email: it holds personal information, and no item of data-inventory.yaml lists `counted.email` in its `fields`",
