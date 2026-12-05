@@ -112,25 +112,64 @@ impl Host {
         serde_json::from_str(&fs::read_to_string(file).unwrap()).unwrap()
     }
 
-    /// Waits, at most `seconds`, until the pool's file holds no device.
-    fn drained(&self, seconds: u64) -> bool {
-        let start = Instant::now();
-        while start.elapsed() < Duration::from_secs(seconds) {
-            if self.pool()["devices"].as_array().is_some_and(Vec::is_empty) {
-                return true;
-            }
-            thread::sleep(Duration::from_millis(200));
-        }
-        false
+    /// Whether the pool's file holds no device.
+    fn drained(&self) -> bool {
+        self.pool()["devices"].as_array().is_some_and(Vec::is_empty)
     }
 
-    /// Releases `udid` with an idle time of one second, waits until the
-    /// reaper has deleted it, and removes this host.
+    /// Waits until the stand-in has deleted every device it created: the
+    /// event a reaper ends with. A reaper writes the pool's file, the device
+    /// dropped, before it deletes the device, so the file drained is not that
+    /// event; the stand-in's `delete` line, written once the device is gone,
+    /// is.
+    fn deleted(&self) {
+        until("the stand-in to delete every device it created", || {
+            let deleted = self.calls("delete");
+            self.calls("create").iter().all(|create| {
+                let udid = create.trim_start_matches("create ");
+                deleted.contains(&format!("delete {udid}"))
+            })
+        });
+    }
+
+    /// Releases `udid` with an idle time of one second, waits until every
+    /// device of this host is deleted (the reaper the release started
+    /// deletes `udid`), and removes this host.
     fn end(self, udid: &str) {
         let (answer, code) = self.run(&["simulator", "release", udid, "--idle", "1"]);
         assert_eq!(code, 0, "{answer}");
-        assert!(self.drained(20), "the pool still holds {}", self.pool());
-        fs::remove_dir_all(&self.dir).unwrap();
+        self.deleted();
+        assert!(self.drained(), "the pool still holds {}", self.pool());
+        self.remove();
+    }
+
+    /// Removes this host. A reaper that found nothing to delete may still be
+    /// writing the pool's file as it is removed, so a removal that fails is
+    /// tried again; one that still fails leaves the directory, which the next
+    /// run of the same test removes first: a test proves the pool, not this.
+    fn remove(self) {
+        for _ in 0..50 {
+            if fs::remove_dir_all(&self.dir).is_ok() || !self.dir.exists() {
+                return;
+            }
+            thread::sleep(Duration::from_millis(100));
+        }
+    }
+}
+
+/// How long a test waits for an event before it gives up: only a bound on
+/// a process that never comes. Each wait ends at its event, so a passing
+/// test never waits it out, and a loaded host (load 60-200 in a gate) slows
+/// an event, never skips it.
+const PATIENCE: Duration = Duration::from_secs(120);
+
+/// Waits until `done`, polling it, at most [`PATIENCE`]; panics naming
+/// `what` it waited for past that.
+fn until(what: &str, mut done: impl FnMut() -> bool) {
+    let start = Instant::now();
+    while !done() {
+        assert!(start.elapsed() < PATIENCE, "waited {PATIENCE:?} for {what}");
+        thread::sleep(Duration::from_millis(50));
     }
 }
 
@@ -146,13 +185,23 @@ fn answer(mut command: Command) -> (serde_json::Value, i32) {
 #[test]
 fn two_leases_at_once_get_two_devices() {
     let host = Host::new("two");
+    // Each boot is held until the test makes this file, and it does only
+    // once the stand-in has created two devices: the second lease takes the
+    // pool's lock while the first one's device is still booting, whatever
+    // the host's load, rather than as a one-second boot might have it.
+    let booted = host.dir.join("booted");
     let leases: Vec<_> = (0..2)
         .map(|_| {
             let mut command = host.command(&["simulator", "lease"]);
-            command.env("FAKE_XCRUN_BOOT_SECONDS", "1");
+            command.env("FAKE_XCRUN_BOOTED_WHEN", &booted);
             command.stdout(Stdio::piped()).spawn().unwrap()
         })
         .collect();
+    until("both leases to create a device", || {
+        host.calls("create").len() == 2
+    });
+    assert!(host.calls("boot").is_empty(), "{:?}", host.calls(""));
+    fs::write(&booted, "").unwrap();
     let udids: Vec<String> = leases
         .into_iter()
         .map(|lease| {
@@ -241,11 +290,15 @@ fn a_device_idle_past_its_time_is_deleted_with_no_command_run() {
     let (answer, code) = host.run(&["simulator", "release", &udid, "--idle", "1"]);
     assert_eq!(code, 0, "{answer}");
     // Only the pool's file and the stand-in's state are read from here: the
-    // reaper the release started deletes the device.
-    assert!(host.drained(20), "the pool still holds {}", host.pool());
+    // reaper the release started deletes the device. The test waits on the
+    // stand-in's record of that delete, the reaper's last step, not on a
+    // time: under load the reaper starts late, and between writing the pool
+    // drained and deleting the device it can stall.
+    host.deleted();
+    assert!(host.drained(), "the pool still holds {}", host.pool());
     assert!(!host.device(&udid).exists());
     assert_eq!(host.calls("delete"), [format!("delete {udid}")]);
-    fs::remove_dir_all(&host.dir).unwrap();
+    host.remove();
 }
 
 #[test]
@@ -346,11 +399,17 @@ fn an_empty_xdg_cache_home_keeps_the_pool_under_library_caches() {
 fn a_boot_slower_than_its_bound_is_refused_naming_the_boot() {
     let host = Host::new("slowboot");
     let mut command = host.command(&["simulator", "lease", "--boot-within", "1"]);
-    command.env("FAKE_XCRUN_BOOT_SECONDS", "30");
-    let start = Instant::now();
-    let (answer, code) = answer(command);
-    // Two tries, each stopped at its bound: far less than one boot.
-    assert!(start.elapsed() < Duration::from_secs(20), "{answer}");
+    // A boot that never ends: the lease answers only because each of its two
+    // tries is stopped at its bound. It waits on the lease's exit, at most
+    // PATIENCE, which a lease that waited out a boot would never reach.
+    command.env("FAKE_XCRUN_BOOTED_WHEN", host.dir.join("never"));
+    let mut lease = command.stdout(Stdio::piped()).spawn().unwrap();
+    until("the lease to stop its boots", || {
+        lease.try_wait().unwrap().is_some()
+    });
+    let output = lease.wait_with_output().unwrap();
+    let answer: serde_json::Value = serde_json::from_slice(&output.stdout).unwrap();
+    let code = output.status.code().unwrap();
     assert_eq!(code, 1, "{answer}");
     assert_eq!(answer["faults"][0]["code"], "simulator_failed");
     let message = answer["faults"][0]["message"].as_str().unwrap();
@@ -366,6 +425,6 @@ fn a_boot_slower_than_its_bound_is_refused_naming_the_boot() {
         "{answer}"
     );
     assert_eq!(host.calls("delete").len(), 2, "{answer}");
-    assert!(host.drained(1), "the pool still holds {}", host.pool());
+    assert!(host.drained(), "the pool still holds {}", host.pool());
     fs::remove_dir_all(&host.dir).unwrap();
 }
