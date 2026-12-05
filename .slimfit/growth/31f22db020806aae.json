@@ -1,0 +1,10 @@
+{
+  "tree": "fc636f2c52b32d6a1b90366e787aa302b7673324+d1fba762150c532c",
+  "lines": 700,
+  "serves": "agent-xcode#33",
+  "considered": "dependency.rs's third_party and telemetry.rs's declarations (reused: first_party, the inventory readers of the skeleton); a hand-written plist reader (deleted for the plist crate); Linked (deleted, doctor reads the inventory's Sdk)",
+  "reviewer": "codex:01a24835-8433-7990-8f3a-1f6719c10232:default",
+  "author": "claude-code:4a6e646b-50f5-5b9d-972c-ae9c8d437bf8:opus",
+  "cut": "In agent-xcode-doctor/src/plist.rs, delete the custom tokenizer, parser, and value type and use the plist crate’s XML reader and Value accessors in privacy.rs. In privacy.rs, share the TOML string-list extraction for top-level editions and both residency keys, and let purpose_strings take a predicate so the tracking check can use direct equality. In agent-xcode-skeleton/src/compliance.rs and src/lib.rs, return the existing Sdk type from linked_sdks with only the fields doctor needs exposed, deleting Linked and its conversion. In agent-xcode-skeleton/src/telemetry.rs, use a BTreeMap keyed by data kind with a BTreeSet for purposes to remove the manual index lookup, insertion, deduplication, and sorting while keeping the same sorted Collected output.",
+  "answer": "made every cut: plist.rs deleted for the plist crate (no default features), strings() reads the three TOML lists, purpose_strings takes a predicate, Linked deleted and linked_sdks answers the inventory's Sdk, collected gathers in a BTreeMap of BTreeSets; the rest is six rules, each with its test"
+}

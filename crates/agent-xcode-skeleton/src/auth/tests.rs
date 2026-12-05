@@ -288,6 +288,7 @@ fn add_auth_writes_what_new_writes_and_names_the_project_and_the_entries() {
     expected.extend([
         "Apps/Shared/AppAuth.swift",
         "Apps/Shared/Info.plist",
+        "Apps/Shared/PrivacyInfo.xcprivacy",
         "Tests/Render/iOS/AuthRenderTests.swift",
         "Tests/Render/macOS/AuthRenderTests.swift",
         "agent-xcode.toml",

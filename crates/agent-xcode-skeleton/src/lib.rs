@@ -38,13 +38,15 @@ mod telemetry;
 mod upgrade;
 
 pub use api::{Document, Pulled, pull, recorded_source, unparsable};
-pub use compliance::{SDKS as SDK_INVENTORY, declared, taken as takes_compliance};
+pub use compliance::{
+    SDKS as SDK_INVENTORY, Sdk, declared, linked as linked_sdks, taken as takes_compliance,
+};
 pub use edition::{OF_AN_EDITION, WHOLE_APP, quoted};
 pub use l10n::listed as listed_languages;
 pub use root::{ROLE, needs as root_needs};
 pub use telemetry::{
-    HEADER as TELEMETRY_HEADER, INVENTORY as DATA_INVENTORY, PLAN as TRACKING_PLAN, regenerate,
-    tracked_events,
+    Collected, HEADER as TELEMETRY_HEADER, INVENTORY as DATA_INVENTORY, PLAN as TRACKING_PLAN,
+    collected, regenerate, tracked_events,
 };
 pub use upgrade::{Upgraded, upgrade};
 
@@ -158,7 +160,7 @@ macro_rules! templates {
     };
 }
 
-const TEMPLATES: [(&str, &str, &[&str], Mode); 119] = templates![
+const TEMPLATES: [(&str, &str, &[&str], Mode); 121] = templates![
     (".gitignore", "gitignore", [], Seed),
     ("agent-xcode.toml", "agent-xcode.toml", [], Seed),
     ("factorium.toml", "factorium.toml", ["^in_repo"], Seed),
@@ -310,6 +312,20 @@ const TEMPLATES: [(&str, &str, &[&str], Mode); 119] = templates![
         "Apps/Shared/PrivacySettings.swift",
         "consent/PrivacySettings.swift",
         ["consent"],
+        Seed
+    ),
+    // The privacy manifest: each capability that keeps something in
+    // UserDefaults, consent and auth, writes it.
+    (
+        "Apps/Shared/PrivacyInfo.xcprivacy",
+        "privacy/PrivacyInfo.xcprivacy",
+        ["consent"],
+        Seed
+    ),
+    (
+        "Apps/Shared/PrivacyInfo.xcprivacy",
+        "privacy/PrivacyInfo.xcprivacy",
+        ["auth", "^consent"],
         Seed
     ),
     (

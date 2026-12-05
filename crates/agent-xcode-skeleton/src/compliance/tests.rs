@@ -300,20 +300,21 @@ fn the_declarations_follow_the_two_inventories() {
 fn a_broken_sdk_inventory_names_each_fault() {
     let with = made("ios", "l10n,consent,auth,telemetry,compliance", "").unwrap();
     let record = file(&with, "agent-xcode.toml");
-    let broken = "sdks:\n  - name: Maps\n    developer: Maps Inc.\n    purpose: Shows maps.\n    collects: [location]\n    privacy_policy: http://maps.example\n    editions: [cn]\n    vendor: x\n  - name: Maps\n    developer: A\n    version: '1'\n    purpose: B\n    collects: []\n    privacy_policy: https://a.example\n";
+    let broken = "sdks:\n  - name: Maps\n    developer: Maps Inc.\n    purpose: Shows maps.\n    collects: [location]\n    privacy_policy: http://maps.example\n    editions: [cn]\n    vendor: x\n  - name: Maps\n    developer: A\n    version: '1'\n    purpose: B\n    collects: []\n    privacy_policy: https://a.example\n    package: 3\n";
     let faults = declared(record, Some(broken), None).unwrap_err();
     assert_eq!(
         faults,
         [
-            "sdk-inventory.yaml: sdks[0]: `vendor` is none of its keys, `name`, `developer`, `version`, `purpose`, `collects`, `privacy_policy`, `editions`",
+            "sdk-inventory.yaml: sdks[0]: `vendor` is none of its keys, `name`, `developer`, `version`, `purpose`, `collects`, `privacy_policy`, `editions`, `package`",
             "sdk-inventory.yaml: sdks[0].privacy_policy: `http://maps.example` is no `https://` link",
             "sdk-inventory.yaml: sdks[0].version: the version the app links",
             &format!(
                 "sdk-inventory.yaml: sdks[0].collects: `location` is none of App Store Connect's kinds of data: {}",
-                crate::telemetry::CATEGORIES.join(", ")
+                crate::telemetry::keys_of(&crate::telemetry::CATEGORIES)
             ),
             "sdk-inventory.yaml: sdks[0].editions: `cn` is no edition of the app's agent-xcode.toml, which has none: leave out `editions`",
             "sdk-inventory.yaml: sdks[1].name: `Maps` names another SDK too",
+            "sdk-inventory.yaml: sdks[1].package: the identity Package.resolved pins it by, the last part of its URL lowercased, such as `googlesignin-ios`",
         ]
     );
     let missing = declared(record, None, None).unwrap_err();

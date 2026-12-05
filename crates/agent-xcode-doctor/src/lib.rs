@@ -22,6 +22,7 @@ use yaml_rust2::{Yaml, YamlLoader};
 mod committed;
 mod dependency;
 mod gate;
+mod privacy;
 mod project;
 mod settings;
 mod stored;
@@ -71,6 +72,11 @@ pub fn reads(path: &str) -> bool {
         || path.ends_with(".xcscheme")
         || name == "project.yml"
         || name == "project.pbxproj"
+        || name == "Package.resolved"
+        || path.ends_with(".xcprivacy")
+        || path.ends_with(".plist")
+        || path.ends_with(".xcstrings")
+        || path.ends_with(".strings")
         || path == RECORD
         || path == agent_xcode_skeleton::TRACKING_PLAN
         || path == agent_xcode_skeleton::DATA_INVENTORY
@@ -144,6 +150,12 @@ pub fn doctor(files: &[File]) -> Judged {
     drifts.extend(dependency::third_party(&repo, &remotes, &table));
     drifts.extend(telemetry::plan(&repo, &table));
     drifts.extend(telemetry::declarations(&repo));
+    drifts.extend(privacy::required_reason(&repo));
+    drifts.extend(privacy::collected_data(&repo));
+    drifts.extend(privacy::sdk_inventory(&repo));
+    drifts.extend(privacy::usage_description(&repo));
+    drifts.extend(privacy::overseas_sdk(&repo, &table));
+    drifts.extend(privacy::tracking_description(&repo));
     let (departed, declared) = departures(&repo, record);
     drifts.retain(|drift| !departed.contains(&drift.rule));
     debt.retain(|drift| !departed.contains(&drift.rule));

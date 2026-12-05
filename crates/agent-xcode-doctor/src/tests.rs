@@ -17,7 +17,32 @@ fn made(platforms: &str, ui: &str, with: &str) -> Vec<File> {
 
 /// The same, made `--in-repo` at `place` of a repository when one is given.
 fn made_in(platforms: &str, ui: &str, with: &str, place: Option<&str>) -> Vec<File> {
-    let new = New {
+    made_as(
+        &New {
+            in_repo: place.is_some(),
+            ..choices(platforms, ui, with)
+        },
+        place,
+    )
+}
+
+/// The app made `--with` `with` in the editions `global,cn`, `--languages
+/// en,zh-Hans`.
+fn made_editions(with: &str) -> Vec<File> {
+    made_as(
+        &New {
+            editions: String::from("global,cn"),
+            languages: String::from("en,zh-Hans"),
+            ..choices("ios,macos", "swiftui", with)
+        },
+        None,
+    )
+}
+
+/// What `agent-xcode new Tally --platforms <platforms> --ui <ui> --with
+/// <with>` is given.
+fn choices(platforms: &str, ui: &str, with: &str) -> New {
+    New {
         name: String::from("Tally"),
         dir: None,
         platforms: String::from(platforms),
@@ -29,15 +54,20 @@ fn made_in(platforms: &str, ui: &str, with: &str, place: Option<&str>) -> Vec<Fi
         editions: String::new(),
         languages: String::new(),
         openapi: String::new(),
-        in_repo: place.is_some(),
+        in_repo: false,
         dry_run: true,
-    };
+    }
+}
+
+/// The repository `new` writes given `new`, at `place` of a repository
+/// when one is given.
+fn made_as(new: &New, place: Option<&str>) -> Vec<File> {
     let place = place.map(|path| agent_xcode_skeleton::Place {
         path: String::from(path),
         adrs: Vec::new(),
     });
     plan(
-        &new,
+        new,
         "Tally",
         Target::Missing,
         "0123456",
@@ -1117,4 +1147,349 @@ fn declarations_the_inventories_no_longer_generate_drift_and_a_broken_sdk_invent
         "sdks: 1\n",
     );
     assert_eq!(drifts(&plain), []);
+}
+
+/// The editions sample of the slow gate: consent, telemetry and compliance
+/// in China's edition, with the accounts, purchases, support and push.
+const EVERYTHING: &str =
+    "l10n,consent,auth,auth-cn@cn,purchase,telemetry,support,push,compliance@cn";
+
+#[test]
+fn an_app_with_consent_telemetry_and_compliance_keeps_the_privacy_rules() {
+    assert_eq!(
+        doctor(&made_editions(EVERYTHING)),
+        Judged {
+            findings: vec![],
+            debt: vec![]
+        }
+    );
+    let one = made(
+        "ios,macos",
+        "swiftui",
+        "l10n,consent,auth,push,telemetry,compliance",
+    );
+    assert_eq!(drifts(&one), []);
+}
+
+/// The privacy manifest `new` writes.
+const PRIVACY: &str = "Apps/Shared/PrivacyInfo.xcprivacy";
+
+/// Each drift of `files` of `rule`: its file and its line.
+fn of(rule: Rule, files: &[File]) -> Vec<(String, Option<usize>)> {
+    drifts(files)
+        .into_iter()
+        .filter(|(found, _, _)| *found == rule)
+        .map(|(_, file, line)| (file, line))
+        .collect()
+}
+
+/// `(file, line)`.
+fn place(file: &str, line: Option<usize>) -> (String, Option<usize>) {
+    (String::from(file), line)
+}
+
+#[test]
+fn a_required_reason_api_undeclared_drifts_and_one_declared_or_in_a_test_does_not() {
+    let app = made("ios", "swiftui", "l10n,consent");
+    let manifest = text(&app, PRIVACY);
+    let undeclared = with(
+        app.clone(),
+        PRIVACY,
+        &manifest.replace(
+            "NSPrivacyAccessedAPICategoryUserDefaults",
+            "NSPrivacyAccessedAPICategoryDiskSpace",
+        ),
+    );
+    let consent = "Packages/TallyKit/Sources/TallyKit/Consent.swift";
+    let first = line_with(&text(&app, consent), "UserDefaults");
+    assert_eq!(
+        of(Rule::RequiredReason, &undeclared),
+        [place(consent, first)]
+    );
+    let no_reason = with(
+        app.clone(),
+        PRIVACY,
+        &manifest.replace("<string>CA92.1</string>", ""),
+    );
+    assert_eq!(
+        of(Rule::RequiredReason, &no_reason),
+        [place(consent, first)]
+    );
+
+    let uptime = "let up = ProcessInfo.processInfo.systemUptime\n";
+    let shipped = with(app.clone(), "Apps/iOS/Uptime.swift", uptime);
+    assert_eq!(
+        of(Rule::RequiredReason, &shipped),
+        [place("Apps/iOS/Uptime.swift", Some(1))]
+    );
+    let tested = with(
+        app.clone(),
+        "Packages/TallyKit/Tests/TallyKitTests/UptimeTests.swift",
+        uptime,
+    );
+    assert_eq!(of(Rule::RequiredReason, &tested), []);
+    let commented = with(
+        app.clone(),
+        "Apps/iOS/Uptime.swift",
+        &format!("// {uptime}"),
+    );
+    assert_eq!(of(Rule::RequiredReason, &commented), []);
+
+    // An app that calls none needs no manifest.
+    assert_eq!(of(Rule::RequiredReason, &made("ios", "swiftui", "")), []);
+
+    let embedded = with(
+        app.clone(),
+        "Frameworks/Maps.xcframework/Info.plist",
+        "<plist/>",
+    );
+    assert_eq!(
+        of(Rule::RequiredReason, &embedded),
+        [place("Frameworks/Maps.xcframework", None)]
+    );
+    let carried = with(
+        embedded,
+        "Frameworks/Maps.xcframework/ios-arm64/Maps.framework/PrivacyInfo.xcprivacy",
+        "<plist/>",
+    );
+    assert_eq!(of(Rule::RequiredReason, &carried), []);
+}
+
+#[test]
+fn collected_data_other_than_the_inventory_drifts() {
+    let app = made("ios", "swiftui", "l10n,consent,telemetry");
+    let inventory = text(&app, "data-inventory.yaml");
+    let manifest = text(&app, PRIVACY);
+    let crash = line_with(&manifest, "NSPrivacyCollectedDataTypeCrashData");
+
+    let linked = with(
+        app.clone(),
+        "data-inventory.yaml",
+        &inventory.replacen(
+            "linked_to_user: false\n    tracking: false\n    retention_days: 90",
+            "linked_to_user: true\n    tracking: false\n    retention_days: 90",
+            1,
+        ),
+    );
+    assert_eq!(of(Rule::CollectedData, &linked), [place(PRIVACY, crash)]);
+    let purposed = with(
+        app.clone(),
+        "data-inventory.yaml",
+        &inventory.replace(
+            "purposes: [app_functionality]",
+            "purposes: [app_functionality, analytics]",
+        ),
+    );
+    assert_eq!(of(Rule::CollectedData, &purposed), [place(PRIVACY, crash)]);
+    let extra = with(
+        app.clone(),
+        PRIVACY,
+        &manifest.replace(
+            "NSPrivacyCollectedDataTypeCrashData",
+            "NSPrivacyCollectedDataTypeDeviceID",
+        ),
+    );
+    let device = line_with(&text(&extra, PRIVACY), "NSPrivacyCollectedDataTypeDeviceID");
+    assert_eq!(
+        of(Rule::CollectedData, &extra),
+        [place(PRIVACY, None), place(PRIVACY, device)]
+    );
+    assert_eq!(
+        of(Rule::CollectedData, &without(app.clone(), PRIVACY)),
+        [place("data-inventory.yaml", None)]
+    );
+}
+
+/// A `Package.resolved` of format 2 pinning each of `identities`, the
+/// runtime first.
+fn resolved(identities: &[&str]) -> String {
+    let mut pins = vec![String::from(
+        r#"{ "identity" : "agent-xcode", "kind" : "remoteSourceControl", "location" : "https://github.com/sunfmin/agent-xcode", "state" : { "revision" : "0123456" } }"#,
+    )];
+    for identity in identities {
+        pins.push(format!(
+            r#"{{ "identity" : "{identity}", "kind" : "remoteSourceControl", "location" : "https://github.com/example/{identity}.git", "state" : {{ "version" : "1.0.0" }} }}"#
+        ));
+    }
+    format!(
+        "{{\n  \"pins\" : [\n    {}\n  ],\n  \"version\" : 2\n}}\n",
+        pins.join(",\n    ")
+    )
+}
+
+#[test]
+fn a_pinned_package_not_in_the_sdk_inventory_drifts_and_so_does_an_sdk_none_pins() {
+    let app = made("ios", "swiftui", "l10n,consent,auth,telemetry,compliance");
+    let pinned = "Tally.xcodeproj/project.xcworkspace/xcshareddata/swiftpm/Package.resolved";
+    let kept = with(app.clone(), pinned, &resolved(&["googlesignin-ios"]));
+    assert_eq!(of(Rule::SdkInventory, &kept), []);
+
+    let more = with(
+        app.clone(),
+        pinned,
+        &resolved(&["googlesignin-ios", "appauth-ios"]),
+    );
+    let line = line_with(&text(&more, pinned), "\"appauth-ios\"");
+    assert_eq!(of(Rule::SdkInventory, &more), [place(pinned, line)]);
+    // An SDK named as its package is pinned is that package.
+    let sdks = text(&app, "sdk-inventory.yaml");
+    let named = with(
+        more,
+        "sdk-inventory.yaml",
+        &format!(
+            "{sdks}  - name: AppAuth-iOS\n    developer: OpenID Foundation\n    version: '1'\n    purpose: OAuth.\n    collects: []\n    privacy_policy: https://openid.net/privacy\n"
+        ),
+    );
+    assert_eq!(of(Rule::SdkInventory, &named), []);
+
+    let gone = with(app.clone(), pinned, &resolved(&[]));
+    let line = line_with(&sdks, "package: googlesignin-ios");
+    assert_eq!(
+        of(Rule::SdkInventory, &gone),
+        [place("sdk-inventory.yaml", line)]
+    );
+
+    // Nothing to hold the inventory to without a Package.resolved, or
+    // without compliance.
+    assert_eq!(of(Rule::SdkInventory, &app), []);
+    let plain = with(
+        made("ios", "swiftui", "l10n,consent,auth"),
+        pinned,
+        &resolved(&["appauth-ios"]),
+    );
+    assert_eq!(of(Rule::SdkInventory, &plain), []);
+}
+
+#[test]
+fn a_purpose_string_untranslated_in_a_language_of_the_app_drifts() {
+    let app = made_editions(EVERYTHING);
+    let info = "Apps/Editions/cn/Info.plist";
+    let camera = "<key>NSCameraUsageDescription</key>\n\t<string>Photograph a meal.</string>\n";
+    let asked = with(
+        app.clone(),
+        info,
+        &text(&app, info).replacen("<key>", &format!("{camera}\t<key>"), 1),
+    );
+    let line = line_with(&text(&asked, info), "NSCameraUsageDescription");
+    assert_eq!(of(Rule::UsageDescription, &asked), [place(info, line)]);
+    let finding = doctor(&asked)
+        .findings
+        .into_iter()
+        .find(|drift| drift.rule == Rule::UsageDescription)
+        .unwrap();
+    assert!(
+        finding.finding.contains("no translation in zh-Hans"),
+        "{finding:?}"
+    );
+
+    let catalog = r#"{ "sourceLanguage" : "en", "strings" : { "NSCameraUsageDescription" : { "localizations" : { "zh-Hans" : { "stringUnit" : { "state" : "translated", "value" : "拍一张餐食的照片。" } } } } }, "version" : "1.0" }"#;
+    assert_eq!(
+        of(
+            Rule::UsageDescription,
+            &with(asked.clone(), "Apps/Shared/InfoPlist.xcstrings", catalog)
+        ),
+        []
+    );
+    let strings = with(
+        asked.clone(),
+        "Apps/Shared/zh-Hans.lproj/InfoPlist.strings",
+        "\"NSCameraUsageDescription\" = \"拍一张餐食的照片。\";\n",
+    );
+    assert_eq!(of(Rule::UsageDescription, &strings), []);
+
+    let project = text(&app, "project.yml");
+    let set = with(
+        app.clone(),
+        "project.yml",
+        &project.replacen("        ASSETCATALOG_COMPILER_APPICON_NAME", "        INFOPLIST_KEY_NSMicrophoneUsageDescription: Speak a meal.\n        ASSETCATALOG_COMPILER_APPICON_NAME", 1),
+    );
+    let line = line_with(&text(&set, "project.yml"), "NSMicrophoneUsageDescription");
+    assert_eq!(
+        of(Rule::UsageDescription, &set),
+        [place("project.yml", line)]
+    );
+
+    // An app of one language has nothing to translate it into.
+    let one = made("ios", "swiftui", "l10n,consent,auth");
+    let info = "Apps/Shared/Info.plist";
+    let asked = with(
+        one.clone(),
+        info,
+        &text(&one, info).replacen("<key>", &format!("{camera}\t<key>"), 1),
+    );
+    assert_eq!(of(Rule::UsageDescription, &asked), []);
+}
+
+/// The editions app's `agent-xcode.toml` with `[residency]` keeping
+/// `editions` in the country and listing `overseas`.
+fn residing(editions: &str, overseas: &str) -> Vec<File> {
+    let app = made_editions(EVERYTHING);
+    let record = text(&app, "agent-xcode.toml");
+    with(
+        app,
+        "agent-xcode.toml",
+        &format!("{record}\n[residency]\neditions = [{editions}]\noverseas = [{overseas}]\n"),
+    )
+}
+
+#[test]
+fn an_edition_kept_in_the_country_linking_an_overseas_sdk_drifts() {
+    let sdks = text(&made_editions(EVERYTHING), "sdk-inventory.yaml");
+    let google = line_with(&sdks, "name: GoogleSignIn");
+    assert_eq!(
+        of(Rule::OverseasSdk, &residing(r#""cn""#, r#""GoogleSignIn""#)),
+        [place("sdk-inventory.yaml", google)]
+    );
+    // Linked by the global edition alone, it stays out of China's.
+    let global = with(
+        residing(r#""cn""#, r#""GoogleSignIn""#),
+        "sdk-inventory.yaml",
+        &sdks.replace(
+            "    package: googlesignin-ios\n",
+            "    package: googlesignin-ios\n    editions: [global]\n",
+        ),
+    );
+    assert_eq!(of(Rule::OverseasSdk, &global), []);
+    assert_eq!(of(Rule::OverseasSdk, &made_editions(EVERYTHING)), []);
+
+    let wrong = residing(r#""hk""#, r#""Maps""#);
+    let line = line_with(&text(&wrong, "agent-xcode.toml"), "[residency]");
+    assert_eq!(
+        of(Rule::OverseasSdk, &wrong),
+        [
+            place("agent-xcode.toml", line),
+            place("agent-xcode.toml", line)
+        ]
+    );
+}
+
+#[test]
+fn a_tracking_prompt_in_an_app_that_tracks_no_one_drifts() {
+    let app = made("ios", "swiftui", "l10n,consent,auth,telemetry");
+    let info = "Apps/Shared/Info.plist";
+    let prompt = "<key>NSUserTrackingUsageDescription</key>\n\t<string>Ads.</string>\n";
+    let asked = with(
+        app.clone(),
+        info,
+        &text(&app, info).replacen("<key>", &format!("{prompt}\t<key>"), 1),
+    );
+    let line = line_with(&text(&asked, info), "NSUserTrackingUsageDescription");
+    assert_eq!(of(Rule::TrackingDescription, &asked), [place(info, line)]);
+
+    let tracking = with(
+        asked.clone(),
+        PRIVACY,
+        &text(&app, PRIVACY).replacen(
+            "<key>NSPrivacyTracking</key>\n\t<false/>",
+            "<key>NSPrivacyTracking</key>\n\t<true/>",
+            1,
+        ),
+    );
+    assert_eq!(of(Rule::TrackingDescription, &tracking), []);
+    let inventoried = with(
+        asked,
+        "data-inventory.yaml",
+        &text(&app, "data-inventory.yaml").replacen("tracking: false", "tracking: true", 1),
+    );
+    assert_eq!(of(Rule::TrackingDescription, &inventoried), []);
 }
