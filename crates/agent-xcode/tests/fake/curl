@@ -1,0 +1,250 @@
+#!/usr/bin/perl
+# A stand-in for `curl` as agent-xcode calls App Store Connect's API
+# (crates/agent-xcode-service/src/connect.rs): every request to
+# https://api.appstoreconnect.apple.com/v1/..., and each part of a file sent
+# where a reservation's uploadOperations say, https://upload.fake/<id>. Its
+# tests: crates/agent-xcode/tests/store.rs; its contract: truefit.toml.
+#
+# Its state is one JSON file, $FAKE_ASC_STATE (default ./asc.json): each
+# resource by its type and id, its attributes and its relationships flat in
+# one object (a relationship is a key of %PARENT's values: "app": "<id>").
+# Every request it answered is appended to "<state>.calls", one line each,
+# "<method> <path>". TRUEFIT_FAULT=unauthorized answers every API request
+# 401, as App Store Connect answers a token it does not take.
+use strict;
+use warnings;
+use JSON::PP;
+use Digest::MD5;
+
+my $API    = 'https://api.appstoreconnect.apple.com';
+my $UPLOAD = 'https://upload.fake/';
+
+# A child type, the relationship that names its parent.
+my %PARENT = (
+	appInfos                         => 'app',
+	appStoreVersions                 => 'app',
+	appInfoLocalizations             => 'appInfo',
+	appStoreVersionLocalizations     => 'appStoreVersion',
+	appScreenshotSets                => 'appStoreVersionLocalization',
+	appScreenshots                   => 'appScreenshotSet',
+	reviewSubmissions                => 'app',
+	reviewSubmissionItems            => 'reviewSubmission',
+	appStoreVersionReleaseRequests   => 'appStoreVersion',
+);
+# A relationship, the type it links to.
+my %LINKS = (
+	app                         => 'apps',
+	appInfo                     => 'appInfos',
+	appStoreVersion             => 'appStoreVersions',
+	appStoreVersionLocalization => 'appStoreVersionLocalizations',
+	appScreenshotSet            => 'appScreenshotSets',
+	reviewSubmission            => 'reviewSubmissions',
+);
+
+my ($method, @headers, $data, $binary, $url, $fail) = ('GET');
+while (@ARGV) {
+	my $arg = shift @ARGV;
+	if    ($arg eq '--request')     { $method = shift @ARGV }
+	elsif ($arg eq '--header')      { push @headers, shift @ARGV }
+	elsif ($arg eq '--data')        { $data = shift @ARGV }
+	elsif ($arg eq '--data-binary') { $binary = shift @ARGV }
+	elsif ($arg eq '--max-time')    { shift @ARGV }
+	elsif ($arg eq '--fail')        { $fail = 1 }
+	elsif ($arg =~ /^--(globoff|silent|show-error)$/) { }
+	elsif ($arg =~ /^-/)            { print STDERR "curl: option $arg: is unknown\n"; exit 2 }
+	else                            { $url = $arg }
+}
+defined $url or do { print STDERR "curl: no URL specified\n"; exit 2 };
+
+my $file  = $ENV{FAKE_ASC_STATE} || 'asc.json';
+my $json  = JSON::PP->new->canonical;
+my $state = -e $file ? $json->decode(slurp($file)) : {};
+
+if (index($url, $UPLOAD) == 0) {
+	my $id    = substr($url, length $UPLOAD);
+	my $bytes = $binary =~ /^@(.*)$/ ? slurp($1) : ($binary // '');
+	my $shot  = $state->{appScreenshots}{$id};
+	unless ($shot && $method eq 'PUT') {
+		print STDERR "curl: (22) The requested URL returned error: 404\n";
+		exit 22;
+	}
+	$shot->{received} = length $bytes;
+	$shot->{receivedMd5} = Digest::MD5::md5_hex($bytes);
+	save();
+	called("$method $url");
+	exit 0;
+}
+
+index($url, $API) == 0 or do { print STDERR "curl: (6) Could not resolve host: $url\n"; exit 6 };
+my ($path, $query) = split /\?/, substr($url, length $API), 2;
+called("$method $path");
+if (($ENV{TRUEFIT_FAULT} // '') eq 'unauthorized') {
+	answer(401, error(401, 'NOT_AUTHORIZED', 'Authentication credentials are missing or invalid.',
+		'Provide a properly configured and signed bearer token, and make sure that it has not expired.'));
+}
+my %filter;
+for (split /&/, $query // '') {
+	my ($key, $value) = split /=/, $_, 2;
+	$filter{$1} = [split /,/, $value] if $key =~ /^filter\[(.+)\]$/;
+}
+my @parts = grep { length } split m{/}, $path;
+shift @parts eq 'v1' or answer(404, not_found($path));
+
+if ($method eq 'GET' && @parts == 1) {
+	answer(200, { data => [map { resource($parts[0], $_) } listed($parts[0], undef, undef)] });
+}
+if ($method eq 'GET' && @parts == 3) {
+	my ($type, $id, $child) = @parts;
+	$state->{$type}{$id} or answer(404, not_found($path));
+	($PARENT{$child} // '') eq singular($type) or answer(404, not_found($path));
+	answer(200, { data => [map { resource($child, $_) } listed($child, $PARENT{$child}, $id)] });
+}
+if ($method eq 'GET' && @parts == 2) {
+	my ($type, $id) = @parts;
+	$state->{$type}{$id} or answer(404, not_found($path));
+	answer(200, { data => resource($type, $id) });
+}
+if ($method eq 'POST' && @parts == 1) {
+	my $type = $parts[0];
+	my $body = eval { $json->decode($data // '') }->{data}
+		or answer(400, error(400, 'PARAMETER_ERROR.INVALID', 'A parameter has an invalid value', 'the body is no JSON'));
+	my %made = %{ $body->{attributes} // {} };
+	for my $link (keys %{ $body->{relationships} // {} }) {
+		my $to = $body->{relationships}{$link}{data};
+		$state->{ $to->{type} }{ $to->{id} }
+			or answer(409, error(409, 'ENTITY_ERROR.RELATIONSHIP.INVALID', 'The provided entity includes a relationship with an invalid value',
+				"There is no $to->{type} with id $to->{id}"));
+		$made{$link} = $to->{id};
+	}
+	my $id = created($type, \%made);
+	my $answer = { data => resource($type, $id) };
+	if ($type eq 'appScreenshots') {
+		$answer->{data}{attributes}{uploadOperations} = [{
+			method => 'PUT', url => "$UPLOAD$id", offset => 0, length => $made{fileSize},
+			requestHeaders => [{ name => 'Content-Type', value => 'image/png' }],
+		}];
+	}
+	answer(201, $answer);
+}
+if ($method eq 'PATCH' && @parts == 2) {
+	my ($type, $id) = @parts;
+	my $thing = $state->{$type}{$id} or answer(404, not_found($path));
+	my $body = eval { $json->decode($data // '') }->{data} // {};
+	my %set = %{ $body->{attributes} // {} };
+	if ($type eq 'appScreenshots' && $set{uploaded}) {
+		my $sum = delete $set{sourceFileChecksum};
+		my $whole = ($thing->{received} // -1) == $thing->{fileSize} && ($thing->{receivedMd5} // '') eq ($sum // '');
+		$thing->{sourceFileChecksum} = $sum;
+		$thing->{assetDeliveryState} = { state => $whole ? 'COMPLETE' : 'FAILED',
+			errors => $whole ? [] : [{ code => 'IMAGE_INCORRECT_CHECKSUM', description => 'The checksum does not match the file.' }] };
+		delete $set{uploaded};
+	}
+	if ($type eq 'reviewSubmissions' && $set{submitted}) {
+		delete $set{submitted};
+		my @items = listed('reviewSubmissionItems', 'reviewSubmission', $id);
+		@items or answer(409, error(409, 'STATE_ERROR.ENTITY_STATE_INVALID', 'The submission has no items.', 'Add an item before submitting.'));
+		$thing->{state} = 'WAITING_FOR_REVIEW';
+		$state->{appStoreVersions}{ $state->{reviewSubmissionItems}{$_}{appStoreVersion} }{appStoreState} = 'WAITING_FOR_REVIEW' for @items;
+	}
+	$thing->{$_} = $set{$_} for keys %set;
+	answer(200, { data => resource($type, $id) });
+}
+if ($method eq 'DELETE' && @parts == 2) {
+	my ($type, $id) = @parts;
+	delete $state->{$type}{$id} or answer(404, not_found($path));
+	save();
+	exit 0;
+}
+answer(405, error(405, 'METHOD_NOT_ALLOWED', 'The request method is not valid for the resource path.', "$method $path"));
+
+# Each id of `type` whose `link` is `parent` (every one when no link),
+# matching every filter, oldest first.
+sub listed {
+	my ($type, $link, $parent) = @_;
+	my $all = $state->{$type} // {};
+	my @ids = sort { number($a) <=> number($b) } keys %$all;
+	@ids = grep { ($all->{$_}{$link} // '') eq $parent } @ids if defined $link;
+	for my $key (keys %filter) {
+		@ids = grep { my $v = $all->{$_}{$key}; defined $v && grep { $_ eq $v } @{ $filter{$key} } } @ids;
+	}
+	return @ids;
+}
+
+# A new `type` holding `made`, its id one past the last: answered as made.
+sub created {
+	my ($type, $made) = @_;
+	if ($type eq 'appStoreVersionReleaseRequests') {
+		my $version = $state->{appStoreVersions}{ $made->{appStoreVersion} };
+		($version->{appStoreState} // '') eq 'PENDING_DEVELOPER_RELEASE'
+			or answer(409, error(409, 'STATE_ERROR.ENTITY_STATE_INVALID', 'The version is not in a state that can be released.',
+				"appStoreState is $version->{appStoreState}"));
+		$version->{appStoreState} = 'READY_FOR_DISTRIBUTION';
+	}
+	if ($type eq 'appInfoLocalizations' || $type eq 'appStoreVersionLocalizations') {
+		my $link = $PARENT{$type};
+		for (listed($type, $link, $made->{$link})) {
+			$state->{$type}{$_}{locale} eq $made->{locale}
+				and answer(409, error(409, 'ENTITY_ERROR.ATTRIBUTE.INVALID.DUPLICATE', 'The provided entity includes an attribute with a value that has already been used', "locale $made->{locale}"));
+		}
+	}
+	$made->{state} //= 'READY_FOR_REVIEW' if $type eq 'reviewSubmissions';
+	my $id = ++$state->{next};
+	$state->{$type}{$id} = $made;
+	return "$id";
+}
+
+# The resource `type` `id` as App Store Connect answers it.
+sub resource {
+	my ($type, $id) = @_;
+	my $thing = $state->{$type}{$id};
+	my (%attributes, %relationships);
+	for my $key (keys %$thing) {
+		next if $key =~ /^received/;
+		if ($LINKS{$key}) { $relationships{$key} = { data => { type => $LINKS{$key}, id => $thing->{$key} } } }
+		else { $attributes{$key} = $thing->{$key} }
+	}
+	return { type => $type, id => "$id", attributes => \%attributes, relationships => \%relationships };
+}
+
+sub singular { my $type = shift; $type =~ s/s$//; return $type }
+sub number   { my ($n) = $_[0] =~ /(\d+)/; return $n // 0 }
+
+sub error {
+	my ($status, $code, $title, $detail) = @_;
+	return { errors => [{ status => "$status", code => $code, title => $title, detail => $detail }] };
+}
+
+sub not_found {
+	error(404, 'NOT_FOUND', 'The specified resource does not exist', "The path provided does not match a defined resource type: $_[0]");
+}
+
+# Prints `body` and ends; `curl --fail` prints nothing on an error status.
+sub answer {
+	my ($status, $body) = @_;
+	save() if $status < 300;
+	if ($fail && $status >= 400) {
+		print STDERR "curl: (22) The requested URL returned error: $status\n";
+		exit 22;
+	}
+	print $json->encode($body);
+	exit 0;
+}
+
+sub save {
+	open my $out, '>', "$file.new" or die "$file.new: $!";
+	print $out $json->encode($state);
+	close $out;
+	rename "$file.new", $file or die "$file: $!";
+}
+
+sub called {
+	open my $log, '>>', "$file.calls" or die "$file.calls: $!";
+	print $log "$_[0]\n";
+	close $log;
+}
+
+sub slurp {
+	open my $in, '<:raw', $_[0] or die "$_[0]: $!";
+	local $/;
+	return scalar <$in>;
+}

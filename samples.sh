@@ -132,6 +132,33 @@ for choice in "$@"; do
 		echo "gate: agent-xcode inventory lists no counter screen with its identifiers in $sample: $(cat "$samples/inventory.json")" >&2
 		exit 1
 	fi
+	# With appstore, its screenshots (`agent-xcode store shots --help`): its
+	# screenshot test run on the 6.9" iPhone and the 13" iPad, each scene of
+	# store/screenshots.toml in each language of store/, each PNG a size App
+	# Store Connect takes for its display and without alpha, as sips reads it.
+	case $with in *appstore*)
+		if ! PATH="$PWD/target/debug:$PATH" target/debug/agent-xcode store shots --dir "$sample" >"$samples/shots.json"; then
+			echo "gate: agent-xcode store shots refused: $(cat "$samples/shots.json")" >&2
+			exit 1
+		fi
+		pngs=$(grep -o '"png":"[^"]*"' "$samples/shots.json" | sed 's/"png":"\(.*\)"/\1/')
+		if [ "$(printf '%s\n' "$pngs" | grep -c png)" != 4 ]; then
+			echo "gate: agent-xcode store shots answered no 4 screenshots (2 scenes, 2 displays, 1 language): $(cat "$samples/shots.json")" >&2
+			exit 1
+		fi
+		for png in $pngs; do
+			size=$(sips -g pixelWidth -g pixelHeight -g hasAlpha "$sample/$png" | awk '/pixelWidth/{w=$2} /pixelHeight/{h=$2} /hasAlpha/{a=$2} END{print w "x" h " " a}')
+			case $png:$size in
+			*/APP_IPHONE_67/*:1320x2868\ no | */APP_IPHONE_67/*:1290x2796\ no) ;;
+			*/APP_IPAD_PRO_3GEN_129/*:2064x2752\ no | */APP_IPAD_PRO_3GEN_129/*:2048x2732\ no) ;;
+			*)
+				echo "gate: $sample/$png is $size (size, alpha), no size App Store Connect takes for its display without alpha" >&2
+				exit 1
+				;;
+			esac
+		done
+		;;
+	esac
 	# A release, as far as it goes without an account (`agent-xcode release
 	# --help`): with no credentials in its environment, a dry run stamps the
 	# version and archives each platform's scheme with signing off, each

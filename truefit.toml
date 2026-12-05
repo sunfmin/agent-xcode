@@ -36,7 +36,111 @@ why = "Each lease picks and marks its device in one step under the pool's file l
 why_forever = true
 
 [[promise]]
+name = "store-submit-owner-only"
+says = "**Submit and publish are the owner's**: `store submit` and `store publish` refuse without `--owner`, and refuse under a factorium worker (`FACTORIUM_WORKER` set) even with it, so no agent submits or releases."
+source = "docs/adr/0005-the-app-store-listing-through-app-store-connects-api.md:7"
+check = ["test only_the_owner_submits_for_review_and_never_a_factorium_worker", "test only_the_owner_releases_a_version_that_passed_review"]
+
+[[promise]]
+name = "store-push-dry-run"
+says = "`agent-xcode store push` makes App Store Connect hold what differs, a field the files leave out stays App Store Connect's, and `--dry-run` only answers the differences."
+source = "docs/adr/0005-the-app-store-listing-through-app-store-connects-api.md:5"
+check = ["test a_dry_run_answers_each_difference_and_changes_nothing", "test a_push_makes_app_store_connect_hold_the_listing_and_the_next_finds_no_change"]
+
+[[promise]]
+name = "store-screenshots-replaced-on-md5"
+says = "`push` replaces a set only when its files' MD5s, in order, differ from what App Store Connect holds."
+source = "docs/adr/0005-the-app-store-listing-through-app-store-connects-api.md:6"
+check = ["test screenshots_are_uploaded_in_order_and_replaced_only_when_they_differ", "test screenshots_are_the_same_only_with_every_md5_in_order"]
+
+[[promise]]
 name = "pool-idle-reaped"
 says = "No daemon: `release` starts a detached `simulator reap`, which deletes the device if it is still idle when its time is up, and a device idle past its time is deleted with no command run after its release."
 source = "docs/adr/0003-a-pool-of-booted-simulators.md:7"
 check = ["test a_device_idle_past_its_time_is_deleted_with_no_command_run"]
+
+# The stand-ins the tests drive in place of a real program, each tied to it
+# by cases run on both sides (`truefit --help`, "truefit contract").
+[contract]
+standins = ["crates/agent-xcode/tests/fake/curl"]
+
+# App Store Connect's API as `agent-xcode store` (and `release`'s lookup)
+# calls it through `curl`: a case for each call and each answer it tells
+# apart, both sides run through tests/fake/connect, which signs a token
+# with the key in the environment and prints only what agent-xcode reads.
+# Its real run needs the key and an app record shaped as the cases'
+# tests/fake/asc/asc.json (its ids among them), which no host has yet.
+[[standin]]
+name = "app-store-connect"
+run = ["crates/agent-xcode/tests/fake/connect", "crates/agent-xcode/tests/fake/curl"]
+real = ["crates/agent-xcode/tests/fake/connect", "curl"]
+needs = "the optokens profile apple-dev-signing in the environment, and an App Store Connect app record com.example.storecontract shaped as crates/agent-xcode/tests/fake/asc/asc.json, its ids among it"
+ready = ["sh", "-c", "test -n \"$ASC_KEY_ID\" && test -n \"$ASC_ISSUER_ID\" && test -n \"$ASC_PRIVATE_KEY_B64\""]
+version = ["curl", "--version"]
+faults = ["unauthorized"]
+
+[[standin.case]]
+name = "app-by-bundle-id"
+dir = "crates/agent-xcode/tests/fake/asc"
+args = ["--globoff", "--silent", "--show-error", "--request", "GET", "--header", "Authorization: Bearer {token}", "https://api.appstoreconnect.apple.com/v1/apps?filter[bundleId]=com.example.storecontract&fields[apps]=bundleId,name"]
+
+[[standin.case]]
+name = "no-app-for-bundle-id"
+dir = "crates/agent-xcode/tests/fake/asc"
+args = ["--globoff", "--silent", "--show-error", "--request", "GET", "--header", "Authorization: Bearer {token}", "https://api.appstoreconnect.apple.com/v1/apps?filter[bundleId]=com.example.nosuchapp&fields[apps]=bundleId,name"]
+
+[[standin.case]]
+name = "app-infos"
+dir = "crates/agent-xcode/tests/fake/asc"
+args = ["--globoff", "--silent", "--show-error", "--request", "GET", "--header", "Authorization: Bearer {token}", "https://api.appstoreconnect.apple.com/v1/apps/1/appInfos"]
+
+[[standin.case]]
+name = "info-localizations"
+dir = "crates/agent-xcode/tests/fake/asc"
+args = ["--globoff", "--silent", "--show-error", "--request", "GET", "--header", "Authorization: Bearer {token}", "https://api.appstoreconnect.apple.com/v1/appInfos/2/appInfoLocalizations"]
+
+[[standin.case]]
+name = "versions-of-a-platform"
+dir = "crates/agent-xcode/tests/fake/asc"
+args = ["--globoff", "--silent", "--show-error", "--request", "GET", "--header", "Authorization: Bearer {token}", "https://api.appstoreconnect.apple.com/v1/apps/1/appStoreVersions?filter[platform]=IOS&limit=200"]
+
+[[standin.case]]
+name = "version-localizations"
+dir = "crates/agent-xcode/tests/fake/asc"
+args = ["--globoff", "--silent", "--show-error", "--request", "GET", "--header", "Authorization: Bearer {token}", "https://api.appstoreconnect.apple.com/v1/appStoreVersions/4/appStoreVersionLocalizations"]
+
+[[standin.case]]
+name = "patch-a-localization"
+dir = "crates/agent-xcode/tests/fake/asc"
+args = ["--globoff", "--silent", "--show-error", "--request", "PATCH", "--header", "Authorization: Bearer {token}", "--header", "Content-Type: application/json", "--data", "{\"data\":{\"type\":\"appStoreVersionLocalizations\",\"id\":\"6\",\"attributes\":{\"keywords\":\"contract\"}}}", "https://api.appstoreconnect.apple.com/v1/appStoreVersionLocalizations/6"]
+
+[[standin.case]]
+name = "a-language-held-already"
+dir = "crates/agent-xcode/tests/fake/asc"
+args = ["--globoff", "--silent", "--show-error", "--request", "POST", "--header", "Authorization: Bearer {token}", "--header", "Content-Type: application/json", "--data", "{\"data\":{\"type\":\"appInfoLocalizations\",\"attributes\":{\"locale\":\"en-US\",\"name\":\"Store Contract\"},\"relationships\":{\"appInfo\":{\"data\":{\"type\":\"appInfos\",\"id\":\"2\"}}}}}", "https://api.appstoreconnect.apple.com/v1/appInfoLocalizations"]
+
+[[standin.case]]
+name = "screenshot-sets"
+dir = "crates/agent-xcode/tests/fake/asc"
+args = ["--globoff", "--silent", "--show-error", "--request", "GET", "--header", "Authorization: Bearer {token}", "https://api.appstoreconnect.apple.com/v1/appStoreVersionLocalizations/6/appScreenshotSets"]
+
+[[standin.case]]
+name = "screenshots-of-a-set"
+dir = "crates/agent-xcode/tests/fake/asc"
+args = ["--globoff", "--silent", "--show-error", "--request", "GET", "--header", "Authorization: Bearer {token}", "https://api.appstoreconnect.apple.com/v1/appScreenshotSets/7/appScreenshots"]
+
+[[standin.case]]
+name = "delete-a-screenshot-not-held"
+dir = "crates/agent-xcode/tests/fake/asc"
+args = ["--globoff", "--silent", "--show-error", "--request", "DELETE", "--header", "Authorization: Bearer {token}", "https://api.appstoreconnect.apple.com/v1/appScreenshots/99"]
+
+[[standin.case]]
+name = "release-a-version-not-approved"
+dir = "crates/agent-xcode/tests/fake/asc"
+args = ["--globoff", "--silent", "--show-error", "--request", "POST", "--header", "Authorization: Bearer {token}", "--header", "Content-Type: application/json", "--data", "{\"data\":{\"type\":\"appStoreVersionReleaseRequests\",\"attributes\":{},\"relationships\":{\"appStoreVersion\":{\"data\":{\"type\":\"appStoreVersions\",\"id\":\"4\"}}}}}", "https://api.appstoreconnect.apple.com/v1/appStoreVersionReleaseRequests"]
+
+[[standin.case]]
+name = "a-token-it-does-not-take"
+fault = "unauthorized"
+dir = "crates/agent-xcode/tests/fake/asc"
+args = ["--globoff", "--silent", "--show-error", "--request", "GET", "--header", "Authorization: Bearer invalid", "https://api.appstoreconnect.apple.com/v1/apps/1/appInfos"]
