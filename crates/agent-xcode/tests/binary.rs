@@ -740,3 +740,100 @@ fn release_refuses_a_bad_version_and_no_app_at_once() {
         .collect();
     assert_eq!(codes, ["bad_release", "not_an_app"], "{answer}");
 }
+
+/// A `bin` directory under `root` for the `PATH` of one run: holding, with
+/// `declared`, a stand-in for factorium that answers its question of the
+/// resources the host declares, `declared` their JSON; without, nothing.
+fn host(root: &std::path::Path, declared: Option<&str>) -> std::path::PathBuf {
+    let bin = root.join("bin");
+    std::fs::create_dir_all(&bin).unwrap();
+    if let Some(declared) = declared {
+        let path = bin.join(concat!("factor", "ium"));
+        let script = format!(
+            "#!/bin/sh\n[ \"$1 $2\" = \"settings --resource\" ] || exit 1\necho '{{\"resources\": {declared}}}'\n"
+        );
+        std::fs::write(&path, script).unwrap();
+        #[cfg(unix)]
+        {
+            use std::os::unix::fs::PermissionsExt;
+            std::fs::set_permissions(&path, std::fs::Permissions::from_mode(0o755)).unwrap();
+        }
+    }
+    bin
+}
+
+/// Whether `findings` name the resource ios-simulator undeclared.
+fn undeclared(findings: &serde_json::Value) -> bool {
+    findings.as_array().unwrap().iter().any(|finding| {
+        finding["finding"]
+            .as_str()
+            .unwrap()
+            .contains("declares no resource ios-simulator")
+            && finding["fix"].as_str().unwrap().contains(concat!(
+                "`factor",
+                "ium settings --resource ios-simulator --slots 1"
+            ))
+    })
+}
+
+#[cfg(unix)]
+#[test]
+fn new_and_doctor_name_a_resource_the_gate_holds_that_the_hosts_factorium_declares_not() {
+    let declared = r#"{"ios-simulator": {"slots": 1}}"#;
+    let mut found = Vec::new();
+    for (case, answer) in [
+        ("none", None),
+        ("empty", Some("{}")),
+        ("declared", Some(declared)),
+    ] {
+        let root = scratch(&format!("resource-{case}"));
+        let bin = host(&root, answer);
+        let dir = root.join("Tally");
+        let mut new = binary(&[
+            "new",
+            "Tally",
+            "--dir",
+            dir.to_str().unwrap(),
+            "--platforms",
+            "ios",
+            "--ui",
+            "native",
+            "--dry-run",
+        ]);
+        new.env("PATH", &bin);
+        let (new, _) = run(new);
+        let app = root.join("app");
+        std::fs::create_dir_all(&app).unwrap();
+        std::fs::write(
+            app.join("factorium.toml"),
+            "[gate]\nfast = \"./gate.sh\"\nresources = [\"ios-simulator\"]\n",
+        )
+        .unwrap();
+        let mut doctor = binary(&["doctor", "--dir", app.to_str().unwrap()]);
+        doctor.env("PATH", &bin);
+        let (doctor, _) = run(doctor);
+        std::fs::remove_dir_all(&root).unwrap();
+        let drift = doctor["findings"]
+            .as_array()
+            .unwrap()
+            .iter()
+            .find(|drift| drift["rule"] == "gate_resource");
+        if let Some(drift) = drift {
+            assert_eq!(drift["file"], "factorium.toml", "{drift}");
+            assert_eq!(drift["line"], 3, "{drift}");
+        }
+        found.push((
+            case,
+            undeclared(&new["findings"]),
+            undeclared(&doctor["findings"]),
+        ));
+    }
+    assert_eq!(
+        found,
+        [
+            ("none", false, false),
+            ("empty", true, true),
+            ("declared", false, false)
+        ]
+    );
+}

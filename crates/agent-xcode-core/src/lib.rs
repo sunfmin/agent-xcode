@@ -273,6 +273,8 @@ pub enum Rule {
     GateSigning,
     /// `gate.sh`, or a script it runs, is not executable (`100755`) ([hand-in](help:hand-in)).
     GateExecutable,
+    /// `factorium.toml`'s `[gate] resources` names a resource this host's factorium declares none of, so factorium refuses the gate before it runs a test; never on a host without factorium.
+    GateResource,
     /// The app depends on swift-snapshot-testing and its gate does not set `SNAPSHOT_TESTING_RECORD=never` ([render](help:render)).
     SnapshotRecord,
     /// A package from outside the repository that is neither Apple's nor agent-xcode's runtime has no `[[dependency]]` in `agent-xcode.toml` with its `name`, `why` and `license` ([beliefs](help:beliefs)).

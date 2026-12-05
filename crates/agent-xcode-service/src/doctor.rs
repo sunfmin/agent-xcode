@@ -1,13 +1,15 @@
 //! `agent-xcode doctor`: lists the repository's files, reads the text of each
 //! one the rules read, and answers what `agent_xcode_doctor` judges of them.
-//! It writes nothing and runs nothing but `git ls-files`.
+//! It writes nothing and runs nothing but `git ls-files` and, where the
+//! repository has a `factorium.toml` whose gate holds a resource, the
+//! factorium question that changes nothing (`resources`).
 
 use std::{fs, path::Path, process::Command};
 
-use agent_xcode_core::{Answer, Doctor};
+use agent_xcode_core::{Answer, Doctor, Drift, Rule};
 use agent_xcode_doctor::{File, doctor as judge, reads};
 
-use crate::{repository, walk::walk};
+use crate::{repository, resources, walk::walk};
 
 /// A file past this many bytes is listed, its text not read: no file a rule
 /// reads is near it.
@@ -35,9 +37,29 @@ pub fn doctor(asked: &Doctor) -> Answer {
             }
         })
         .collect::<Vec<_>>();
-    Answer::Doctor {
-        findings: judge(&files),
-    }
+    let mut findings = judge(&files);
+    findings.extend(undeclared(&dir));
+    // Stable: the doctor's own order of files and lines holds within a rule.
+    findings.sort_by_key(|drift| drift.rule);
+    Answer::Doctor { findings }
+}
+
+/// Each resource the gate of the repository's `factorium.toml` holds that
+/// this host's factorium declares none of.
+fn undeclared(dir: &Path) -> Vec<Drift> {
+    let Some(text) = read(&dir.join(resources::FILE)) else {
+        return Vec::new();
+    };
+    resources::undeclared(resources::FACTORIUM, &text)
+        .into_iter()
+        .map(|undeclared| Drift {
+            rule: Rule::GateResource,
+            file: String::from(resources::FILE),
+            line: undeclared.line,
+            finding: undeclared.finding,
+            fix: undeclared.fix,
+        })
+        .collect()
 }
 
 /// The repository's files, `/`-separated from `dir`: what git tracks and

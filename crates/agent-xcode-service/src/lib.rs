@@ -12,6 +12,7 @@ mod doctor;
 mod inventory;
 mod new;
 mod release;
+mod resources;
 mod simctl;
 mod simulator;
 mod walk;
