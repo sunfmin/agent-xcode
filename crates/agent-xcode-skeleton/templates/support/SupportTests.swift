@@ -99,7 +99,7 @@ let pickedScreenshot = Data([0x89, 0x50, 0x4e, 0x47])
 }
 
 @MainActor
-@Test func theInboxCountsWhatTheUserHasNotReadAndReadingItTellsTheBackend() async {
+@Test func theInboxCountsWhatTheUserHasNotReadAndReadingItTellsTheBackend() async throws {
     let server = FakeSupportServer(messages: [operatorReply, renewalNotice])
     let inbox = Inbox()
     let running = Task { await inbox.start(server: server) }

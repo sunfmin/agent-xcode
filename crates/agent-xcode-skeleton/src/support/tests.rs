@@ -110,8 +110,7 @@ fn with_support_the_account_reaches_the_feedback_form_and_the_inbox() {
         );
     }
     assert!(
-        file(&with, "Apps/Shared/AppSupport.swift")
-            .contains("let appWeChatService: URL? = nil")
+        file(&with, "Apps/Shared/AppSupport.swift").contains("let appWeChatService: URL? = nil")
     );
     let catalog = file(&with, "Apps/Shared/Localizable.xcstrings");
     for key in KEYS {

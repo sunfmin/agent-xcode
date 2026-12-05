@@ -49,6 +49,7 @@ topics! {
     Accounts "accounts",
     Purchases "purchases",
     Telemetry "telemetry",
+    Support "support",
     HandIn "hand-in",
     Prohibitions "prohibitions",
 }
