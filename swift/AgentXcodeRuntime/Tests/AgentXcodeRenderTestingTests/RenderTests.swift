@@ -178,15 +178,14 @@ struct RenderTests {
     }
 
     @Test func missingAccessibilitySwitchFailsTheTest() async {
-        let real = AccessibilitySwitch.symbol
-        AccessibilitySwitch.symbol = "_AXSNoSuchSwitch"
-        defer { AccessibilitySwitch.symbol = real }
-
         // The switch's own failure, and, when nothing else turned the tree on before, the silence
-        // that follows from it.
+        // that follows from it. The missing switch is this test's alone: the tests beside it in the
+        // process still find theirs.
         let heard = Mutex<[String]>([])
         await withKnownIssue {
-            _ = await render("no-switch", size: size, into: pictures, of: { Text("Unheard") })
+            await AccessibilitySwitch.$symbol.withValue("_AXSNoSuchSwitch") {
+                _ = await render("no-switch", size: size, into: pictures, of: { Text("Unheard") })
+            }
         } matching: { issue in
             let said = issue.comments.map(\.rawValue).joined()
             heard.withLock { $0.append(said) }

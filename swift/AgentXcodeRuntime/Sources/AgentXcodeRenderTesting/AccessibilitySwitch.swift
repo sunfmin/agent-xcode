@@ -21,11 +21,12 @@ import AppKit
 enum AccessibilitySwitch {
     #if canImport(UIKit)
     static let library = "/usr/lib/libAccessibility.dylib"
-    /// The symbol looked up; a test names a missing one to see the render fail.
-    static var symbol = "_AXSSetAutomationEnabled"
+    /// The symbol looked up; a test names a missing one, for its own task alone, to see the render
+    /// fail: never for the tests running beside it.
+    @TaskLocal static var symbol = "_AXSSetAutomationEnabled"
     #else
     static let library = "/System/Library/Frameworks/AppKit.framework/AppKit"
-    static var symbol = "NSAccessibilityEnhancedUserInterfaceEnabled"
+    @TaskLocal static var symbol = "NSAccessibilityEnhancedUserInterfaceEnabled"
     #endif
 
     /// Throws the switch on; answers why the tree cannot be heard, or nil when it can.
