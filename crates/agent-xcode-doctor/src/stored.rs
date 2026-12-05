@@ -23,12 +23,12 @@ fn code_of(text: &str) -> String {
 /// The text from `open`, the byte after a `(`, to its matching `)`: the rest
 /// of `text` when it has none.
 fn arguments(text: &str, open: usize) -> &str {
-    let rest = text.get(open..).unwrap_or_default();
+    let rest = &text[open..];
     let mut depth = 0_usize;
     for (offset, character) in rest.char_indices() {
         match character {
             '(' => depth = depth.saturating_add(1),
-            ')' if depth == 0 => return rest.get(..offset).unwrap_or(rest),
+            ')' if depth == 0 => return &rest[..offset],
             ')' => depth = depth.saturating_sub(1),
             _ => {}
         }
@@ -36,39 +36,24 @@ fn arguments(text: &str, open: usize) -> &str {
     rest
 }
 
-/// The patterns `swiftdata_version` reads.
-struct Patterns {
-    import: Regex,
-    model: Regex,
-    schema: Regex,
-    models: Regex,
-    listed: Regex,
-    plan: Regex,
-    container: Regex,
-}
-
-impl Patterns {
-    fn new() -> Option<Self> {
-        Some(Self {
-            import: Regex::new(r"(?m)^\s*(?:@\w+\s+)*import\s+SwiftData\b").ok()?,
-            // `@Model`, then the class it marks, its modifiers between.
-            model: Regex::new(r"@Model\b[^{]*?\bclass\s+(\w+)").ok()?,
-            schema: Regex::new(r"\b(?:enum|struct|class)\s+\w+\s*:[^{]*\bVersionedSchema\b").ok()?,
-            // `static var models: [any PersistentModel.Type] { [A.self] }`
-            // or `= [A.self]`, across lines.
-            models: Regex::new(r"static\s+(?:var|let)\s+models\b[^\]]*\]\s*(?:\{\s*(?:return\s+)?|=\s*)\[([^\]]*)\]").ok()?,
-            listed: Regex::new(r"(\w+)\s*\.self\b").ok()?,
-            plan: Regex::new(r"\b(?:enum|struct|class)\s+\w+\s*:[^{]*\bSchemaMigrationPlan\b").ok()?,
-            container: Regex::new(r"\bModelContainer\(|\.modelContainer\(\s*for:").ok()?,
-        })
-    }
-}
-
 /// `swiftdata_version`: each `@Model` no `VersionedSchema` lists, the first
 /// `@Model` when no `SchemaMigrationPlan` is declared, and each container
 /// made with no `migrationPlan:`.
 pub(crate) fn swiftdata_version(repo: &Repo) -> Vec<Drift> {
-    let Some(patterns) = Patterns::new() else {
+    let (Ok(import), Ok(model), Ok(schema), Ok(models), Ok(listed_name), Ok(plan), Ok(container)) = (
+        Regex::new(r"(?m)^\s*(?:@\w+\s+)*import\s+SwiftData\b"),
+        // `@Model`, then the class it marks, its modifiers between.
+        Regex::new(r"@Model\b[^{]*?\bclass\s+(\w+)"),
+        Regex::new(r"\b(?:enum|struct|class)\s+\w+\s*:[^{]*\bVersionedSchema\b"),
+        // `static var models: [any PersistentModel.Type] { [A.self] }` or
+        // `= [A.self]`, across lines.
+        Regex::new(
+            r"static\s+(?:var|let)\s+models\b[^\]]*\]\s*(?:\{\s*(?:return\s+)?|=\s*)\[([^\]]*)\]",
+        ),
+        Regex::new(r"(\w+)\s*\.self\b"),
+        Regex::new(r"\b(?:enum|struct|class)\s+\w+\s*:[^{]*\bSchemaMigrationPlan\b"),
+        Regex::new(r"\bModelContainer\(|\.modelContainer\(\s*for:"),
+    ) else {
         return Vec::new();
     };
     // Only a file that imports SwiftData: MLX names a type `ModelContainer` too.
@@ -76,43 +61,41 @@ pub(crate) fn swiftdata_version(repo: &Repo) -> Vec<Drift> {
         .swift()
         .into_iter()
         .map(|(path, text)| (path, code_of(text)))
-        .filter(|(_, text)| patterns.import.is_match(text))
+        .filter(|(_, text)| import.is_match(text))
         .collect();
     let mut listed: BTreeSet<&str> = BTreeSet::new();
     let mut planned = false;
     for (_, text) in &sources {
-        planned |= patterns.plan.is_match(text);
-        if !patterns.schema.is_match(text) {
+        planned |= plan.is_match(text);
+        if !schema.is_match(text) {
             continue;
         }
-        for models in patterns.models.captures_iter(text) {
-            if let Some(models) = models.get(1) {
-                for name in patterns.listed.captures_iter(models.as_str()) {
-                    listed.extend(name.get(1).map(|name| name.as_str()));
-                }
-            }
+        for (_, [models]) in models.captures_iter(text).map(|found| found.extract()) {
+            listed.extend(
+                listed_name
+                    .captures_iter(models)
+                    .map(|name| name.extract::<1>().1[0]),
+            );
         }
     }
     let mut drifts = Vec::new();
     let mut first = None;
     for (path, text) in &sources {
-        for model in patterns.model.captures_iter(text) {
-            let (Some(whole), Some(name)) = (model.get(0), model.get(1)) else {
-                continue;
-            };
-            let line = line_of(text, whole.start());
+        for found in model.captures_iter(text) {
+            let line = line_of(text, found.get_match().start());
+            let (_, [name]) = found.extract();
             first.get_or_insert((*path, line));
-            if !listed.contains(name.as_str()) {
+            if !listed.contains(name) {
                 drifts.push(at(
                     Rule::SwiftdataVersion,
                     path,
                     Some(line),
-                    format!("the `@Model` `{}` is in no `VersionedSchema`'s `models`, so a change to it has no version to migrate from", name.as_str()),
+                    format!("the `@Model` `{name}` is in no `VersionedSchema`'s `models`, so a change to it has no version to migrate from"),
                     String::from("declare the store's models inside a `VersionedSchema` (`StoreSchemaV1`), list each in its `models`, and change a model only as a new version, as `agent-xcode help shape` says"),
                 ));
             }
         }
-        for container in patterns.container.find_iter(text) {
+        for container in container.find_iter(text) {
             if !arguments(text, container.end()).contains("migrationPlan:") {
                 drifts.push(at(
                     Rule::SwiftdataVersion,
