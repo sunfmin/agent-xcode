@@ -27,7 +27,7 @@ pub const VERSION: &str = match option_env!("AGENT_XCODE_RELEASE") {
 /// The skeleton's version, recorded in each new app's `agent-xcode.toml`
 /// and in the header of each file that is the skeleton's: raised whenever a
 /// template changes what a new app gets.
-pub const SKELETON: u32 = 21;
+pub const SKELETON: u32 = 22;
 
 /// The oldest skeleton an app may be at and still pass `doctor`: a file of
 /// a skeleton from this one up to [`SKELETON`] is debt, answered on stderr
@@ -477,6 +477,8 @@ pub enum Rule {
     SkeletonVersion,
     /// An app made `--with telemetry` whose `tracking-plan.yaml` or `data-inventory.yaml` breaks its format, or whose generated `TrackedEvents.swift` is missing or is not what `agent-xcode telemetry` generates from the plan now ([telemetry](help:telemetry)).
     TelemetryPlan,
+    /// An app made `--with compliance` whose `sdk-inventory.yaml` breaks its format, or whose generated `Declared.swift`, the compliance page's lists, is missing or is not what `agent-xcode telemetry` generates from it and `data-inventory.yaml` now ([compliance](help:compliance)).
+    ComplianceDeclarations,
     /// The app depends on swift-snapshot-testing and its gate does not set `SNAPSHOT_TESTING_RECORD=never` ([render](help:render)).
     SnapshotRecord,
     /// A package from outside the repository that is neither Apple's nor agent-xcode's runtime has no `[[dependency]]` in `agent-xcode.toml` with its `name`, `why` and `license` ([beliefs](help:beliefs)).
@@ -533,7 +535,9 @@ pub enum Refusal {
     BadSupport,
     /// `push` is chosen without `consent`, whose gate the device's token is registered through, or without `auth`, whose signed-in user it is registered for (for `add push`, the app's `agent-xcode.toml` lists either not).
     BadPush,
-    /// `agent-xcode telemetry`'s directory lacks `tracking-plan.yaml` or `data-inventory.yaml`, or one breaks its format ([telemetry](help:telemetry)): each fault names the file and the place in it.
+    /// `compliance` is chosen without `telemetry`, whose data inventory the compliance page lists what the app collects from (for `add compliance`, the app's `agent-xcode.toml` lists no `telemetry`).
+    BadCompliance,
+    /// `agent-xcode telemetry`'s directory lacks `tracking-plan.yaml` or `data-inventory.yaml` (or, with `compliance`, `sdk-inventory.yaml`), or one breaks its format ([telemetry](help:telemetry)): each fault names the file and the place in it.
     BadTrackingPlan,
     /// `--openapi` is missing with `api` in `--with` (or for `add api`), is given without it, or names a file or URL that could not be read or holds no OpenAPI 3 document: a JSON object whose `openapi` starts `3.` and which has `paths`, as an agent-cli tool's `help openapi` answers.
     BadOpenapi,

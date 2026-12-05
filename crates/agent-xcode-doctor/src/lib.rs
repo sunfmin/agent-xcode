@@ -74,6 +74,7 @@ pub fn reads(path: &str) -> bool {
         || path == RECORD
         || path == agent_xcode_skeleton::TRACKING_PLAN
         || path == agent_xcode_skeleton::DATA_INVENTORY
+        || path == agent_xcode_skeleton::SDK_INVENTORY
 }
 
 /// What [`doctor`] finds: each drift that fails the app's gate, in the
@@ -142,6 +143,7 @@ pub fn doctor(files: &[File]) -> Judged {
     let table = record.as_ref().cloned().unwrap_or_default();
     drifts.extend(dependency::third_party(&repo, &remotes, &table));
     drifts.extend(telemetry::plan(&repo, &table));
+    drifts.extend(telemetry::declarations(&repo));
     let (departed, declared) = departures(&repo, record);
     drifts.retain(|drift| !departed.contains(&drift.rule));
     debt.retain(|drift| !departed.contains(&drift.rule));

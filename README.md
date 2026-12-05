@@ -26,7 +26,7 @@ The Swift package apps depend on at a commit, for what each app would otherwise 
 
 `agent-xcode new` writes an app from the templates in `crates/agent-xcode-skeleton/templates/`. Seven apps are made with it, each taking the runtime and `agent-xcode doctor` from this tree, each one's `./gate.sh` run (`samples.sh`).
 
-`gate.sh` runs one, `--platforms ios --with api`; `slow.sh` six, `--platforms ios --with appstore`, `--platforms ios,macos`, `--platforms ios,macos --ui native`, `--platforms ios,macos --with store,l10n`, `--platforms ios,macos --ui native --with l10n` and `--platforms ios,macos --with l10n,consent,auth,auth-cn@cn,purchase,telemetry,support,push --editions global,cn` (with l10n, `--languages en,zh-Hans,de`), both editions rendered ([ADR 0007](docs/adr/0007-editions-an-app-target-each-sharing-the-package.md)).
+`gate.sh` runs one, `--platforms ios --with api`; `slow.sh` six, `--platforms ios --with appstore`, `--platforms ios,macos`, `--platforms ios,macos --ui native`, `--platforms ios,macos --with store,l10n`, `--platforms ios,macos --ui native --with l10n` and `--platforms ios,macos --with l10n,consent,auth,auth-cn@cn,purchase,telemetry,support,push,compliance@cn --editions global,cn` (with l10n, `--languages en,zh-Hans,de`), both editions rendered ([ADR 0007](docs/adr/0007-editions-an-app-target-each-sharing-the-package.md)).
 
 `agent-xcode upgrade` brings an app `new` made to the current skeleton, which is why a change to what `new` writes raises the skeleton's version ([ADR 0006](docs/adr/0006-upgrade-brings-an-app-to-the-current-skeleton.md)).
 
@@ -34,6 +34,6 @@ Each app's gate, and `swift/test.sh`, lease their simulator from `agent-xcode si
 
 The api app's backend is an agent-cli tool `agent-cli new --with serve` makes, which the gate serves on loopback, and its package's tests are those of `swift/ApiSample`. Then the gate renames a field of the backend's answer, runs `agent-xcode api`, and sees the app's package no longer build; and it puts a `NavigationView` in that app and sees its gate fail on doctor's finding.
 
-Each app is also released by `agent-xcode release v0.0.1 --dry-run` with no credentials in its environment (`samples.sh`), and each platform's archive is at that version. The signed archive, the export and the upload to TestFlight need the App Store Connect key and the team's identity, and run only in an app's factorium cut (`agent-xcode release --help`).
+Each app is also released by `agent-xcode release v0.0.1 --dry-run` with no credentials set (`samples.sh`), and each platform's archive is at that version. The signed archive, the export and the upload to TestFlight need the App Store Connect key and the team's identity, and run only in an app's factorium cut (`agent-xcode release --help`).
 
 `agent-xcode store` keeps an app's App Store listing in its `store/` and App Store Connect holding it, through App Store Connect's API ([ADR 0005](docs/adr/0005-the-app-store-listing-through-app-store-connects-api.md)). Its tests drive it through `crates/agent-xcode/tests/fake/curl`, a stand-in of App Store Connect whose contract is in `truefit.toml`; `slow.sh`'s `--with appstore` sample takes its screenshots on the iPhone and iPad simulators.

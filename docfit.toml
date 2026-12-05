@@ -28,3 +28,4 @@ ignore = [
 "docs/adr/0013-one-tracking-plan-the-events-are-generated-from.md" = "adr"
 "docs/adr/0014-support-through-the-signed-in-users-client.md" = "adr"
 "docs/adr/0015-push-registered-through-consent-for-the-signed-in-user.md" = "adr"
+"docs/adr/0016-compliance-generated-from-the-declarations.md" = "adr"

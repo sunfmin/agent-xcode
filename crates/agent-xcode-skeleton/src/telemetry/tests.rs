@@ -417,7 +417,9 @@ fn regenerate_writes_the_events_of_the_plan_or_refuses() {
         file(&with, "tracking-plan.yaml")
     );
     let inventory = file(&with, "data-inventory.yaml");
-    let generated = regenerate("Tally", Some(record), Some(&plan), Some(inventory)).unwrap();
+    let generated = regenerate("Tally", Some(record), Some(&plan), Some(inventory), None).unwrap();
+    assert_eq!(generated.len(), 1, "no compliance, no declarations");
+    let generated = &generated[0];
     assert_eq!(generated.path, TELEMETRY[4]);
     assert!(
         generated
@@ -430,9 +432,16 @@ fn regenerate_writes_the_events_of_the_plan_or_refuses() {
             .contains("public static func appOpened(platform: String)")
     );
 
-    let faults = regenerate("Tally", Some(record), None, Some(inventory)).unwrap_err();
+    let faults = regenerate("Tally", Some(record), None, Some(inventory), None).unwrap_err();
     assert_eq!(codes(&faults), [Refusal::BadTrackingPlan]);
-    let faults = regenerate("Tally", Some(record), Some("events: 1"), Some(inventory)).unwrap_err();
+    let faults = regenerate(
+        "Tally",
+        Some(record),
+        Some("events: 1"),
+        Some(inventory),
+        None,
+    )
+    .unwrap_err();
     assert_eq!(
         codes(&faults),
         [Refusal::BadTrackingPlan; 2],
@@ -444,9 +453,10 @@ fn regenerate_writes_the_events_of_the_plan_or_refuses() {
         Some(file(&without, "agent-xcode.toml")),
         Some(&plan),
         Some(inventory),
+        None,
     )
     .unwrap_err();
     assert_eq!(codes(&faults), [Refusal::BadTelemetry]);
-    let faults = regenerate("Tally", None, Some(&plan), Some(inventory)).unwrap_err();
+    let faults = regenerate("Tally", None, Some(&plan), Some(inventory), None).unwrap_err();
     assert_eq!(codes(&faults), [Refusal::NotAnApp]);
 }

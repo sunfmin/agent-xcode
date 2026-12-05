@@ -36,7 +36,7 @@ const KINDS: [(&str, &str); 4] = [
 
 /// The kinds of data App Store Connect's privacy answers name, as the
 /// inventory's `category` writes them.
-const CATEGORIES: [&str; 32] = [
+pub(crate) const CATEGORIES: [&str; 32] = [
     "name",
     "email_address",
     "phone_number",
@@ -153,25 +153,26 @@ pub fn tracked_events(
 /// the app whose `agent-xcode.toml` holds `record`: none when either is
 /// missing, or breaks its format.
 pub(crate) fn generated(files: &[File], record: &str) -> Option<File> {
-    let text = |path: &str| {
-        files
-            .iter()
-            .find(|file| file.path == path)
-            .map(|file| file.contents.as_str())
-    };
-    tracked_events(record, text(PLAN), text(INVENTORY)).ok()
+    tracked_events(
+        record,
+        crate::text_of(files, PLAN),
+        crate::text_of(files, INVENTORY),
+    )
+    .ok()
 }
 
 /// What `agent-xcode telemetry` writes into the app at `dir`, whose
-/// `agent-xcode.toml` holds `record`, from the plan and the inventory it
-/// read there (none when missing): the Swift generated from the plan, or
-/// every fault at once.
+/// `agent-xcode.toml` holds `record`, from the plan, the data inventory and
+/// the SDK inventory it read there (none when missing): the Swift generated
+/// from the plan and, with `compliance`, the declarations generated from
+/// the two inventories; or every fault at once.
 pub fn regenerate(
     dir: &str,
     record: Option<&str>,
     plan: Option<&str>,
     inventory: Option<&str>,
-) -> Result<File, Vec<Fault>> {
+    sdks: Option<&str>,
+) -> Result<Vec<File>, Vec<Fault>> {
     let name = record.and_then(recorded_name).filter(|name| is_name(name));
     let Some(record) = record.filter(|_| name.is_some()) else {
         return Err(vec![fault(
@@ -187,18 +188,24 @@ pub fn regenerate(
             "run `agent-xcode add telemetry` first",
         )]);
     }
-    tracked_events(record, plan, inventory).map_err(|found| {
+    let refused = |found: Vec<String>| -> Vec<Fault> {
         found
             .into_iter()
             .map(|message| {
                 fault(
                     Refusal::BadTrackingPlan,
                     message,
-                    "change the file as the message says (`agent-xcode help telemetry` has their formats), then run `agent-xcode telemetry` again",
+                    "change the file as the message says (`agent-xcode help telemetry` and `agent-xcode help compliance` have their formats), then run `agent-xcode telemetry` again",
                 )
             })
             .collect()
-    })
+    };
+    let events = tracked_events(record, plan, inventory).map_err(refused)?;
+    let mut generated = vec![events];
+    if crate::compliance::taken(record) {
+        generated.push(crate::compliance::declared(record, sdks, inventory).map_err(refused)?);
+    }
+    Ok(generated)
 }
 
 /// What `telemetry` needs of the app, `given` naming where its choices came
@@ -238,7 +245,7 @@ fn events(plan: &str, inventory: &str, editions: &[&str]) -> Result<String, Vec<
 }
 
 /// The one YAML document of `text`, `file` naming it in a fault.
-fn document(text: &str, file: &str, faults: &mut Vec<String>) -> Option<Yaml> {
+pub(crate) fn document(text: &str, file: &str, faults: &mut Vec<String>) -> Option<Yaml> {
     match YamlLoader::load_from_str(text) {
         Ok(documents) => {
             let first = documents.into_iter().next();
@@ -418,7 +425,7 @@ fn property(name: &str, value: &Yaml, at: &str, faults: &mut Vec<String>) -> Opt
 
 /// Whether `value`, at `at`, is a mapping; a fault when it is none, and
 /// one for each of its keys that is none of `keys`.
-fn mapping(value: &Yaml, keys: &[&str], at: &str, faults: &mut Vec<String>) -> bool {
+pub(crate) fn mapping(value: &Yaml, keys: &[&str], at: &str, faults: &mut Vec<String>) -> bool {
     let shape = keys
         .iter()
         .map(|key| format!("`{key}`"))
@@ -454,15 +461,16 @@ fn described(value: &Yaml, at: &str, faults: &mut Vec<String>) -> String {
 
 /// The inventory `text` checked, against the plan's `events`: each personal
 /// property is in an item's `fields`, and each field is a property.
-fn inventoried(text: &str, events: &[Event], faults: &mut Vec<String>) {
+fn inventoried(text: &str, events: &[Event], faults: &mut Vec<String>) -> Vec<Item> {
+    let mut kept = Vec::new();
     let Some(root) = document(text, INVENTORY, faults) else {
-        return;
+        return kept;
     };
     let Some(items) = root["data"].as_vec() else {
         faults.push(format!(
             "{INVENTORY}: `data` is missing or no list of what the app collects"
         ));
-        return;
+        return kept;
     };
     let mut names: Vec<&str> = Vec::new();
     let mut fields: Vec<&str> = Vec::new();
@@ -480,6 +488,7 @@ fn inventoried(text: &str, events: &[Event], faults: &mut Vec<String>) {
         }
         listed(item, &at, faults);
         fields.extend(item_fields(item, events, &at, faults));
+        kept.extend(shown_item(item));
     }
     for event in events {
         for property in &event.properties {
@@ -492,6 +501,37 @@ fn inventoried(text: &str, events: &[Event], faults: &mut Vec<String>) {
             }
         }
     }
+    kept
+}
+
+/// An item of the data inventory, as the compliance page shows it.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub(crate) struct Item {
+    pub(crate) name: String,
+    pub(crate) description: String,
+    pub(crate) purposes: Vec<String>,
+    pub(crate) retention_days: i64,
+}
+
+/// Each item of the data inventory `text` that has what the page shows, in
+/// its order: its faults are telemetry's to report, so they are not kept.
+pub(crate) fn items(text: &str) -> Vec<Item> {
+    inventoried(text, &[], &mut Vec::new())
+}
+
+/// `item` as the page shows it: none when it lacks its name, its purposes
+/// or how long it is kept.
+fn shown_item(item: &Yaml) -> Option<Item> {
+    Some(Item {
+        name: String::from(item["name"].as_str()?),
+        description: String::from(item["description"].as_str().unwrap_or_default().trim()),
+        purposes: item["purposes"]
+            .as_vec()?
+            .iter()
+            .filter_map(|purpose| purpose.as_str().map(String::from))
+            .collect(),
+        retention_days: item["retention_days"].as_i64()?,
+    })
 }
 
 /// The faults of the inventory's item `item`, at `at`, but its name and its
@@ -603,7 +643,7 @@ fn swift_type(kind: &str) -> &'static str {
 }
 
 /// `value` as a fault shows it.
-fn shown(value: &Yaml) -> String {
+pub(crate) fn shown(value: &Yaml) -> String {
     match value {
         Yaml::String(text) => text.clone(),
         Yaml::Integer(number) => number.to_string(),

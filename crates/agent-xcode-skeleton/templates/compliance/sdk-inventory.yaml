@@ -1,0 +1,22 @@
+# Each third-party SDK {{Name}} links: who makes it, the version linked, what the app uses it for,
+# the kinds of data it collects (as data-inventory.yaml's `category` names them, `[]` for none)
+# and its privacy policy; `editions`, for one only some editions link. The one home of the
+# compliance page's SDK list and third-party sharing list: change it here, then run
+# `agent-xcode telemetry` (`agent-xcode help compliance`).
+sdks:
+{{#auth}}
+  - name: GoogleSignIn
+    developer: Google LLC
+    version: 9.2.0
+    purpose: Sign in with a Google account.
+    collects: [name, email_address, user_id]
+    privacy_policy: https://policies.google.com/privacy
+{{/auth}}
+{{#auth-cn}}
+  - name: WechatOpenSDK
+    developer: Shenzhen Tencent Computer Systems Co., Ltd.
+    version: 2.1.0
+    purpose: Sign in with WeChat on iOS.
+    collects: [user_id]
+    privacy_policy: https://weixin.qq.com/cgi-bin/readtemplate?lang=en&t=weixin_agreement&s=privacy
+{{/auth-cn}}

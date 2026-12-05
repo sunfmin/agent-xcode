@@ -1,9 +1,12 @@
 //! The rule of an app made `--with telemetry`: its tracking plan and data
 //! inventory keep their formats, and the Swift generated from the plan is
-//! what `agent-xcode telemetry` generates from it now.
+//! what `agent-xcode telemetry` generates from it now. With `compliance`, the
+//! same of its SDK inventory and the declarations generated from it.
 
 use agent_xcode_core::{Drift, Rule};
-use agent_xcode_skeleton::{DATA_INVENTORY, TRACKING_PLAN, tracked_events};
+use agent_xcode_skeleton::{
+    DATA_INVENTORY, SDK_INVENTORY, TRACKING_PLAN, declared, takes_compliance, tracked_events,
+};
 
 use crate::{RECORD, Repo};
 
@@ -55,4 +58,43 @@ pub(crate) fn plan(repo: &Repo, table: &toml::Table) -> Vec<Drift> {
         }
     }
     drifts
+}
+
+/// Each drift of the SDK inventory and the declarations generated from it
+/// and the data inventory, for an app whose record takes `compliance`.
+pub(crate) fn declarations(repo: &Repo) -> Vec<Drift> {
+    let record = repo.text(RECORD).unwrap_or_default();
+    if !takes_compliance(record) {
+        return Vec::new();
+    }
+    let drift = |file: &str, finding: String, fix: &str| Drift {
+        rule: Rule::ComplianceDeclarations,
+        file: String::from(file),
+        line: None,
+        finding,
+        fix: String::from(fix),
+    };
+    match declared(record, repo.text(SDK_INVENTORY), repo.text(DATA_INVENTORY)) {
+        Err(faults) => faults
+            .into_iter()
+            .map(|fault| {
+                drift(
+                    SDK_INVENTORY,
+                    fault,
+                    "change the file as the finding says (`agent-xcode help compliance` has its format), then run `agent-xcode telemetry`",
+                )
+            })
+            .collect(),
+        Ok(expected) if repo.text(&expected.path) != Some(expected.contents.as_str()) => {
+            vec![drift(
+                &expected.path,
+                format!(
+                    "{} is not what `agent-xcode telemetry` generates from {SDK_INVENTORY} and {DATA_INVENTORY} now: it is missing, edited, or one of them changed since, so the compliance page lists what they no longer declare",
+                    expected.path
+                ),
+                "run `agent-xcode telemetry`; never edit the generated file",
+            )]
+        }
+        Ok(_) => Vec::new(),
+    }
 }

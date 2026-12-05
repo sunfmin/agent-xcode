@@ -1053,3 +1053,68 @@ fn generated_events_the_plan_no_longer_generates_drift_and_a_broken_plan_names_i
     );
     assert_eq!(drifts(&plain), []);
 }
+
+/// The declarations generated from the SDK and data inventories.
+const DECLARED: &str = "Packages/TallyKit/Sources/TallyKit/Compliance/Declared.swift";
+
+#[test]
+fn declarations_the_inventories_no_longer_generate_drift_and_a_broken_sdk_inventory_names_its_place()
+ {
+    let app = made("ios", "swiftui", "l10n,consent,auth,telemetry,compliance");
+    assert_eq!(drifts(&app), []);
+    let sdks = text(&app, "sdk-inventory.yaml");
+
+    let grown = with(
+        app.clone(),
+        "sdk-inventory.yaml",
+        &format!(
+            "{sdks}  - name: Maps\n    developer: Maps Inc.\n    version: '1'\n    purpose: Maps.\n    collects: []\n    privacy_policy: https://maps.example/privacy\n"
+        ),
+    );
+    assert_eq!(
+        drifts(&grown),
+        [drift(Rule::ComplianceDeclarations, DECLARED, None)]
+    );
+    let kept = with(
+        app.clone(),
+        "data-inventory.yaml",
+        &text(&app, "data-inventory.yaml").replace("retention_days: 90", "retention_days: 30"),
+    );
+    assert_eq!(
+        drifts(&kept),
+        [drift(Rule::ComplianceDeclarations, DECLARED, None)]
+    );
+    assert_eq!(
+        drifts(&without(app.clone(), DECLARED)),
+        [drift(Rule::ComplianceDeclarations, DECLARED, None)]
+    );
+
+    let broken = with(
+        app.clone(),
+        "sdk-inventory.yaml",
+        &sdks.replace("collects: [name,", "collects: [names,"),
+    );
+    let judged = doctor(&broken);
+    assert_eq!(
+        drifts(&broken),
+        [drift(
+            Rule::ComplianceDeclarations,
+            "sdk-inventory.yaml",
+            None
+        )]
+    );
+    assert!(
+        judged.findings[0]
+            .finding
+            .contains("sdks[0].collects: `names`"),
+        "{judged:?}"
+    );
+
+    // An inventory in an app not made `--with compliance` is the app's own.
+    let plain = with(
+        made("ios", "swiftui", ""),
+        "sdk-inventory.yaml",
+        "sdks: 1\n",
+    );
+    assert_eq!(drifts(&plain), []);
+}
