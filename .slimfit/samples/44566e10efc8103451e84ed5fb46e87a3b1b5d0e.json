@@ -1,0 +1,33 @@
+{
+  "tip": "44566e10efc8103451e84ed5fb46e87a3b1b5d0e",
+  "from": "77bde1bc9d062eac7f664ae0733ba36199c0ef1e",
+  "pool": 16,
+  "drawn": {
+    "rust": [
+      {
+        "name": "crates/agent-xcode-skeleton/src/l10n.rs:283:5: replace catalog -> String with \"xyzzy\".into()",
+        "outcome": "killed"
+      },
+      {
+        "name": "crates/agent-xcode-skeleton/src/consent.rs:28:5: replace needs -> Vec<Fault> with vec![]",
+        "outcome": "killed"
+      },
+      {
+        "name": "crates/agent-xcode-skeleton/src/lib.rs:628:24: replace == with != in add",
+        "outcome": "killed"
+      },
+      {
+        "name": "crates/agent-xcode-skeleton/src/consent.rs:48:5: replace by_hand -> Vec<Finding> with vec![Default::default()]",
+        "outcome": "unviable"
+      },
+      {
+        "name": "crates/agent-xcode-skeleton/src/lib.rs:572:12: delete ! in add",
+        "outcome": "killed"
+      },
+      {
+        "name": "crates/agent-xcode-skeleton/src/lib.rs:438:5: replace plan -> Result<Vec<File>, Vec<Fault>> with Ok(vec![])",
+        "outcome": "killed"
+      }
+    ]
+  }
+}
