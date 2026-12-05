@@ -20,20 +20,24 @@ This manual is the rules, and their only copy: each topic below is one part of t
 - `bad_bundle_id_prefix`: `--bundle-id-prefix` is not a reverse-DNS prefix such as `com.example`: two or more parts of letters, digits and `-`, each starting with a letter, joined by `.`.
 - `not_empty`: The target directory exists and holds something: `new` writes only into a directory that is missing or empty, so it never overwrites anything.
 - `not_a_directory`: The target is a file, not a directory.
-- `unknown_capability`: `--with` or `add` names a capability there is not: the capabilities are `store`, `l10n`, `api`.
+- `unknown_capability`: `--with` or `add` names a capability there is not: the capabilities are `store`, `l10n`, `api`, `appstore`.
 - `bad_languages`: `--languages` names a language agent-xcode has no words for (it seeds `en`, `de`, `es`, `fr`, `it`, `ja`, `ko`, `ms`, `zh-Hans`, `zh-Hant`), names one twice, or is given without `l10n` in `--with`.
 - `bad_openapi`: `--openapi` is missing with `api` in `--with` (or for `add api`), is given without it, or names a file or URL that could not be read or holds no OpenAPI 3 document: a JSON object whose `openapi` starts `3.` and which has `paths`, as an agent-cli tool's `help openapi` answers.
 - `no_api`: `api`'s directory holds an app whose `agent-xcode.toml` lists no `api` in `with`: it has no client to generate again.
 - `not_an_app`: `add`'s or `release`'s directory holds no app `agent-xcode new` made: it has no `agent-xcode.toml`, or one that names no app, or, for `release`, no `project.yml` with `MARKETING_VERSION`, `CURRENT_PROJECT_VERSION` and the app's `PRODUCT_BUNDLE_IDENTIFIER`.
 - `no_repository`: `doctor --dir` or `inventory --dir` names no directory.
 - `bad_release`: `release`'s version is not one App Store Connect takes: one to three integers joined by `.`, such as `1.2.3`, with or without a leading `v`.
-- `no_credentials`: `release` without `--dry-run` lacks a credential it reads from the environment, each named: `ASC_KEY_ID`, `ASC_ISSUER_ID`, `ASC_PRIVATE_KEY_B64` (the App Store Connect API key's `.p8`, base64) and `APPLE_DEV_TEAM`; or the key is no `.p8` it could sign with.
+- `no_credentials`: `release` without `--dry-run`, or `store` but for `shots`, lacks a credential it reads from the environment, each named: `ASC_KEY_ID`, `ASC_ISSUER_ID`, `ASC_PRIVATE_KEY_B64` (the App Store Connect API key's `.p8`, base64) and, for `release`, `APPLE_DEV_TEAM`; or the key is no `.p8` it could sign with.
 - `no_app_record`: App Store Connect holds no app record with the app's bundle identifier: an app record is made only in App Store Connect, by a person, never through its API.
-- `build_failed`: `xcodegen generate`, `xcodebuild archive` or `xcodebuild -exportArchive` failed: the message names the step and its last error, the fix where its whole log is.
+- `build_failed`: `xcodegen generate`, `xcodebuild archive`, `xcodebuild -exportArchive` or `store shots`' `xcodebuild test` failed: the message names the step and its last error, the fix where its whole log is.
 - `upload_failed`: App Store Connect refused the upload, or failed to process the build, or did not finish within the time `release` waits: the message holds what it answered.
 - `no_simulator`: `simulator lease` found no iOS runtime or iPhone device type in this Xcode, or none of the `--runtime` or `--device-type` given.
 - `simulator_failed`: `simctl` failed on a device of the pool: its create, its boot, its check that it answers or its reset, twice for a lease; the message says what it said, and a device that failed is deleted.
 - `not_leased`: `simulator release` names a device the pool holds no lease of: it was never leased, was released already, or was reaped.
+- `bad_store`: `store`'s directory holds no `store/` with a listing, or one malformed: an edition with no `<locale>.toml`, a file that is no TOML, a key that is none of a listing's fields, a field over App Store Connect's limit, a `screenshots.toml` with no scenes, or an `--edition` that is no directory of it. Each fault names the file.
+- `store_failed`: App Store Connect refused a read or a change of the listing or its screenshots, or a screenshot it processed failed: the message holds what it answered.
+- `bad_screenshot`: A screenshot `store shots` took, or `store push` would upload, is missing, is no PNG, or is not a size App Store Connect takes for its display: the message names the file and its size.
+- `not_the_owner`: `store submit` or `store publish` was run without `--owner`, or under a factorium worker (`FACTORIUM_WORKER` is set): only the owner submits for review and releases.
 - `not_rendered`: `inventory --dir` holds no render test's output, no `<name>.json` beside a `<name>.png`: its render tests have not run on the iOS simulator, or ran on a runtime that writes no `<name>.json`.
 
 Run `agent-xcode <command> --help` before a command's first run; start with `agent-xcode doctor`.
@@ -63,6 +67,7 @@ Run it once per app, before any of its code. It reads whether `--dir` exists and
 - With `--with store`, the store, in `Packages/<Name>Kit/Sources/<Name>Kit/Store`: SwiftData, versioned from its first release, `StoreSchemaV1` (a `VersionedSchema` holding an example model, `SavedCount`) and `StoreMigrationPlan` (a `SchemaMigrationPlan` with that one version and no stage); `Store.open(.memory)` and `Store.open(.file(url))`, one path for tests, previews and the app; and `StoreTests`, a count saved in memory and read back, and a store written to a file and read back when opened again. `Store`'s comment says how a changed model becomes a new version with its migration and its test ([shape](help:shape)).
 - With `--with l10n`, the app's words in a String Catalog, `Apps/Shared/Localizable.xcstrings`, which every app target builds, seeded with a key for each word the skeleton's screens show, translated into each of `--languages` (the first the catalog's sourceLanguage and `project.yml`'s `developmentLanguage`); `STRING_CATALOG_GENERATE_SYMBOLS` in `project.yml`, so the views name their words by the symbols Xcode generates, `Text(.addOne)`, never a literal; `LocalizationTests` in the package, holding every key translated into every language the catalog has, and no Swift file under `Apps/` writing words as a literal, each fault named by its key, or its file and line; and `Tests/Render/Layout/Languages.swift`, which adds to each platform's render matrix a row for each language the app ships and one for the longest ([l10n](help:l10n)).
 - With `--with api`, the backend's client: the OpenAPI document `--openapi` names, a path or an `http(s)` URL, as a backend agent-cli tool's `help openapi` answers it, in `Packages/<Name>Kit/Sources/<Name>Kit/openapi.json` beside `openapi-generator-config.yaml`, from which swift-openapi-generator's plugin generates the client at each build; the package depending on it and on agent-xcode's runtime at the same commit as `project.yml`, whose `AgentXcodeHTTP` is the transport; `Backend.swift`, which builds the `Client` on it; `agent-xcode.toml`'s `[api]`, recording where the document came from, its version and its hash, for `agent-xcode api`; and `-skipPackagePluginValidation` on each `xcodebuild` of `gate.sh` ([backend](help:backend)).
+- With `--with appstore`, the App Store listing `agent-xcode store` keeps: `store/main/en-US.toml`, the edition `main` in English, and `store/screenshots.toml`, the scenes `counter` and `counted`; and, with iOS, `Tests/Screenshots/iOS/StoreScreenshots.swift`, the screenshot test `store shots` runs, which launches the app in each locale it is given and brings each scene on screen, in the UI-test target `<Name>Screenshots` and a scheme of that name, which the gate never runs (`agent-xcode store --help`).
 - Seeds, the app's own from the start: `agent-xcode.toml`, recording the name, the platforms, the UI, the capabilities and the skeleton's version; `factorium.toml`, whose `[gate]` runs `./gate.sh` (holding the host's `ios-simulator` for an iOS app) and whose `[idle]` runs the fits' tasks; `slimfit.toml`, with the package as its suite; `truefit.toml`; `README.md`; `GLOSSARY.md`; and `docs/adr/0001-built-by-agent-xcode-rules.md`.
 
 `gate.sh`, `Tests/Render/Layout/Layout.swift` and, with `l10n`, `Tests/Render/Layout/Languages.swift` are the skeleton's: each is headed `generated by agent-xcode, do not edit`, with the skeleton's version and the hash of what it holds. Every other file is the app's own from the start.
@@ -93,7 +98,7 @@ agent-xcode new [OPTIONS] <NAME>
   - Default: `15.0`
 - `--bundle-id-prefix <PREFIX>`: What its bundle identifier starts with, reverse DNS: the app's is `<prefix>.<name in lowercase>`.
   - Default: `com.example`
-- `--with <CAPABILITY,…>`: The capabilities, comma-separated: `store`, `l10n`, `api`; none when not given.
+- `--with <CAPABILITY,…>`: The capabilities, comma-separated: `store`, `l10n`, `api`, `appstore`; none when not given.
   - Default: ``
 - `--languages <LANGUAGE,…>`: With `l10n`, the languages its catalog is seeded in, comma-separated, the development language first: `en`, `de`, `es`, `fr`, `it`, `ja`, `ko`, `ms`, `zh-Hans`, `zh-Hant`; `en` when not given.
   - Default: ``
@@ -105,7 +110,7 @@ agent-xcode new [OPTIONS] <NAME>
 
 Adds one capability to an app `agent-xcode new` made: the files `new --with` it writes.
 
-It reads the app's `agent-xcode.toml` at `--dir`, `.` when not given, for its name and its capabilities, and whether each of the capability's files is there. It writes each one the app lacks as `new --with` the capability writes it, beside its place then moved there, adds the capability to `with` in `agent-xcode.toml`, and stages what it wrote with `git add`. A file the app has is never written: when `agent-xcode.toml` does not list the capability yet, each is a finding naming it, to compare by hand. Run again, it writes nothing more. A capability's files are new files, so no file the app has changes: `store`'s are in the package, and `xcodegen generate` and the package's tests take them as they are. What a capability needs changed in the app's own files is a finding with its fix: for `l10n`, `project.yml` building the catalog, and the views' literals and the render tests, which its `LocalizationTests` name; for `api`, `Package.swift` depending on the generator, its runtime and the transport, and `gate.sh`'s `xcodebuild` runs taking `-skipPackagePluginValidation`.
+It reads the app's `agent-xcode.toml` at `--dir`, `.` when not given, for its name and its capabilities, and whether each of the capability's files is there. It writes each one the app lacks as `new --with` the capability writes it, beside its place then moved there, adds the capability to `with` in `agent-xcode.toml`, and stages what it wrote with `git add`. A file the app has is never written: when `agent-xcode.toml` does not list the capability yet, each is a finding naming it, to compare by hand. Run again, it writes nothing more. A capability's files are new files, so no file the app has changes: `store`'s are in the package, and `xcodegen generate` and the package's tests take them as they are. What a capability needs changed in the app's own files is a finding with its fix: for `l10n`, `project.yml` building the catalog, and the views' literals and the render tests, which its `LocalizationTests` name; for `api`, `Package.swift` depending on the generator, its runtime and the transport, and `gate.sh`'s `xcodebuild` runs taking `-skipPackagePluginValidation`; for `appstore`, `project.yml` building and scheming the screenshot test.
 
 It answers as `new` does, `{"written": […], "findings": […]}`; with `--dry-run` it writes nothing and answers what it would write. It refuses, naming every fault at once and writing nothing: a capability there is not (`unknown_capability`), a language agent-xcode has no words for or `--languages` without `l10n` (`bad_languages`), `api` without an `--openapi` it could read or `--openapi` with another capability (`bad_openapi`), and a `--dir` holding no app `new` made (`not_an_app`).
 
@@ -117,7 +122,7 @@ agent-xcode add [OPTIONS] <CAPABILITY>
 
 ##### Arguments
 
-- `<CAPABILITY>`: The capability: `store`, `l10n`, `api`.
+- `<CAPABILITY>`: The capability: `store`, `l10n`, `api`, `appstore`.
 - `--dir <PATH>`: The app's repository; `.` when not given.
 - `--languages <LANGUAGE,…>`: For `l10n`, the languages its catalog is seeded in, as `new --languages`; `en` when not given.
   - Default: ``
@@ -293,6 +298,117 @@ agent-xcode simulator reap [OPTIONS]
 
 - `--after <SECONDS>`: How long to wait first, in seconds.
   - Default: `0`
+
+#### `agent-xcode store`
+
+Keeps an app's App Store listing in its repository and App Store Connect holding it, through App Store Connect's API (no fastlane): the name, subtitle, description, keywords, support and privacy policy URLs of each edition in each language, and the screenshots of each language on each display.
+
+It reads the app's `agent-xcode.toml` at `--dir`, `.` when not given, for its name and platforms, `project.yml` for its bundle identifier, and `store/`:
+
+- `store/<edition>/<locale>.toml`, one per language, the locale as App Store Connect names it (`en-US`, `zh-Hans`, `de-DE`): each of `name` and `subtitle` (at most 30 characters), `privacy_policy_url`, `description` (4000), `keywords` (100, comma-separated) and `support_url` it gives. A field a file does not give is App Store Connect's, never changed. An edition is one app record, such as a store region's: `store/<edition>/edition.toml` gives its `bundle_id` when it is not `project.yml`'s.
+- `store/screenshots.toml`: `scenes = ["…"]`, the scenes the screenshots show, in the order the store shows them.
+
+The API key is read from the environment, as the optokens profile `apple-dev-signing` holds it: `ASC_KEY_ID`, `ASC_ISSUER_ID` and `ASC_PRIVATE_KEY_B64` (the key's `.p8`, base64); run it as `(eval "$(optokens env apple-dev-signing)"; agent-xcode store <action>)`. Each request carries a fresh ES256 token signed by `openssl` and is sent by `curl`. `--edition` limits any action to one edition. The age rating, the privacy labels, China's compliance filings and the app record itself stay a person's, in App Store Connect.
+
+##### Usage
+
+```
+agent-xcode store <COMMAND>
+```
+
+#### `agent-xcode store push`
+
+Compares each edition's listing and screenshots with what App Store Connect holds, and makes App Store Connect hold them; with `--dry-run`, only answers how they differ.
+
+For each edition it looks the app up by its bundle identifier (`GET /v1/apps`). The name, the subtitle and the privacy policy URL go to the app info App Store Connect takes changes of (`appInfoLocalizations`); the description, the keywords and the support URL, and the screenshots, to each platform's version in `PREPARE_FOR_SUBMISSION` or rejected (`appStoreVersionLocalizations`). A language App Store Connect lacks is created; a field that differs is patched. The screenshots of a language on a display are those `store shots` left under `.build/store/shots/<locale>/<display>/`, in their files' order, each checked to be a PNG of a size the display takes, without alpha: when their MD5s, in order, are not those App Store Connect holds, its set's screenshots are deleted and these uploaded in order, each reserved, sent as its `uploadOperations` say and committed with its MD5. A display with no directory there is not compared.
+
+It answers `{"changes": [{"edition", "platform", "locale", "field", "was", "now"}], "pushed": bool, "findings": [{"finding", "fix"}]}`: `platform` absent for the info's fields, `field` a listing's key or `screenshots <display>`, `was` null where App Store Connect held nothing; `pushed` false with `--dry-run`. Run again, it answers no change. What it could not compare is a finding: no app info or no version App Store Connect takes changes of (a person prepares one), or no screenshots taken yet.
+
+It refuses, exiting 1: a `--dir` holding no app (`no_repository`, `not_an_app`); a `store/` malformed, each file named (`bad_store`); a screenshot that is no PNG, a size its display does not take or with alpha (`bad_screenshot`); the key missing or unusable (`no_credentials`); no app record for the bundle identifier (`no_app_record`); and App Store Connect refusing, quoted (`store_failed`). A refused push leaves what it already wrote; run it again and it writes what still differs.
+
+##### Usage
+
+```
+agent-xcode store push [OPTIONS]
+```
+
+##### Arguments
+
+- `--dir <PATH>`: The app's repository; `.` when not given.
+- `--edition <NAME>`: The edition, a directory of `store/`; every one when not given.
+- `--dry-run`: Writes nothing: decides as the command would, and answers what it would write.
+
+#### `agent-xcode store shots`
+
+Takes the screenshots: the app's screenshot test run on the 6.9" iPhone and the 13" iPad, each language and scene, each checked and its alpha removed.
+
+It runs `xcodegen generate`, then, for each display, leases a simulator of its newest device type from `agent-xcode simulator`'s pool (the newest `Pro Max` iPhone, the newest `iPad Pro 13-inch`) and runs `xcodebuild test -scheme <Name>Screenshots -destination id=<udid>`, building into `.build/store/`. The test is the app's own, a UI test target in that scheme's test action: it reads `AGENT_XCODE_LOCALES` and `AGENT_XCODE_SCENES` (comma-separated: every locale of `store/`'s editions, and `store/screenshots.toml`'s scenes) and `AGENT_XCODE_SHOTS`, a directory, from its environment (`xcodebuild` passes them as `TEST_RUNNER_AGENT_XCODE_*`), launches the app in each locale (`-AppleLanguages (<locale>)`, `-AppleLocale <locale>`), brings each scene on screen, and writes `XCUIScreen.main.screenshot()`'s PNG to `<AGENT_XCODE_SHOTS>/<locale>/<scene>.png`. Each run's output is in `.build/store/raw/test-<display>.log`. It then writes each as 8-bit RGB laid over white to `.build/store/shots/<locale>/<display>/<nn>-<scene>.png`, `nn` its scene's place, and checks its size is one App Store Connect takes for the display (`APP_IPHONE_67`: 1320x2868 or 1290x2796; `APP_IPAD_PRO_3GEN_129`: 2064x2752 or 2048x2732; either way up).
+
+It answers `{"shots": [{"locale", "display", "scene", "png"}], "findings": [{"finding", "fix"}]}`, `png` a path in the repository. The Mac's screenshots (`APP_DESKTOP`, 2880x1800, 2560x1600, 1440x900 or 1280x800) it does not take: a finding says to put them under `.build/store/shots/<locale>/APP_DESKTOP/`, which `push` uploads.
+
+It refuses, exiting 1: a malformed `store/` or no `store/screenshots.toml` (`bad_store`); no simulator of a display's kind (`no_simulator`, `simulator_failed`); `xcodegen` or the test failing, naming its last error and its log (`build_failed`); and a screenshot the test did not write, or of a size its display does not take (`bad_screenshot`).
+
+##### Usage
+
+```
+agent-xcode store shots [OPTIONS]
+```
+
+##### Arguments
+
+- `--dir <PATH>`: The app's repository; `.` when not given.
+- `--edition <NAME>`: The edition, a directory of `store/`; every one when not given.
+
+#### `agent-xcode store status`
+
+Answers each edition's newest version on each platform and where it is in review: `{"versions": [{"edition", "platform", "version", "state"}]}`, `state` App Store Connect's `appVersionState` (`PREPARE_FOR_SUBMISSION`, `WAITING_FOR_REVIEW`, `IN_REVIEW`, `PENDING_DEVELOPER_RELEASE`, `READY_FOR_DISTRIBUTION`, `REJECTED`, …). It changes nothing, and refuses as `push` does.
+
+##### Usage
+
+```
+agent-xcode store status [OPTIONS]
+```
+
+##### Arguments
+
+- `--dir <PATH>`: The app's repository; `.` when not given.
+- `--edition <NAME>`: The edition, a directory of `store/`; every one when not given.
+
+#### `agent-xcode store submit`
+
+Submits each edition's version in `PREPARE_FOR_SUBMISSION` or rejected on each platform for review: the owner's to run, never an agent's.
+
+It refuses without `--owner`, and under a factorium worker (`FACTORIUM_WORKER` set) even with it (`not_the_owner`): a worker says in its report which version waits, as `store status` answers it. It starts a review submission (`POST /v1/reviewSubmissions`), adds the version to it (`POST /v1/reviewSubmissionItems`) and submits it (`PATCH /v1/reviewSubmissions/<id>`, `submitted`), and answers `{"submitted": [{"edition", "platform", "version", "state"}]}`, each version as App Store Connect then holds it. It refuses when no version is ready to submit, and when App Store Connect refuses, quoting it (`store_failed`).
+
+##### Usage
+
+```
+agent-xcode store submit [OPTIONS]
+```
+
+##### Arguments
+
+- `--dir <PATH>`: The app's repository; `.` when not given.
+- `--edition <NAME>`: The edition, a directory of `store/`; every one when not given.
+- `--owner`: Says the owner runs it: without it, nothing is submitted.
+
+#### `agent-xcode store publish`
+
+Releases on the App Store each edition's version that passed review and waits for its developer (`PENDING_DEVELOPER_RELEASE`): the owner's to run, never an agent's.
+
+It refuses as `submit` does without `--owner` or under a factorium worker (`not_the_owner`). It asks for the release (`POST /v1/appStoreVersionReleaseRequests`) and answers `{"published": [{"edition", "platform", "version", "state"}]}`. It refuses when no version waits for its release, and when App Store Connect refuses (`store_failed`).
+
+##### Usage
+
+```
+agent-xcode store publish [OPTIONS]
+```
+
+##### Arguments
+
+- `--dir <PATH>`: The app's repository; `.` when not given.
+- `--edition <NAME>`: The edition, a directory of `store/`; every one when not given.
+- `--owner`: Says the owner runs it: without it, nothing is released.
 
 #### `agent-xcode help`
 
