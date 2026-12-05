@@ -507,6 +507,50 @@ fn an_xcodebuild_run_sharing_its_build_or_simulator_drifts() {
 }
 
 #[test]
+fn a_gate_on_the_booted_simulator_drifts_and_one_that_leases_does_not() {
+    let gate = text(&app(), "gate.sh");
+    assert!(
+        gate.contains("agent-xcode simulator lease --holder $$"),
+        "{gate}"
+    );
+    assert_eq!(drifts(&app()), vec![]);
+    let line = gate.lines().count() + 1;
+    for booted in [
+        "xcrun simctl install booted build/Tally.app",
+        "xcodebuild test -scheme Tally -destination id=booted -derivedDataPath .build/x -clonedSourcePackagesDirPath .build/p",
+    ] {
+        assert_eq!(
+            drifts(&gated(booted)),
+            vec![drift(Rule::GateIsolation, "gate.sh", Some(line))],
+            "{booted}"
+        );
+    }
+    assert_eq!(
+        drifts(&gated("echo \"no simctl install booted here\"")),
+        vec![]
+    );
+}
+
+#[test]
+fn a_lease_no_trap_releases_drifts() {
+    let gate = text(&app(), "gate.sh");
+    let trap = gate
+        .lines()
+        .find(|line| line.starts_with("trap ") && line.contains("simulator release"))
+        .unwrap();
+    let lease = gate
+        .lines()
+        .position(|line| line.starts_with("lease=$(agent-xcode simulator lease"))
+        .unwrap()
+        + 1;
+    let unreleased = gate.replace(&format!("{trap}\n"), "");
+    assert_eq!(
+        drifts(&with(app(), "gate.sh", &unreleased)),
+        vec![drift(Rule::GateIsolation, "gate.sh", Some(lease - 1))]
+    );
+}
+
+#[test]
 fn a_gate_that_signs_with_an_identity_drifts_and_ad_hoc_does_not() {
     let line = text(&app(), "gate.sh").lines().count() + 1;
     let signed = "xcodebuild build -derivedDataPath .build/x -clonedSourcePackagesDirPath .build/p CODE_SIGN_IDENTITY=\"Apple Development\"";

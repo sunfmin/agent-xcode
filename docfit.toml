@@ -15,3 +15,4 @@ ignore = [
 "README.md" = "readme"
 "docs/adr/0001-agent-xcode-holds-the-apple-app-rules-as-its-help.md" = "adr"
 "docs/adr/0002-no-refinement-until-agent-xcode-decides.md" = "adr"
+"docs/adr/0003-a-pool-of-booted-simulators.md" = "adr"

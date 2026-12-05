@@ -1,0 +1,10 @@
+{
+  "tree": "b8c32fc45216d7c5ea50aa8a231fad017ff797ed+d1fba762150c532c",
+  "lines": 680,
+  "serves": "agent-xcode#39",
+  "considered": "simctl create/delete per run in the template's gate.sh and swift/test.sh (deleted, replaced by lease/release); doctor's gate_isolation (extended, not duplicated); the pool's decisions kept in agent-xcode-core so the service only runs simctl",
+  "reviewer": "codex:01a24448-fd6d-7a70-8b40-d26ff13723ff:default",
+  "author": "claude-code:d8d02b85-749a-58e5-98a1-5fbaec8bbd94:opus",
+  "cut": "In crates/agent-xcode-service/src/simctl.rs, put pbcopy in the existing reset command loop because simctl already supplies empty stdin and reports failures. In crates/agent-xcode-core/src/pool.rs, use retain_mut in settle to mark dead leases stale and collect expired UDIDs in one pass, eliminating the kept vector. In crates/agent-xcode-service/src/simulator.rs, share the settle-under-lock step across lease, release and reap, and share the delete-and-remove sequence between failed lease and failed release while keeping each caller’s error handling.",
+  "answer": "made all three cuts: pbcopy joined the reset loop through simctl(); settle is one retain_mut pass; settled() and discard() are shared by lease, release and reap"
+}

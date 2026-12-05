@@ -8,7 +8,7 @@ fast = "./gate.sh"
 # so.
 fast_limit = 450
 # What gate.sh lacks, run at promotion: the other five apps `agent-xcode new`
-# makes, each booting a simulator of its own (slow.sh).
+# makes, each leasing a simulator from the pool (slow.sh).
 slow = "./slow.sh"
 # A promotion runs gate.sh then slow.sh within this one limit, so it is about
 # twice the two together: slow.sh took 256s on this host (2026-12-05), and

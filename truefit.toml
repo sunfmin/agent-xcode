@@ -18,3 +18,25 @@ name = "ipad-no-target-of-its-own"
 says = "The iPad is a device family of the iOS target, never a target of its own."
 source = "docs/adr/0001-agent-xcode-holds-the-apple-app-rules-as-its-help.md:5"
 check = ["test ios_and_macos_make_one_app_target_each_and_the_ipad_none"]
+
+[[promise]]
+name = "pool-release-resets"
+says = "It never sees what an earlier run left either, because a release resets the device before any other lease takes it, and a dead holder's device is reset before it is leased again."
+source = "docs/adr/0003-a-pool-of-booted-simulators.md:12"
+check = ["test a_release_takes_away_the_app_the_keychain_item_and_the_grant_its_lease_left", "test a_dead_holders_lease_is_reset_and_leased_again"]
+why = "No order of leases breaks it: each change of the pool runs alone under its file lock, and a device being reset stays leased to its releaser (or to the lease reclaiming it) until the reset is done, so no lease can take it in between."
+why_forever = true
+
+[[promise]]
+name = "pool-two-leases-two-devices"
+says = "Its state is one file under the user's cache directory, changed under a file lock: two leases at once get two devices."
+source = "docs/adr/0003-a-pool-of-booted-simulators.md:5"
+check = ["test two_leases_at_once_get_two_devices"]
+why = "Each lease picks and marks its device in one step under the pool's file lock, so two leases never pick one device whatever order they run in; the test runs two at once."
+why_forever = true
+
+[[promise]]
+name = "pool-idle-reaped"
+says = "No daemon: `release` starts a detached `simulator reap`, which deletes the device if it is still idle when its time is up, and a device idle past its time is deleted with no command run after its release."
+source = "docs/adr/0003-a-pool-of-booted-simulators.md:7"
+check = ["test a_device_idle_past_its_time_is_deleted_with_no_command_run"]
