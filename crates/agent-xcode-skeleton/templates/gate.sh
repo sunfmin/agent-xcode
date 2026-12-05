@@ -106,3 +106,35 @@ xcodebuild test -quiet -project {{Name}}.xcodeproj -scheme {{Name}}{{Edition}} \
 	-resultBundlePath "$build/ios{{Edition}}.xcresult" CODE_SIGNING_ALLOWED=NO
 {{/*editions}}
 {{/ios}}
+
+# The render tests' pictures, kept in lightbox for a person to look at, when
+# it is on the PATH: each version of each, a new one only when its bytes
+# change (`lightbox add --help`). Neither its absence nor its refusal fails
+# the gate: each is one line, and the gate goes on (`agent-xcode help render`).
+if command -v lightbox >/dev/null 2>&1; then
+{{#macos}}
+	# On the Mac they leave the app's sandbox only through the result bundle:
+	# exported beside the simulator's, into `Tests/Render/out/macOS<edition>`,
+	# each named as the test named it (xcresulttool suffixes `_<n>_<UUID>`), so
+	# a run that draws the same screen gives the same path.
+	exported=$build/attachments
+	export_pictures() { # <result bundle> <directory>
+		rm -rf "$exported" "$2" && mkdir -p "$2" &&
+			xcrun xcresulttool export attachments --path "$1" --output-path "$exported" >/dev/null &&
+			awk -F'"' '/"exportedFileName"/ { file = $4 } /"suggestedHumanReadableName"/ { name = $4 }
+				/}/ { if (file != "" && name != "") { sub(/_[0-9]+_[0-9A-F-]+\./, ".", name); print file "\t" name } file = ""; name = "" }' \
+				"$exported/manifest.json" >"$exported.tsv" &&
+			while IFS="$(printf '\t')" read -r file name; do cp "$exported/$file" "$2/$name" || return 1; done <"$exported.tsv"
+	}
+{{*editions}}
+	if ! export_pictures "$build/macos{{Edition}}.xcresult" Tests/Render/out/macOS{{Edition}}; then
+		echo "gate: the Mac's render pictures could not be exported from $build/macos{{Edition}}.xcresult, so lightbox lacks them; the gate goes on" >&2
+	fi
+{{/*editions}}
+{{/macos}}
+	if ! lightbox add --submitter "agent-xcode gate" Tests/Render/out >"$build/lightbox.json" 2>&1; then
+		echo "gate: lightbox add refused the render tests' pictures, so lightbox lacks them; the gate goes on: $(tr -d '\n' <"$build/lightbox.json")" >&2
+	fi
+else
+	echo "gate: lightbox is not on the PATH, so the render tests' pictures are only in Tests/Render/out; the gate goes on" >&2
+fi

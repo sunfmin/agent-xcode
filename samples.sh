@@ -115,7 +115,42 @@ for choice in "$@"; do
 		(cd "$sample" && slimfit init >"$samples/slimfit.json")
 		git -C "$sample" add --all
 	fi
-	PATH="$PWD/target/debug:$PATH" "$sample/gate.sh"
+	# Its gate adds the render tests' pictures to lightbox (`agent-xcode help
+	# render`), here a stand-in ahead of any installed one: it records what it
+	# was given and the pictures there, and answers as lightbox does, or, for
+	# an app in a repository, refuses, which the gate must say in one line and
+	# go on past.
+	standin="$samples/lightbox"
+	rm -rf "$standin" && mkdir -p "$standin/bin"
+	cat >"$standin/bin/lightbox" <<'STANDIN'
+#!/bin/sh
+printf '%s\n' "$@" >"$LIGHTBOX_STANDIN/args"
+find Tests/Render/out -name '*.png' | sort >"$LIGHTBOX_STANDIN/pictures"
+[ -z "$LIGHTBOX_STANDIN_REFUSE" ] || { echo '{"error":"the stand-in refuses","faults":[]}'; exit 1; }
+echo '{"batch":1,"project":"stand-in","images":[]}'
+STANDIN
+	chmod +x "$standin/bin/lightbox"
+	if ! PATH="$standin/bin:$PWD/target/debug:$PATH" LIGHTBOX_STANDIN="$standin" LIGHTBOX_STANDIN_REFUSE="$in_repo" \
+		"$sample/gate.sh" 2>"$samples/gate.err"; then
+		cat "$samples/gate.err" >&2
+		exit 1
+	fi
+	if [ "$(cat "$standin/args" 2>/dev/null)" != "$(printf 'add\n--submitter\nagent-xcode gate\nTests/Render/out')" ]; then
+		echo "gate: the sample's gate did not run \`lightbox add --submitter \"agent-xcode gate\" Tests/Render/out\`: it ran lightbox with: $(cat "$standin/args" 2>/dev/null)" >&2
+		exit 1
+	fi
+	for platform in $(printf '%s' "$1" | tr , ' '); do
+		case $platform in ios) out=iOS ;; macos) out=macOS ;; esac
+		[ -z "$editions" ] || [ "$out" = iOS ] || out=${out}Global
+		if ! grep -qx "Tests/Render/out/$out/counter-[a-z0-9-]*\.png" "$standin/pictures"; then
+			echo "gate: lightbox was given no counter picture named as the test named it in Tests/Render/out/$out: $(tr '\n' ' ' <"$standin/pictures")" >&2
+			exit 1
+		fi
+	done
+	if [ -n "$in_repo" ] && ! grep -q '^gate: lightbox add refused the render tests. pictures, so lightbox lacks them; the gate goes on: {"error":"the stand-in refuses"' "$samples/gate.err"; then
+		echo "gate: lightbox refused, and the sample's gate said no line of it: $(cat "$samples/gate.err")" >&2
+		exit 1
+	fi
 	# With editions, the gate ran each edition's render tests, each platform's
 	# in a result bundle of its own.
 	titles=
