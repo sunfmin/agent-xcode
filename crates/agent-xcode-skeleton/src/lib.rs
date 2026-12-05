@@ -31,6 +31,7 @@ mod purchase;
 pub mod release;
 mod root;
 pub mod store;
+mod support;
 mod telemetry;
 mod upgrade;
 
@@ -49,7 +50,7 @@ pub use upgrade::{Upgraded, upgrade};
 pub use agent_xcode_core::{MARK, SKELETON as VERSION};
 
 /// Each capability `new --with` and `add` take, as they name it.
-pub const CAPABILITIES: [&str; 9] = [
+pub const CAPABILITIES: [&str; 10] = [
     "store",
     "l10n",
     "api",
@@ -59,6 +60,7 @@ pub const CAPABILITIES: [&str; 9] = [
     "auth-cn",
     "purchase",
     "telemetry",
+    "support",
 ];
 
 /// What `add l10n` leaves to be done by hand, since it writes only files the
@@ -85,7 +87,7 @@ const APPSTORE_BY_HAND: (&str, &str) = (
 pub const COMMIT: &str = env!("AGENT_XCODE_COMMIT");
 
 /// Modules a new app imports: an app of one of these names would shadow it.
-const IMPORTED: [&str; 19] = [
+const IMPORTED: [&str; 20] = [
     "AgentXcodeHTTP",
     "AgentXcodeRenderTesting",
     "AppKit",
@@ -96,6 +98,7 @@ const IMPORTED: [&str; 19] = [
     "MetricKit",
     "Observation",
     "OpenAPIRuntime",
+    "PhotosUI",
     "StoreKit",
     "StoreKitTest",
     "Swift",
@@ -149,7 +152,7 @@ macro_rules! templates {
     };
 }
 
-const TEMPLATES: [(&str, &str, &[&str], Mode); 94] = templates![
+const TEMPLATES: [(&str, &str, &[&str], Mode); 105] = templates![
     (".gitignore", "gitignore", [], Seed),
     ("agent-xcode.toml", "agent-xcode.toml", [], Seed),
     ("factorium.toml", "factorium.toml", ["^in_repo"], Seed),
@@ -568,6 +571,72 @@ const TEMPLATES: [(&str, &str, &[&str], Mode); 94] = templates![
         Seed
     ),
     (
+        "Packages/{{Name}}Kit/Sources/{{Name}}Kit/Support/SupportServer.swift",
+        "support/SupportServer.swift",
+        ["support"],
+        Seed
+    ),
+    (
+        "Packages/{{Name}}Kit/Sources/{{Name}}Kit/Support/FeedbackForm.swift",
+        "support/FeedbackForm.swift",
+        ["support"],
+        Seed
+    ),
+    (
+        "Packages/{{Name}}Kit/Sources/{{Name}}Kit/Support/Inbox.swift",
+        "support/Inbox.swift",
+        ["support"],
+        Seed
+    ),
+    (
+        "Packages/{{Name}}Kit/Tests/{{Name}}KitTests/SupportTests.swift",
+        "support/SupportTests.swift",
+        ["support"],
+        Seed
+    ),
+    (
+        "Apps/Shared/FeedbackScreen.swift",
+        "support/FeedbackScreen.swift",
+        ["support"],
+        Seed
+    ),
+    (
+        "Apps/Shared/InboxScreen.swift",
+        "support/InboxScreen.swift",
+        ["support"],
+        Seed
+    ),
+    (
+        "Apps/Shared/SupportSection.swift",
+        "support/SupportSection.swift",
+        ["support"],
+        Seed
+    ),
+    (
+        "Apps/Shared/AppSupport.swift",
+        "support/AppSupport.swift",
+        ["support", "^editions"],
+        Seed
+    ),
+    (
+        "Apps/Editions/{{edition}}/AppSupport.swift",
+        "support/AppSupport.swift",
+        ["support", "editions"],
+        Seed
+    ),
+    (
+        "Tests/Render/iOS/SupportRenderTests.swift",
+        "support/RenderTests.swift",
+        ["support", "ios"],
+        Seed
+    ),
+    (
+        "Tests/Render/macOS/SupportRenderTests.swift",
+        "support/RenderTests.swift",
+        ["support", "macos"],
+        Seed
+    ),
+    (
         "store/screenshots.toml",
         "appstore/screenshots.toml",
         ["appstore"],
@@ -796,6 +865,9 @@ pub fn plan(
     if with.contains(&"telemetry") {
         faults.extend(telemetry::needs(with.contains(&"consent"), "--with"));
     }
+    if with.contains(&"support") {
+        faults.extend(support::needs(with.contains(&"auth"), "--with"));
+    }
     match target {
         Target::Missing | Target::Empty => {}
         Target::NotEmpty => faults.push(fault(
@@ -893,6 +965,7 @@ pub fn add(
             "auth-cn" => auth::china_needs(had.contains(&"auth"), given),
             "purchase" => purchase::needs(had.contains(&"auth"), given),
             "telemetry" => telemetry::needs(had.contains(&"consent"), given),
+            "support" => support::needs(had.contains(&"auth"), given),
             _ => Vec::new(),
         };
         if !faults.is_empty() {
@@ -967,6 +1040,9 @@ pub fn add(
         }
         if *capability == "telemetry" {
             added.by_hand.extend(by_hand_findings(&telemetry::BY_HAND));
+        }
+        if *capability == "support" {
+            added.by_hand.extend(support::SCREENS.by_hand());
         }
         if *capability == "appstore" && platforms.contains(&"ios") {
             added.by_hand.push(Finding {

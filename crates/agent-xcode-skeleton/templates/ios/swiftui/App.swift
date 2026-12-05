@@ -35,6 +35,11 @@ struct {{Name}}App: App {
     /// transaction reported before it is finished (`agent-xcode help purchases`).
     @State private var entitlements = EntitlementStore(client: StoreKitPurchaseClient())
 {{/purchase}}
+{{#support}}
+    /// The user's messages, the operators' replies and the system's, as the backend holds them:
+    /// kept while they are signed in (`agent-xcode help support`).
+    @State private var inbox = Inbox()
+{{/support}}
 {{#telemetry}}
 
     init() {
@@ -75,6 +80,10 @@ struct {{Name}}App: App {
                     .environment(entitlements)
                     .task { await entitlements.start(for: account) }
 {{/purchase}}
+{{#support}}
+                    .environment(inbox)
+                    .task { await inbox.start(for: account) }
+{{/support}}
 {{#telemetry}}
                     .environment(telemetry)
                     .task { telemetry.track(.appOpened(platform: "ios")) }
@@ -97,6 +106,10 @@ struct {{Name}}App: App {
                     .environment(entitlements)
                     .task { await entitlements.start(for: account) }
 {{/purchase}}
+{{#support}}
+                    .environment(inbox)
+                    .task { await inbox.start(for: account) }
+{{/support}}
             }
         }
 {{/auth}}
