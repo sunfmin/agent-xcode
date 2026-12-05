@@ -6,7 +6,7 @@
 use agent_xcode_core::{New, Rule};
 use agent_xcode_skeleton::{Target, plan};
 
-use crate::{File, doctor};
+use crate::{File, Judged, doctor};
 
 /// The repository `agent-xcode new Tally --platforms <platforms> --ui <ui>
 /// --with <with>`
@@ -91,6 +91,7 @@ fn text(files: &[File], path: &str) -> String {
 /// Each drift of `files`: its rule, its file and its line.
 fn drifts(files: &[File]) -> Vec<(Rule, String, Option<usize>)> {
     doctor(files)
+        .findings
         .into_iter()
         .map(|drift| (drift.rule, drift.file, drift.line))
         .collect()
@@ -112,12 +113,26 @@ fn every_app_new_writes_keeps_every_rule() {
         ("ios,macos", "native", "l10n"),
     ] {
         let app = made(platforms, ui, with);
-        assert_eq!(doctor(&app), vec![], "{platforms} {ui} {with}");
+        assert_eq!(
+            doctor(&app),
+            Judged {
+                findings: vec![],
+                debt: vec![]
+            },
+            "{platforms} {ui} {with}"
+        );
     }
     // Made `--in-repo`, read from its own directory.
     for platforms in ["ios", "ios,macos"] {
         let app = made_in(platforms, "swiftui", "", Some("apps"));
-        assert_eq!(doctor(&app), vec![], "{platforms} in a repository");
+        assert_eq!(
+            doctor(&app),
+            Judged {
+                findings: vec![],
+                debt: vec![]
+            },
+            "{platforms} in a repository"
+        );
     }
 }
 
@@ -876,31 +891,84 @@ fn a_module_opening_sqlite_with_no_user_version_drifts_and_one_reading_it_does_n
     );
 }
 
-#[test]
-fn a_file_of_an_older_skeleton_drifts_and_one_of_this_skeleton_does_not() {
+/// The app `new` writes, its gate.sh put back at skeleton `gate` and its
+/// Layout.swift at `layout`; and that file's path.
+fn at_skeletons(gate: u32, layout: u32) -> (Vec<File>, String) {
     use agent_xcode_core::{MARK, SKELETON};
     let files = app();
     let current = format!("{MARK}{SKELETON}, ");
-    let gate = text(&files, "gate.sh");
-    assert!(gate.contains(&current), "{gate}");
-    let older = gate.replacen(&current, &format!("{MARK}{}, ", SKELETON - 1), 1);
+    let text_of_gate = text(&files, "gate.sh");
+    assert!(text_of_gate.contains(&current), "{text_of_gate}");
+    let older = text_of_gate.replacen(&current, &format!("{MARK}{gate}, "), 1);
     let swift = files
         .iter()
         .find(|file| file.path.ends_with("Layout.swift"))
         .map(|file| file.path.clone())
         .unwrap();
-    let layout = text(&files, &swift).replacen(&current, &format!("{MARK}6, "), 1);
-    let files = with(with(files, "gate.sh", &older), &swift, &layout);
+    let layout = text(&files, &swift).replacen(&current, &format!("{MARK}{layout}, "), 1);
+    (with(with(files, "gate.sh", &older), &swift, &layout), swift)
+}
+
+#[test]
+fn an_app_behind_the_skeleton_is_debt_that_fails_nothing_and_next_schedules_its_upgrade() {
+    use agent_xcode_core::SKELETON;
+    let (files, swift) = at_skeletons(SKELETON - 1, 6);
+    let judged = doctor(&files);
+    assert_eq!(judged.findings, vec![], "behind is no finding");
+    let debt: Vec<_> = judged
+        .debt
+        .iter()
+        .map(|drift| (drift.rule, drift.file.clone(), drift.line))
+        .collect();
     assert_eq!(
-        drifts(&files),
+        debt,
         vec![
             drift(Rule::SkeletonVersion, &swift, Some(1)),
             drift(Rule::SkeletonVersion, "gate.sh", Some(2)),
         ]
     );
-    let found = doctor(&files);
     for version in [SKELETON - 1, SKELETON] {
         let said = format!("skeleton {version}");
-        assert!(found[1].finding.contains(&said), "{found:?}");
+        assert!(judged.debt[1].finding.contains(&said), "{judged:?}");
     }
+    assert!(judged.debt[1].fix.contains("`agent-xcode upgrade`"));
+    let tasks = crate::tasks(&judged);
+    assert_eq!(tasks.len(), 1, "one upgrade clears both: {tasks:?}");
+    assert_eq!(tasks[0].kind, "drift-skeleton_version");
+    assert_eq!(tasks[0].files, [swift.as_str(), "gate.sh"]);
+    assert!(
+        tasks[0].steps.contains("`agent-xcode upgrade`"),
+        "{tasks:?}"
+    );
+}
+
+#[test]
+fn a_file_below_the_required_skeleton_is_a_finding_and_one_at_it_debt() {
+    use agent_xcode_core::SKELETON;
+    let (files, swift) = at_skeletons(SKELETON - 1, 6);
+    let repo = crate::Repo { files: &files };
+    // Skeleton SKELETON - 1 marked required: Layout.swift at 6 is below it,
+    // gate.sh at it.
+    let (below, debt) = crate::skeleton_version(&repo, SKELETON - 1);
+    assert_eq!(
+        below
+            .iter()
+            .map(|drift| (drift.rule, drift.file.clone(), drift.line))
+            .collect::<Vec<_>>(),
+        vec![drift(Rule::SkeletonVersion, &swift, Some(1))]
+    );
+    assert!(below[0].finding.contains("must take at once"), "{below:?}");
+    assert_eq!(
+        debt.iter()
+            .map(|drift| drift.file.as_str())
+            .collect::<Vec<_>>(),
+        ["gate.sh"]
+    );
+    let judged = Judged {
+        findings: below,
+        debt,
+    };
+    let tasks = crate::tasks(&judged);
+    assert_eq!(tasks.len(), 1, "{tasks:?}");
+    assert_eq!(tasks[0].files, [swift.as_str(), "gate.sh"]);
 }

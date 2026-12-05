@@ -27,6 +27,7 @@ pub fn handle(request: Request) -> Answer {
         Request::Add(asked) => add::add(&asked),
         Request::Upgrade(asked) => upgrade::upgrade(&asked),
         Request::Doctor(asked) => doctor::doctor(&asked),
+        Request::Next(asked) => doctor::next(&asked),
         Request::Inventory(asked) => inventory::inventory(&asked),
         Request::Api(asked) => api::api(&asked),
         Request::Release(asked) => release::release(&asked),

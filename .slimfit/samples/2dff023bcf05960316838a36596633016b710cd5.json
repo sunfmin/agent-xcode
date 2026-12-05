@@ -1,0 +1,37 @@
+{
+  "tip": "2dff023bcf05960316838a36596633016b710cd5",
+  "from": "34271c80f1813e789005d51f545a9a707ee9da15",
+  "pool": 30,
+  "drawn": {
+    "rust": [
+      {
+        "name": "crates/agent-xcode-skeleton/src/l10n.rs:581:5: replace catalog -> String with \"xyzzy\".into()",
+        "outcome": "killed"
+      },
+      {
+        "name": "crates/agent-xcode-skeleton/src/lib.rs:1263:13: delete match arm \"macos\" in chosen",
+        "outcome": "killed"
+      },
+      {
+        "name": "crates/agent-xcode-skeleton/src/lib.rs:1364:5: replace values -> [(&'static str, String); 23] with [(\"\", String::new()); 23]",
+        "outcome": "unviable"
+      },
+      {
+        "name": "crates/agent-xcode-skeleton/src/auth.rs:50:5: replace china_needs -> Vec<Fault> with vec![]",
+        "outcome": "killed"
+      },
+      {
+        "name": "crates/agent-xcode-skeleton/src/lib.rs:621:5: replace plan -> Result<Vec<File>, Vec<Fault>> with Ok(vec![Default::default()])",
+        "outcome": "unviable"
+      },
+      {
+        "name": "crates/agent-xcode-skeleton/src/lib.rs:1257:5: replace chosen -> Vec<File> with vec![]",
+        "outcome": "killed"
+      },
+      {
+        "name": "crates/agent-xcode-skeleton/src/lib.rs:621:5: replace plan -> Result<Vec<File>, Vec<Fault>> with Ok(vec![])",
+        "outcome": "killed"
+      }
+    ]
+  }
+}

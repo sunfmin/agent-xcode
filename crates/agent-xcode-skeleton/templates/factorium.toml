@@ -23,8 +23,10 @@ regenerated = [".slimfit/baseline.json", ".docfit/baseline.json"]
 steps = ['(eval "$(optokens env apple-dev-signing)"; agent-xcode release $FACTORIUM_VERSION)']
 limit = 3600
 
-# What finds debt, not regressions: each fit files its tasks as issues here.
+# What finds debt, not regressions: each fit files its tasks as issues here,
+# and agent-xcode its own, an older skeleton's files among them as one
+# `agent-xcode upgrade` task (`agent-xcode next --help`).
 [idle]
-tasks = "slimfit --version && truefit --version && docfit --version && slimfit next --all --sample 5 && truefit next --all && docfit next --all"
+tasks = "slimfit --version && truefit --version && docfit --version && agent-xcode --version && slimfit next --all --sample 5 && truefit next --all && docfit next --all && agent-xcode next --all"
 every = 86400
 limit = 3600
