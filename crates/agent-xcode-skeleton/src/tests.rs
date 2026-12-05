@@ -876,7 +876,11 @@ fn every_app_target_builds_its_icon() {
         let glyph = file(&files, "Apps/Icon/AppIcon.icon/Assets/count.svg");
         assert!(glyph.starts_with("<svg "), "{glyph}");
         let project = file(&files, "project.yml");
-        assert_eq!(project.matches("      - Apps/Icon\n").count(), targets, "{project}");
+        assert_eq!(
+            project.matches("      - Apps/Icon\n").count(),
+            targets,
+            "{project}"
+        );
         assert_eq!(
             project
                 .matches("        ASSETCATALOG_COMPILER_APPICON_NAME: AppIcon\n")
