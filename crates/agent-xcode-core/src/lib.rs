@@ -27,7 +27,7 @@ pub const VERSION: &str = match option_env!("AGENT_XCODE_RELEASE") {
 /// The skeleton's version, recorded in each new app's `agent-xcode.toml`
 /// and in the header of each file that is the skeleton's: raised whenever a
 /// template changes what a new app gets.
-pub const SKELETON: u32 = 23;
+pub const SKELETON: u32 = 24;
 
 /// The oldest skeleton an app may be at and still pass `doctor`: a file of
 /// a skeleton from this one up to [`SKELETON`] is debt, answered on stderr
@@ -280,15 +280,8 @@ pub enum Answer {
     },
     /// `inventory`'s answer: each screen the render tests drew.
     Inventory { screens: Vec<Screen> },
-    /// `release`'s answer: the version and build it stamped, what it
-    /// exported, each build it uploaded, and what it left undone.
-    Release {
-        version: String,
-        build: String,
-        exported: Vec<String>,
-        uploaded: Vec<Uploaded>,
-        findings: Vec<Finding>,
-    },
+    /// `release`'s answer, boxed: the largest of the answers.
+    Release(Box<Released>),
     /// `simulator lease`'s answer: the device leased.
     Leased { udid: String },
     /// `simulator release`'s answer: the device released, and each app its
@@ -360,6 +353,19 @@ pub struct Version {
     pub platform: String,
     pub version: String,
     pub state: String,
+}
+
+/// `release`'s answer: the version and build it stamped, what it exported,
+/// each build it uploaded, what it left undone, and each step it ran, in
+/// order, by its log's name under `.build/release`.
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
+pub struct Released {
+    pub version: String,
+    pub build: String,
+    pub exported: Vec<String>,
+    pub uploaded: Vec<Uploaded>,
+    pub findings: Vec<Finding>,
+    pub ran: Vec<String>,
 }
 
 /// A build `release` uploaded, once App Store Connect processed it for

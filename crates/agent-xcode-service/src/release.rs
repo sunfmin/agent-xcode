@@ -1,5 +1,5 @@
-//! `agent-xcode release`: stamps the version and a build number into the
-//! app's `project.yml`, generates the project, archives and exports each
+//! `agent-xcode release`: runs the app's gate drawing every language, then
+//! stamps the version and a build number into the app's `project.yml`, generates the project, archives and exports each
 //! platform for App Store Connect, signed in a keychain of the run's own, then
 //! uploads each package through App Store Connect's API and waits until
 //! TestFlight has processed it. With `--dry-run` it uploads nothing, and puts
@@ -14,7 +14,7 @@ use std::{
     time::{Duration, Instant},
 };
 
-use agent_xcode_core::{Answer, Fault, Finding, Refusal, Release, Uploaded};
+use agent_xcode_core::{Answer, Fault, Finding, Refusal, Release, Released, Uploaded};
 use agent_xcode_skeleton::{
     connect::{self, State},
     release::{self, Archive, Key, Plan},
@@ -96,6 +96,9 @@ pub fn release(asked: &Release) -> Answer {
             .filter_map(|path| fs::read(&path).ok().map(|bytes| (path, bytes)))
             .collect(),
     });
+    if let Err(fault) = render_all(&dir) {
+        return Answer::refused(vec![fault]);
+    }
     if let Err(fault) = put(&dir.join("project.yml"), &plan.project) {
         return Answer::refused(vec![fault]);
     }
@@ -110,7 +113,16 @@ pub fn release(asked: &Release) -> Answer {
         each_platform(&dir, &plan, None, true)
     };
     match outcome {
-        Ok((exported, uploaded)) => Answer::Release {
+        Ok((exported, uploaded)) => Answer::Release(Box::new(Released {
+            // Every step ran, by the time it answers: each one's log.
+            ran: [RENDER_ALL, "generate"]
+                .map(String::from)
+                .into_iter()
+                .chain(plan.archives.iter().flat_map(|archive| {
+                    let exports = signed.then(|| log("export", archive));
+                    [log("archive", archive)].into_iter().chain(exports)
+                }))
+                .collect(),
             version: plan.version,
             build: plan.build,
             exported: exported
@@ -119,7 +131,7 @@ pub fn release(asked: &Release) -> Answer {
                 .collect(),
             uploaded,
             findings,
-        },
+        })),
         Err(fault) => Answer::refused(vec![fault]),
     }
 }
@@ -130,6 +142,45 @@ fn credentials() -> Vec<Option<String>> {
         .iter()
         .map(|name| env::var(name).ok().filter(|value| !value.is_empty()))
         .collect()
+}
+
+/// The log, under `.build/release`, of the gate run drawing every language.
+const RENDER_ALL: &str = "render-all";
+
+/// Runs the app's `gate.sh` with `RENDER_LANGUAGES=all`, before anything is
+/// built: a layout broken in a language each gate's default leaves out is
+/// found before it reaches a user. This `agent-xcode` is first on its
+/// `PATH`, so its `doctor` holds the app to the rules this release knows.
+fn render_all(dir: &Path) -> Result<(), Fault> {
+    let gate = dir
+        .canonicalize()
+        .unwrap_or_else(|_| dir.to_path_buf())
+        .join("gate.sh");
+    let mut paths: Vec<PathBuf> = env::current_exe()
+        .into_iter()
+        .filter_map(|exe| exe.parent().map(Path::to_path_buf))
+        .collect();
+    paths.extend(env::split_paths(&env::var_os("PATH").unwrap_or_default()));
+    let path = env::join_paths(paths)
+        .unwrap_or_default()
+        .to_string_lossy()
+        .into_owned();
+    let envs = [("RENDER_LANGUAGES", "all"), ("PATH", path.as_str())]
+        .map(|(name, value)| (String::from(name), String::from(value)));
+    crate::logged(
+        dir,
+        release::BUILD_DIR,
+        &gate.display().to_string(),
+        &[],
+        &envs,
+        RENDER_ALL,
+    )
+}
+
+/// The log, under `.build/release`, of `step` (`archive`, `export`) of
+/// `archive`.
+fn log(step: &str, archive: &Archive) -> String {
+    format!("{step}-{}", archive.scheme)
 }
 
 /// Archives each platform, signed through `signing` or, with none, with
@@ -144,12 +195,7 @@ fn each_platform(
     let mut exported = Vec::new();
     for archive in &plan.archives {
         let args = release::archive_args(&plan.name, archive, signing.map(|s| &s.key));
-        step(
-            dir,
-            "xcodebuild",
-            &args,
-            &format!("archive-{}", archive.scheme),
-        )?;
+        step(dir, "xcodebuild", &args, &log("archive", archive))?;
         if let Some(signing) = signing {
             exported.push(signing.export(dir, archive)?);
         }
@@ -279,12 +325,7 @@ impl Signing {
         })?;
         let _ = fs::remove_dir_all(dir.join(&archive.export));
         let args = release::export_args(archive, &options.display().to_string(), &self.key);
-        step(
-            dir,
-            "xcodebuild",
-            &args,
-            &format!("export-{}", archive.scheme),
-        )?;
+        step(dir, "xcodebuild", &args, &log("export", archive))?;
         exported_package(dir, archive)
     }
 

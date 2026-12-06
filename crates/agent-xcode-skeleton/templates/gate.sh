@@ -57,6 +57,13 @@ build=.build/gate
 # its time limit instead of holding the simulator and every gate queued
 # behind it.
 limits="-test-timeouts-enabled YES -default-test-execution-time-allowance 300 -maximum-test-execution-time-allowance 300"
+{{#l10n}}
+# The languages the render tests draw: English and Simplified Chinese unless
+# RENDER_LANGUAGES says `all` or names them, comma-separated; xcodebuild hands
+# each TEST_RUNNER_ variable to the tests without the prefix. A release runs
+# this gate with RENDER_LANGUAGES=all (`agent-xcode help l10n`).
+export TEST_RUNNER_RENDER_LANGUAGES="${RENDER_LANGUAGES:-}"
+{{/l10n}}
 {{#macos}}
 
 # The Mac's render tests, in the app on this host (`agent-xcode help render`).

@@ -865,15 +865,29 @@ fn release_refuses_without_credentials_naming_each_and_stamps_nothing() {
     assert!(!built, "release built without its credentials");
 }
 
-/// With `--dry-run` and no credentials, a release stamps `project.yml`,
-/// generates the project and archives its scheme with signing off; when it
-/// ends, refused or not, `git status` shows nothing it did: `project.yml`
-/// unstamped, each `Package.resolved` its build rewrote or made put back.
+/// With `--dry-run` and no credentials, a release runs the app's gate
+/// drawing every language, then stamps `project.yml`, generates the project
+/// and archives its scheme with signing off; a red gate refuses it before
+/// anything is built. When it ends, refused or not, `git status` shows
+/// nothing it did: `project.yml` unstamped, each `Package.resolved` its build
+/// rewrote or made put back.
 #[test]
 fn a_dry_run_without_credentials_archives_each_scheme_unsigned_and_leaves_git_clean() {
-    for (test, archive_exit) in [("release-dry-run", 0), ("release-dry-refused", 1)] {
+    for (test, gate_exit, archive_exit) in [
+        ("release-dry-run", 0, 0),
+        ("release-dry-refused", 0, 1),
+        ("release-dry-red", 1, 0),
+    ] {
         let (root, app) = releasable(test);
         std::fs::write(app.join(".gitignore"), ".build/\n").unwrap();
+        let gate = app.join("gate.sh");
+        std::fs::write(
+            &gate,
+            format!("#!/bin/sh\necho \"RENDER_LANGUAGES=$RENDER_LANGUAGES\"\nexit {gate_exit}\n"),
+        )
+        .unwrap();
+        std::fs::set_permissions(&gate, std::os::unix::fs::PermissionsExt::from_mode(0o755))
+            .unwrap();
         let kit = app.join("Packages/TallyKit");
         std::fs::create_dir_all(&kit).unwrap();
         std::fs::write(kit.join("Package.resolved"), "{\"pins\": []}\n").unwrap();
@@ -910,12 +924,26 @@ fn a_dry_run_without_credentials_archives_each_scheme_unsigned_and_leaves_git_cl
         }
         let (answer, code) = run(command);
         let archived = std::fs::read_to_string(app.join(".build/release/archive-Tally.log"));
+        let rendered = std::fs::read_to_string(app.join(".build/release/render-all.log"));
         let status = git(&app, &["status", "--porcelain", "--untracked-files=all"]);
         std::fs::remove_dir_all(&root).unwrap();
-        assert_eq!(code, archive_exit, "{answer}");
+        assert_eq!(code, gate_exit.max(archive_exit), "{answer}");
         assert_eq!(status, "", "{test}: the dry run left {status}");
-        if archive_exit == 0 {
+        assert_eq!(
+            rendered.ok().as_deref().map(str::trim),
+            Some("RENDER_LANGUAGES=all"),
+            "{test}: the release ran no gate drawing every language"
+        );
+        if gate_exit != 0 {
+            assert_eq!(answer["faults"][0]["code"], "build_failed", "{answer}");
+            assert!(archived.is_err(), "{test}: it built on a red gate");
+        } else if archive_exit == 0 {
             assert_eq!(answer["exported"], serde_json::json!([]), "{answer}");
+            assert_eq!(
+                answer["ran"],
+                serde_json::json!(["render-all", "generate", "archive-Tally"]),
+                "{answer}"
+            );
             let archived = archived.expect("release archived the scheme Tally");
             assert!(
                 archived.starts_with("archive -project Tally.xcodeproj -scheme Tally "),

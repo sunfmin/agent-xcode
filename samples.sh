@@ -169,6 +169,16 @@ STANDIN
 		echo "gate: lightbox refused, and the sample's gate said no line of it: $(cat "$samples/gate.err")" >&2
 		exit 1
 	fi
+	# With l10n, made in en, zh-Hans and de, the gate drew English and
+	# Simplified Chinese alone, and no row of the longest: every language is
+	# the release's, below (`agent-xcode help l10n`).
+	case $with in *l10n*)
+		if ! grep -q -- '-zh-Hans\.png$' "$standin/pictures" || grep -q -- '-de\.png$\|-longest-' "$standin/pictures"; then
+			echo "gate: the l10n sample's gate drew other languages than en and zh-Hans, or the longest: $(tr '\n' ' ' <"$standin/pictures")" >&2
+			exit 1
+		fi
+		;;
+	esac
 	# With editions, the gate ran each edition's render tests, each platform's
 	# in a result bundle of its own.
 	titles=
@@ -330,11 +340,25 @@ STANDIN
 		;;
 	esac
 	# A release, as far as it goes without an account (`agent-xcode release
-	# --help`): with no credentials in its environment, a dry run stamps the
-	# version and archives each platform's scheme with signing off, each
-	# archive holding its app at that version and its icon.
+	# --help`): with no credentials in its environment, a dry run runs the
+	# app's gate drawing every language, lightbox's stand-in on the PATH as
+	# above, then stamps the version and archives each platform's scheme
+	# with signing off, each archive holding its app at that version and its
+	# icon.
 	env -u ASC_KEY_ID -u ASC_ISSUER_ID -u ASC_PRIVATE_KEY_B64 -u APPLE_DEV_TEAM -u APPLE_DEV_P12_B64 -u APPLE_DEV_P12_PASSWORD \
+		PATH="$standin/bin:$PATH" LIGHTBOX_STANDIN="$standin" LIGHTBOX_STANDIN_REFUSE="$in_repo" \
 		target/debug/agent-xcode release v0.0.1 --dry-run --dir "$sample" >"$samples/release.json"
+	if ! grep -q '"ran":\["render-all","generate","archive-' "$samples/release.json"; then
+		echo "gate: agent-xcode release --dry-run ran no gate drawing every language before it built: $(cat "$samples/release.json")" >&2
+		exit 1
+	fi
+	case $with in *l10n*)
+		if ! grep -q -- '-de\.png$' "$standin/pictures" || ! grep -q -- '-longest-' "$standin/pictures"; then
+			echo "gate: the l10n sample's release drew not every language and the longest: $(tr '\n' ' ' <"$standin/pictures")" >&2
+			exit 1
+		fi
+		;;
+	esac
 	plists=
 	# An app of one edition, unnamed: its targets named for the app alone.
 	for title in ${titles:-unnamed}; do

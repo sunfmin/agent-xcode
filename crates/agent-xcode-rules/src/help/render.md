@@ -218,15 +218,21 @@ expectLaidOut(rendered, in: row.size, controls: [add, remove], minimumControl: 4
 
 ```swift
 let development
-let languages
+let shipped
+let asked
+let languages: [String]
 let longest
+let longestDrawn
 func length(of language: String) -> Int
 func word(_ key: LocalizedStringResource, in language: String) -> String
 ```
 
 - `let development`: the language the app is developed in (`Bundle.main.developmentLocalization`, else `"en"`); a row that names no language is drawn in it.
-- `let languages`: each language the app ships, sorted, without `Base`: one row each.
-- `let longest`: the language whose words, every key's together, are longest, the likeliest to break a layout: the row at the accessibility text size.
+- `let shipped`: each language the app ships, sorted, without `Base`.
+- `let asked`: the run's `RENDER_LANGUAGES` (`all`, a comma list, or empty), which the gate passes to the tests as `TEST_RUNNER_RENDER_LANGUAGES`.
+- `let languages`: the languages the matrix draws, one row each: by default those of `en` and `zh-Hans` the app ships; with `all`, every one it ships; with a comma list (`RENDER_LANGUAGES=ja,ko`), those of it the app ships. The development language when that leaves none, so an app shipping only `ja` draws `ja`.
+- `let longest`: the language the app ships whose words, every key's together, are longest, the likeliest to break a layout.
+- `let longestDrawn`: `[longest]` when the run draws every language (`RENDER_LANGUAGES=all`), empty otherwise: the row at the accessibility text size, `longestDrawn.map { Case(…, language: $0) }`.
 - `length(of:)`: how many characters the catalog's words in `language` hold, every key's together; 0 for a language it lacks.
 - `word(_:in:)`: the catalog's words for `key` in `language`, as a screen drawn in it shows them: what a test expects and activates, never a literal. `screen.activate(word(.addOne, in: row.language))`.
 
@@ -278,7 +284,7 @@ Each screen the change touches gets one render test per row it can differ in, wr
 - appearance: light and dark (`overrideUserInterfaceStyle` on window and controller; `appearance` on the `NSWindow`);
 - text size: the default and one accessibility size (`.dynamicTypeSize(.accessibility3)` on a SwiftUI subject, the trait collection's `preferredContentSizeCategory` on a native one); on macOS, the default and the largest text size the app offers;
 - width: on iPhone, the smallest the deployment target supports (375×667 pt) and the largest (440×956 pt); on iPad, full screen in both orientations and the Split View and Slide Over widths the app supports (down to 320 pt wide); on macOS, the window's minimum content size and a large one;
-- language: each one the app ships, plus the longest one when the app is localized ([l10n](help:l10n));
+- language: English and Simplified Chinese, those of them the app ships (its development language when it ships neither); every one it ships, plus the longest at the hardest row, with `RENDER_LANGUAGES=all ./gate.sh`, which `agent-xcode release` runs before it builds ([l10n](help:l10n));
 - state: empty, loading, error, long content, as the screen has them.
 
 Do not multiply every row by every other. Cover each row once, and add combinations only where a bug was found.

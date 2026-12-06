@@ -14,7 +14,8 @@ resources = ["ios-simulator"]
 # run it again.
 regenerated = [".slimfit/baseline.json", ".docfit/baseline.json"]
 
-# A release, as `agent-xcode release --help` says: the version stamped into
+# A release, as `agent-xcode release --help` says: the gate run drawing every
+# language (RENDER_LANGUAGES=all), refused on a red; the version stamped into
 # project.yml, archived, exported for App Store Connect and uploaded to
 # TestFlight, waited on until processed. Review and the App Store are a
 # person's to click in App Store Connect. The credentials come from the
