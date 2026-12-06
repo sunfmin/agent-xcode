@@ -642,6 +642,30 @@ pub fn raw(locale: &str, display: Display, scene: &str) -> String {
     format!("{RAW_DIR}/{}/{locale}/{scene}.png", display.connect())
 }
 
+/// `xcodebuild`'s arguments that run `app`'s screenshot test on the
+/// simulator `udid`; `-skipPackagePluginValidation`, as `release` passes
+/// it, so a package's plugin (`--with api`'s generator) runs unattended.
+pub fn test_args(app: &App, udid: &str) -> Vec<String> {
+    [
+        "test",
+        "-quiet",
+        "-project",
+        &format!("{}.xcodeproj", app.name),
+        "-scheme",
+        &app.screenshots,
+        "-destination",
+        &format!("id={udid}"),
+        "-derivedDataPath",
+        ".build/store/DerivedData",
+        "-clonedSourcePackagesDirPath",
+        ".build/store/packages",
+        "-skipPackagePluginValidation",
+    ]
+    .into_iter()
+    .map(String::from)
+    .collect()
+}
+
 /// The path listing a version localization's screenshot sets.
 pub fn sets(localization: &str) -> String {
     format!("/v1/appStoreVersionLocalizations/{localization}/appScreenshotSets")
