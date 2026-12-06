@@ -102,8 +102,10 @@ pub fn upgrade(
 /// untouched, holds nothing of the app's, so `upgrade` writes this
 /// skeleton's in its place (docs/adr/0018). Skeleton 24's client of
 /// support, which spoke no backend's contract, and its tests and screens
-/// (without and with `push`).
-const SUPERSEDED: [u64; 8] = [
+/// (without and with `push`); and skeleton 25's render tests of the
+/// counter, which named lightbox no screen, for each UI, language, edition
+/// and capability that wrote them otherwise.
+const SUPERSEDED: [u64; 23] = [
     0x00a6_dc30_ccfb_8c2e, // Support/SupportServer.swift
     0x7151_77c5_52dd_0027, // Support/FeedbackForm.swift
     0x307c_ac9f_e931_fdc7, // Support/Inbox.swift
@@ -112,6 +114,21 @@ const SUPERSEDED: [u64; 8] = [
     0x7c55_1754_b84e_a72b, // Apps/Shared/FeedbackScreen.swift, with push
     0x12f6_1d9b_8163_9a8e, // Apps/Shared/InboxScreen.swift
     0xf4c4_2bd1_cead_d7e3, // Tests/Render/*/SupportRenderTests.swift
+    0x0d06_fdf1_10d6_45ec, // Tests/Render/iOS/CounterScreenRenderTests.swift
+    0x1866_469b_f07b_904e, // Tests/Render/iOS/CounterScreenRenderTests.swift
+    0x3507_af71_f625_f05e, // Tests/Render/iOS/CounterScreenRenderTests.swift
+    0x5a00_49b8_dbf1_05ba, // Tests/Render/iOS/CounterScreenRenderTests.swift
+    0x746f_ae4d_7198_7860, // Tests/Render/iOS/CounterScreenRenderTests.swift
+    0xef14_01b0_6f43_add2, // Tests/Render/iOS/CounterScreenRenderTests.swift
+    0xfbca_8e11_f6ce_91d0, // Tests/Render/iOS/CounterScreenRenderTests.swift
+    0x3176_00d3_1570_eccc, // Tests/Render/macOS/CounterScreenRenderTests.swift
+    0x3c9f_bf2b_249c_3c73, // Tests/Render/macOS/CounterScreenRenderTests.swift
+    0x6c9a_a28f_cbea_b7de, // Tests/Render/macOS/CounterScreenRenderTests.swift
+    0x808b_78af_455f_646a, // Tests/Render/macOS/CounterScreenRenderTests.swift
+    0xb2da_27e0_b67f_bf19, // Tests/Render/macOS/CounterScreenRenderTests.swift
+    0xd731_453c_aa4f_63a9, // Tests/Render/macOS/CounterScreenRenderTests.swift
+    0xf9fe_b154_c0cb_10fc, // Tests/Render/macOS/CounterScreenRenderTests.swift
+    0xfb6e_4e5a_da83_2107, // Tests/Render/macOS/CounterScreenRenderTests.swift
 ];
 
 /// Whether `held`, a seed of the app named `name`, is one an older skeleton

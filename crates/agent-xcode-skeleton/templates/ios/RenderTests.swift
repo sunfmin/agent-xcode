@@ -38,6 +38,11 @@ struct Case: Sendable, CustomTestStringConvertible {
     var language = development
 {{/l10n}}
     var testDescription: String { name }
+{{#native}}
+    /// Its text size by lightbox's name for it (`agent-xcode help render`, "Shows"): the native
+    /// screen sets its own, so the test names it.
+    var textName: String { [.large: "l", .accessibilityExtraLarge: "ax3"][text] ?? text.rawValue }
+{{/native}}
 
     static let smallest = CGSize(width: 375, height: 667)
     static let largest = CGSize(width: 440, height: 956)
@@ -86,7 +91,39 @@ struct CounterScreenRenderTests {
         let (add, remove, one) = ("Add one", "Remove one", "Count: 1")
 {{/l10n}}
         let rendered = await render(
-            "counter-\(row.name)", size: row.size, style: row.style, into: pictures,
+            "counter-\(row.name)", size: row.size, style: row.style,
+{{#swiftui}}
+{{#l10n}}
+            text: row.text, language: row.language,
+{{/l10n}}
+{{^l10n}}
+            text: row.text,
+{{/l10n}}
+{{/swiftui}}
+            into: pictures,
+            // What lightbox's batch page groups the picture by: this screen, counted to one
+            // (`agent-xcode help render`, "Shows").
+{{#swiftui}}
+{{#editions}}
+            shows: Shows(screen: "counter", state: "counted-one", variants: ["edition": appEdition.rawValue]),
+{{/editions}}
+{{^editions}}
+            shows: Shows(screen: "counter", state: "counted-one"),
+{{/editions}}
+{{/swiftui}}
+{{#native}}
+            shows: Shows(
+                screen: "counter", state: "counted-one",
+                variants: [
+                    "text": row.textName,
+{{#l10n}}
+                    "language": row.language,
+{{/l10n}}
+{{#editions}}
+                    "edition": appEdition.rawValue,
+{{/editions}}
+                ]),
+{{/native}}
             interact: { screen in
                 screen.activate(add)
                 await screen.settle(Settle { $0.contains(one) })
@@ -103,11 +140,10 @@ struct CounterScreenRenderTests {
 {{#auth}}
                     .environment(Account(backend: appBackend, store: MemoryTokenStore()))
 {{/auth}}
-                    .dynamicTypeSize(row.text).environment(\.locale, Locale(identifier: row.language))
             })
 {{/l10n}}
 {{^l10n}}
-            of: { CounterScreen().dynamicTypeSize(row.text) })
+            of: { CounterScreen() })
 {{/l10n}}
 {{/swiftui}}
 {{#native}}

@@ -58,18 +58,49 @@ struct CounterScreenRenderTests {
         let (add, remove, one) = ("Add one", "Remove one", "Count: 1")
 {{/l10n}}
         let rendered = await render(
-            "counter-\(row.name)", size: row.size, style: row.style, into: pictures,
+            "counter-\(row.name)", size: row.size, style: row.style,
+{{#swiftui}}
+{{#l10n}}
+            language: row.language,
+{{/l10n}}
+{{/swiftui}}
+            into: pictures,
+            // What lightbox's batch page groups the picture by: this screen, counted to one
+            // (`agent-xcode help render`, "Shows").
+{{#swiftui}}
+{{#editions}}
+            shows: Shows(screen: "counter", state: "counted-one", variants: ["edition": appEdition.rawValue]),
+{{/editions}}
+{{^editions}}
+            shows: Shows(screen: "counter", state: "counted-one"),
+{{/editions}}
+{{/swiftui}}
+{{#native}}
+{{#l10n}}
+{{#editions}}
+            shows: Shows(
+                screen: "counter", state: "counted-one",
+                variants: ["language": row.language, "edition": appEdition.rawValue]),
+{{/editions}}
+{{^editions}}
+            shows: Shows(screen: "counter", state: "counted-one", variants: ["language": row.language]),
+{{/editions}}
+{{/l10n}}
+{{^l10n}}
+{{#editions}}
+            shows: Shows(screen: "counter", state: "counted-one", variants: ["edition": appEdition.rawValue]),
+{{/editions}}
+{{^editions}}
+            shows: Shows(screen: "counter", state: "counted-one"),
+{{/editions}}
+{{/l10n}}
+{{/native}}
             interact: { screen in
                 screen.activate(add)
                 await screen.settle(Settle { $0.contains(one) })
             },
 {{#swiftui}}
-{{#l10n}}
-            of: { CounterScreen(model: CounterModel({{model_args}})).environment(\.locale, Locale(identifier: row.language)) })
-{{/l10n}}
-{{^l10n}}
             of: { CounterScreen(model: CounterModel({{model_args}})) })
-{{/l10n}}
 {{/swiftui}}
 {{#native}}
 {{#l10n}}

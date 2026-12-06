@@ -177,6 +177,16 @@ STANDIN
 			exit 1
 		fi
 	done
+	# Each counter picture is named in lightbox's manifest beside it, as the
+	# counter's screen (`agent-xcode help render`, "Shows"): on the Mac, the
+	# manifest the export kept names every picture of the run.
+	grep '/counter-[a-z0-9-]*\.png$' "$standin/pictures" | while read -r picture; do
+		manifest="$sample/$(dirname "$picture")/lightbox.json"
+		if ! grep -A1 "\"$(basename "$picture")\" : {" "$manifest" 2>/dev/null | grep -q '"screen" : "counter"'; then
+			echo "gate: $manifest names no $(basename "$picture") as screen counter: $(tr -d '\n' <"$manifest" 2>/dev/null)" >&2
+			exit 1
+		fi
+	done
 	if [ -n "$in_repo" ] && ! grep -q '^gate: lightbox add refused the render tests. pictures, so lightbox lacks them; the gate goes on: {"error":"the stand-in refuses"' "$samples/gate.err"; then
 		echo "gate: lightbox refused, and the sample's gate said no line of it: $(cat "$samples/gate.err")" >&2
 		exit 1
