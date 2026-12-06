@@ -305,11 +305,30 @@ fn a_superseded_seed_left_as_written_is_rewritten_and_one_changed_is_left() {
     assert_eq!(written(&old, &left.files)[path], changed);
 }
 
+/// Skeleton 25's render test of the counter, which named lightbox no
+/// screen, left as written, is rewritten whole as this skeleton writes it.
+#[test]
+fn skeleton_25_s_counter_render_test_left_as_written_is_rewritten() {
+    let now = made("ios,macos", "swiftui", "l10n,consent,auth|global,cn", false);
+    let path = "Tests/Render/iOS/CounterScreenRenderTests.swift";
+    let at_25 =
+        include_str!("skeleton-25/CounterScreenRenderTests.swift").replace("{{Name}}", "Tally");
+    let mut old = now.clone();
+    old.insert(String::from(path), at_25);
+    let record =
+        old["agent-xcode.toml"].replace(&format!("skeleton = {VERSION}\n"), "skeleton = 25\n");
+    old.insert(String::from("agent-xcode.toml"), record);
+
+    let taken = upgraded(&old);
+    assert_eq!(taken.findings, vec![]);
+    assert_eq!(written(&old, &taken.files), now);
+}
+
 /// The skeleton's version and the hash of what `new` writes for each of
 /// [`CHOICES`] at it: `upgrade` reads a file as the skeleton's by the version
 /// its record holds, so what `new` writes changes only with the version
 /// (docs/adr/0006-upgrade-brings-an-app-to-the-current-skeleton.md).
-const WRITTEN_AT: (u32, &str) = (25, "45448c9a1b6c6ae1");
+const WRITTEN_AT: (u32, &str) = (26, "b78a17239ae5feee");
 
 #[test]
 fn what_new_writes_changes_only_with_the_skeleton_s_version() {

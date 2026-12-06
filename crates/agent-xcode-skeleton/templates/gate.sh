@@ -123,7 +123,10 @@ if command -v lightbox >/dev/null 2>&1; then
 	# On the Mac they leave the app's sandbox only through the result bundle:
 	# exported beside the simulator's, into `Tests/Render/out/macOS<edition>`,
 	# each named as the test named it (xcresulttool suffixes `_<n>_<UUID>`), so
-	# a run that draws the same screen gives the same path.
+	# a run that draws the same screen gives the same path. lightbox's manifest
+	# is recorded whole each time it changes, each naming the pictures of the
+	# one before and more: the one naming the most is kept, whatever the order
+	# xcresulttool lists them in.
 	exported=$build/attachments
 	export_pictures() { # <result bundle> <directory>
 		rm -rf "$exported" "$2" && mkdir -p "$2" &&
@@ -131,7 +134,13 @@ if command -v lightbox >/dev/null 2>&1; then
 			awk -F'"' '/"exportedFileName"/ { file = $4 } /"suggestedHumanReadableName"/ { name = $4 }
 				/}/ { if (file != "" && name != "") { sub(/_[0-9]+_[0-9A-F-]+\./, ".", name); print file "\t" name } file = ""; name = "" }' \
 				"$exported/manifest.json" >"$exported.tsv" &&
-			while IFS="$(printf '\t')" read -r file name; do cp "$exported/$file" "$2/$name" || return 1; done <"$exported.tsv"
+			while IFS="$(printf '\t')" read -r file name; do
+				if [ "$name" = lightbox.json ] && [ -f "$2/$name" ] &&
+					[ "$(grep -c '"screen"' "$exported/$file")" -le "$(grep -c '"screen"' "$2/$name")" ]; then
+					continue
+				fi
+				cp "$exported/$file" "$2/$name" || return 1
+			done <"$exported.tsv"
 	}
 {{*editions}}
 	if ! export_pictures "$build/macos{{Edition}}.xcresult" Tests/Render/out/macOS{{Edition}}; then
