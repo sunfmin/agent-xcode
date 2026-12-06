@@ -328,7 +328,7 @@ fn skeleton_25_s_counter_render_test_left_as_written_is_rewritten() {
 /// [`CHOICES`] at it: `upgrade` reads a file as the skeleton's by the version
 /// its record holds, so what `new` writes changes only with the version
 /// (docs/adr/0006-upgrade-brings-an-app-to-the-current-skeleton.md).
-const WRITTEN_AT: (u32, &str) = (26, "b78a17239ae5feee");
+const WRITTEN_AT: (u32, &str) = (27, "2e00929c28c9f91e");
 
 #[test]
 fn what_new_writes_changes_only_with_the_skeleton_s_version() {

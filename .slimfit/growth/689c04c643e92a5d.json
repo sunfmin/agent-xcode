@@ -1,0 +1,10 @@
+{
+  "tree": "c70fb834052e0cc0199b500a7de3c0bb96b729b4+380faa6293df977c",
+  "lines": 694,
+  "serves": "agent-xcode#94",
+  "considered": "store.rs's listing parse (FIELDS, edition(), writes/request) as the home of review details; a new store ready action beside status; reusing connect::refused/parsed and store::list/id/text rather than new helpers",
+  "reviewer": "codex:01a24b9a-28cc-7ac1-819f-d5056646d8b2:default",
+  "author": "claude-code:0e49bc4c-6946-5e0b-9207-1ab2b7e58e24:opus",
+  "cut": "In crates/agent-xcode-skeleton/src/store.rs, parse each TOML file once and pass the parsed table to the review validator, and let `editable_info` and `reviewed_info` share a single parse and selection pass. In crates/agent-xcode-skeleton/src/store/review.rs, use one ordered detail table to drive valid keys, contact requirements and output order, removing the duplicated `CONTACT` and `GIVEN` lists and the post-parse sort. Keep the returned review resource and use one attribute lookup for writes and readiness, preserving their different treatment of empty strings and the password redaction. In crates/agent-xcode-service/src/store.rs and crates/agent-xcode-skeleton/src/store/ready.rs, pass the matched held localization into `ready::listing` and reuse it for screenshot lookup.",
+  "answer": "Made each cut: edition() parses each TOML once and review::review takes the table; editable_info and reviewed_info share info(), one parse and pass; DETAILS alone, each with its From (Contact, File, Account), drives the keys, the contact check and the order, CONTACT, GIVEN and the sort removed; Held keeps the resource with one value() lookup that of() filters for emptiness; ready::listing takes the matched localization, which version_materials reuses for the screenshot sets. What remains is the issue's three new behaviours (review.toml, push of the review detail, status's readiness) and their tests and help."
+}

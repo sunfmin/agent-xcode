@@ -1,7 +1,8 @@
 //! `agent-xcode store`, the real binary on a stand-in of App Store Connect's
 //! API (tests/fake/curl, its contract in truefit.toml): what `push` finds
 //! differs and what it writes, the screenshots it uploads and replaces,
-//! `status`, and `submit` and `publish`, which only the owner runs. Each
+//! App Review's details, `status` and whether each material is ready, and
+//! `submit` and `publish`, which only the owner runs. Each
 //! test has an app, a state of App Store Connect and an API key of its own.
 
 use std::{
@@ -190,7 +191,7 @@ fn changes(answer: &Value) -> Vec<String> {
             format!(
                 "{} {} {}: {} -> {}",
                 change["platform"].as_str().unwrap_or("info"),
-                change["locale"].as_str().unwrap(),
+                change["locale"].as_str().unwrap_or("-"),
                 change["field"].as_str().unwrap(),
                 change["was"].as_str().unwrap_or("none"),
                 change["now"].as_str().unwrap()
@@ -638,5 +639,172 @@ fn only_the_owner_releases_a_version_that_passed_review() {
     assert_eq!(
         answer["published"],
         json!([{"edition": "main", "platform": "IOS", "version": "1.0", "state": "READY_FOR_DISTRIBUTION"}])
+    );
+}
+
+/// A `review.toml` with a contact, notes and a review account read from
+/// `REVIEW_NAME` and `REVIEW_PASSWORD`.
+const REVIEW: &str = "contact_first_name = \"Ada\"\ncontact_last_name = \"Lovelace\"\ncontact_phone = \"+1 555 0100\"\ncontact_email = \"ada@example.com\"\nnotes = \"Tap + to count.\"\ndemo_account_name_env = \"REVIEW_NAME\"\ndemo_account_password_env = \"REVIEW_PASSWORD\"\n";
+
+#[test]
+fn a_push_creates_the_review_details_never_showing_the_password_and_the_next_finds_no_change() {
+    let host = Host::new("review");
+    fs::write(host.app.join("store/main/review.toml"), REVIEW).unwrap();
+    let push = || {
+        let mut command = host.command(&["store", "push"]);
+        command
+            .env("REVIEW_NAME", "reviewer@example.com")
+            .env("REVIEW_PASSWORD", "s3cret-pw");
+        host.answer(command)
+    };
+    let (answer, code) = push();
+    assert_eq!(code, 0, "{answer}");
+    assert!(!answer.to_string().contains("s3cret-pw"), "{answer}");
+    let review: Vec<String> = changes(&answer)
+        .into_iter()
+        .filter(|change| change.starts_with("IOS - "))
+        .collect();
+    assert_eq!(
+        review,
+        [
+            "IOS - contact_first_name: none -> Ada",
+            "IOS - contact_last_name: none -> Lovelace",
+            "IOS - contact_phone: none -> +1 555 0100",
+            "IOS - contact_email: none -> ada@example.com",
+            "IOS - notes: none -> Tap + to count.",
+            "IOS - demo_account_required: none -> true",
+            "IOS - demo_account_name: none -> reviewer@example.com",
+            "IOS - demo_account_password: none -> (not shown)",
+        ]
+    );
+    let held = host.connect();
+    let details: Vec<&Value> = held["appStoreReviewDetails"]
+        .as_object()
+        .unwrap()
+        .values()
+        .collect();
+    assert_eq!(details.len(), 1, "{held}");
+    assert_eq!(details[0]["appStoreVersion"], "4");
+    assert_eq!(details[0]["demoAccountRequired"], true);
+    assert_eq!(details[0]["demoAccountPassword"], "s3cret-pw");
+    // The live Mac version's review details are never written.
+    assert!(
+        !host
+            .calls()
+            .iter()
+            .any(|call| call.starts_with("POST /v1/appStoreReviewDetails") && call.contains('5'))
+    );
+
+    let (again, code) = push();
+    assert_eq!(
+        (code, changes(&again)),
+        (0, Vec::<String>::new()),
+        "{again}"
+    );
+}
+
+#[test]
+fn a_review_account_whose_variable_is_unset_is_refused_naming_it() {
+    let host = Host::new("review-unset");
+    fs::write(host.app.join("store/main/review.toml"), REVIEW).unwrap();
+    let mut command = host.command(&["store", "push", "--dry-run"]);
+    command
+        .env("REVIEW_NAME", "reviewer@example.com")
+        .env_remove("REVIEW_PASSWORD");
+    let (answer, code) = host.answer(command);
+    assert_eq!(code, 1, "{answer}");
+    assert_eq!(answer["faults"][0]["code"], "no_credentials");
+    assert!(
+        answer["error"]
+            .as_str()
+            .unwrap()
+            .contains("lacks REVIEW_PASSWORD,"),
+        "{answer}"
+    );
+    assert!(host.calls().is_empty(), "{:?}", host.calls());
+}
+
+#[test]
+fn status_answers_each_material_ready_or_not_with_a_fix_for_each_not_ready() {
+    let host = Host::new("ready");
+    fs::write(
+        host.app.join("store/main/en-US.toml"),
+        "name = \"Tally\"\ndescription = \"old\"\nprivacy_policy_url = \"https://example.com/privacy\"\n",
+    )
+    .unwrap();
+    fs::remove_file(host.app.join("store/main/de-DE.toml")).unwrap();
+    let mut held = connect();
+    held["appInfoLocalizations"]["3"]["privacyPolicyUrl"] = json!("https://example.com/privacy");
+    held["appStoreVersionLocalizations"]["6"]["keywords"] = json!("count");
+    held["appScreenshotSets"] = json!({"7": {"appStoreVersionLocalization": "6", "screenshotDisplayType": "APP_IPHONE_67"}});
+    held["appScreenshots"] = json!({"8": {"appScreenshotSet": "7", "fileName": "01-counter.png"}});
+    held["appStoreReviewDetails"] = json!({"9": {"appStoreVersion": "4", "contactFirstName": "Ada", "demoAccountRequired": false}});
+    held["ageRatingDeclarations"] = json!({"11": {"appInfo": "2", "violenceRealistic": "NONE"}});
+    fs::write(host.root.join("asc.json"), held.to_string()).unwrap();
+
+    let (answer, code) = host.run(&["store", "status"]);
+    assert_eq!(code, 0, "{answer}");
+    let materials: Vec<String> = answer["materials"]
+        .as_array()
+        .unwrap_or_else(|| panic!("no materials: {answer}"))
+        .iter()
+        .map(|m| {
+            format!(
+                "{} {} {}: {}",
+                m["platform"].as_str().unwrap_or("info"),
+                m["locale"].as_str().unwrap_or("-"),
+                m["material"].as_str().unwrap(),
+                m["ready"]
+            )
+        })
+        .collect();
+    assert_eq!(
+        materials,
+        [
+            "info en-US name: true",
+            "info en-US subtitle: true",
+            "info en-US privacy_policy_url: true",
+            "info - age rating: false",
+            "IOS - version: true",
+            "IOS en-US description: true",
+            "IOS en-US keywords: true",
+            "IOS en-US support_url: true",
+            "IOS en-US screenshots APP_IPHONE_67: true",
+            "IOS en-US screenshots APP_IPAD_PRO_3GEN_129: false",
+            "IOS - review details: false",
+            "MAC_OS - version: false",
+        ]
+    );
+    let findings = answer["findings"].as_array().unwrap();
+    assert_eq!(findings.len(), 4, "{answer}");
+    let said = |n: usize| {
+        (
+            findings[n]["finding"].as_str().unwrap(),
+            findings[n]["fix"].as_str().unwrap(),
+        )
+    };
+    assert!(
+        said(0).0.contains("main's age rating is not declared")
+            && said(0).1.starts_with("a person answers"),
+        "{answer}"
+    );
+    assert!(
+        said(1).0.contains("screenshots APP_IPAD_PRO_3GEN_129")
+            && said(1).1.contains("store shots"),
+        "{answer}"
+    );
+    assert!(
+        said(2).0.contains("`contact_last_name` unset")
+            && said(2).1.contains("store/main/review.toml"),
+        "{answer}"
+    );
+    assert!(
+        said(3).0.contains("no version on MAC_OS") && said(3).1.starts_with("a person makes"),
+        "{answer}"
+    );
+    assert!(
+        host.calls().iter().all(|call| call.starts_with("GET ")),
+        "{:?}",
+        host.calls()
     );
 }

@@ -38,7 +38,7 @@ why_forever = true
 [[promise]]
 name = "store-submit-owner-only"
 says = "**Submit and publish are the owner's**: `store submit` and `store publish` refuse without `--owner`, and refuse under a factorium worker (`FACTORIUM_WORKER` set) even with it, so no agent submits or releases."
-source = "docs/adr/0005-the-app-store-listing-through-app-store-connects-api.md:7"
+source = "docs/adr/0005-the-app-store-listing-through-app-store-connects-api.md:9"
 check = ["test only_the_owner_submits_for_review_and_never_a_factorium_worker", "test only_the_owner_releases_a_version_that_passed_review"]
 
 [[promise]]
@@ -52,6 +52,12 @@ name = "store-screenshots-replaced-on-md5"
 says = "`push` replaces a set only when its files' MD5s, in order, differ from what App Store Connect holds."
 source = "docs/adr/0005-the-app-store-listing-through-app-store-connects-api.md:6"
 check = ["test screenshots_are_uploaded_in_order_and_replaced_only_when_they_differ", "test screenshots_are_the_same_only_with_every_md5_in_order"]
+
+[[promise]]
+name = "store-review-account-never-shown"
+says = "`push` reads it from the environment and refuses `no_credentials` naming a variable unset, and no answer shows the password."
+source = "docs/adr/0005-the-app-store-listing-through-app-store-connects-api.md:7"
+check = ["test a_push_creates_the_review_details_never_showing_the_password_and_the_next_finds_no_change", "test a_review_account_whose_variable_is_unset_is_refused_naming_it"]
 
 [[promise]]
 name = "pool-idle-reaped"
@@ -151,6 +157,26 @@ args = ["--globoff", "--silent", "--show-error", "--request", "DELETE", "--heade
 name = "release-a-version-not-approved"
 dir = "crates/agent-xcode/tests/fake/asc"
 args = ["--globoff", "--silent", "--show-error", "--request", "POST", "--header", "Authorization: Bearer {token}", "--header", "Content-Type: application/json", "--data", "{\"data\":{\"type\":\"appStoreVersionReleaseRequests\",\"attributes\":{},\"relationships\":{\"appStoreVersion\":{\"data\":{\"type\":\"appStoreVersions\",\"id\":\"4\"}}}}}", "https://api.appstoreconnect.apple.com/v1/appStoreVersionReleaseRequests"]
+
+[[standin.case]]
+name = "review-detail-of-a-version"
+dir = "crates/agent-xcode/tests/fake/asc"
+args = ["--globoff", "--silent", "--show-error", "--request", "GET", "--header", "Authorization: Bearer {token}", "https://api.appstoreconnect.apple.com/v1/appStoreVersions/4/appStoreReviewDetail"]
+
+[[standin.case]]
+name = "patch-a-review-detail"
+dir = "crates/agent-xcode/tests/fake/asc"
+args = ["--globoff", "--silent", "--show-error", "--request", "PATCH", "--header", "Authorization: Bearer {token}", "--header", "Content-Type: application/json", "--data", "{\"data\":{\"type\":\"appStoreReviewDetails\",\"id\":\"8\",\"attributes\":{\"notes\":\"No sign-in.\"}}}", "https://api.appstoreconnect.apple.com/v1/appStoreReviewDetails/8"]
+
+[[standin.case]]
+name = "a-review-detail-held-already"
+dir = "crates/agent-xcode/tests/fake/asc"
+args = ["--globoff", "--silent", "--show-error", "--request", "POST", "--header", "Authorization: Bearer {token}", "--header", "Content-Type: application/json", "--data", "{\"data\":{\"type\":\"appStoreReviewDetails\",\"attributes\":{\"notes\":\"No sign-in.\"},\"relationships\":{\"appStoreVersion\":{\"data\":{\"type\":\"appStoreVersions\",\"id\":\"4\"}}}}}", "https://api.appstoreconnect.apple.com/v1/appStoreReviewDetails"]
+
+[[standin.case]]
+name = "age-rating-of-an-info"
+dir = "crates/agent-xcode/tests/fake/asc"
+args = ["--globoff", "--silent", "--show-error", "--request", "GET", "--header", "Authorization: Bearer {token}", "https://api.appstoreconnect.apple.com/v1/appInfos/2/ageRatingDeclaration"]
 
 [[standin.case]]
 name = "a-token-it-does-not-take"
