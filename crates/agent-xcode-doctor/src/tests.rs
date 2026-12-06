@@ -1031,6 +1031,25 @@ fn a_rule_a_newer_skeleton_brought_is_debt_in_an_app_at_an_older_one_and_fails_o
 }
 
 #[test]
+fn each_rule_is_brought_by_the_skeleton_its_help_says() {
+    use agent_help::Table;
+    use agent_xcode_core::{PRIVACY_SKELETON, REQUIRED_SKELETON};
+    let says = "Brought by skeleton {const:PRIVACY_SKELETON}.";
+    let mut brought = 0;
+    for entry in Rule::ENTRIES {
+        let rule: Rule = serde_json::from_value(serde_json::json!(entry.name)).unwrap();
+        let held = if entry.markdown.contains(says) {
+            brought += 1;
+            PRIVACY_SKELETON
+        } else {
+            REQUIRED_SKELETON
+        };
+        assert_eq!(rule.since(), held, "{}", entry.name);
+    }
+    assert_eq!(brought, 6, "the privacy rules");
+}
+
+#[test]
 fn a_file_below_the_required_skeleton_is_a_finding_and_one_at_it_debt() {
     use agent_xcode_core::SKELETON;
     let (files, swift) = at_skeletons(SKELETON - 1, 6);

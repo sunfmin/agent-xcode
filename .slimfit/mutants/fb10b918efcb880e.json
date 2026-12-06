@@ -1,0 +1,16 @@
+{
+  "tree": "bef2898c9612b4e6314db411a69c46e128988392+d4583ac1b82f239c",
+  "picker": "codex:01a24898-1734-78b3-943e-afb67152acb3:default",
+  "author": "claude-code:7c8f33b5-9243-5216-9014-e8756ce832e7:opus",
+  "picks": {
+    "rust": [
+      {
+        "name": "crates/agent-xcode-core/src/lib.rs:659:9: replace Rule::since -> u32 with 1",
+        "why": "The boundary test derives both fixture versions from Rule::since, so it can still pass if all six privacy rules move to skeleton 1.",
+        "outcome": "killed",
+        "first_outcome": "killed"
+      }
+    ]
+  },
+  "added_lines": 34
+}
