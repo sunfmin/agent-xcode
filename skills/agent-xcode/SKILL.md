@@ -1138,7 +1138,7 @@ The gate keeps them in lightbox when `lightbox` is on its PATH: after the render
 
 On the Mac and on a device the test bundle runs in the app's sandbox, so it cannot write into the repo. When the test runs off the simulator (`#if !targetEnvironment(simulator)`, which a macOS test is too), the harness:
 
-- writes each PNG under `URL.temporaryDirectory`, so its own file checks still hold;
+- writes each PNG under `URL.temporaryDirectory`, so its own file checks still hold, in a directory of the run's own (the skeleton's tests use `render/<ProcessInfo.processInfo.globallyUniqueString>`), so lightbox's manifest there names no picture of an earlier run or another edition;
 - records each PNG as a Swift Testing attachment: `Attachment.record(pngData, named: "<name>.png")`, with `pngData` as `Data` and `import Foundation` in the file. Attaching the `UIImage` compiles, but off the simulator the bundle then fails to load (`Symbol not found … AttachableAsImage … _Testing_UIKit`).
 
 The pictures then leave through the result bundle: `xcrun xcresulttool export attachments --path <bundle> --output-path <dir>`. The files it writes are named by UUID; its `manifest.json` maps each to its `suggestedHumanReadableName`, `<name>.png` with a suffix. `xcrun xcresulttool get test-results summary --path <bundle>` answers what passed and failed, which a `-quiet` xcodebuild does not print.

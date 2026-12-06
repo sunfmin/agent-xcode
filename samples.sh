@@ -179,11 +179,15 @@ STANDIN
 	done
 	# Each counter picture is named in lightbox's manifest beside it, as the
 	# counter's screen (`agent-xcode help render`, "Shows"): on the Mac, the
-	# manifest the export kept names every picture of the run.
+	# manifest the export kept names every picture of the run, each in its
+	# directory's edition.
 	grep '/counter-[a-z0-9-]*\.png$' "$standin/pictures" | while read -r picture; do
 		manifest="$sample/$(dirname "$picture")/lightbox.json"
-		if ! grep -A1 "\"$(basename "$picture")\" : {" "$manifest" 2>/dev/null | grep -q '"screen" : "counter"'; then
-			echo "gate: $manifest names no $(basename "$picture") as screen counter: $(tr -d '\n' <"$manifest" 2>/dev/null)" >&2
+		entry=$(grep -A8 "\"$(basename "$picture")\" : {" "$manifest" 2>/dev/null | sed '/^    },*$/q' || true)
+		edition=$(basename "$(dirname "$picture")" | sed -n 's/^macOS\(..*\)$/\1/p' | tr '[:upper:]' '[:lower:]')
+		if ! printf '%s' "$entry" | grep -q '"screen" : "counter"' ||
+			{ [ -n "$edition" ] && ! printf '%s' "$entry" | grep -q "\"edition\" : \"$edition\""; }; then
+			echo "gate: $manifest names no $(basename "$picture") as screen counter${edition:+ in edition $edition}: $(tr -d '\n' <"$manifest" 2>/dev/null)" >&2
 			exit 1
 		fi
 	done

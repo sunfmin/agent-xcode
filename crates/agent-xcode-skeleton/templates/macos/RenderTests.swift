@@ -42,9 +42,12 @@ struct Case: Sendable, CustomTestStringConvertible {
 {{/l10n}}
 }
 
-/// Off the simulator the test runs in the app's process: the pictures go to its temporary
-/// directory and leave through the result bundle (`agent-xcode help render`).
-let pictures = URL.temporaryDirectory.appending(path: "render", directoryHint: .isDirectory)
+/// Off the simulator the test runs in the app's process: the pictures go to a directory of this
+/// run's own under its temporary directory and leave through the result bundle (`agent-xcode help
+/// render`). Of this run's own, so lightbox's manifest there names no picture of another run or
+/// edition, and each one recorded names those before it.
+let pictures = URL.temporaryDirectory.appending(
+    path: "render/\(ProcessInfo.processInfo.globallyUniqueString)", directoryHint: .isDirectory)
 
 @MainActor
 @Suite(.serialized)

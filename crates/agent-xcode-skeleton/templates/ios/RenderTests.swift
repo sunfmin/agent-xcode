@@ -69,13 +69,15 @@ struct Case: Sendable, CustomTestStringConvertible {
 {{/l10n}}
 }
 
-/// Where the pictures go: beside this file on the simulator (git-ignored), else the test's own
-/// temporary directory; either way into the result bundle too.
+/// Where the pictures go: beside this file on the simulator (git-ignored), else a directory of this
+/// run's own under the test's temporary directory, so lightbox's manifest there names no picture
+/// of another run; either way into the result bundle too.
 let pictures: URL = {
     #if targetEnvironment(simulator)
     URL(filePath: #filePath).deletingLastPathComponent().appending(path: "../out/iOS", directoryHint: .isDirectory)
     #else
-    URL.temporaryDirectory.appending(path: "render", directoryHint: .isDirectory)
+    URL.temporaryDirectory.appending(
+        path: "render/\(ProcessInfo.processInfo.globallyUniqueString)", directoryHint: .isDirectory)
     #endif
 }()
 
