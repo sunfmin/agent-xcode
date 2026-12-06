@@ -1,0 +1,37 @@
+{
+  "tip": "cc1f49608d8939956f0bedea4f435ea361988156",
+  "from": "5f249c3f3425837258b940d6d0b1cba90b23d223",
+  "pool": 11,
+  "drawn": {
+    "rust": [
+      {
+        "name": "crates/agent-xcode-service/src/release.rs:44:5: replace release -> Answer with Default::default()",
+        "outcome": "unviable"
+      },
+      {
+        "name": "crates/agent-xcode-service/src/release.rs:195:5: replace each_platform -> Result<(Vec<String>, Vec<Uploaded>), Fault> with Ok((vec![], vec![Default::default()]))",
+        "outcome": "unviable"
+      },
+      {
+        "name": "crates/agent-xcode-service/src/release.rs:183:5: replace log -> String with \"xyzzy\".into()",
+        "outcome": "killed"
+      },
+      {
+        "name": "crates/agent-xcode-service/src/release.rs:195:5: replace each_platform -> Result<(Vec<String>, Vec<Uploaded>), Fault> with Ok((vec![String::new()], vec![]))",
+        "outcome": "killed"
+      },
+      {
+        "name": "crates/agent-xcode-service/src/release.rs:195:5: replace each_platform -> Result<(Vec<String>, Vec<Uploaded>), Fault> with Ok((vec![], vec![]))",
+        "outcome": "killed"
+      },
+      {
+        "name": "crates/agent-xcode-service/src/release.rs:195:5: replace each_platform -> Result<(Vec<String>, Vec<Uploaded>), Fault> with Ok((vec![\"xyzzy\".into()], vec![]))",
+        "outcome": "killed"
+      },
+      {
+        "name": "crates/agent-xcode-service/src/release.rs:155:5: replace render_all -> Result<(), Fault> with Ok(())",
+        "outcome": "killed"
+      }
+    ]
+  }
+}

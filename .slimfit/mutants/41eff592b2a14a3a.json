@@ -1,0 +1,16 @@
+{
+  "tree": "cc1f49608d8939956f0bedea4f435ea361988156+f5ba55ccb9495e8c",
+  "picker": "codex:01a248ff-6a9e-7592-8f10-0b1956364257:default",
+  "author": "claude-code:bcb21811-9209-5622-81af-1d55e6668837:opus",
+  "picks": {
+    "rust": [
+      {
+        "name": "crates/agent-xcode-service/src/release.rs:319:9: replace Signing::export -> Result<String, Fault> with Ok(\"xyzzy\".into())",
+        "why": "The added tests run without signing credentials, so they can pass even if signed releases skip export and report a bogus package path.",
+        "outcome": "killed",
+        "first_outcome": "survived"
+      }
+    ]
+  },
+  "added_lines": 56
+}
