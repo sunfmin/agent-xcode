@@ -19,11 +19,11 @@ final class SupportBackend: SupportServer {
         state.withLock { $0 = messages }
     }
 
-    func submit(_ feedback: Feedback) async throws -> String { "t1" }
+    func submit(_ feedback: Feedback) async throws -> Int64 { 1 }
 
     func inbox() async throws -> [SupportMessage] { state.withLock { $0 } }
 
-    func markRead(_ id: String) async throws -> [SupportMessage] {
+    func markRead(_ id: Int64) async throws -> [SupportMessage] {
         state.withLock {
             for index in $0.indices where $0[index].id == id { $0[index].read = true }
             return $0
@@ -80,10 +80,10 @@ struct SupportRenderTests {
     @Test(arguments: Case.all)
     func theInboxMarksEachUnreadMessage(_ row: Case) async {
         let backend = SupportBackend(messages: [
-            SupportMessage(id: "m2", kind: "reply", title: "Re: counting twice", body: "Fixed in the next version.",
-                sent: 1_796_000_000_000, read: false),
-            SupportMessage(id: "m1", kind: "system", title: "Your subscription renews soon", body: "On 1 January.",
-                sent: 1_795_000_000_000, read: true),
+            SupportMessage(id: 2, kind: "reply", ticket: 1, text: "Fixed in the next version.", at: 1_796_000_000_000,
+                read: false),
+            SupportMessage(id: 1, kind: "system", text: "Your subscription renews on 1 January.", at: 1_795_000_000_000,
+                read: true),
         ])
         let inbox = Inbox()
         let running = Task { await inbox.start(server: backend) }

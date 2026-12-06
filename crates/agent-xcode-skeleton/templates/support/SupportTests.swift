@@ -23,11 +23,11 @@ final class FakeSupportServer: SupportServer {
 
     var sent: [Feedback] { state.withLock { $0.sent } }
 
-    func submit(_ feedback: Feedback) async throws -> String {
+    func submit(_ feedback: Feedback) async throws -> Int64 {
         if let refusing, !onlyReads { throw refusing }
         return state.withLock {
             $0.sent.append(feedback)
-            return "t\($0.sent.count)"
+            return Int64($0.sent.count)
         }
     }
 
@@ -36,7 +36,7 @@ final class FakeSupportServer: SupportServer {
         return state.withLock { $0.messages }
     }
 
-    func markRead(_ id: String) async throws -> [SupportMessage] {
+    func markRead(_ id: Int64) async throws -> [SupportMessage] {
         if let refusing { throw refusing }
         return state.withLock {
             for index in $0.messages.indices where $0.messages[index].id == id { $0.messages[index].read = true }
@@ -45,8 +45,8 @@ final class FakeSupportServer: SupportServer {
     }
 }
 
-let operatorReply = SupportMessage(id: "m2", kind: "reply", title: "Re: the count", body: "Fixed.", sent: 2, read: false)
-let renewalNotice = SupportMessage(id: "m1", kind: "system", title: "Renewal", body: "Soon.", sent: 1, read: true)
+let operatorReply = SupportMessage(id: 2, kind: "reply", ticket: 1, text: "Fixed.", at: 2, read: false)
+let renewalNotice = SupportMessage(id: 1, kind: "system", text: "Renewal soon.", at: 1, read: true)
 let pickedScreenshot = Data([0x89, 0x50, 0x4e, 0x47])
 
 @MainActor
@@ -69,7 +69,7 @@ let pickedScreenshot = Data([0x89, 0x50, 0x4e, 0x47])
             Feedback(text: "It counts twice."),
             Feedback(text: "It counts twice.", screenshot: pickedScreenshot, log: ["line 1", "line 2"]),
         ])
-    #expect(form.phase == .sent(ticket: "t2"))
+    #expect(form.phase == .sent(ticket: 2))
 }
 
 @MainActor
@@ -141,22 +141,77 @@ let pickedScreenshot = Data([0x89, 0x50, 0x4e, 0x47])
 
 @Test func theBackendIsSentEachAttachmentOnlyWhenTheFeedbackHoldsIt() async throws {
     let fake = FakeBackend { request in
-        (200, request.url?.path() == "/support/feedback" ? #"{"ticket":"t1"}"# : "{}")
+        (200, request.url?.path() == "/support/feedback" ? #"{"submitted":7,"attachments":0,"changed":true}"# : "{}")
     }
-    let store = MemoryTokenStore(try JSONDecoder().decode(AuthSession.self, from: Data(issued("a1", "r1").utf8)))
-    let client = AuthClient(backend: backend, store: store, network: fake.network)
+    let client = try signedIn(fake)
 
-    #expect(try await client.submit(Feedback(text: "Hi")) == "t1")
+    #expect(try await client.submit(Feedback(text: "Hi")) == 7)
     _ = try await client.submit(Feedback(text: "Hi", screenshot: pickedScreenshot, log: ["a", "b"]))
 
+    // agent-cli's `support feedback`: the command's JSON in the part `request`, each file a part.
     let sent = fake.requests(to: "/support/feedback")
-    #expect(body(sent[0]) == ["command": "support", "verb": "feedback", "text": "Hi"])
+    let bare = parts(sent[0])
+    #expect(bare.map(\.name) == ["request"])
+    #expect(json(bare[0].bytes) == ["command": "support", "verb": "feedback", "text": "Hi"])
+    let attached = parts(sent[1])
+    #expect(attached.map(\.name) == ["request", "screenshot", "diagnostics"])
     #expect(
-        body(sent[1]) == [
-            "command": "support", "verb": "feedback", "text": "Hi", "screenshot": pickedScreenshot.base64EncodedString(),
-            "log": "a\nb",
+        json(attached[0].bytes) == [
+            "command": "support", "verb": "feedback", "text": "Hi", "screenshot": ["screenshot"], "diagnostics": "diagnostics",
         ])
+    #expect(attached[1].type == "image/png" && attached[1].bytes == pickedScreenshot)
+    #expect(attached[2].type == "text/plain" && attached[2].bytes == Data("a\nb".utf8))
     #expect(sent.allSatisfy { bearer($0) == "Bearer a1" })
+}
+
+@Test func theInboxIsTheBackendsNewestFirstAndAReadNamesTheMessage() async throws {
+    let fake = FakeBackend { request in
+        let inbox = #"""
+            {"messages": [
+              {"id": 1, "kind": "system", "ticket": null, "text": "Renewal soon.", "at": 1, "read": true},
+              {"id": 2, "kind": "reply", "ticket": 1, "text": "Fixed.", "at": 2, "read": false}
+            ], "unread": 1}
+            """#
+        return (200, request.url?.path() == "/support/read" ? #"{"read":2,"changed":true}"# : inbox)
+    }
+    let client = try signedIn(fake)
+
+    #expect(try await client.inbox() == [operatorReply, renewalNotice])
+    _ = try await client.markRead(2)
+
+    let read = fake.requests(to: "/support/read")
+    #expect(json(read[0].httpBody ?? Data()) == ["command": "support", "verb": "read", "message": 2, "dry_run": false])
+}
+
+/// An `AuthClient` of `fake`, signed in with the access token `a1`.
+private func signedIn(_ fake: FakeBackend) throws -> AuthClient {
+    let store = MemoryTokenStore(try JSONDecoder().decode(AuthSession.self, from: Data(issued("a1", "r1").utf8)))
+    return AuthClient(backend: backend, store: store, network: fake.network)
+}
+
+/// `bytes` as JSON, to compare whatever its values' types.
+private func json(_ bytes: Data) -> NSDictionary? {
+    try? JSONSerialization.jsonObject(with: bytes) as? NSDictionary
+}
+
+/// The parts of `request`'s multipart body: each one's name, its type and its bytes.
+private func parts(_ request: URLRequest) -> [(name: String, type: String, bytes: Data)] {
+    guard let header = request.value(forHTTPHeaderField: "Content-Type"),
+        let boundary = header.components(separatedBy: "boundary=").last, let body = request.httpBody
+    else { return [] }
+    let delimiter = Data("--\(boundary)".utf8)
+    var found: [(name: String, type: String, bytes: Data)] = []
+    var rest = body[...]
+    while let start = rest.range(of: delimiter) {
+        rest = rest[start.upperBound...]
+        guard let headEnd = rest.range(of: Data("\r\n\r\n".utf8)), let next = rest.range(of: delimiter) else { break }
+        let head = String(decoding: rest[..<headEnd.lowerBound], as: UTF8.self)
+        let name = head.components(separatedBy: "name=\"").dropFirst().first?.components(separatedBy: "\"").first ?? ""
+        let type = head.components(separatedBy: "Content-Type: ").last ?? ""
+        found.append((name, type, Data(rest[headEnd.upperBound..<next.lowerBound].dropLast(2))))
+        rest = rest[next.lowerBound...]
+    }
+    return found
 }
 
 /// Waits, a second at most, until `condition` holds.

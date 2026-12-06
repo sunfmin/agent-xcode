@@ -11,7 +11,7 @@ public final class FeedbackForm: Identifiable {
     public enum Phase: Equatable, Sendable {
         case editing
         case sending
-        case sent(ticket: String)
+        case sent(ticket: Int64)
         case failed
     }
 

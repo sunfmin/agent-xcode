@@ -35,14 +35,13 @@ struct InboxScreen: View {
         .refreshable { await inbox.refresh() }
     }
 
-    /// A message: its title, when it was sent, and its words.
+    /// A message: when it was sent, and its words.
     private func row(_ message: SupportMessage) -> some View {
         VStack(alignment: .leading, spacing: 4) {
-            Text(message.title).font(.headline)
-            Text(Date(timeIntervalSince1970: Double(message.sent) / 1000), format: .dateTime.day().month().year())
+            Text(Date(timeIntervalSince1970: Double(message.at) / 1000), format: .dateTime.day().month().year())
                 .font(.caption)
                 .foregroundStyle(.secondary)
-            Text(message.body)
+            Text(message.text)
         }
         .frame(maxWidth: .infinity, minHeight: 44, alignment: .leading)
         .contentShape(.rect)
