@@ -208,3 +208,10 @@ fn what_app_review_would_lack_is_named() {
         ]
     );
 }
+
+#[test]
+fn notes_of_exactly_the_limit_are_taken() {
+    let notes = "x".repeat(4000);
+    let review = parsed(&format!("notes = \"{notes}\"\n")).unwrap();
+    assert_eq!(review.values, [(Detail::NOTES, notes)]);
+}
