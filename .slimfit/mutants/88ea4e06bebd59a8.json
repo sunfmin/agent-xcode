@@ -1,0 +1,40 @@
+{
+  "tree": "956ec81ddf8cb0e14e2a1cdd3b9a1fef17800f38+664ce5421c211a4b",
+  "picker": "codex:01a24bd7-eff3-7060-9ebb-947022bfd64c:default",
+  "author": "claude-code:45d5261b-51b2-5a34-9c26-863a0bc49075:opus",
+  "picks": {
+    "rust": [
+      {
+        "name": "crates/agent-xcode-service/src/store.rs:413:17: replace && with || in details",
+        "why": "The repeat-push test checks the reported changes, so an empty PATCH can go unnoticed. The review dry run exits before reaching this guard.",
+        "outcome": "killed",
+        "first_outcome": "survived"
+      },
+      {
+        "name": "crates/agent-xcode-service/src/store.rs:841:5: replace take -> Result<(), Fault> with Ok(())",
+        "why": "The argument test checks the generated flags, so it can pass even if store shots skips launching xcodebuild.",
+        "outcome": "killed",
+        "first_outcome": "killed"
+      },
+      {
+        "name": "crates/agent-xcode-skeleton/src/store/ready.rs:101:17: delete match arm (Some(_), None) in listing",
+        "why": "The readiness assertions cover mismatched values and fields missing on both sides, leaving room for a field supplied locally but absent remotely to be marked ready.",
+        "outcome": "killed",
+        "first_outcome": "survived"
+      },
+      {
+        "name": "crates/agent-xcode-skeleton/src/store/review.rs:137:75: replace > with >= in review",
+        "why": "The test rejects a 4,001-character note and leaves acceptance at exactly 4,000 characters unchecked.",
+        "outcome": "killed",
+        "first_outcome": "survived"
+      },
+      {
+        "name": "crates/agent-xcode-skeleton/src/store/review.rs:188:13: replace && with || in variable",
+        "why": "The malformed name contains both spaces and a valid initial letter, and the resulting failure could expose this mutant, but digit-leading names have no direct test.",
+        "outcome": "killed",
+        "first_outcome": "killed"
+      }
+    ]
+  },
+  "added_lines": 733
+}

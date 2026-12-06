@@ -1,0 +1,49 @@
+{
+  "tip": "956ec81ddf8cb0e14e2a1cdd3b9a1fef17800f38",
+  "from": "131d4c13f6714d84b550f6a20a6e33b88429ce8e",
+  "pool": 136,
+  "drawn": {
+    "rust": [
+      {
+        "name": "crates/agent-xcode-skeleton/src/store/review.rs:299:5: replace writes -> Vec<(Detail, Option<String>, String)> with vec![(Default::default(), Some(String::new()), String::new())]",
+        "outcome": "unviable"
+      },
+      {
+        "name": "crates/agent-xcode-skeleton/src/store/ready.rs:25:5: replace split -> (Vec<Material>, Vec<Finding>) with (vec![Default::default()], vec![])",
+        "outcome": "unviable"
+      },
+      {
+        "name": "crates/agent-xcode-skeleton/src/store/review.rs:299:5: replace writes -> Vec<(Detail, Option<String>, String)> with vec![(Default::default(), Some(\"xyzzy\".into()), String::new())]",
+        "outcome": "unviable"
+      },
+      {
+        "name": "crates/agent-xcode-skeleton/src/store/review.rs:263:9: replace Held::value -> Option<String> with Some(String::new())",
+        "outcome": "killed"
+      },
+      {
+        "name": "crates/agent-xcode-skeleton/src/store/review.rs:279:5: replace path -> String with String::new()",
+        "outcome": "killed"
+      },
+      {
+        "name": "crates/agent-xcode-service/src/store.rs:413:8: delete ! in details",
+        "outcome": "killed"
+      },
+      {
+        "name": "crates/agent-xcode-skeleton/src/store/ready.rs:94:33: delete ! in listing",
+        "outcome": "killed"
+      },
+      {
+        "name": "crates/agent-xcode-skeleton/src/store/review.rs:218:5: replace wanted -> Result<Vec<(Detail, String)>, Fault> with Ok(vec![(Default::default(), String::new())])",
+        "outcome": "unviable"
+      },
+      {
+        "name": "crates/agent-xcode-skeleton/src/store/ready.rs:79:5: replace listing -> Vec<Judged> with vec![Default::default()]",
+        "outcome": "unviable"
+      },
+      {
+        "name": "crates/agent-xcode-skeleton/src/store/review.rs:218:5: replace wanted -> Result<Vec<(Detail, String)>, Fault> with Ok(vec![])",
+        "outcome": "killed"
+      }
+    ]
+  }
+}

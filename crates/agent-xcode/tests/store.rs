@@ -695,12 +695,20 @@ fn a_push_creates_the_review_details_never_showing_the_password_and_the_next_fin
             .any(|call| call.starts_with("POST /v1/appStoreReviewDetails") && call.contains('5'))
     );
 
+    let before = host.calls().len();
     let (again, code) = push();
     assert_eq!(
         (code, changes(&again)),
         (0, Vec::<String>::new()),
         "{again}"
     );
+    // Nothing differs, so the review details are not written again.
+    let written: Vec<String> = host.calls()[before..]
+        .iter()
+        .filter(|call| call.contains("appStoreReviewDetails") && !call.starts_with("GET"))
+        .cloned()
+        .collect();
+    assert!(written.is_empty(), "{written:?}");
 }
 
 #[test]

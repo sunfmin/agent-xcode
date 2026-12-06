@@ -134,3 +134,30 @@ fn the_age_rating_is_declared_when_every_question_is_answered() {
     let missing = json!({"errors": [{"status": "404"}]});
     assert!(!declared(&missing.to_string()).unwrap());
 }
+
+#[test]
+fn a_field_the_file_gives_and_app_store_connect_lacks_is_not_ready() {
+    let listing = Listing {
+        locale: String::from("en-US"),
+        values: vec![(Field::SUPPORT_URL, String::from("https://example.com/help"))],
+    };
+    let held = [Held {
+        id: String::from("6"),
+        locale: String::from("en-US"),
+        values: vec![(Field::SUPPORT_URL, None)],
+    }];
+    let judged = listing_judged(&listing, &held);
+    let support = judged
+        .iter()
+        .find(|j| j.material.material == "support_url")
+        .unwrap();
+    assert!(!support.material.ready);
+    let finding = support.finding.as_ref().unwrap();
+    assert!(
+        finding
+            .finding
+            .contains("App Store Connect holds no main's en-US `support_url` on IOS"),
+        "{finding:?}"
+    );
+    assert_eq!(finding.fix, "run `agent-xcode store push`");
+}
