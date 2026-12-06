@@ -2,18 +2,19 @@
 # (`agent-cli help gate`).
 [gate]
 fast = "./gate.sh"
-# About twice what `./gate.sh` takes on this host: 208s from an empty target,
-# 225s again on a built one (2026-12-05, swift/test.sh's simulator and the
-# api app's), and 45s more for the app it makes `--in-repo` (timed alone,
-# 2026-12-05). Time it again when it changes, and set it so.
+# About twice what `./gate.sh` takes on this host: 271s on a built target
+# (2026-12-07, through `factorium worker exclusive`, load 61-84), the api app
+# and the one made `--in-repo` among it. Time it again when it changes, and
+# set it so.
 fast_limit = 540
-# What gate.sh lacks, run at promotion: the other five apps `agent-xcode new`
+# What gate.sh lacks, run at promotion: the other six apps `agent-xcode new`
 # makes, each leasing a simulator from the pool (slow.sh).
 slow = "./slow.sh"
 # A promotion runs gate.sh then slow.sh within this one limit, so it is about
-# twice the two together: slow.sh took 256s on this host (2026-12-05), and
-# gate.sh at most 225s.
-slow_limit = 1000
+# twice the two together: slow.sh took 890s on this host and gate.sh 271s
+# (2026-12-07, through `factorium worker exclusive`, load 61-295), the app
+# made `--with` every feature in both editions about 470s of slow.sh.
+slow_limit = 2300
 # swift/test.sh and each app's gate run iOS tests on a simulator, a device
 # the host shares: the gate, fast or slow, holds the host resource
 # ios-simulator (declared in the host's settings) while it runs, so its wait

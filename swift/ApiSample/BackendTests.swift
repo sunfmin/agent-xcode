@@ -13,7 +13,7 @@ func server() throws -> URL {
     return try #require(named, "SAMPLE_BACKEND names no server: agent-xcode's gate serves the sample backend and sets it")
 }
 
-let doctor = Components.Schemas.Request.case1(.init(command: .doctor))
+let doctor = Components.Schemas.Doctor(command: .doctor)
 
 @Test func callsTheBackendAndReadsItsAnswer() async throws {
     let answer = try await Backend.client(server: try server())._sol_doctor(body: .json(doctor)).ok.body.json
