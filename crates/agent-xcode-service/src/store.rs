@@ -869,23 +869,7 @@ fn take(
     let absolute = fs::create_dir_all(&raw)
         .and_then(|()| raw.canonicalize())
         .unwrap_or_else(|_| raw.clone());
-    let args: Vec<String> = [
-        "test",
-        "-quiet",
-        "-project",
-        &format!("{}.xcodeproj", app.name),
-        "-scheme",
-        &app.screenshots,
-        "-destination",
-        &format!("id={udid}"),
-        "-derivedDataPath",
-        ".build/store/DerivedData",
-        "-clonedSourcePackagesDirPath",
-        ".build/store/packages",
-    ]
-    .iter()
-    .map(|arg| String::from(*arg))
-    .collect();
+    let args = store::test_args(app, &udid);
     let envs = [
         (
             String::from("TEST_RUNNER_AGENT_XCODE_SHOTS"),

@@ -304,3 +304,17 @@ fn the_review_bodies_link_what_app_store_connect_asks() {
     let body: Value = serde_json::from_str(&release_body("V")).unwrap();
     assert_eq!(body["data"]["type"], "appStoreVersionReleaseRequests");
 }
+
+#[test]
+fn the_screenshot_test_runs_a_package_plugin_unattended() {
+    let app = App {
+        name: String::from("Tally"),
+        platforms: vec!["IOS"],
+        bundle_id: None,
+        screenshots: String::from("TallyScreenshots"),
+    };
+    assert_eq!(
+        test_args(&app, "UDID").join(" "),
+        "test -quiet -project Tally.xcodeproj -scheme TallyScreenshots -destination id=UDID -derivedDataPath .build/store/DerivedData -clonedSourcePackagesDirPath .build/store/packages -skipPackagePluginValidation"
+    );
+}
