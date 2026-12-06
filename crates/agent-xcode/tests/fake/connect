@@ -26,7 +26,11 @@ print "exit $code\n";
 exit 0 unless defined $out && length $out;
 
 my @READ = qw(bundleId state appStoreState appVersionState versionString platform locale name subtitle
-	privacyPolicyUrl description keywords supportUrl screenshotDisplayType fileName fileSize sourceFileChecksum);
+	privacyPolicyUrl description keywords supportUrl screenshotDisplayType fileName fileSize sourceFileChecksum
+	contactFirstName contactLastName contactPhone contactEmail notes demoAccountRequired demoAccountName demoAccountPassword
+	alcoholTobaccoOrDrugUseOrReferences contests gambling gamblingSimulated horrorOrFearThemes matureOrSuggestiveThemes
+	medicalOrTreatmentInformation profanityOrCrudeHumor sexualContentGraphicAndNudity sexualContentOrNudity
+	unrestrictedWebAccess violenceCartoonOrFantasy violenceRealistic violenceRealisticProlongedGraphicOrSadistic);
 my $json = JSON::PP->new->canonical;
 my $answer = eval { $json->decode($out) } or do { print "no JSON\n"; exit 0 };
 my %shape;

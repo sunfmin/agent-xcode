@@ -4,6 +4,8 @@ The owner decided it (2026-12-04, for iMealAgent's production release): store au
 
 - **The listing's home**: the app's `store/`, a directory per edition (one App Store Connect app record) holding a `<locale>.toml` per language. `agent-xcode store push` makes App Store Connect hold what differs, a field the files leave out stays App Store Connect's, and `--dry-run` only answers the differences.
 - **The screenshots**: the app's own UI test, run by `store shots` on the newest simulator of each display App Store Connect files them under (the 6.9" iPhone, the 13" iPad), each scene in each language; agent-xcode removes the alpha and checks the size. `push` replaces a set only when its files' MD5s, in order, differ from what App Store Connect holds.
+- **App Review's details**: `store/<edition>/review.toml` holds the contact, the notes and the review account, the account as the names of two environment variables, never their values: it lives in optokens, `push` reads it from the environment and refuses `no_credentials` naming a variable unset, and no answer shows the password.
+- **Readiness is read, never pushed**: `store status` answers whether App Store Connect holds each material App Review needs (each listing field, the screenshots of each display, the review details, the age rating), each one lacking a finding whose fix names a person's step as such.
 - **Submit and publish are the owner's**: `store submit` and `store publish` refuse without `--owner`, and refuse under a factorium worker (`FACTORIUM_WORKER` set) even with it, so no agent submits or releases.
 - **Not automated**: the age rating, the privacy labels, the compliance filings and the app record itself stay a person's, in App Store Connect.
 

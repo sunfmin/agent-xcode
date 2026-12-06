@@ -160,7 +160,7 @@ macro_rules! templates {
     };
 }
 
-const TEMPLATES: [(&str, &str, &[&str], Mode); 121] = templates![
+const TEMPLATES: [(&str, &str, &[&str], Mode); 122] = templates![
     (".gitignore", "gitignore", [], Seed),
     ("agent-xcode.toml", "agent-xcode.toml", [], Seed),
     ("factorium.toml", "factorium.toml", ["^in_repo"], Seed),
@@ -751,6 +751,12 @@ const TEMPLATES: [(&str, &str, &[&str], Mode); 121] = templates![
     (
         "store/{{edition}}/en-US.toml",
         "appstore/listing.toml",
+        ["appstore"],
+        Seed
+    ),
+    (
+        "store/{{edition}}/review.toml",
+        "appstore/review.toml",
         ["appstore"],
         Seed
     ),

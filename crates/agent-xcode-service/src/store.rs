@@ -1,7 +1,8 @@
 //! `agent-xcode store`: reads the app's `store/`, and through App Store
-//! Connect's API pushes its listing and its screenshots, reads each
-//! version's state, and (only for the owner) submits a version for review
-//! and releases it; `store shots` takes the screenshots with the app's own
+//! Connect's API pushes its listing, its screenshots and App Review's
+//! details, reads each version's state and whether each material App
+//! Review needs is held, and (only for the owner) submits a version for
+//! review and releases it; `store shots` takes the screenshots with the app's own
 //! screenshot test. What differs and what is sent is the skeleton's
 //! `store`; this reads the files and makes the calls.
 
@@ -16,7 +17,11 @@ use agent_xcode_core::{
 };
 use agent_xcode_skeleton::{
     connect,
-    store::{self, App, Display, Edition, HeldVersion, Level},
+    store::{
+        self, App, Display, Edition, HeldVersion, Level,
+        ready::{self, Judged, Place},
+        review::{self, Detail},
+    },
 };
 
 use crate::{
@@ -269,6 +274,16 @@ fn app_id(client: &Client, app: &App, edition: &Edition) -> Result<String, Fault
 /// Answers `store push`: what differs, made so unless `dry_run`.
 fn push(app: &App, editions: &[Edition], shots: &[Taken], dry_run: bool) -> Result<Answer, Fault> {
     let client = Client::from_env(Refusal::StoreFailed, "agent-xcode store push --dry-run")?;
+    let wanted = editions
+        .iter()
+        .map(|edition| {
+            edition
+                .review
+                .as_ref()
+                .map(|r| review::wanted(r, |name| env::var(name).ok()))
+                .transpose()
+        })
+        .collect::<Result<Vec<_>, Fault>>()?;
     let mut changes = Vec::new();
     let mut findings = Vec::new();
     if shots.is_empty() {
@@ -280,7 +295,7 @@ fn push(app: &App, editions: &[Edition], shots: &[Taken], dry_run: bool) -> Resu
             fix: String::from("run `agent-xcode store shots` first"),
         });
     }
-    for edition in editions {
+    for (edition, wanted) in editions.iter().zip(&wanted) {
         let app_id = app_id(&client, app, edition)?;
         let info = store::editable_info(&client.call("GET", &store::infos(&app_id), None)?)?;
         let gives = |level: Level| {
@@ -307,7 +322,7 @@ fn push(app: &App, editions: &[Edition], shots: &[Taken], dry_run: bool) -> Resu
             let Some(version) = store::editable(&versions) else {
                 findings.push(Finding {
                     finding: format!(
-                        "{} has no version on {platform} App Store Connect takes changes of, so its description, keywords, support URL and screenshots were not compared",
+                        "{} has no version on {platform} App Store Connect takes changes of, so its description, keywords, support URL, screenshots and review details were not compared",
                         edition.name
                     ),
                     fix: String::from("a person makes the version in App Store Connect (+ Version), then run `store push` again"),
@@ -322,6 +337,16 @@ fn push(app: &App, editions: &[Edition], shots: &[Taken], dry_run: bool) -> Resu
                 &version.id,
                 dry_run,
             )?);
+            if let Some(wanted) = wanted {
+                changes.extend(details(
+                    &client,
+                    edition,
+                    platform,
+                    &version.id,
+                    wanted,
+                    dry_run,
+                )?);
+            }
             let held = store::held(
                 Level::Version,
                 &client.call("GET", &Level::Version.listed(&version.id), None)?,
@@ -373,6 +398,26 @@ fn level(
     Ok(store::changes(&edition.name, platform, &writes))
 }
 
+/// The changes of `edition`'s review details on `platform`, the version
+/// `version`'s, to `wanted`, made unless `dry_run`.
+fn details(
+    client: &Client,
+    edition: &Edition,
+    platform: &str,
+    version: &str,
+    wanted: &[(Detail, String)],
+    dry_run: bool,
+) -> Result<Vec<Change>, Fault> {
+    let held = review::held(&client.call("GET", &review::path(version), None)?)?;
+    let writes = review::writes(wanted, held.as_ref());
+    if !dry_run && !writes.is_empty() {
+        let (method, path, body) = review::request(version, held.as_ref(), &writes);
+        let during = format!("writing {}'s review details on {platform}", edition.name);
+        store::accepted(&client.call(method, &path, Some(&body))?, &during)?;
+    }
+    Ok(review::changes(&edition.name, platform, &writes))
+}
+
 /// The change of the screenshots `taken` under the version localization
 /// `localization` (none when App Store Connect holds none yet), made unless
 /// `dry_run`: none when App Store Connect holds them.
@@ -409,7 +454,7 @@ fn screenshots(
     let change = Change {
         edition: edition.name.clone(),
         platform: Some(String::from(platform)),
-        locale: String::from(locale),
+        locale: Some(String::from(locale)),
         field: format!("screenshots {}", display.connect()),
         was: (!held.is_empty()).then(|| format!("{} screenshots", held.len())),
         now: format!("{} screenshots", files.len()),
@@ -475,20 +520,115 @@ fn held_versions(client: &Client, app_id: &str, platform: &str) -> Result<Vec<He
     store::held_versions(&client.call("GET", &store::versions(app_id, platform), None)?)
 }
 
-/// Answers `store status`: each edition's newest version on each platform.
+/// Answers `store status`: each edition's newest version on each
+/// platform, and each material App Review needs, judged.
 fn status(app: &App, editions: &[Edition]) -> Result<Answer, Fault> {
     let client = Client::from_env(Refusal::StoreFailed, "agent-xcode store status")?;
     let mut versions = Vec::new();
+    let mut judged = Vec::new();
     for edition in editions {
         let app_id = app_id(&client, app, edition)?;
+        judged.extend(info_materials(&client, edition, &app_id)?);
         for platform in &app.platforms {
             let held = held_versions(&client, &app_id, platform)?;
             if let Some(newest) = held.first() {
                 versions.push(version(edition, platform, newest));
             }
+            judged.extend(version_materials(&client, edition, platform, &held)?);
         }
     }
-    Ok(Answer::Versions { versions })
+    let (materials, findings) = ready::split(judged);
+    Ok(Answer::Versions {
+        versions,
+        materials,
+        findings,
+    })
+}
+
+/// The materials of `edition`'s app info, `app_id`'s that App Review
+/// reads: each info field of each language, and the age rating.
+fn info_materials(client: &Client, edition: &Edition, app_id: &str) -> Result<Vec<Judged>, Fault> {
+    let place = Place {
+        edition: &edition.name,
+        platform: None,
+        locale: None,
+    };
+    let Some(info) = store::reviewed_info(&client.call("GET", &store::infos(app_id), None)?)?
+    else {
+        return Ok(vec![ready::age_rating(place, false)]);
+    };
+    let held = store::held(
+        Level::Info,
+        &client.call("GET", &Level::Info.listed(&info), None)?,
+    )?;
+    let mut judged = Vec::new();
+    for listing in &edition.listings {
+        let place = Place {
+            locale: Some(&listing.locale),
+            ..place
+        };
+        judged.extend(ready::listing(place, Level::Info, listing, &held));
+    }
+    let declared = ready::declared(&client.call("GET", &ready::age_rating_path(&info), None)?)?;
+    judged.push(ready::age_rating(place, declared));
+    Ok(judged)
+}
+
+/// The materials of `edition` on `platform`, of the version of `versions`
+/// App Store Connect takes changes of: each version field and the
+/// screenshots of each display, in each language, and the review details;
+/// only the version, not ready, when there is none.
+fn version_materials(
+    client: &Client,
+    edition: &Edition,
+    platform: &str,
+    versions: &[HeldVersion],
+) -> Result<Vec<Judged>, Fault> {
+    let place = Place {
+        edition: &edition.name,
+        platform: Some(platform),
+        locale: None,
+    };
+    let (judged_version, picked) = ready::version(place, versions);
+    let mut judged = vec![judged_version];
+    let Some(picked) = picked else {
+        return Ok(judged);
+    };
+    let held = store::held(
+        Level::Version,
+        &client.call("GET", &Level::Version.listed(&picked.id), None)?,
+    )?;
+    for listing in &edition.listings {
+        let place = Place {
+            locale: Some(&listing.locale),
+            ..place
+        };
+        judged.extend(ready::listing(place, Level::Version, listing, &held));
+        let localization = held.iter().find(|h| h.locale == listing.locale);
+        let sets = match localization {
+            Some(localization) => {
+                store::held_sets(&client.call("GET", &store::sets(&localization.id), None)?)?
+            }
+            None => Vec::new(),
+        };
+        for display in store::displays(platform) {
+            let count = match sets.iter().find(|(_, kind)| kind == display.connect()) {
+                Some((set, _)) => {
+                    store::held_screenshots(&client.call("GET", &store::screenshots(set), None)?)?
+                        .len()
+                }
+                None => 0,
+            };
+            judged.push(ready::screenshots(place, *display, count));
+        }
+    }
+    let details = review::held(&client.call("GET", &review::path(&picked.id), None)?)?;
+    judged.push(ready::details(
+        place,
+        edition.review.as_ref(),
+        details.as_ref(),
+    ));
+    Ok(judged)
 }
 
 /// `held` of `edition` on `platform`, as an answer names it.

@@ -983,13 +983,14 @@ fn every_app_target_builds_its_icon() {
     }
 }
 
-/// What `--with appstore` writes: the listing and the scenes `agent-xcode
-/// store` reads, the iOS screenshot test, and its target and scheme, which
-/// the app's gate never runs.
-const APPSTORE: [&str; 3] = [
+/// What `--with appstore` writes: the listing, App Review's details and
+/// the scenes `agent-xcode store` reads, the iOS screenshot test, and its
+/// target and scheme, which the app's gate never runs.
+const APPSTORE: [&str; 4] = [
     "store/screenshots.toml",
     "store/main/en-US.toml",
     "Tests/Screenshots/iOS/StoreScreenshots.swift",
+    "store/main/review.toml",
 ];
 
 #[test]
@@ -1004,11 +1005,25 @@ fn with_appstore_writes_the_listing_the_scenes_and_a_screenshot_scheme_of_its_ow
     for scene in &scenes {
         assert!(test.contains(&format!("case \"{scene}\"")), "{scene}");
     }
-    let listing = [(
-        String::from("en-US.toml"),
-        String::from(file(&with, APPSTORE[1])),
-    )];
-    assert!(crate::store::edition("main", &listing).is_ok());
+    let listing = [
+        (
+            String::from("en-US.toml"),
+            String::from(file(&with, APPSTORE[1])),
+        ),
+        (
+            String::from("review.toml"),
+            String::from(file(&with, APPSTORE[3])),
+        ),
+    ];
+    let edition = crate::store::edition("main", &listing).unwrap();
+    let review = edition.review.unwrap();
+    assert!(
+        review
+            .values
+            .iter()
+            .any(|(d, notes)| d.key == "notes" && notes.contains("Tally"))
+    );
+    assert_eq!(review.account, None);
     let project = file(&with, "project.yml");
     assert!(
         project.contains("  TallyScreenshots:\n    type: bundle.ui-testing\n"),

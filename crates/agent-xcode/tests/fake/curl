@@ -30,6 +30,14 @@ my %PARENT = (
 	reviewSubmissions                => 'app',
 	reviewSubmissionItems            => 'reviewSubmission',
 	appStoreVersionReleaseRequests   => 'appStoreVersion',
+	appStoreReviewDetails            => 'appStoreVersion',
+	ageRatingDeclarations            => 'appInfo',
+);
+# A to-one relationship read as a path, the type it holds: one per parent,
+# answered 404 when there is none, as App Store Connect answers.
+my %ONE = (
+	appStoreReviewDetail => 'appStoreReviewDetails',
+	ageRatingDeclaration => 'ageRatingDeclarations',
 );
 # A relationship, the type it links to.
 my %LINKS = (
@@ -92,6 +100,14 @@ shift @parts eq 'v1' or answer(404, not_found($path));
 
 if ($method eq 'GET' && @parts == 1) {
 	answer(200, { data => [map { resource($parts[0], $_) } listed($parts[0], undef, undef)] });
+}
+if ($method eq 'GET' && @parts == 3 && $ONE{ $parts[2] }) {
+	my ($type, $id, $child) = @parts;
+	my $held = $ONE{$child};
+	$state->{$type}{$id} && ($PARENT{$held} // '') eq singular($type) or answer(404, not_found($path));
+	my ($one) = listed($held, $PARENT{$held}, $id);
+	defined $one or answer(404, error(404, 'NOT_FOUND', 'The specified resource does not exist', "There is no resource of type '$held' for this $type"));
+	answer(200, { data => resource($held, $one) });
 }
 if ($method eq 'GET' && @parts == 3) {
 	my ($type, $id, $child) = @parts;
@@ -179,6 +195,11 @@ sub created {
 			or answer(409, error(409, 'STATE_ERROR.ENTITY_STATE_INVALID', 'The version is not in a state that can be released.',
 				"appStoreState is $version->{appStoreState}"));
 		$version->{appStoreState} = 'READY_FOR_DISTRIBUTION';
+	}
+	if ($type eq 'appStoreReviewDetails') {
+		listed($type, 'appStoreVersion', $made->{appStoreVersion})
+			and answer(409, error(409, 'ENTITY_ERROR.RELATIONSHIP.INVALID', 'The provided entity includes a relationship with an invalid value',
+				"appStoreVersion $made->{appStoreVersion} has an appStoreReviewDetail already"));
 	}
 	if ($type eq 'appInfoLocalizations' || $type eq 'appStoreVersionLocalizations') {
 		my $link = $PARENT{$type};

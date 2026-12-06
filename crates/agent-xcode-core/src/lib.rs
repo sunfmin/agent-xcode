@@ -27,7 +27,7 @@ pub const VERSION: &str = match option_env!("AGENT_XCODE_RELEASE") {
 /// The skeleton's version, recorded in each new app's `agent-xcode.toml`
 /// and in the header of each file that is the skeleton's: raised whenever a
 /// template changes what a new app gets.
-pub const SKELETON: u32 = 26;
+pub const SKELETON: u32 = 27;
 
 /// The oldest skeleton an app may be at and still pass `doctor`: a file of
 /// a skeleton from this one up to [`SKELETON`] is debt, answered on stderr
@@ -110,8 +110,9 @@ pub enum StoreAction {
     Push { dry_run: bool },
     /// `store shots`: the screenshots taken, each language on each size.
     Shots,
-    /// `store status`: each edition's newest version on each platform, and
-    /// where it is in review.
+    /// `store status`: each edition's newest version on each platform,
+    /// where it is in review, and whether App Store Connect holds each
+    /// material App Review needs.
     Status,
     /// `store submit`: the editable version submitted for review; `owner`
     /// the flag that says the owner runs it.
@@ -314,8 +315,13 @@ pub enum Answer {
         findings: Vec<Finding>,
     },
     /// `store status`' answer: each edition's newest version on each
-    /// platform.
-    Versions { versions: Vec<Version> },
+    /// platform, each material App Review needs and whether App Store
+    /// Connect holds it, and a finding with its fix for each one not ready.
+    Versions {
+        versions: Vec<Version>,
+        materials: Vec<Material>,
+        findings: Vec<Finding>,
+    },
     /// `store submit`'s answer: each version submitted for review.
     Submitted { submitted: Vec<Version> },
     /// `store publish`'s answer: each version released on the App Store.
@@ -324,20 +330,38 @@ pub enum Answer {
     Refused { error: String, faults: Vec<Fault> },
 }
 
-/// One field of a listing that differs from what App Store Connect holds:
-/// its edition, its platform (none for what every platform shares: the
-/// name, the subtitle and the privacy policy), its language as App Store
-/// Connect names it, the field, what App Store Connect held (none when
-/// unset) and what the app's `store/` says.
+/// One field of a listing or of App Review's details that differs from
+/// what App Store Connect holds: its edition, its platform (none for what
+/// every platform shares: the name, the subtitle and the privacy policy),
+/// its language as App Store Connect names it (none for the review
+/// details), the field, what App Store Connect held (none when unset) and
+/// what the app's `store/` says.
 #[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
 pub struct Change {
     pub edition: String,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub platform: Option<String>,
-    pub locale: String,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub locale: Option<String>,
     pub field: String,
     pub was: Option<String>,
     pub now: String,
+}
+
+/// A material App Review needs of an edition, and whether App Store
+/// Connect holds it: its platform (none for the app info's: its name,
+/// subtitle, privacy policy URL and age rating), its language (none for
+/// what every language shares), and the material: a listing's key,
+/// `screenshots <display>`, `review details`, `age rating` or `version`.
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
+pub struct Material {
+    pub edition: String,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub platform: Option<String>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub locale: Option<String>,
+    pub material: String,
+    pub ready: bool,
 }
 
 /// A screenshot `store shots` took: its language, the display App Store
@@ -587,7 +611,7 @@ pub enum Refusal {
     NoRepository,
     /// `release`'s version is not one App Store Connect takes: one to three integers joined by `.`, such as `1.2.3`, with or without a leading `v`.
     BadRelease,
-    /// `release` without `--dry-run`, or `store` but for `shots`, lacks a credential it reads from the environment, each named: `ASC_KEY_ID`, `ASC_ISSUER_ID`, `ASC_PRIVATE_KEY_B64` (the App Store Connect API key's `.p8`, base64) and, for `release`, `APPLE_DEV_TEAM`; or the key is no `.p8` it could sign with.
+    /// `release` without `--dry-run`, or `store` but for `shots`, lacks a credential it reads from the environment, each named: `ASC_KEY_ID`, `ASC_ISSUER_ID`, `ASC_PRIVATE_KEY_B64` (the App Store Connect API key's `.p8`, base64), for `release`, `APPLE_DEV_TEAM`, and for `store push`, each review account variable a `review.toml` names; or the key is no `.p8` it could sign with.
     NoCredentials,
     /// App Store Connect holds no app record with the app's bundle identifier: an app record is made only in App Store Connect, by a person, never through its API.
     NoAppRecord,
@@ -601,7 +625,7 @@ pub enum Refusal {
     SimulatorFailed,
     /// `simulator release` names a device the pool holds no lease of: it was never leased, was released already, or was reaped.
     NotLeased,
-    /// `store`'s directory holds no `store/` with a listing, or one malformed: an edition with no `<locale>.toml`, a file that is no TOML, a key that is none of a listing's fields, a field over App Store Connect's limit, a `screenshots.toml` with no scenes, or an `--edition` that is no directory of it. Each fault names the file.
+    /// `store`'s directory holds no `store/` with a listing, or one malformed: an edition with no `<locale>.toml`, a file that is no TOML, a key that is none of a listing's fields or of `review.toml`'s, a field over App Store Connect's limit, a review account given by one variable of its two, a `screenshots.toml` with no scenes, or an `--edition` that is no directory of it. Each fault names the file.
     BadStore,
     /// App Store Connect refused a read or a change of the listing or its screenshots, or a screenshot it processed failed: the message holds what it answered.
     StoreFailed,

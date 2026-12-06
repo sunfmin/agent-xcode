@@ -2,9 +2,11 @@
 //! each edition in each language; how it differs from what App Store
 //! Connect holds, and the requests that make App Store Connect hold it; the
 //! screenshots each platform shows, the sizes App Store Connect takes and
-//! whether a PNG is one; and the requests that read a version's state,
-//! submit it for review and release it. Pure: the effect crate reads the
-//! files, sends what this writes and hands back what it was answered.
+//! whether a PNG is one; App Review's details (`review`), and whether each
+//! material App Review needs is held (`ready`); and the requests that read
+//! a version's state, submit it for review and release it. Pure: the effect
+//! crate reads the files, sends what this writes and hands back what it was
+//! answered.
 
 use agent_xcode_core::{Change, Fault, Refusal};
 use serde_json::Value;
@@ -14,6 +16,9 @@ use crate::{
     fault,
     release::{Platform, bundle_id},
 };
+
+pub mod ready;
+pub mod review;
 
 /// The app's listing, inside its repository: a directory per edition, each
 /// holding a `<locale>.toml` per language.
@@ -162,12 +167,14 @@ pub struct Listing {
 }
 
 /// An edition: its directory's name, its bundle identifier when its
-/// `edition.toml` gives one (else the app's), and its languages, sorted.
+/// `edition.toml` gives one (else the app's), its languages, sorted, and
+/// App Review's details when its `review.toml` gives them.
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct Edition {
     pub name: String,
     pub bundle_id: Option<String>,
     pub listings: Vec<Listing>,
+    pub review: Option<review::Review>,
 }
 
 /// The edition `name`, from `files`, each file of its directory by name and
@@ -176,11 +183,19 @@ pub fn edition(name: &str, files: &[(String, String)]) -> Result<Edition, Vec<Fa
     let mut faults = Vec::new();
     let mut bundle_id = None;
     let mut listings = Vec::new();
+    let mut review = None;
     for (file, text) in files {
         let path = format!("{DIR}/{name}/{file}");
         let Some(stem) = file.strip_suffix(".toml") else {
             continue;
         };
+        if file == review::FILE {
+            match review::review(name, text) {
+                Ok(read) => review = Some(read),
+                Err(more) => faults.extend(more),
+            }
+            continue;
+        }
         let table = match text.parse::<toml::Table>() {
             Ok(table) => table,
             Err(error) => {
@@ -244,6 +259,7 @@ pub fn edition(name: &str, files: &[(String, String)]) -> Result<Edition, Vec<Fa
             name: String::from(name),
             bundle_id,
             listings,
+            review,
         })
     } else {
         Err(faults)
@@ -383,7 +399,7 @@ pub fn changes(edition: &str, platform: Option<&str>, writes: &[Write]) -> Vec<C
             write.fields.iter().map(|(field, was, now)| Change {
                 edition: String::from(edition),
                 platform: platform.map(String::from),
-                locale: write.locale.clone(),
+                locale: Some(write.locale.clone()),
                 field: String::from(field.key),
                 was: was.clone(),
                 now: now.clone(),
@@ -443,7 +459,7 @@ pub fn infos(app: &str) -> String {
 
 /// The states in which App Store Connect takes a change of a version's or
 /// an info's listing.
-const EDITABLE: [&str; 6] = [
+pub const EDITABLE: [&str; 6] = [
     "PREPARE_FOR_SUBMISSION",
     "READY_FOR_REVIEW",
     "DEVELOPER_REJECTED",
@@ -463,6 +479,13 @@ pub fn editable_info(answer: &str) -> Result<Option<String>, Fault> {
             state.is_some_and(|state| EDITABLE.contains(&state.as_str()))
         })
         .map(id))
+}
+
+/// The id of the info `answer` lists that App Review reads: the one App
+/// Store Connect takes changes of, else the first.
+pub fn reviewed_info(answer: &str) -> Result<Option<String>, Fault> {
+    let first = list(answer, "reading the app's infos")?.first().map(id);
+    Ok(editable_info(answer)?.or(first))
 }
 
 /// A version App Store Connect holds: its id, its version string and its
@@ -756,6 +779,24 @@ fn list(answer: &str, during: &str) -> Result<Vec<Value>, Fault> {
     match value["data"].as_array() {
         Some(listed) => Ok(listed.clone()),
         None => Err(refused(Refusal::StoreFailed, during, &value)),
+    }
+}
+
+/// The one resource `answer` holds, none when App Store Connect holds
+/// none (it answers 404, or no data), else its refusal.
+fn single(answer: &str, during: &str) -> Result<Option<Value>, Fault> {
+    let value = parsed(Refusal::StoreFailed, answer, during)?;
+    let errors = &value["errors"];
+    if errors.is_null() {
+        return Ok(Some(value["data"].clone()).filter(Value::is_object));
+    }
+    let not_found = errors.as_array().is_some_and(|errors| {
+        !errors.is_empty() && errors.iter().all(|error| error["status"] == "404")
+    });
+    if not_found {
+        Ok(None)
+    } else {
+        Err(refused(Refusal::StoreFailed, during, &value))
     }
 }
 

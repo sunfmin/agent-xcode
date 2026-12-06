@@ -1,0 +1,16 @@
+# App Review's details of {{Name}}'s edition {{edition}}: `agent-xcode store
+# push` makes App Store Connect hold them on each version being prepared, and
+# `agent-xcode store status` answers what App Review still lacks (`agent-xcode
+# store --help`). A detail left out is App Store Connect's, never changed.
+notes = "{{Name}} needs no sign-in: open it, tap + and - to change the count."
+
+# Whom App Review calls: a person fills them in.
+# contact_first_name = ""
+# contact_last_name = ""
+# contact_phone = ""
+# contact_email = ""
+
+# When a reviewer must sign in: the names of the environment variables that
+# hold the review account, kept in optokens, never the values.
+# demo_account_name_env = "REVIEW_ACCOUNT_NAME"
+# demo_account_password_env = "REVIEW_ACCOUNT_PASSWORD"
