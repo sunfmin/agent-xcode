@@ -1,14 +1,23 @@
 #!/usr/bin/env bash
 # Apps `agent-xcode new` makes, each green on its own gate:
 # `./samples.sh <dir> <choice>...`, a choice "<platforms> <ui> [<with>]
-# [editions] [in-repo] [upgraded]" as `agent-xcode new` takes them, each app
-# made in <dir>; with `editions`, made `--editions global,cn`, each
+# [editions] [in-repo] [upgraded] [gated]" as `agent-xcode new` takes them,
+# each app made in <dir>; with `editions`, made `--editions global,cn`, each
 # edition's render tests run by its gate and each archived by its release;
 # with `in-repo`, made `--in-repo` in `apps/` of a git repository of its
 # own, whose root nothing but the app's directory may change; with `upgraded`,
 # put back at skeleton 2 and brought to this one by `agent-xcode upgrade`,
 # which must write back what `new` wrote. gate.sh runs one app
 # with it, slow.sh the others: the one copy of how a sample is run.
+#
+# Each app's gate runs once: an app outside a repository is released dry
+# (below), whose first step runs its gate drawing every language, and what
+# that run leaves (its result bundles, its package's test log, the pictures
+# lightbox's stand-in was given) is what the checks read. An app made
+# `--in-repo` is not released, so its gate is run on its own; with `gated`,
+# an app's own gate runs too, before its release, for the one check that
+# needs the gate's default languages: an l10n app's gate draws en and
+# zh-Hans alone.
 #
 # Each app takes the runtime from this tree, pinned in project.yml to the
 # commit this binary was built from, which may not be pushed yet, and its
@@ -41,6 +50,8 @@ AGENT_XCODE_COMMIT=$commit cargo build --quiet -p agent-xcode
 
 pinned='^    url: https://github.com/sunfmin/agent-xcode$'
 for choice in "$@"; do
+	gated=
+	case " $choice " in *" gated "*) gated=gated choice=${choice% gated} ;; esac
 	upgraded=
 	case " $choice " in *" upgraded "*) upgraded=upgraded choice=${choice% upgraded} ;; esac
 	in_repo=
@@ -160,10 +171,33 @@ find Tests/Render/out -name '*.png' | sort >"$LIGHTBOX_STANDIN/pictures"
 echo '{"batch":1,"project":"stand-in","images":[]}'
 STANDIN
 	chmod +x "$standin/bin/lightbox"
-	if ! PATH="$standin/bin:$PWD/target/debug:$PATH" LIGHTBOX_STANDIN="$standin" LIGHTBOX_STANDIN_REFUSE="$in_repo" \
-		"$sample/gate.sh" 2>"$samples/gate.err"; then
-		cat "$samples/gate.err" >&2
-		exit 1
+	# A release, as far as it goes without an account (`agent-xcode release
+	# --help`): with no credentials in its environment, a dry run runs the
+	# app's gate drawing every language, lightbox's stand-in on the PATH as
+	# above, then stamps the version and archives each platform's scheme
+	# with signing off, each archive holding its app at that version and its
+	# icon. What it stamps and resolves it puts back when it ends.
+	release() {
+		if ! env -u ASC_KEY_ID -u ASC_ISSUER_ID -u ASC_PRIVATE_KEY_B64 -u APPLE_DEV_TEAM -u APPLE_DEV_P12_B64 -u APPLE_DEV_P12_PASSWORD \
+			PATH="$standin/bin:$PATH" LIGHTBOX_STANDIN="$standin" LIGHTBOX_STANDIN_REFUSE="$in_repo" \
+			target/debug/agent-xcode release v0.0.1 --dry-run --dir "$sample" >"$samples/release.json"; then
+			echo "gate: agent-xcode release --dry-run refused: $(cat "$samples/release.json")" >&2
+			cat "$sample/.build/release/render-all.log" >&2 2>/dev/null || true
+			exit 1
+		fi
+		if ! grep -q '"ran":\["render-all","generate","archive-' "$samples/release.json"; then
+			echo "gate: agent-xcode release --dry-run ran no gate drawing every language before it built: $(cat "$samples/release.json")" >&2
+			exit 1
+		fi
+	}
+	if [ -n "$in_repo" ] || [ -n "$gated" ]; then
+		if ! PATH="$standin/bin:$PWD/target/debug:$PATH" LIGHTBOX_STANDIN="$standin" LIGHTBOX_STANDIN_REFUSE="$in_repo" \
+			"$sample/gate.sh" 2>"$samples/gate.err"; then
+			cat "$samples/gate.err" >&2
+			exit 1
+		fi
+	else
+		release
 	fi
 	if [ "$(cat "$standin/args" 2>/dev/null)" != "$(printf 'add\n--submitter\nagent-xcode gate\nTests/Render/out')" ]; then
 		echo "gate: the sample's gate did not run \`lightbox add --submitter \"agent-xcode gate\" Tests/Render/out\`: it ran lightbox with: $(cat "$standin/args" 2>/dev/null)" >&2
@@ -195,10 +229,10 @@ STANDIN
 		echo "gate: lightbox refused, and the sample's gate said no line of it: $(cat "$samples/gate.err")" >&2
 		exit 1
 	fi
-	# With l10n, made in en, zh-Hans and de, the gate drew English and
-	# Simplified Chinese alone, and no row of the longest: every language is
-	# the release's, below (`agent-xcode help l10n`).
-	case $with in *l10n*)
+	# With l10n, made in en, zh-Hans and de, the gate run on its own drew
+	# English and Simplified Chinese alone, and no row of the longest: every
+	# language is the release's, below (`agent-xcode help l10n`).
+	case $gated:$with in gated:*l10n*)
 		if ! grep -q -- '-zh-Hans\.png$' "$standin/pictures" || grep -q -- '-de\.png$\|-longest-' "$standin/pictures"; then
 			echo "gate: the l10n sample's gate drew other languages than en and zh-Hans, or the longest: $(tr '\n' ' ' <"$standin/pictures")" >&2
 			exit 1
@@ -375,19 +409,9 @@ STANDIN
 		done
 		;;
 	esac
-	# A release, as far as it goes without an account (`agent-xcode release
-	# --help`): with no credentials in its environment, a dry run runs the
-	# app's gate drawing every language, lightbox's stand-in on the PATH as
-	# above, then stamps the version and archives each platform's scheme
-	# with signing off, each archive holding its app at that version and its
-	# icon.
-	env -u ASC_KEY_ID -u ASC_ISSUER_ID -u ASC_PRIVATE_KEY_B64 -u APPLE_DEV_TEAM -u APPLE_DEV_P12_B64 -u APPLE_DEV_P12_PASSWORD \
-		PATH="$standin/bin:$PATH" LIGHTBOX_STANDIN="$standin" LIGHTBOX_STANDIN_REFUSE="$in_repo" \
-		target/debug/agent-xcode release v0.0.1 --dry-run --dir "$sample" >"$samples/release.json"
-	if ! grep -q '"ran":\["render-all","generate","archive-' "$samples/release.json"; then
-		echo "gate: agent-xcode release --dry-run ran no gate drawing every language before it built: $(cat "$samples/release.json")" >&2
-		exit 1
-	fi
+	# An app gated on its own is released here, after the checks above read
+	# its gate's run; every other app was released in its gate's place.
+	[ -z "$gated" ] || release
 	case $with in *l10n*)
 		if ! grep -q -- '-de\.png$' "$standin/pictures" || ! grep -q -- '-longest-' "$standin/pictures"; then
 			echo "gate: the l10n sample's release drew not every language and the longest: $(tr '\n' ' ' <"$standin/pictures")" >&2
