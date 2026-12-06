@@ -1,0 +1,33 @@
+{
+  "tip": "485ac171f82a214b0b084fbc0d432b1e96cf3a2e",
+  "from": "a6f6b27b41b4971abe1872b2507b5a1eac3bccc5",
+  "pool": 17,
+  "drawn": {
+    "rust": [
+      {
+        "name": "crates/agent-xcode-skeleton/src/upgrade.rs:80:14: replace == with != in upgrade",
+        "outcome": "killed"
+      },
+      {
+        "name": "crates/agent-xcode-core/src/lib.rs:680:13: delete match arm Rule::SupportContract in Rule::since",
+        "outcome": "killed"
+      },
+      {
+        "name": "crates/agent-xcode-doctor/src/written.rs:147:13: delete ! in support_contract",
+        "outcome": "killed"
+      },
+      {
+        "name": "crates/agent-xcode-core/src/lib.rs:673:9: replace Rule::since -> u32 with 1",
+        "outcome": "killed"
+      },
+      {
+        "name": "crates/agent-xcode-doctor/src/written.rs:143:5: replace support_contract -> Vec<Drift> with vec![Default::default()]",
+        "outcome": "unviable"
+      },
+      {
+        "name": "crates/agent-xcode-skeleton/src/upgrade.rs:35:5: replace upgrade -> Result<Upgraded, Vec<Fault>> with Ok(Default::default())",
+        "outcome": "killed"
+      }
+    ]
+  }
+}
