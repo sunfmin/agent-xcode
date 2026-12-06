@@ -207,6 +207,8 @@ protocol Surface {
 func render(
     _ name: String,
     into directory: URL,
+    shows: Shows?,
+    known: [String: String],
     settle: Settle,
     interact: ((Screen) async -> Void)?,
     sourceLocation: SourceLocation,
@@ -236,6 +238,9 @@ func render(
     encoder.outputFormatting = [.prettyPrinted, .sortedKeys, .withoutEscapingSlashes]
     write("\(name).png", into: directory, sourceLocation: sourceLocation) { surface.png() }
     write("\(name).json", into: directory, sourceLocation: sourceLocation) { try? encoder.encode(inventory) }
+    recordInManifest(
+        name, shows: shows, known: known, identifiers: rendered.identifiers, into: directory,
+        sourceLocation: sourceLocation)
     // A screen that says nothing is a harness that heard nothing, and it would pass every
     // `#expect(!rendered.says(…))` there is.
     if rendered.elements.isEmpty {
@@ -262,9 +267,12 @@ func write(_ file: String, into directory: URL, sourceLocation: SourceLocation, 
     }
 }
 
-/// Renders a SwiftUI view in a window of `size` points, writes `<directory>/<name>.png`, and
-/// answers what it said and where. Waits for the screen to settle (`settle`), lets `interact`
-/// work it through accessibility, then settles again before the picture.
+/// Renders a SwiftUI view in a window of `size` points, at the text size `text` and in the
+/// language `language` when given, writes `<directory>/<name>.png`, and answers what it said and
+/// where. Waits for the screen to settle (`settle`), lets `interact` work it through
+/// accessibility, then settles again before the picture. With `shows`, names the picture's screen
+/// and state in lightbox's manifest, `<directory>/lightbox.json`, beside the variants the harness
+/// knows.
 ///
 /// On iOS, run it in a test bundle an app hosts: UIKit's own views answer accessibility only
 /// in an app.
@@ -273,35 +281,45 @@ public func render(
     _ name: String,
     size: CGSize,
     style: Appearance = .light,
+    text: DynamicTypeSize? = nil,
+    language: String? = nil,
     into directory: URL,
+    shows: Shows? = nil,
     settle: Settle = Settle(),
     interact: ((Screen) async -> Void)? = nil,
     sourceLocation: SourceLocation = #_sourceLocation,
     of subject: () -> some View
 ) async -> Rendered {
-    let view = subject().transaction {
-        $0.disablesAnimations = true
-        $0.animation = nil
-    }
+    let still = subject()
+        .transformEnvironment(\.dynamicTypeSize) { if let text { $0 = text } }
+        .transformEnvironment(\.locale) { if let language { $0 = Locale(identifier: language) } }
+        .transaction {
+            $0.disablesAnimations = true
+            $0.animation = nil
+        }
     return await render(
-        name, size: size, style: style, into: directory, settle: settle, interact: interact,
-        sourceLocation: sourceLocation, of: { hosting(view) })
+        name, into: directory, shows: shows,
+        known: knownVariants(size: size, style: style, text: text, language: language), settle: settle,
+        interact: interact, sourceLocation: sourceLocation,
+        surface: { surface(hosting(still), size: size, style: style) })
 }
 
 /// Renders a native view controller (`UIViewController`, `NSViewController`), as the SwiftUI
-/// overload does.
+/// overload does; its text size and language are its own to set, and `shows.variants` to name.
 @MainActor
 public func render(
     _ name: String,
     size: CGSize,
     style: Appearance = .light,
     into directory: URL,
+    shows: Shows? = nil,
     settle: Settle = Settle(),
     interact: ((Screen) async -> Void)? = nil,
     sourceLocation: SourceLocation = #_sourceLocation,
     of controller: () -> PlatformViewController
 ) async -> Rendered {
     await render(
-        name, into: directory, settle: settle, interact: interact, sourceLocation: sourceLocation,
+        name, into: directory, shows: shows, known: knownVariants(size: size, style: style), settle: settle,
+        interact: interact, sourceLocation: sourceLocation,
         surface: { surface(controller(), size: size, style: style) })
 }

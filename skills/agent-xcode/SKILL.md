@@ -825,7 +825,10 @@ func render(
     _ name: String,
     size: CGSize,
     style: Appearance = .light,
+    text: DynamicTypeSize? = nil,
+    language: String? = nil,
     into directory: URL,
+    shows: Shows? = nil,
     settle: Settle = Settle(),
     interact: ((Screen) async -> Void)? = nil,
     sourceLocation: SourceLocation = #_sourceLocation,
@@ -838,6 +841,7 @@ func render(
     size: CGSize,
     style: Appearance = .light,
     into directory: URL,
+    shows: Shows? = nil,
     settle: Settle = Settle(),
     interact: ((Screen) async -> Void)? = nil,
     sourceLocation: SourceLocation = #_sourceLocation,
@@ -848,7 +852,8 @@ func render(
 Draws one screen: a SwiftUI view (the first) or a native view controller (the second), in a window of `size` points in light or dark (`style`). It waits for the screen to settle as `settle` says, then, when `interact` is given, hands it the `Screen` and waits again with `Settle()`, and only then draws. It writes `<directory>/<name>.png`, and beside it `<name>.json` (the name, the test's file and each element's identifier and label, which `agent-xcode inventory` reads), creating `directory`; both are also recorded as attachments of the test, which is how they leave a simulator or the app's sandbox (Off the simulator, below). It answers what was on screen at the picture.
 
 - `name` is the picture's file name, without `.png`, unique per test row: `"counter-\(row.name)"`.
-- Text size, locale and any other environment are the subject's to set: `.dynamicTypeSize(row.text)` and `.environment(\.locale, Locale(identifier: row.language))` on a view; `traitOverrides.preferredContentSizeCategory` on a `UIViewController`.
+- `text` and `language`, given to a SwiftUI subject, are set on it (its environment's `dynamicTypeSize` and `locale`) and named in the manifest: `text: row.text, language: row.language`. A native controller sets its own (`traitOverrides.preferredContentSizeCategory` on a `UIViewController`) and names them in `shows.variants`; any other environment is the subject's to set.
+- `shows` names what the picture shows, for lightbox's manifest (Shows, below); without it the picture is rendered and the manifest does not name it.
 - A SwiftUI subject is rendered with animations disabled in its transaction; a native one with `UIView` animations (iOS) or the `NSAnimationContext`'s (macOS) off for the render.
 - `sourceLocation` is left to its default: a failure then points at the test's line.
 
@@ -864,6 +869,34 @@ let rendered = await render("list-empty", size: CGSize(width: 375, height: 667),
     ListScreen(model: ListModel(items: [])).dynamicTypeSize(.accessibility3)
 }
 #expect(rendered.says("No items yet"))
+```
+
+##### Shows
+
+```swift
+struct Shows: Sendable, Equatable {
+    var screen: String
+    var state: String
+    var variants: [String: String]
+    init(screen: String, state: String, variants: [String: String] = [:])
+}
+```
+
+What a picture shows, so lightbox's batch page groups the pictures by screen, then state, and folds each state's variants into one tile. Given it, `render` puts the picture in lightbox's manifest, `<directory>/lightbox.json`, in the shape and the place `lightbox add --help` gives, and keeps the manifest's other pictures; given none, it takes the picture out of it, so an app moves its tests over one at a time and a renamed test leaves nothing stale.
+
+- `screen`: the screen, the `<screen>` of its `<screen>.<element>` accessibility identifiers: `"signin"`.
+- `state`: that screen's state: `"empty"`, `"failed-move-out"`.
+- `variants`: the dimensions only the test knows, such as `["edition": "global"]`, and a native controller's text size and language. The harness names the others: `size` (`"375x667"`, points), `appearance` (`"light"`, `"dark"`), and, when `render` was given them, `text` (`"l"` the default, `"ax3"` for `.accessibility3`; `xs`, `s`, `m`, `xl`, `xxl`, `xxxl`, `ax1`…`ax5`) and `language`.
+
+Fails the test, leaving the picture out of the manifest, with `<name>.png is left out of lightbox's manifest: <why>`: a screen, a state or a variant empty, which lightbox refuses; a variant the harness names (`its variant 「size」 is the harness's to name`); a screen none of whose identifiers it names while others are scoped (`it shows screen 「x」, but none of its identifiers is x.<element>: …`); and a `lightbox.json` there that is not lightbox's manifest.
+
+Off the simulator the manifest is also recorded as an attachment, `lightbox.json`, the whole of it each time it changes.
+
+```swift
+let rendered = await render(
+    "signin-\(row.name)", size: row.size, style: row.style, text: row.text, language: row.language,
+    into: pictures, shows: Shows(screen: "signin", state: "empty", variants: ["edition": "global"])
+) { SignInScreen(model: SignInModel()) }
 ```
 
 ##### PlatformViewController
@@ -1032,7 +1065,7 @@ func word(_ key: LocalizedStringResource, in language: String) -> String
 
 ##### A new screen's test
 
-A screen `ListScreen` with its model, in an iOS app `Todo` made with SwiftUI. `Case` (the matrix's rows) and `pictures` (where the PNGs go) are file-level declarations of the counter's render test that `agent-xcode new` wrote, `Tests/Render/iOS/CounterScreenRenderTests.swift` (`Tests/Render/macOS/` on the Mac): the test target shares them, so keep them when that test goes, moving them to a file of their own. `@testable import` names the app target's module as `project.yml` names it: `<Name>` on iOS, `<Name>Mac` on macOS. On the Mac, `Case` has no `text` (the rows differ in size and appearance) and controls keep the system's sizes, so drop `.dynamicTypeSize(row.text)` and pass `minimumControl: nil`. A state before an interaction and the state after are two `render` calls in one test, each with its own name: the first without `interact`.
+A screen `ListScreen` with its model, in an iOS app `Todo` made with SwiftUI. `Case` (the matrix's rows) and `pictures` (where the PNGs go) are file-level declarations of the counter's render test that `agent-xcode new` wrote, `Tests/Render/iOS/CounterScreenRenderTests.swift` (`Tests/Render/macOS/` on the Mac): the test target shares them, so keep them when that test goes, moving them to a file of their own. `@testable import` names the app target's module as `project.yml` names it: `<Name>` on iOS, `<Name>Mac` on macOS. On the Mac, `Case` has no `text` (the rows differ in size and appearance) and controls keep the system's sizes, so drop `text: row.text` and pass `minimumControl: nil`. A state before an interaction and the state after are two `render` calls in one test, each with its own name: the first without `interact`.
 
 ```swift
 import AgentXcodeRenderTesting
@@ -1047,17 +1080,19 @@ struct ListScreenRenderTests {
     @Test(arguments: Case.all)
     func anEmptyListSaysSoThenListsAnAddedItem(_ row: Case) async {
         let empty = await render(
-            "list-empty-\(row.name)", size: row.size, style: row.style, into: pictures,
-            of: { ListScreen(model: ListModel()).dynamicTypeSize(row.text) })
+            "list-empty-\(row.name)", size: row.size, style: row.style, text: row.text, into: pictures,
+            shows: Shows(screen: "list", state: "empty"),
+            of: { ListScreen(model: ListModel()) })
         #expect(empty.says("No items yet"))
 
         let rendered = await render(
-            "list-added-\(row.name)", size: row.size, style: row.style, into: pictures,
+            "list-added-\(row.name)", size: row.size, style: row.style, text: row.text, into: pictures,
+            shows: Shows(screen: "list", state: "added"),
             interact: { screen in
                 screen.activate("Add item")
                 await screen.settle(Settle { $0.contains("Item 1") })
             },
-            of: { ListScreen(model: ListModel()).dynamicTypeSize(row.text) })
+            of: { ListScreen(model: ListModel()) })
 
         #expect(rendered.says("Item 1"))
         #expect(!rendered.says("No items yet"))
@@ -1097,7 +1132,7 @@ Do not multiply every row by every other. Cover each row once, and add combinati
 
 After the run, open each PNG of the screens your change touched. In the hand-in, write one plain line per picture saying what it shows. A picture that contradicts its assertions (blank, clipped, the wrong screen) is a failure to fix, even when the test passed. A model's opinion of a picture is never the gate.
 
-The gate keeps them in lightbox when `lightbox` is on its PATH: after the render tests it runs `lightbox add --submitter "agent-xcode gate" Tests/Render/out`, the simulator's pictures there and the Mac's exported from each result bundle into `Tests/Render/out/macOS<edition>`, each named as `render` named it. Each picture is known by the repo's origin and its path, so every worktree shares one history, and a run that draws the same bytes adds no version (`unchanged`). Look at them, every version and the change between two, on lightbox's browse pages, where a person reviews them; `lightbox feedback` prints what they said (`lightbox --help`). Without lightbox, or when it refuses, the gate prints one line saying so and goes on: the pictures are then only in `Tests/Render/out` and the result bundles under `.build/gate/`.
+The gate keeps them in lightbox when `lightbox` is on its PATH: after the render tests it runs `lightbox add --submitter "agent-xcode gate" Tests/Render/out`, the simulator's pictures there and the Mac's exported from each result bundle into `Tests/Render/out/macOS<edition>`, each named as `render` named it. Each picture is known by the repo's origin and its path, so every worktree shares one history, and a run that draws the same bytes adds no version (`unchanged`); one a test named with `shows` is grouped by its screen and state, its variants folded, by the manifest `render` wrote beside it (Shows, above). Look at them, every version and the change between two, on lightbox's browse pages, where a person reviews them; `lightbox feedback` prints what they said (`lightbox --help`). Without lightbox, or when it refuses, the gate prints one line saying so and goes on: the pictures are then only in `Tests/Render/out` and the result bundles under `.build/gate/`.
 
 #### Off the simulator
 
