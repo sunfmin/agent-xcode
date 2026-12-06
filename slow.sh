@@ -13,7 +13,9 @@
 # backend `agent-cli new --with support` made, served on loopback, and
 # reading its operator's reply in the inbox. gate.sh runs
 # the seventh, `--with api`: each app's gate leases a simulator from the pool,
-# so a landing runs one and a promotion the rest.
+# so a landing runs one and a promotion the rest. Each app's gate runs once,
+# in its release dry run, but the `--ui native --with l10n` one's, run on its
+# own too to draw the default languages (`gated`, samples.sh).
 set -euo pipefail
 cd "$(dirname "$0")"
 
@@ -52,4 +54,4 @@ if [ -z "$SUPPORT_BACKEND" ] || [ -z "$SUPPORT_OPERATOR" ]; then
 fi
 export SUPPORT_BACKEND SUPPORT_SESSION SUPPORT_OPERATOR
 
-./samples.sh "$samples" "ios swiftui appstore" "ios,macos swiftui" "ios,macos native" "ios,macos swiftui store,l10n" "ios,macos native l10n" "ios,macos swiftui l10n,consent,auth,auth-cn@cn,purchase,telemetry,support,push,compliance@cn editions"
+./samples.sh "$samples" "ios swiftui appstore" "ios,macos swiftui" "ios,macos native" "ios,macos swiftui store,l10n" "ios,macos native l10n gated" "ios,macos swiftui l10n,consent,auth,auth-cn@cn,purchase,telemetry,support,push,compliance@cn editions"
