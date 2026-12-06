@@ -21,7 +21,8 @@ import {{Name}}Kit
 /// One row of `agent-xcode help render`'s matrix: each appearance, text size and iPhone width is
 /// covered once, not multiplied by every other.
 {{#l10n}}
-/// Each language the catalog has gets a row, and the longest one the accessibility text size too.
+/// Each language the run draws gets a row (English and Simplified Chinese by default), and, when
+/// it draws all, the longest one the accessibility text size too.
 {{/l10n}}
 struct Case: Sendable, CustomTestStringConvertible {
     let name: String
@@ -55,10 +56,10 @@ struct Case: Sendable, CustomTestStringConvertible {
 {{#l10n}}
         + languages.map { Case(name: "smallest-\($0)", size: smallest, style: .light, text: .large, language: $0) }
 {{#swiftui}}
-        + [Case(name: "smallest-ax3-longest-\(longest)", size: smallest, style: .dark, text: .accessibility3, language: longest)]
+        + longestDrawn.map { Case(name: "smallest-ax3-longest-\($0)", size: smallest, style: .dark, text: .accessibility3, language: $0) }
 {{/swiftui}}
 {{#native}}
-        + [Case(name: "smallest-ax3-longest-\(longest)", size: smallest, style: .dark, text: .accessibilityExtraLarge, language: longest)]
+        + longestDrawn.map { Case(name: "smallest-ax3-longest-\($0)", size: smallest, style: .dark, text: .accessibilityExtraLarge, language: $0) }
 {{/native}}
 {{/l10n}}
 }

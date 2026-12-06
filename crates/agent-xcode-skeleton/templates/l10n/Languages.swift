@@ -9,10 +9,29 @@ import Foundation
 let development = Bundle.main.developmentLocalization ?? "en"
 
 /// Each language the app ships.
-let languages = Bundle.main.localizations.filter { $0 != "Base" }.sorted()
+let shipped = Bundle.main.localizations.filter { $0 != "Base" }.sorted()
+
+/// What the run asked the matrix to draw: `RENDER_LANGUAGES`, which the gate passes to the tests
+/// as `TEST_RUNNER_RENDER_LANGUAGES`; `all`, a comma list, or empty for the default.
+let asked = ProcessInfo.processInfo.environment["RENDER_LANGUAGES"] ?? ""
+
+/// The languages the matrix draws, one row each: with `all`, each one the app ships; with a comma
+/// list, those of it the app ships; by default, those of English and Simplified Chinese it
+/// ships. The development language when that leaves none.
+let languages: [String] = {
+    if asked == "all" { return shipped }
+    let named = asked.split(separator: ",").map { $0.trimmingCharacters(in: .whitespaces) }
+    let wanted = named.isEmpty ? ["en", "zh-Hans"] : named
+    let drawn = shipped.filter(wanted.contains)
+    return drawn.isEmpty ? [development] : drawn
+}()
 
 /// The language whose words, summed over every key, are longest: the likeliest to break a layout.
-let longest = languages.max { length(of: $0) < length(of: $1) } ?? development
+let longest = shipped.max { length(of: $0) < length(of: $1) } ?? development
+
+/// The longest language when the run draws every one (`RENDER_LANGUAGES=all`, as a release does),
+/// its row at the hardest size; none otherwise.
+let longestDrawn = asked == "all" ? [longest] : []
 
 /// How many characters the catalog's words in `language` hold, every key's together.
 func length(of language: String) -> Int {

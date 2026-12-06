@@ -14,7 +14,8 @@ import {{Name}}Kit
 /// One row of `agent-xcode help render`'s matrix on the Mac: each appearance and window size is
 /// covered once. The Mac offers one text size here, the default.
 {{#l10n}}
-/// Each language the catalog has gets a row, and the longest one the dark appearance too.
+/// Each language the run draws gets a row (English and Simplified Chinese by default), and, when
+/// it draws all, the longest one the dark appearance too.
 {{/l10n}}
 struct Case: Sendable, CustomTestStringConvertible {
     let name: String
@@ -37,7 +38,7 @@ struct Case: Sendable, CustomTestStringConvertible {
     ]
 {{#l10n}}
         + languages.map { Case(name: "minimum-\($0)", size: minimum, style: .light, language: $0) }
-        + [Case(name: "minimum-dark-longest-\(longest)", size: minimum, style: .dark, language: longest)]
+        + longestDrawn.map { Case(name: "minimum-dark-longest-\($0)", size: minimum, style: .dark, language: $0) }
 {{/l10n}}
 }
 
