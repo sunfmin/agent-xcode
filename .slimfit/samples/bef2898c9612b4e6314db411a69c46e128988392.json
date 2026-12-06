@@ -1,0 +1,29 @@
+{
+  "tip": "bef2898c9612b4e6314db411a69c46e128988392",
+  "from": "63687008bafcd4bc5baffc4d40f29a933cf18b91",
+  "pool": 5,
+  "drawn": {
+    "rust": [
+      {
+        "name": "crates/agent-xcode-doctor/src/lib.rs:175:18: replace <= with > in doctor",
+        "outcome": "killed"
+      },
+      {
+        "name": "crates/agent-xcode/src/lib.rs:481:5: replace help -> Help with Default::default()",
+        "outcome": "unviable"
+      },
+      {
+        "name": "crates/agent-xcode-core/src/lib.rs:659:9: replace Rule::since -> u32 with 0",
+        "outcome": "killed"
+      },
+      {
+        "name": "crates/agent-xcode-doctor/src/lib.rs:99:5: replace doctor -> Judged with Default::default()",
+        "outcome": "unviable"
+      },
+      {
+        "name": "crates/agent-xcode-core/src/lib.rs:660:13: delete match arm Rule::RequiredReason | Rule::CollectedData | Rule::SdkInventory | Rule::UsageDescription | Rule::OverseasSdk | Rule::TrackingDescription in Rule::since",
+        "outcome": "killed"
+      }
+    ]
+  }
+}
