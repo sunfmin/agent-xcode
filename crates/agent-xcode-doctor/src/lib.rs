@@ -128,6 +128,7 @@ pub fn doctor(files: &[File]) -> Judged {
     drifts.extend(written::gcd(&repo));
     drifts.extend(current_swiftui(&repo));
     drifts.extend(written::swiftui_state(&repo));
+    drifts.extend(written::support_contract(&repo));
     let gate = gate::Gate::of(&repo);
     drifts.extend(gate::render_gate(&repo, &gate));
     drifts.extend(scheme_tests(&projects));

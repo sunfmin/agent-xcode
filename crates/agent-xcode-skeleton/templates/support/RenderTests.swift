@@ -19,14 +19,13 @@ final class SupportBackend: SupportServer {
         state.withLock { $0 = messages }
     }
 
-    func submit(_ feedback: Feedback) async throws -> String { "t1" }
+    func submit(_ feedback: Feedback) async throws -> Int64 { 1 }
 
     func inbox() async throws -> [SupportMessage] { state.withLock { $0 } }
 
-    func markRead(_ id: String) async throws -> [SupportMessage] {
+    func markRead(_ id: Int64) async throws {
         state.withLock {
             for index in $0.indices where $0[index].id == id { $0[index].read = true }
-            return $0
         }
     }
 }
@@ -40,7 +39,7 @@ struct SupportRenderTests {
     func theFeedbackFormSaysWhatItAttachesAndAttachesOnlyWhatIsTicked(_ row: Case) async {
         let form = FeedbackForm(log: { ["launched", "counted twice"] })
         form.text = "It counts twice."
-        form.screenshot = Data([0x89, 0x50, 0x4e, 0x47])
+        form.screenshots = [Data([0x89, 0x50, 0x4e, 0x47]), Data([0xff, 0xd8, 0xff, 0xe0])]
         let (screenshot, log) = (
             word(.feedbackAttachScreenshot, in: row.language), word(.feedbackAttachLog(2), in: row.language)
         )
@@ -49,7 +48,7 @@ struct SupportRenderTests {
             interact: { screen in
                 screen.activate(screenshot)
                 screen.activate(log)
-                await screen.settle(Settle { _ in form.attachesLog && !form.attachesScreenshot })
+                await screen.settle(Settle { _ in form.attachesLog && !form.attachesScreenshots })
             },
             of: { shown(FeedbackScreen(form: form, server: SupportBackend()), in: row) })
 
@@ -80,10 +79,11 @@ struct SupportRenderTests {
     @Test(arguments: Case.all)
     func theInboxMarksEachUnreadMessage(_ row: Case) async {
         let backend = SupportBackend(messages: [
-            SupportMessage(id: "m2", kind: "reply", title: "Re: counting twice", body: "Fixed in the next version.",
-                sent: 1_796_000_000_000, read: false),
-            SupportMessage(id: "m1", kind: "system", title: "Your subscription renews soon", body: "On 1 January.",
-                sent: 1_795_000_000_000, read: true),
+            SupportMessage(
+                id: 1, kind: "system", text: "Your subscription renews soon.", at: 1_795_000_000_000, read: true),
+            SupportMessage(
+                id: 2, kind: "reply", ticket: 1, text: "Fixed in the next version.", at: 1_796_000_000_000,
+                read: false),
         ])
         let inbox = Inbox()
         let running = Task { await inbox.start(server: backend) }
@@ -95,7 +95,7 @@ struct SupportRenderTests {
 
         #expect(inbox.unread == 1)
         #expect(rendered.says(word(.inboxUnread, in: row.language)))
-        #expect(rendered.says("Your subscription renews soon"))
+        #expect(rendered.says("Your subscription renews soon."))
         #expect(Set(rendered.identifiers) == ["inbox.title", "inbox.unread", "inbox.message"], "\(rendered.identified)")
         expectLaidOut(rendered, in: row.size, controls: [], minimumControl: minimumControl, scrolls: true)
     }

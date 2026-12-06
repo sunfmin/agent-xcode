@@ -1,7 +1,7 @@
 import Foundation
 import Observation
 
-/// The signed-in user's messages, as the screens see them: the operators' replies and the system's
+/// The signed-in user's messages, as the screens see them: support's replies and the backend's own
 /// messages, newest first, and how many they have not read. The backend holds whether each was
 /// read, so it is the same on each of the user's devices (`agent-xcode help support`).
 @MainActor
@@ -39,7 +39,7 @@ public final class Inbox {
 
     /// The messages, as the backend holds them now.
     public func refresh() async {
-        await take { try await $0.inbox() }
+        await take { _ in }
     }
 
     /// Marks `message` read, once the backend has recorded it: refused, it stays unread.
@@ -48,11 +48,13 @@ public final class Inbox {
         await take { try await $0.markRead(message.id) }
     }
 
-    /// The messages `asked` answers of the server, or why it failed.
-    private func take(_ asked: (any SupportServer) async throws -> [SupportMessage]) async {
+    /// Does `first` with the server, then takes its messages as it holds them now; or keeps why
+    /// either failed.
+    private func take(after first: (any SupportServer) async throws -> Void) async {
         guard let server else { return }
         do {
-            messages = try await asked(server)
+            try await first(server)
+            messages = try await server.inbox().reversed()
             failure = nil
         } catch {
             failure = error

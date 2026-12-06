@@ -32,7 +32,7 @@ The Swift package apps depend on at a commit, for what each app would otherwise 
 
 Each app's gate, and `swift/test.sh`, lease their simulator from `agent-xcode simulator`'s pool and release it reset, so a gate boots one only when the pool has none idle ([ADR 0003](docs/adr/0003-a-pool-of-booted-simulators.md)).
 
-The api app's backend is an agent-cli tool `agent-cli new --with serve` makes, which the gate serves on loopback, and its package's tests are those of `swift/ApiSample`. Then the gate renames a field of the backend's answer, runs `agent-xcode api`, and sees the app's package no longer build; and it puts a `NavigationView` in that app and sees its gate fail on doctor's finding.
+The api app's backend is an agent-cli tool `agent-cli new --with serve` makes, which the gate serves on loopback, and its package's tests are those of `swift/ApiSample`. The support app's is one `agent-cli new --with support` makes, which the slow gate serves, and its package's tests send it feedback through the app's own client (`swift/SupportSample`). Then the gate renames a field of the backend's answer, runs `agent-xcode api`, and sees the app's package no longer build; and it puts a `NavigationView` in that app and sees its gate fail on doctor's finding.
 
 Each app is also released by `agent-xcode release v0.0.1 --dry-run` with no credentials set (`samples.sh`), and each platform's archive is at that version. The signed archive, the export and the upload to TestFlight need the App Store Connect key and the team's identity, and run only in an app's factorium cut (`agent-xcode release --help`).
 
