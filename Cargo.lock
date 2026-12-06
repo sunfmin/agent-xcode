@@ -15,8 +15,8 @@ source = "git+https://github.com/sunfmin/agent-cli?rev=5dfcfcfcf1933de2d7f0d1881
 dependencies = [
  "agent-help-derive",
  "clap",
- "flux-alloc",
- "flux-core",
+ "flux-alloc 0.1.0 (git+https://github.com/flux-rs/flux.git?rev=d1df86961db05fbba7f7c57e2f55e4399adfbc56)",
+ "flux-core 0.1.0 (git+https://github.com/flux-rs/flux.git?rev=d1df86961db05fbba7f7c57e2f55e4399adfbc56)",
 ]
 
 [[package]]
@@ -49,8 +49,8 @@ name = "agent-xcode-core"
 version = "0.1.0"
 dependencies = [
  "agent-help",
- "flux-alloc",
- "flux-core",
+ "flux-alloc 0.1.0 (git+https://github.com/flux-rs/flux.git?rev=6f28665babc3ee1b37868e40e410e635985060ba)",
+ "flux-core 0.1.0 (git+https://github.com/flux-rs/flux.git?rev=6f28665babc3ee1b37868e40e410e635985060ba)",
  "flux-rs",
  "serde",
 ]
@@ -62,8 +62,8 @@ dependencies = [
  "agent-help",
  "agent-xcode-core",
  "agent-xcode-skeleton",
- "flux-alloc",
- "flux-core",
+ "flux-alloc 0.1.0 (git+https://github.com/flux-rs/flux.git?rev=6f28665babc3ee1b37868e40e410e635985060ba)",
+ "flux-core 0.1.0 (git+https://github.com/flux-rs/flux.git?rev=6f28665babc3ee1b37868e40e410e635985060ba)",
  "plist",
  "regex",
  "serde_json",
@@ -77,8 +77,8 @@ version = "0.1.0"
 dependencies = [
  "agent-help",
  "clap",
- "flux-alloc",
- "flux-core",
+ "flux-alloc 0.1.0 (git+https://github.com/flux-rs/flux.git?rev=6f28665babc3ee1b37868e40e410e635985060ba)",
+ "flux-core 0.1.0 (git+https://github.com/flux-rs/flux.git?rev=6f28665babc3ee1b37868e40e410e635985060ba)",
 ]
 
 [[package]]
@@ -100,8 +100,8 @@ version = "0.1.0"
 dependencies = [
  "agent-xcode-core",
  "base64 0.22.1",
- "flux-alloc",
- "flux-core",
+ "flux-alloc 0.1.0 (git+https://github.com/flux-rs/flux.git?rev=6f28665babc3ee1b37868e40e410e635985060ba)",
+ "flux-core 0.1.0 (git+https://github.com/flux-rs/flux.git?rev=6f28665babc3ee1b37868e40e410e635985060ba)",
  "serde_json",
  "toml",
  "yaml-rust2",
@@ -306,10 +306,27 @@ dependencies = [
 [[package]]
 name = "flux-alloc"
 version = "0.1.0"
+source = "git+https://github.com/flux-rs/flux.git?rev=6f28665babc3ee1b37868e40e410e635985060ba#6f28665babc3ee1b37868e40e410e635985060ba"
+dependencies = [
+ "flux-attrs 0.1.0 (git+https://github.com/flux-rs/flux.git?rev=6f28665babc3ee1b37868e40e410e635985060ba)",
+ "flux-core 0.1.0 (git+https://github.com/flux-rs/flux.git?rev=6f28665babc3ee1b37868e40e410e635985060ba)",
+]
+
+[[package]]
+name = "flux-alloc"
+version = "0.1.0"
 source = "git+https://github.com/flux-rs/flux.git?rev=d1df86961db05fbba7f7c57e2f55e4399adfbc56#d1df86961db05fbba7f7c57e2f55e4399adfbc56"
 dependencies = [
- "flux-attrs",
- "flux-core",
+ "flux-attrs 0.1.0 (git+https://github.com/flux-rs/flux.git?rev=d1df86961db05fbba7f7c57e2f55e4399adfbc56)",
+ "flux-core 0.1.0 (git+https://github.com/flux-rs/flux.git?rev=d1df86961db05fbba7f7c57e2f55e4399adfbc56)",
+]
+
+[[package]]
+name = "flux-attrs"
+version = "0.1.0"
+source = "git+https://github.com/flux-rs/flux.git?rev=6f28665babc3ee1b37868e40e410e635985060ba#6f28665babc3ee1b37868e40e410e635985060ba"
+dependencies = [
+ "flux-attrs-impl 0.1.0 (git+https://github.com/flux-rs/flux.git?rev=6f28665babc3ee1b37868e40e410e635985060ba)",
 ]
 
 [[package]]
@@ -317,7 +334,17 @@ name = "flux-attrs"
 version = "0.1.0"
 source = "git+https://github.com/flux-rs/flux.git?rev=d1df86961db05fbba7f7c57e2f55e4399adfbc56#d1df86961db05fbba7f7c57e2f55e4399adfbc56"
 dependencies = [
- "flux-attrs-impl",
+ "flux-attrs-impl 0.1.0 (git+https://github.com/flux-rs/flux.git?rev=d1df86961db05fbba7f7c57e2f55e4399adfbc56)",
+]
+
+[[package]]
+name = "flux-attrs-impl"
+version = "0.1.0"
+source = "git+https://github.com/flux-rs/flux.git?rev=6f28665babc3ee1b37868e40e410e635985060ba#6f28665babc3ee1b37868e40e410e635985060ba"
+dependencies = [
+ "proc-macro2",
+ "quote",
+ "syn 3.0.10",
 ]
 
 [[package]]
@@ -333,17 +360,25 @@ dependencies = [
 [[package]]
 name = "flux-core"
 version = "0.1.0"
+source = "git+https://github.com/flux-rs/flux.git?rev=6f28665babc3ee1b37868e40e410e635985060ba#6f28665babc3ee1b37868e40e410e635985060ba"
+dependencies = [
+ "flux-attrs 0.1.0 (git+https://github.com/flux-rs/flux.git?rev=6f28665babc3ee1b37868e40e410e635985060ba)",
+]
+
+[[package]]
+name = "flux-core"
+version = "0.1.0"
 source = "git+https://github.com/flux-rs/flux.git?rev=d1df86961db05fbba7f7c57e2f55e4399adfbc56#d1df86961db05fbba7f7c57e2f55e4399adfbc56"
 dependencies = [
- "flux-attrs",
+ "flux-attrs 0.1.0 (git+https://github.com/flux-rs/flux.git?rev=d1df86961db05fbba7f7c57e2f55e4399adfbc56)",
 ]
 
 [[package]]
 name = "flux-rs"
 version = "0.1.0"
-source = "git+https://github.com/flux-rs/flux.git?rev=d1df86961db05fbba7f7c57e2f55e4399adfbc56#d1df86961db05fbba7f7c57e2f55e4399adfbc56"
+source = "git+https://github.com/flux-rs/flux.git?rev=6f28665babc3ee1b37868e40e410e635985060ba#6f28665babc3ee1b37868e40e410e635985060ba"
 dependencies = [
- "flux-attrs",
+ "flux-attrs 0.1.0 (git+https://github.com/flux-rs/flux.git?rev=6f28665babc3ee1b37868e40e410e635985060ba)",
 ]
 
 [[package]]
