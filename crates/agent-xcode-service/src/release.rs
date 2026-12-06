@@ -96,31 +96,33 @@ pub fn release(asked: &Release) -> Answer {
             .filter_map(|path| fs::read(&path).ok().map(|bytes| (path, bytes)))
             .collect(),
     });
-    let mut ran = Vec::new();
-    if let Err(fault) = render_all(&dir, &mut ran) {
+    if let Err(fault) = render_all(&dir) {
         return Answer::refused(vec![fault]);
     }
     if let Err(fault) = put(&dir.join("project.yml"), &plan.project) {
         return Answer::refused(vec![fault]);
     }
-    if let Err(fault) = step(
-        &dir,
-        "xcodegen",
-        &[String::from("generate")],
-        "generate",
-        &mut ran,
-    ) {
+    if let Err(fault) = step(&dir, "xcodegen", &[String::from("generate")], "generate") {
         return Answer::refused(vec![fault]);
     }
     let outcome = if signed {
         let values: Vec<String> = credentials.into_iter().flatten().collect();
         Signing::open(&values)
-            .and_then(|signing| each_platform(&dir, &plan, Some(&signing), asked.dry_run, &mut ran))
+            .and_then(|signing| each_platform(&dir, &plan, Some(&signing), asked.dry_run))
     } else {
-        each_platform(&dir, &plan, None, true, &mut ran)
+        each_platform(&dir, &plan, None, true)
     };
     match outcome {
         Ok((exported, uploaded)) => Answer::Release(Box::new(Released {
+            // Every step ran, by the time it answers: each one's log.
+            ran: [RENDER_ALL, "generate"]
+                .map(String::from)
+                .into_iter()
+                .chain(plan.archives.iter().flat_map(|archive| {
+                    let exports = signed.then(|| log("export", archive));
+                    [log("archive", archive)].into_iter().chain(exports)
+                }))
+                .collect(),
             version: plan.version,
             build: plan.build,
             exported: exported
@@ -129,7 +131,6 @@ pub fn release(asked: &Release) -> Answer {
                 .collect(),
             uploaded,
             findings,
-            ran,
         })),
         Err(fault) => Answer::refused(vec![fault]),
     }
@@ -143,43 +144,44 @@ fn credentials() -> Vec<Option<String>> {
         .collect()
 }
 
-/// The variable the app's gate reads for the languages its render tests
-/// draw (`agent-xcode help l10n`), and what draws every one.
-const RENDER_LANGUAGES: (&str, &str) = ("RENDER_LANGUAGES", "all");
-
-/// Runs the app's `gate.sh` drawing every language the app ships, before
-/// anything is built: a layout broken in a language the gates' default
-/// leaves out is found before it reaches a user. The `agent-xcode` it runs
-/// first on the `PATH` is this one, so its `doctor` holds the app to the
-/// rules this release knows.
-fn render_all(dir: &Path, ran: &mut Vec<String>) -> Result<(), Fault> {
-    let gate = env::current_dir()
-        .map(|here| here.join(dir).join("gate.sh"))
-        .unwrap_or_else(|_| dir.join("gate.sh"));
-    let path = env::current_exe()
-        .ok()
-        .and_then(|exe| exe.parent().map(Path::to_path_buf))
-        .into_iter()
-        .chain(env::var_os("PATH").iter().flat_map(env::split_paths))
-        .collect::<Vec<_>>();
-    let path = env::join_paths(path)
-        .map(|path| path.to_string_lossy().into_owned())
-        .unwrap_or_default();
-    let envs = [
-        (
-            String::from(RENDER_LANGUAGES.0),
-            String::from(RENDER_LANGUAGES.1),
-        ),
-        (String::from("PATH"), path),
-    ];
-    let program = gate.display().to_string();
-    crate::logged(dir, release::BUILD_DIR, &program, &[], &envs, RENDER_ALL)?;
-    ran.push(String::from(RENDER_ALL));
-    Ok(())
-}
-
 /// The log, under `.build/release`, of the gate run drawing every language.
 const RENDER_ALL: &str = "render-all";
+
+/// Runs the app's `gate.sh` with `RENDER_LANGUAGES=all`, before anything is
+/// built: a layout broken in a language each gate's default leaves out is
+/// found before it reaches a user. This `agent-xcode` is first on its
+/// `PATH`, so its `doctor` holds the app to the rules this release knows.
+fn render_all(dir: &Path) -> Result<(), Fault> {
+    let gate = dir
+        .canonicalize()
+        .unwrap_or_else(|_| dir.to_path_buf())
+        .join("gate.sh");
+    let mut paths: Vec<PathBuf> = env::current_exe()
+        .into_iter()
+        .filter_map(|exe| exe.parent().map(Path::to_path_buf))
+        .collect();
+    paths.extend(env::split_paths(&env::var_os("PATH").unwrap_or_default()));
+    let path = env::join_paths(paths)
+        .unwrap_or_default()
+        .to_string_lossy()
+        .into_owned();
+    let envs = [("RENDER_LANGUAGES", "all"), ("PATH", path.as_str())]
+        .map(|(name, value)| (String::from(name), String::from(value)));
+    crate::logged(
+        dir,
+        release::BUILD_DIR,
+        &gate.display().to_string(),
+        &[],
+        &envs,
+        RENDER_ALL,
+    )
+}
+
+/// The log, under `.build/release`, of `step` (`archive`, `export`) of
+/// `archive`.
+fn log(step: &str, archive: &Archive) -> String {
+    format!("{step}-{}", archive.scheme)
+}
 
 /// Archives each platform, signed through `signing` or, with none, with
 /// signing off; with `signing`, exports each too and, but for a dry run,
@@ -189,20 +191,13 @@ fn each_platform(
     plan: &Plan,
     signing: Option<&Signing>,
     dry_run: bool,
-    ran: &mut Vec<String>,
 ) -> Result<(Vec<String>, Vec<Uploaded>), Fault> {
     let mut exported = Vec::new();
     for archive in &plan.archives {
         let args = release::archive_args(&plan.name, archive, signing.map(|s| &s.key));
-        step(
-            dir,
-            "xcodebuild",
-            &args,
-            &format!("archive-{}", archive.scheme),
-            ran,
-        )?;
+        step(dir, "xcodebuild", &args, &log("archive", archive))?;
         if let Some(signing) = signing {
-            exported.push(signing.export(dir, archive, ran)?);
+            exported.push(signing.export(dir, archive)?);
         }
     }
     let Some(signing) = signing.filter(|_| !dry_run) else {
@@ -320,12 +315,7 @@ impl Signing {
     }
 
     /// Exports `archive` for App Store Connect: the package it wrote.
-    fn export(
-        &self,
-        dir: &Path,
-        archive: &Archive,
-        ran: &mut Vec<String>,
-    ) -> Result<String, Fault> {
+    fn export(&self, dir: &Path, archive: &Archive) -> Result<String, Fault> {
         let options = self.keys.join("ExportOptions.plist");
         fs::write(&options, release::export_options(&self.key.team)).map_err(|error| {
             no_key(format!(
@@ -335,13 +325,7 @@ impl Signing {
         })?;
         let _ = fs::remove_dir_all(dir.join(&archive.export));
         let args = release::export_args(archive, &options.display().to_string(), &self.key);
-        step(
-            dir,
-            "xcodebuild",
-            &args,
-            &format!("export-{}", archive.scheme),
-            ran,
-        )?;
+        step(dir, "xcodebuild", &args, &log("export", archive))?;
         exported_package(dir, archive)
     }
 
@@ -483,18 +467,10 @@ fn exported_package(dir: &Path, archive: &Archive) -> Result<String, Fault> {
 }
 
 /// Runs `program` with `args` in `dir`, its output in
-/// `.build/release/<log>.log`, `log` added to `ran` when it passed: the
-/// refusal naming its last error when it fails.
-fn step(
-    dir: &Path,
-    program: &str,
-    args: &[String],
-    log: &str,
-    ran: &mut Vec<String>,
-) -> Result<(), Fault> {
-    crate::logged(dir, release::BUILD_DIR, program, args, &[], log)?;
-    ran.push(String::from(log));
-    Ok(())
+/// `.build/release/<log>.log`: the refusal naming its last error when it
+/// fails.
+fn step(dir: &Path, program: &str, args: &[String], log: &str) -> Result<(), Fault> {
+    crate::logged(dir, release::BUILD_DIR, program, args, &[], log)
 }
 
 /// `contents` written to `path` beside it, then moved there.
