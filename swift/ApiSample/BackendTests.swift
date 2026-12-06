@@ -1,7 +1,8 @@
 // The app side of the gate's `--with api` sample: agent-xcode's gate copies this into the
 // sample's package tests, serves the sample backend, an agent-cli tool made `--with serve`, on
 // loopback, and names it in SAMPLE_BACKEND. It reads the backend's `findings` as the generated
-// client has them, so a backend that renames the field fails to build here.
+// client has them, so a backend that renames the field fails to build here. Its call sends
+// `doctor`'s own body, the schema the backend's document gives that path.
 import AgentXcodeHTTP
 import Foundation
 import SampleKit
@@ -13,7 +14,7 @@ func server() throws -> URL {
     return try #require(named, "SAMPLE_BACKEND names no server: agent-xcode's gate serves the sample backend and sets it")
 }
 
-let doctor = Components.Schemas.Request.case1(.init(command: .doctor))
+let doctor = Components.Schemas.Doctor(command: .doctor)
 
 @Test func callsTheBackendAndReadsItsAnswer() async throws {
     let answer = try await Backend.client(server: try server())._sol_doctor(body: .json(doctor)).ok.body.json
