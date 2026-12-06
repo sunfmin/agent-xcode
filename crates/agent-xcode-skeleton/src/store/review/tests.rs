@@ -1,6 +1,21 @@
 use super::*;
 use serde_json::json;
 
+/// `text` as the `review.toml` of the edition `main`.
+fn parsed(text: &str) -> Result<Review, Vec<Fault>> {
+    review("store/main/review.toml", &text.parse().unwrap())
+}
+
+/// The review detail `8` holding `attributes`.
+fn holding(attributes: Value) -> Held {
+    held(
+        &json!({"data": {"type": "appStoreReviewDetails", "id": "8", "attributes": attributes}})
+            .to_string(),
+    )
+    .unwrap()
+    .unwrap()
+}
+
 const FULL: &str = "contact_first_name = \"Ada\"\ncontact_last_name = \"Lovelace\"\ncontact_phone = \"+1 555 0100\"\ncontact_email = \"ada@example.com\"\nnotes = \"Tap + to count.\"\ndemo_account_name_env = \"REVIEW_NAME\"\ndemo_account_password_env = \"REVIEW_PASSWORD\"\n";
 
 fn env(name: &str) -> Option<String> {
@@ -13,7 +28,7 @@ fn env(name: &str) -> Option<String> {
 
 #[test]
 fn a_review_gives_its_details_and_names_the_accounts_variables() {
-    let review = review("main", FULL).unwrap();
+    let review = parsed(FULL).unwrap();
     assert_eq!(review.values.len(), 5);
     assert_eq!(
         review.values[0],
@@ -33,7 +48,7 @@ fn a_review_gives_its_details_and_names_the_accounts_variables() {
 
 #[test]
 fn without_an_account_no_sign_in_is_required() {
-    let review = review("main", "notes = \"No sign-in.\"\n").unwrap();
+    let review = parsed("notes = \"No sign-in.\"\n").unwrap();
     assert_eq!(review.account, None);
     assert_eq!(
         wanted(&review, env).unwrap(),
@@ -46,7 +61,7 @@ fn without_an_account_no_sign_in_is_required() {
 
 #[test]
 fn an_account_variable_unset_is_refused_naming_it() {
-    let review = review("main", FULL).unwrap();
+    let review = parsed(FULL).unwrap();
     let fault = wanted(&review, |name| {
         (name == "REVIEW_NAME").then(|| String::from("someone"))
     })
@@ -63,12 +78,9 @@ fn an_account_variable_unset_is_refused_naming_it() {
 #[test]
 fn a_malformed_review_names_every_fault() {
     let notes = "x".repeat(4001);
-    let faults = review(
-        "main",
-        &format!(
-            "notes = \"{notes}\"\ncolour = \"red\"\ndemo_account_name_env = \"not a variable\"\n"
-        ),
-    )
+    let faults = parsed(&format!(
+        "notes = \"{notes}\"\ncolour = \"red\"\ndemo_account_name_env = \"not a variable\"\n"
+    ))
     .unwrap_err();
     let messages: Vec<&str> = faults.iter().map(|f| f.message.as_str()).collect();
     assert_eq!(faults.len(), 3, "{messages:?}");
@@ -88,7 +100,7 @@ fn a_malformed_review_names_every_fault() {
             .any(|m| m.contains("names no environment variable")),
         "{messages:?}"
     );
-    let one = review("main", "demo_account_name_env = \"REVIEW_NAME\"\n").unwrap_err();
+    let one = parsed("demo_account_name_env = \"REVIEW_NAME\"\n").unwrap_err();
     assert!(one[0].message.contains("give both"), "{one:?}");
 }
 
@@ -116,7 +128,7 @@ fn the_held_detail_is_read_and_none_when_app_store_connect_has_none() {
     }}});
     let held = held(&answer.to_string()).unwrap().unwrap();
     assert_eq!(held.id, "8");
-    assert_eq!(held.of(Detail::ACCOUNT_REQUIRED), Some("true"));
+    assert_eq!(held.of(Detail::ACCOUNT_REQUIRED).as_deref(), Some("true"));
     assert_eq!(held.of(Detail::CONTACT_LAST_NAME), None);
     let missing = json!({"errors": [{"status": "404", "code": "NOT_FOUND"}]});
     assert_eq!(super::held(&missing.to_string()).unwrap(), None);
@@ -127,15 +139,9 @@ fn the_held_detail_is_read_and_none_when_app_store_connect_has_none() {
 
 #[test]
 fn only_what_differs_is_written_and_the_password_never_shown() {
-    let review = review("main", FULL).unwrap();
+    let review = parsed(FULL).unwrap();
     let wanted = wanted(&review, env).unwrap();
-    let held = Held {
-        id: String::from("8"),
-        values: vec![
-            (Detail::CONTACT_FIRST_NAME, Some(String::from("Ada"))),
-            (Detail::ACCOUNT_PASSWORD, Some(String::from("old"))),
-        ],
-    };
+    let held = holding(json!({"contactFirstName": "Ada", "demoAccountPassword": "old"}));
     let writes = writes(&wanted, Some(&held));
     let keys: Vec<&str> = writes.iter().map(|(d, _, _)| d.key).collect();
     assert_eq!(
@@ -173,30 +179,23 @@ fn only_what_differs_is_written_and_the_password_never_shown() {
         "4"
     );
 
-    let all: Vec<(Detail, Option<String>)> =
-        wanted.iter().map(|(d, v)| (*d, Some(v.clone()))).collect();
-    let same = Held {
-        id: String::from("8"),
-        values: all,
-    };
+    let same = holding(json!({
+        "contactFirstName": "Ada", "contactLastName": "Lovelace", "contactPhone": "+1 555 0100",
+        "contactEmail": "ada@example.com", "notes": "Tap + to count.", "demoAccountRequired": true,
+        "demoAccountName": "reviewer@example.com", "demoAccountPassword": "s3cret"
+    }));
     assert!(super::writes(&wanted, Some(&same)).is_empty());
     assert!(lacking(Some(&review), Some(&same)).is_empty());
 }
 
 #[test]
 fn what_app_review_would_lack_is_named() {
-    let review = review("main", FULL).unwrap();
+    let review = parsed(FULL).unwrap();
     assert_eq!(
         lacking(Some(&review), None),
         ["App Store Connect holds no review details"]
     );
-    let held = Held {
-        id: String::from("8"),
-        values: vec![
-            (Detail::CONTACT_FIRST_NAME, Some(String::from("Grace"))),
-            (Detail::ACCOUNT_REQUIRED, Some(String::from("false"))),
-        ],
-    };
+    let held = holding(json!({"contactFirstName": "Grace", "demoAccountRequired": false}));
     let lacking = lacking(Some(&review), Some(&held));
     assert_eq!(
         lacking,

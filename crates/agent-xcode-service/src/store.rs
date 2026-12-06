@@ -567,7 +567,8 @@ fn info_materials(client: &Client, edition: &Edition, app_id: &str) -> Result<Ve
             locale: Some(&listing.locale),
             ..place
         };
-        judged.extend(ready::listing(place, Level::Info, listing, &held));
+        let there = held.iter().find(|h| h.locale == listing.locale);
+        judged.extend(ready::listing(place, Level::Info, listing, there));
     }
     let declared = ready::declared(&client.call("GET", &ready::age_rating_path(&info), None)?)?;
     judged.push(ready::age_rating(place, declared));
@@ -603,8 +604,8 @@ fn version_materials(
             locale: Some(&listing.locale),
             ..place
         };
-        judged.extend(ready::listing(place, Level::Version, listing, &held));
         let localization = held.iter().find(|h| h.locale == listing.locale);
+        judged.extend(ready::listing(place, Level::Version, listing, localization));
         let sets = match localization {
             Some(localization) => {
                 store::held_sets(&client.call("GET", &store::sets(&localization.id), None)?)?

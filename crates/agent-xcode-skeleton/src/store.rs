@@ -189,13 +189,6 @@ pub fn edition(name: &str, files: &[(String, String)]) -> Result<Edition, Vec<Fa
         let Some(stem) = file.strip_suffix(".toml") else {
             continue;
         };
-        if file == review::FILE {
-            match review::review(name, text) {
-                Ok(read) => review = Some(read),
-                Err(more) => faults.extend(more),
-            }
-            continue;
-        }
         let table = match text.parse::<toml::Table>() {
             Ok(table) => table,
             Err(error) => {
@@ -206,6 +199,13 @@ pub fn edition(name: &str, files: &[(String, String)]) -> Result<Edition, Vec<Fa
                 continue;
             }
         };
+        if file == review::FILE {
+            match review::review(&path, &table) {
+                Ok(read) => review = Some(read),
+                Err(more) => faults.extend(more),
+            }
+            continue;
+        }
         if file == EDITION_FILE {
             for (key, value) in &table {
                 match (key.as_str(), value.as_str()) {
@@ -471,21 +471,25 @@ pub const EDITABLE: [&str; 6] = [
 /// The id of the info `answer` lists that App Store Connect takes changes
 /// of, none when every one is live or in review.
 pub fn editable_info(answer: &str) -> Result<Option<String>, Fault> {
-    let listed = list(answer, "reading the app's infos")?;
-    Ok(listed
-        .iter()
-        .find(|info| {
-            let state = text(info, "state").or_else(|| text(info, "appStoreState"));
-            state.is_some_and(|state| EDITABLE.contains(&state.as_str()))
-        })
-        .map(id))
+    info(answer, false)
 }
 
 /// The id of the info `answer` lists that App Review reads: the one App
 /// Store Connect takes changes of, else the first.
 pub fn reviewed_info(answer: &str) -> Result<Option<String>, Fault> {
-    let first = list(answer, "reading the app's infos")?.first().map(id);
-    Ok(editable_info(answer)?.or(first))
+    info(answer, true)
+}
+
+/// The id of the info `answer` lists that App Store Connect takes changes
+/// of, else, when `or_first`, the first.
+fn info(answer: &str, or_first: bool) -> Result<Option<String>, Fault> {
+    let listed = list(answer, "reading the app's infos")?;
+    let editable = listed.iter().find(|info| {
+        let state = text(info, "state").or_else(|| text(info, "appStoreState"));
+        state.is_some_and(|state| EDITABLE.contains(&state.as_str()))
+    });
+    let first = listed.first().filter(|_| or_first);
+    Ok(editable.or(first).map(id))
 }
 
 /// A version App Store Connect holds: its id, its version string and its

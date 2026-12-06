@@ -53,7 +53,7 @@ fn a_listing_field_is_ready_when_held_as_the_file_says() {
 }
 
 fn listing_judged(listing: &Listing, held: &[Held]) -> Vec<Judged> {
-    super::listing(PLACE, Level::Version, listing, held)
+    super::listing(PLACE, Level::Version, listing, held.first())
 }
 
 fn listing_of(listing: &Listing, held: &[Held]) -> Vec<(String, bool)> {
@@ -73,7 +73,7 @@ fn a_subtitle_is_optional_and_a_name_is_not() {
         platform: None,
         ..PLACE
     };
-    let judged: Vec<(String, bool)> = super::listing(info, Level::Info, &listing, &[])
+    let judged: Vec<(String, bool)> = super::listing(info, Level::Info, &listing, None)
         .into_iter()
         .map(|j| (j.material.material, j.material.ready))
         .collect();

@@ -71,12 +71,12 @@ const PUSH: &str = "run `agent-xcode store push`";
 /// The fields App Review takes a listing without.
 const OPTIONAL: [Field; 1] = [Field::SUBTITLE];
 
-/// Each field of `level` of `listing`, its language, at `place`: ready when
-/// App Store Connect holds it as the file says, or, where the file gives
-/// none, holds it at all (an optional field held or not).
-pub fn listing(place: Place, level: Level, listing: &Listing, held: &[Held]) -> Vec<Judged> {
+/// Each field of `level` of `listing`, its language, at `place`, App
+/// Store Connect holding `there` of that language: ready when it holds it
+/// as the file says, or, where the file gives none, holds it at all (an
+/// optional field held or not).
+pub fn listing(place: Place, level: Level, listing: &Listing, there: Option<&Held>) -> Vec<Judged> {
     let file = format!("{DIR}/{}/{}.toml", place.edition, listing.locale);
-    let there = held.iter().find(|h| h.locale == listing.locale);
     FIELDS
         .iter()
         .filter_map(|field| {

@@ -18,12 +18,14 @@ pub const FILE: &str = "review.toml";
 const HIDDEN: &str = "(not shown)";
 
 /// A detail of App Review's: as `review.toml` and a change name it, as App
-/// Store Connect's API names the attribute, and what it holds.
+/// Store Connect's API names the attribute, what it holds, and where its
+/// value comes from.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub struct Detail {
     pub key: &'static str,
     attribute: &'static str,
     kind: Kind,
+    from: From,
 }
 
 /// What a detail holds.
@@ -37,33 +39,54 @@ enum Kind {
     Secret,
 }
 
+/// Where a detail's value comes from.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+enum From {
+    /// `review.toml`, and App Review needs it whatever else: the contact.
+    Contact,
+    /// `review.toml`.
+    File,
+    /// The review account, through the environment.
+    Account,
+}
+
 impl Detail {
     pub const CONTACT_FIRST_NAME: Detail =
-        Detail::text("contact_first_name", "contactFirstName", usize::MAX);
-    pub const CONTACT_LAST_NAME: Detail =
-        Detail::text("contact_last_name", "contactLastName", usize::MAX);
-    pub const CONTACT_PHONE: Detail = Detail::text("contact_phone", "contactPhone", usize::MAX);
-    pub const CONTACT_EMAIL: Detail = Detail::text("contact_email", "contactEmail", usize::MAX);
-    pub const NOTES: Detail = Detail::text("notes", "notes", 4000);
-    pub const ACCOUNT_REQUIRED: Detail = Detail {
-        key: "demo_account_required",
-        attribute: "demoAccountRequired",
-        kind: Kind::Flag,
-    };
-    pub const ACCOUNT_NAME: Detail =
-        Detail::text("demo_account_name", "demoAccountName", usize::MAX);
-    pub const ACCOUNT_PASSWORD: Detail = Detail {
-        key: "demo_account_password",
-        attribute: "demoAccountPassword",
-        kind: Kind::Secret,
-    };
+        Detail::contact("contact_first_name", "contactFirstName");
+    pub const CONTACT_LAST_NAME: Detail = Detail::contact("contact_last_name", "contactLastName");
+    pub const CONTACT_PHONE: Detail = Detail::contact("contact_phone", "contactPhone");
+    pub const CONTACT_EMAIL: Detail = Detail::contact("contact_email", "contactEmail");
+    pub const NOTES: Detail = Detail::new("notes", "notes", Kind::Text(4000), From::File);
+    pub const ACCOUNT_REQUIRED: Detail = Detail::new(
+        "demo_account_required",
+        "demoAccountRequired",
+        Kind::Flag,
+        From::Account,
+    );
+    pub const ACCOUNT_NAME: Detail = Detail::new(
+        "demo_account_name",
+        "demoAccountName",
+        Kind::Text(usize::MAX),
+        From::Account,
+    );
+    pub const ACCOUNT_PASSWORD: Detail = Detail::new(
+        "demo_account_password",
+        "demoAccountPassword",
+        Kind::Secret,
+        From::Account,
+    );
 
-    const fn text(key: &'static str, attribute: &'static str, limit: usize) -> Detail {
+    const fn new(key: &'static str, attribute: &'static str, kind: Kind, from: From) -> Detail {
         Detail {
             key,
             attribute,
-            kind: Kind::Text(limit),
+            kind,
+            from,
         }
+    }
+
+    const fn contact(key: &'static str, attribute: &'static str) -> Detail {
+        Detail::new(key, attribute, Kind::Text(usize::MAX), From::Contact)
     }
 }
 
@@ -77,23 +100,6 @@ pub const DETAILS: [Detail; 8] = [
     Detail::ACCOUNT_REQUIRED,
     Detail::ACCOUNT_NAME,
     Detail::ACCOUNT_PASSWORD,
-];
-
-/// The details App Review needs whatever else: the contact.
-const CONTACT: [Detail; 4] = [
-    Detail::CONTACT_FIRST_NAME,
-    Detail::CONTACT_LAST_NAME,
-    Detail::CONTACT_PHONE,
-    Detail::CONTACT_EMAIL,
-];
-
-/// The details `review.toml` gives as values.
-const GIVEN: [Detail; 5] = [
-    Detail::CONTACT_FIRST_NAME,
-    Detail::CONTACT_LAST_NAME,
-    Detail::CONTACT_PHONE,
-    Detail::CONTACT_EMAIL,
-    Detail::NOTES,
 ];
 
 /// The keys of `review.toml` naming the account's variables.
@@ -116,39 +122,38 @@ pub struct Account {
     pub password_env: String,
 }
 
-/// The `review.toml` of `edition`, its text `text`: every fault at once.
-pub fn review(edition: &str, text: &str) -> Result<Review, Vec<Fault>> {
-    let path = format!("{}/{edition}/{FILE}", super::DIR);
-    let table = text.parse::<toml::Table>().map_err(|error| {
-        vec![bad(format!(
-            "{path} is no TOML: {}",
-            error.message().trim()
-        ))]
-    })?;
+/// The `review.toml` at `path`, its table `table`: every fault at once.
+pub fn review(path: &str, table: &toml::Table) -> Result<Review, Vec<Fault>> {
     let mut faults = Vec::new();
     let mut values = Vec::new();
-    let (mut name_env, mut password_env) = (None, None);
-    for (key, value) in &table {
-        let detail = GIVEN.iter().find(|detail| detail.key == key);
-        match (key.as_str(), detail, value.as_str()) {
-            (NAME_ENV, _, Some(name)) if variable(name) => name_env = Some(String::from(name)),
-            (PASSWORD_ENV, _, Some(name)) if variable(name) => {
-                password_env = Some(String::from(name));
-            }
-            (NAME_ENV | PASSWORD_ENV, _, _) => faults.push(bad(format!(
-                "{path}'s `{key}` names no environment variable: give the variable's name, such as REVIEW_ACCOUNT_NAME, never its value"
-            ))),
-            (_, Some(detail), Some(text)) => match detail.kind {
-                Kind::Text(limit) if text.chars().count() > limit => faults.push(bad(format!(
-                    "{path}'s `{key}` has {} characters: App Store Connect takes at most {limit}",
+    let mut named = Vec::new();
+    for detail in DETAILS {
+        if detail.from == From::Account {
+            continue;
+        }
+        named.push(detail.key);
+        match (detail.kind, table.get(detail.key).map(toml::Value::as_str)) {
+            (_, None) => {}
+            (Kind::Text(limit), Some(Some(text))) if text.chars().count() > limit => {
+                faults.push(bad(format!(
+                    "{path}'s `{}` has {} characters: App Store Connect takes at most {limit}",
+                    detail.key,
                     text.chars().count()
-                ))),
-                _ => values.push((*detail, String::from(text))),
-            },
-            _ => faults.push(bad(format!(
+                )));
+            }
+            (_, Some(Some(text))) => values.push((detail, String::from(text))),
+            (_, Some(None)) => faults.push(bad(format!("{path}'s `{}` is no string", detail.key))),
+        }
+    }
+    let name_env = variable(path, table, NAME_ENV, &mut faults);
+    let password_env = variable(path, table, PASSWORD_ENV, &mut faults);
+    named.extend([NAME_ENV, PASSWORD_ENV]);
+    for key in table.keys() {
+        if !named.contains(&key.as_str()) {
+            faults.push(bad(format!(
                 "{path} holds `{key}`: review details are strings named {}",
                 keys()
-            ))),
+            )));
         }
     }
     let account = match (name_env, password_env) {
@@ -165,28 +170,39 @@ pub fn review(edition: &str, text: &str) -> Result<Review, Vec<Fault>> {
         }
     };
     if faults.is_empty() {
-        values.sort_by_key(|(detail, _)| DETAILS.iter().position(|d| d == detail));
         Ok(Review { values, account })
     } else {
         Err(faults)
     }
 }
 
-/// Whether `name` is an environment variable's name: letters, digits and
-/// `_`, not starting with a digit.
-fn variable(name: &str) -> bool {
-    name.bytes()
-        .next()
-        .is_some_and(|first| !first.is_ascii_digit())
-        && name.bytes().all(|b| b.is_ascii_alphanumeric() || b == b'_')
+/// The environment variable `table`'s `key` names, none when it names
+/// none; a fault in `faults` when it is no variable's name (letters, digits
+/// and `_`, not starting with a digit).
+fn variable(path: &str, table: &toml::Table, key: &str, faults: &mut Vec<Fault>) -> Option<String> {
+    let value = table.get(key)?;
+    let name = value.as_str().filter(|name| {
+        name.bytes()
+            .next()
+            .is_some_and(|first| !first.is_ascii_digit())
+            && name.bytes().all(|b| b.is_ascii_alphanumeric() || b == b'_')
+    });
+    if name.is_none() {
+        faults.push(bad(format!(
+            "{path}'s `{key}` names no environment variable: give the variable's name, such as REVIEW_ACCOUNT_NAME, never its value"
+        )));
+    }
+    name.map(String::from)
 }
 
 /// `review.toml`'s keys, as a fault names them.
 fn keys() -> String {
-    let mut named: Vec<String> = GIVEN
-        .iter()
-        .map(|detail| format!("`{}`", detail.key))
-        .collect();
+    let mut named = Vec::new();
+    for detail in DETAILS {
+        if detail.from != From::Account {
+            named.push(format!("`{}`", detail.key));
+        }
+    }
     named.push(format!("`{NAME_ENV}`"));
     named.push(format!("`{PASSWORD_ENV}`"));
     named.join(", ")
@@ -232,22 +248,29 @@ pub fn wanted(
     Ok(wanted)
 }
 
-/// A review detail App Store Connect holds: its id, and each detail, none
-/// where unset.
+/// A review detail App Store Connect holds: its id, and the resource as it
+/// answered it.
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct Held {
     pub id: String,
-    pub values: Vec<(Detail, Option<String>)>,
+    resource: Value,
 }
 
 impl Held {
+    /// What it holds of `detail`, none where unset; a flag as `true` or
+    /// `false`.
+    fn value(&self, detail: Detail) -> Option<String> {
+        match detail.kind {
+            Kind::Flag => self.resource["attributes"][detail.attribute]
+                .as_bool()
+                .map(|flag| flag.to_string()),
+            _ => text(&self.resource, detail.attribute),
+        }
+    }
+
     /// What it holds of `detail`, none where unset or empty.
-    fn of(&self, detail: Detail) -> Option<&str> {
-        self.values
-            .iter()
-            .find(|(d, _)| *d == detail)
-            .and_then(|(_, value)| value.as_deref())
-            .filter(|value| !value.is_empty())
+    fn of(&self, detail: Detail) -> Option<String> {
+        self.value(detail).filter(|value| !value.is_empty())
     }
 }
 
@@ -259,25 +282,12 @@ pub fn path(version: &str) -> String {
 /// The review detail `answer` holds, none when App Store Connect holds none
 /// (it answers 404, or no data).
 pub fn held(answer: &str) -> Result<Option<Held>, Fault> {
-    let Some(detail) = single(answer, "reading the review details")? else {
-        return Ok(None);
-    };
-    let values = DETAILS
-        .iter()
-        .map(|detail_of| {
-            let value = match detail_of.kind {
-                Kind::Flag => detail["attributes"][detail_of.attribute]
-                    .as_bool()
-                    .map(|flag| flag.to_string()),
-                _ => text(&detail, detail_of.attribute),
-            };
-            (*detail_of, value)
-        })
-        .collect();
-    Ok(Some(Held {
-        id: id(&detail),
-        values,
-    }))
+    Ok(
+        single(answer, "reading the review details")?.map(|resource| Held {
+            id: id(&resource),
+            resource,
+        }),
+    )
 }
 
 /// Each detail of `wanted` that `held` differs on: what it held there and
@@ -289,12 +299,7 @@ pub fn writes(
     wanted
         .iter()
         .filter_map(|(detail, now)| {
-            let was = held.and_then(|held| {
-                held.values
-                    .iter()
-                    .find(|(d, _)| d == detail)
-                    .and_then(|(_, value)| value.clone())
-            });
+            let was = held.and_then(|held| held.value(*detail));
             (was.as_deref() != Some(now.as_str())).then(|| (*detail, was, now.clone()))
         })
         .collect()
@@ -378,19 +383,19 @@ pub fn lacking(review: Option<&Review>, held: Option<&Held>) -> Vec<String> {
         return vec![String::from("App Store Connect holds no review details")];
     };
     let mut lacking = Vec::new();
-    for detail in CONTACT {
-        if held.of(detail).is_none() {
+    for detail in DETAILS {
+        if detail.from == From::Contact && held.of(detail).is_none() {
             lacking.push(format!("`{}` unset", detail.key));
         }
     }
     if let Some(review) = review {
         for (detail, value) in &review.values {
-            if held.of(*detail).is_some_and(|there| there != value) {
+            if held.of(*detail).is_some_and(|there| there != *value) {
                 lacking.push(format!("`{}` differs from `review.toml`", detail.key));
             }
         }
     }
-    let required = held.of(Detail::ACCOUNT_REQUIRED) == Some("true");
+    let required = held.of(Detail::ACCOUNT_REQUIRED).as_deref() == Some("true");
     if let Some(review) = review
         && review.account.is_some() != required
     {
