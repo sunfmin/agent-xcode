@@ -1,7 +1,8 @@
 //! What `agent-xcode upgrade` writes into an app `agent-xcode new` made, to
 //! bring it to this skeleton: each file of the skeleton's own still under its
 //! header as written, or missing, whole as `new` writes it now for the
-//! choices the app's record holds; the runtime's pins at this binary's
+//! choices the app's record holds; each seed an older skeleton wrote that
+//! this one supersedes, held untouched; the runtime's pins at this binary's
 //! commit; and the record, last. A file the app made its own, or edited
 //! under its header, is never written: each is a finding.
 
@@ -75,6 +76,15 @@ pub fn upgrade(
             },
         }
     }
+    for file in chosen(&choices, runtime.unwrap_or_default(), |mode| {
+        mode == Mode::Seed
+    }) {
+        if read(&file.path)
+            .is_some_and(|held| held != file.contents && superseded(&held, &choices.name))
+        {
+            upgraded.files.push(file);
+        }
+    }
     repin(&choices, runtime, read, &at, &mut upgraded);
     if recorded < VERSION || !upgraded.files.is_empty() {
         upgraded.files.push(File {
@@ -84,6 +94,30 @@ pub fn upgrade(
         });
     }
     Ok(upgraded)
+}
+
+/// Each seed an older skeleton wrote that a newer one writes otherwise, as
+/// it wrote it: the hash of its text, the app's name in it put back as
+/// `{{Name}}`, for each way the app's choices wrote it. Such a seed, held
+/// untouched, holds nothing of the app's, so `upgrade` writes this
+/// skeleton's in its place (docs/adr/0018). Skeleton 24's client of
+/// support, which spoke no backend's contract, and its tests and screens
+/// (without and with `push`).
+const SUPERSEDED: [u64; 8] = [
+    0x00a6_dc30_ccfb_8c2e, // Support/SupportServer.swift
+    0x7151_77c5_52dd_0027, // Support/FeedbackForm.swift
+    0x307c_ac9f_e931_fdc7, // Support/Inbox.swift
+    0xfa16_0dd3_edbe_ca21, // SupportTests.swift
+    0x647e_6d5a_663a_d99a, // Apps/Shared/FeedbackScreen.swift
+    0x7c55_1754_b84e_a72b, // Apps/Shared/FeedbackScreen.swift, with push
+    0x12f6_1d9b_8163_9a8e, // Apps/Shared/InboxScreen.swift
+    0xf4c4_2bd1_cead_d7e3, // Tests/Render/*/SupportRenderTests.swift
+];
+
+/// Whether `held`, a seed of the app named `name`, is one an older skeleton
+/// wrote and a newer one superseded, untouched since.
+fn superseded(held: &str, name: &str) -> bool {
+    SUPERSEDED.contains(&hash(&held.replace(name, "{{Name}}")))
 }
 
 /// The refusal of a directory whose record records no skeleton.

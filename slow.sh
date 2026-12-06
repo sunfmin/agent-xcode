@@ -8,8 +8,10 @@
 # --editions global,cn`,
 # each edition's render tests run, its consent and sign-in screens, its paywall,
 # its feedback form and inbox and its compliance page among them, StoreKitTest buying on its iOS
-# simulator, only the cn one's iOS app linking WeChat's SDK, and its tracking
-# plan held to the events. gate.sh runs
+# simulator, only the cn one's iOS app linking WeChat's SDK, its tracking
+# plan held to the events, and its package's tests sending feedback to a
+# backend `agent-cli new --with support` made, served on loopback, and
+# reading its operator's reply in the inbox. gate.sh runs
 # the seventh, `--with api`: each app's gate leases a simulator from the pool,
 # so a landing runs one and a promotion the rest.
 set -euo pipefail
@@ -21,5 +23,33 @@ RUSTUP_TOOLCHAIN=$(./verify.sh --toolchain)
 export PATH RUSTUP_TOOLCHAIN
 
 samples=$(mktemp -d)
-trap 'rm -rf "$samples"' EXIT
+backend_pid=
+trap '[ -z "$backend_pid" ] || kill "$backend_pid" 2>/dev/null; rm -rf "$samples"' EXIT
+
+# The support sample's backend: an agent-cli tool made `--with support`,
+# served on loopback against a store of its own, with a user's session its
+# `login` issued and an operator's credential of the role `support`, which
+# the sample's package tests use (swift/SupportSample, `agent-xcode help
+# support`).
+backend="$samples/support-backend"
+agent-cli new demo --dir "$backend" --with support --no-release >"$samples/support-backend.json"
+(cd "$backend" && cargo build --quiet -p demo --features serve)
+DEMO_DB="$samples/support.db"
+DEMO_SESSION_KEYS="k1=$(openssl rand -base64 32)"
+export DEMO_DB DEMO_SESSION_KEYS
+SUPPORT_SESSION=$("$backend/target/debug/demo" login --user sample)
+SUPPORT_OPERATOR=$("$backend/target/debug/demo" operator issue --operator gate --role support | sed -n 's/.*"token":"\([^"]*\)".*/\1/p')
+"$backend/target/debug/demo" serve --listen 127.0.0.1:0 >"$samples/support-serving.json" &
+backend_pid=$!
+for _ in $(seq 50); do
+	grep -q serving "$samples/support-serving.json" && break
+	sleep 0.1
+done
+SUPPORT_BACKEND=$(sed -n 's/^{"serving":"\(http:[^"]*\)"}$/\1/p' "$samples/support-serving.json")
+if [ -z "$SUPPORT_BACKEND" ] || [ -z "$SUPPORT_OPERATOR" ]; then
+	echo "slow: the support backend printed no {\"serving\": …} within 5s, or issued no operator's credential: $(cat "$samples/support-serving.json")" >&2
+	exit 1
+fi
+export SUPPORT_BACKEND SUPPORT_SESSION SUPPORT_OPERATOR
+
 ./samples.sh "$samples" "ios swiftui appstore" "ios,macos swiftui" "ios,macos native" "ios,macos swiftui store,l10n" "ios,macos native l10n" "ios,macos swiftui l10n,consent,auth,auth-cn@cn,purchase,telemetry,support,push,compliance@cn editions"

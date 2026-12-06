@@ -485,6 +485,7 @@ fn help() -> Help {
         .constant("SKELETON", agent_xcode_skeleton::VERSION)
         .constant("REQUIRED_SKELETON", agent_xcode_core::REQUIRED_SKELETON)
         .constant("PRIVACY_SKELETON", agent_xcode_core::PRIVACY_SKELETON)
+        .constant("SUPPORT_SKELETON", agent_xcode_core::SUPPORT_SKELETON)
         .constant("MAX_NAME", agent_xcode_core::MAX_NAME)
         .constant("CAPABILITIES", agent_xcode_skeleton::listed())
         .constant(

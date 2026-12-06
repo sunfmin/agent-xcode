@@ -281,11 +281,35 @@ fn no_skeleton_a_newer_one_and_no_app_are_refused() {
     );
 }
 
+/// A seed skeleton 24 wrote that this skeleton supersedes (its inbox
+/// screen, on the client of support no backend answered), left as written,
+/// is rewritten whole; one the app changed is left as it is.
+#[test]
+fn a_superseded_seed_left_as_written_is_rewritten_and_one_changed_is_left() {
+    let now = made("ios,macos", "swiftui", "l10n,auth,support", false);
+    let path = "Apps/Shared/InboxScreen.swift";
+    let at_24 = include_str!("skeleton-24/InboxScreen.swift").replace("{{Name}}", "Tally");
+    let mut old = now.clone();
+    old.insert(String::from(path), at_24.clone());
+    let record =
+        old["agent-xcode.toml"].replace(&format!("skeleton = {VERSION}\n"), "skeleton = 24\n");
+    old.insert(String::from("agent-xcode.toml"), record);
+
+    let taken = upgraded(&old);
+    assert_eq!(taken.findings, vec![]);
+    assert_eq!(written(&old, &taken.files), now);
+
+    let changed = format!("{at_24}// The app's own.\n");
+    old.insert(String::from(path), changed.clone());
+    let left = upgraded(&old);
+    assert_eq!(written(&old, &left.files)[path], changed);
+}
+
 /// The skeleton's version and the hash of what `new` writes for each of
 /// [`CHOICES`] at it: `upgrade` reads a file as the skeleton's by the version
 /// its record holds, so what `new` writes changes only with the version
 /// (docs/adr/0006-upgrade-brings-an-app-to-the-current-skeleton.md).
-const WRITTEN_AT: (u32, &str) = (25, "1d437d52d7984841");
+const WRITTEN_AT: (u32, &str) = (25, "45448c9a1b6c6ae1");
 
 #[test]
 fn what_new_writes_changes_only_with_the_skeleton_s_version() {

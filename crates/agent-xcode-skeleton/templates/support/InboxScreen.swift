@@ -1,7 +1,7 @@
 import SwiftUI
 import {{Name}}Kit
 
-/// The user's inbox: the operators' replies and the system's messages, newest first, each unread
+/// The user's inbox: support's replies and the backend's own messages, newest first, each unread
 /// one marked until the user opens it, which the backend then records (`agent-xcode help support`).
 struct InboxScreen: View {
     let inbox: Inbox

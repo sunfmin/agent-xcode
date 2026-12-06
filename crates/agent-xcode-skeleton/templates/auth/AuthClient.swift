@@ -296,7 +296,7 @@ public actor AuthClient {
 
 /// A `POST` of agent-cli's command `fields` to `path` of `backend`, as JSON: what every command
 /// the app sends the backend's sessions and App Attest is.
-func commandRequest(_ backend: URL, _ path: String, _ fields: some Encodable) throws -> URLRequest {
+func commandRequest(_ backend: URL, _ path: String, _ fields: [String: String]) throws -> URLRequest {
     var request = URLRequest(url: backend.appending(path: path))
     request.httpMethod = "POST"
     request.setValue("application/json", forHTTPHeaderField: "Content-Type")
