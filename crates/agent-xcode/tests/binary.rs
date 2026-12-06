@@ -953,6 +953,66 @@ fn a_dry_run_without_credentials_archives_each_scheme_unsigned_and_leaves_git_cl
     }
 }
 
+/// With `--dry-run` and every credential, a release archives signed and
+/// exports each scheme, uploading nothing: it answers the package the
+/// export wrote. `security` and `xcodebuild` are stubs, so no keychain of
+/// this host is touched.
+#[test]
+fn a_signed_dry_run_exports_each_scheme_and_answers_its_package() {
+    let (root, app) = releasable("release-signed-dry-run");
+    let gate = app.join("gate.sh");
+    std::fs::write(&gate, "#!/bin/sh\nexit 0\n").unwrap();
+    std::fs::set_permissions(&gate, std::os::unix::fs::PermissionsExt::from_mode(0o755)).unwrap();
+    let bin = root.join("bin");
+    std::fs::create_dir_all(&bin).unwrap();
+    // `xcodebuild -exportArchive -archivePath <a> -exportPath <dir> ...`
+    // writes the package into `<dir>`, as Xcode's would.
+    let exports =
+        "if [ \"$1\" = -exportArchive ]; then /bin/mkdir -p \"$5\" && : > \"$5/Tally.ipa\"; fi\n";
+    for (program, rest) in [("xcodegen", ""), ("security", ""), ("xcodebuild", exports)] {
+        let path = bin.join(program);
+        std::fs::write(&path, format!("#!/bin/sh\necho \"$*\"\n{rest}")).unwrap();
+        std::fs::set_permissions(&path, std::os::unix::fs::PermissionsExt::from_mode(0o755))
+            .unwrap();
+    }
+    let mut command = binary(&[
+        "release",
+        "v1.2.3",
+        "--dry-run",
+        "--dir",
+        app.to_str().unwrap(),
+    ]);
+    command.env("PATH", &bin);
+    for (name, value) in [
+        ("ASC_KEY_ID", "KEY"),
+        ("ASC_ISSUER_ID", "ISSUER"),
+        ("ASC_PRIVATE_KEY_B64", "cDg="),
+        ("APPLE_DEV_TEAM", "TEAM"),
+        ("APPLE_DEV_P12_B64", "cDEy"),
+        ("APPLE_DEV_P12_PASSWORD", "secret"),
+    ] {
+        command.env(name, value);
+    }
+    let (answer, code) = run(command);
+    std::fs::remove_dir_all(&root).unwrap();
+    assert_eq!(code, 0, "{answer}");
+    assert_eq!(
+        answer["ran"],
+        serde_json::json!(["render-all", "generate", "archive-Tally", "export-Tally"]),
+        "{answer}"
+    );
+    let exported = answer["exported"].as_array().unwrap();
+    assert_eq!(exported.len(), 1, "{answer}");
+    assert!(
+        exported[0]
+            .as_str()
+            .unwrap()
+            .ends_with("/.build/release/Tally/Tally.ipa"),
+        "{answer}"
+    );
+    assert_eq!(answer["uploaded"], serde_json::json!([]), "{answer}");
+}
+
 /// A version App Store Connect does not take, in a directory with no app:
 /// both faults at once.
 #[test]
