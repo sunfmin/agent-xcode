@@ -1,7 +1,7 @@
 import Foundation
 import Observation
 
-/// The feedback form as the screen sees it: the user's words, the screenshot they picked and the
+/// The feedback form as the screen sees it: the user's words, the screenshots they picked and the
 /// log the app offers, each attached only while its box is ticked, and what came of sending it
 /// (`agent-xcode help support`).
 @MainActor
@@ -11,17 +11,21 @@ public final class FeedbackForm: Identifiable {
     public enum Phase: Equatable, Sendable {
         case editing
         case sending
-        case sent(ticket: String)
+        case sent(ticket: Int64)
         case failed
     }
 
+    /// The most screenshots one feedback takes: agent-cli's `help support`, "Limits".
+    public static let screenshotsAtMost = 5
+
     public var text = ""
-    /// The screenshot the user picked, as its file's bytes; picking one ticks its box.
-    public var screenshot: Data? {
-        didSet { attachesScreenshot = screenshot != nil }
+    /// The screenshots the user picked, each its file's bytes, at most `screenshotsAtMost`;
+    /// picking some ticks their box.
+    public var screenshots: [Data] = [] {
+        didSet { attachesScreenshots = !screenshots.isEmpty }
     }
-    /// Whether the screenshot goes with the feedback: the user's to untick.
-    public var attachesScreenshot = false
+    /// Whether the screenshots go with the feedback: the user's to untick.
+    public var attachesScreenshots = false
     /// Whether the log goes with the feedback: never unless the user ticks it.
     public var attachesLog = false
     public private(set) var phase = Phase.editing
@@ -43,7 +47,7 @@ public final class FeedbackForm: Identifiable {
     public var feedback: Feedback {
         Feedback(
             text: text.trimmingCharacters(in: .whitespacesAndNewlines),
-            screenshot: attachesScreenshot ? screenshot : nil,
+            screenshots: attachesScreenshots ? Array(screenshots.prefix(Self.screenshotsAtMost)) : [],
             log: attachesLog ? log?() : nil)
     }
 

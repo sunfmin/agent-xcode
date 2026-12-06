@@ -89,9 +89,11 @@ fn with_support_the_account_reaches_the_feedback_form_and_the_inbox() {
     let server = file(&with, SUPPORT[0]);
     assert!(
         server.contains("extension AuthClient: SupportServer")
-            && ["support/feedback", "support/inbox", "support/read"]
+            && server.contains("\"support/feedback\"")
+            && server.contains("multipart/form-data")
+            && ["inbox", "read"]
                 .iter()
-                .all(|path| server.contains(&format!("\"{path}\""))),
+                .all(|verb| server.contains(&format!("supportRequest(\"{verb}\""))),
         "{server}"
     );
     let account = file(&with, "Apps/Shared/AccountScreen.swift");

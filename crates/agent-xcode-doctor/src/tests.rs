@@ -1033,20 +1033,28 @@ fn a_rule_a_newer_skeleton_brought_is_debt_in_an_app_at_an_older_one_and_fails_o
 #[test]
 fn each_rule_is_brought_by_the_skeleton_its_help_says() {
     use agent_help::Table;
-    use agent_xcode_core::{PRIVACY_SKELETON, REQUIRED_SKELETON};
-    let says = "Brought by skeleton {const:PRIVACY_SKELETON}.";
-    let mut brought = 0;
+    use agent_xcode_core::{PRIVACY_SKELETON, REQUIRED_SKELETON, SUPPORT_SKELETON};
+    let mut brought = [0, 0];
     for entry in Rule::ENTRIES {
         let rule: Rule = serde_json::from_value(serde_json::json!(entry.name)).unwrap();
-        let held = if entry.markdown.contains(says) {
-            brought += 1;
+        let held = if entry
+            .markdown
+            .contains("Brought by skeleton {const:PRIVACY_SKELETON}.")
+        {
+            brought[0] += 1;
             PRIVACY_SKELETON
+        } else if entry
+            .markdown
+            .contains("Brought by skeleton {const:SUPPORT_SKELETON}.")
+        {
+            brought[1] += 1;
+            SUPPORT_SKELETON
         } else {
             REQUIRED_SKELETON
         };
         assert_eq!(rule.since(), held, "{}", entry.name);
     }
-    assert_eq!(brought, 6, "the privacy rules");
+    assert_eq!(brought, [6, 1], "the privacy rules, and support_contract");
 }
 
 #[test]
@@ -1568,4 +1576,34 @@ fn a_tracking_prompt_in_an_app_that_tracks_no_one_drifts() {
         &text(&app, "data-inventory.yaml").replacen("tracking: false", "tracking: true", 1),
     );
     assert_eq!(of(Rule::TrackingDescription, &inventoried), []);
+}
+
+#[test]
+fn a_client_sending_support_feedback_as_json_is_the_older_contract_and_debt_before_skeleton_25() {
+    let server = "Packages/TallyKit/Sources/TallyKit/Support/SupportServer.swift";
+    let older = "extension AuthClient {\n    // Sends \"support/feedback\" as JSON.\n    func submit() async throws {\n        _ = try await answer(\"support/feedback\", fields)\n    }\n}\n";
+    assert_eq!(
+        drifts(&with(app(), server, older)),
+        [drift(Rule::SupportContract, server, Some(4))]
+    );
+    let current = format!("{older}let form = \"multipart/form-data\"\n");
+    assert_eq!(drifts(&with(app(), server, &current)), vec![]);
+    let test = "Packages/TallyKit/Tests/TallyKitTests/SupportTests.swift";
+    assert_eq!(drifts(&with(app(), test, older)), vec![]);
+
+    let app = with(app(), server, older);
+    let record = text(&app, "agent-xcode.toml");
+    let made_at = format!("skeleton = {}\n", agent_xcode_core::SKELETON);
+    let behind = record.replace(&made_at, "skeleton = 24\n");
+    let judged = doctor(&with(app, "agent-xcode.toml", &behind));
+    assert_eq!(
+        judged.findings,
+        vec![],
+        "an app at skeleton 24 fails nothing"
+    );
+    assert_eq!(judged.debt.len(), 1, "{judged:?}");
+    assert!(
+        judged.debt[0].fix.contains("`agent-xcode upgrade`"),
+        "{judged:?}"
+    );
 }

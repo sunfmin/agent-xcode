@@ -2,13 +2,13 @@ import PhotosUI
 import SwiftUI
 import {{Name}}Kit
 
-/// The feedback form: the user's words, a screenshot they pick, and the app's log, each attachment
-/// sent only while its box is ticked, and the box saying what it attaches (`agent-xcode help
-/// support`).
+/// The feedback form: the user's words, the screenshots they pick, and the app's log, each
+/// attachment sent only while its box is ticked, and the box saying what it attaches
+/// (`agent-xcode help support`).
 struct FeedbackScreen: View {
     @Bindable var form: FeedbackForm
     let server: any SupportServer
-    @State private var picked: PhotosPickerItem?
+    @State private var picked: [PhotosPickerItem] = []
     @Environment(\.dismiss) private var dismiss
 {{#push}}
     /// The notifications: the feedback sent, the user is asked to let its answer through, the context
@@ -38,16 +38,24 @@ struct FeedbackScreen: View {
                     .lineLimit(4...10)
                     .textFieldStyle(.roundedBorder)
                     .accessibilityIdentifier("feedback.message")
-                PhotosPicker(selection: $picked, matching: .images) {
+                PhotosPicker(
+                    selection: $picked, maxSelectionCount: FeedbackForm.screenshotsAtMost, matching: .images
+                ) {
                     Text(.feedbackChooseScreenshot).frame(maxWidth: .infinity, minHeight: 44)
                 }
                 .buttonStyle(.bordered)
                 .accessibilityIdentifier("feedback.chooseScreenshot")
-                .onChange(of: picked) { _, item in
-                    Task { form.screenshot = try? await item?.loadTransferable(type: Data.self) }
+                .onChange(of: picked) { _, items in
+                    Task {
+                        var screenshots: [Data] = []
+                        for item in items {
+                            if let data = try? await item.loadTransferable(type: Data.self) { screenshots.append(data) }
+                        }
+                        form.screenshots = screenshots
+                    }
                 }
-                if form.screenshot != nil {
-                    AttachmentBox(isOn: $form.attachesScreenshot, words: Text(.feedbackAttachScreenshot))
+                if !form.screenshots.isEmpty {
+                    AttachmentBox(isOn: $form.attachesScreenshots, words: Text(.feedbackAttachScreenshot))
                         .accessibilityIdentifier("feedback.attachScreenshot")
                 }
                 if let log = form.log {

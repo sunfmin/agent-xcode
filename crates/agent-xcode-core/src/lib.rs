@@ -27,7 +27,7 @@ pub const VERSION: &str = match option_env!("AGENT_XCODE_RELEASE") {
 /// The skeleton's version, recorded in each new app's `agent-xcode.toml`
 /// and in the header of each file that is the skeleton's: raised whenever a
 /// template changes what a new app gets.
-pub const SKELETON: u32 = 24;
+pub const SKELETON: u32 = 25;
 
 /// The oldest skeleton an app may be at and still pass `doctor`: a file of
 /// a skeleton from this one up to [`SKELETON`] is debt, answered on stderr
@@ -48,6 +48,12 @@ pub const PRIVACY_SKELETON: u32 = 23;
 
 // A rule is brought by a skeleton this agent-xcode writes, or an older one.
 const _: () = assert!(PRIVACY_SKELETON <= SKELETON);
+
+/// The skeleton whose client of support speaks agent-cli's `help support`
+/// (`support_contract`): what [`Rule::since`] answers for it.
+pub const SUPPORT_SKELETON: u32 = 25;
+
+const _: () = assert!(SUPPORT_SKELETON <= SKELETON);
 
 /// The header's words, before the version and the hash: a file headed by
 /// them is the skeleton's while the rest of it hashes as recorded.
@@ -505,6 +511,8 @@ pub enum Rule {
     OverseasSdk,
     /// The Info.plist asks for `NSUserTrackingUsageDescription`, and the app tracks no one: no item of `data-inventory.yaml` and no `PrivacyInfo.xcprivacy` says it tracks ([privacy](help:privacy)). Brought by skeleton {const:PRIVACY_SKELETON}.
     TrackingDescription,
+    /// A Swift source the app ships (none under a `Tests` directory) sends support's feedback to `support/feedback`, and nowhere in it as `multipart/form-data`: the client skeleton 24 and older wrote, which no backend of agent-cli's `support` answers, since agent-cli's `help support` is the contract ([support](help:support)). Brought by skeleton {const:SUPPORT_SKELETON}.
+    SupportContract,
     /// The app depends on swift-snapshot-testing and its gate does not set `SNAPSHOT_TESTING_RECORD=never` ([render](help:render)).
     SnapshotRecord,
     /// A package from outside the repository that is neither Apple's nor agent-xcode's runtime has no `[[dependency]]` in `agent-xcode.toml` with its `name`, `why` and `license` ([beliefs](help:beliefs)).
@@ -669,6 +677,7 @@ impl Rule {
             | Rule::UsageDescription
             | Rule::OverseasSdk
             | Rule::TrackingDescription => PRIVACY_SKELETON,
+            Rule::SupportContract => SUPPORT_SKELETON,
             _ => REQUIRED_SKELETON,
         }
     }

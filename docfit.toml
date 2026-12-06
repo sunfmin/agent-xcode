@@ -30,3 +30,4 @@ ignore = [
 "docs/adr/0015-push-registered-through-consent-for-the-signed-in-user.md" = "adr"
 "docs/adr/0016-compliance-generated-from-the-declarations.md" = "adr"
 "docs/adr/0017-the-privacy-declarations-held-to-what-the-app-does.md" = "adr"
+"docs/adr/0018-support-speaks-agent-clis-support-contract.md" = "adr"

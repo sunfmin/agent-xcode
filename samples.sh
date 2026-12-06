@@ -19,7 +19,10 @@
 # into each and no view writing words as a literal, its render rows one per
 # language); `--with store`, its tests a round trip through a file and one in
 # memory; `--with api` reads `<dir>/openapi.json` and its package's tests call
-# the backend at SAMPLE_BACKEND, both made by the caller (gate.sh).
+# the backend at SAMPLE_BACKEND, both made by the caller (gate.sh). An app
+# `--with support`: its package's tests send feedback to the backend at
+# SUPPORT_BACKEND, as SUPPORT_SESSION's user, and answer it as
+# SUPPORT_OPERATOR, all made by the caller (slow.sh).
 #
 # It runs on the caller's toolchain (RUSTUP_TOOLCHAIN, as gate.sh sets it).
 set -euo pipefail
@@ -133,6 +136,15 @@ for choice in "$@"; do
 		(cd "$sample" && slimfit init >"$samples/slimfit.json")
 		git -C "$sample" add --all
 	fi
+	# With support, its package's tests send the support backend at
+	# SUPPORT_BACKEND feedback through the app's client, and read its
+	# operator's reply (swift/SupportSample).
+	case $with in *support*)
+		cp swift/SupportSample/SupportBackendTests.swift "$sample/Packages/SampleKit/Tests/SampleKitTests/"
+		(cd "$sample" && slimfit init >"$samples/slimfit.json")
+		git -C "$sample" add --all
+		;;
+	esac
 	# Its gate adds the render tests' pictures to lightbox (`agent-xcode help
 	# render`), here a stand-in ahead of any installed one: it records what it
 	# was given and the pictures there, and answers as lightbox does, or, for
@@ -271,6 +283,16 @@ STANDIN
 				fi
 			done
 		done
+		;;
+	esac
+	# With support, the package's tests reached the served backend: the
+	# feedback opened a ticket, the operator's confirmed reply reached the
+	# inbox, and the mark read held.
+	case $with in *support*)
+		if ! grep -q "Test feedbackOpensATicketItsConfirmedReplyReachesTheInboxAndAReadHolds() passed" "$sample/.slimfit/out/kit/test.log"; then
+			echo "gate: the support sample's test against the support backend did not pass in its gate: see $sample/.slimfit/out/kit/test.log" >&2
+			exit 1
+		fi
 		;;
 	esac
 	# With push (`agent-xcode help push`), the package's host tests held the

@@ -1,6 +1,6 @@
 //! The rules of how the Swift is written that a line shows: `gcd`,
-//! `swiftui_state`, `swift_testing` and `ui_test_query`, each read from the
-//! code of a line, never from a comment.
+//! `swiftui_state`, `swift_testing`, `ui_test_query` and `support_contract`,
+//! each read from the code of a line, never from a comment.
 
 use agent_xcode_core::{Drift, Rule};
 use regex::Regex;
@@ -132,4 +132,26 @@ pub(crate) fn swift_testing(repo: &Repo) -> Vec<Drift> {
         }
     }
     drifts
+}
+
+/// `support_contract`: each line of a Swift source the app ships (none under
+/// a `Tests` directory) that sends `support feedback` in a file that never
+/// sends it as `multipart/form-data`, as agent-cli's `help support` takes
+/// it: the client skeleton 24 and older wrote, which no backend of
+/// agent-cli's `support` answers.
+pub(crate) fn support_contract(repo: &Repo) -> Vec<Drift> {
+    let older: Vec<(&str, &str)> = repo
+        .swift()
+        .into_iter()
+        .filter(|(path, text)| {
+            !path.split('/').any(|part| part == "Tests") && !text.contains("multipart/form-data")
+        })
+        .collect();
+    lines(
+        Rule::SupportContract,
+        &older,
+        |code| code.contains("\"support/feedback\""),
+        ": sends support's feedback as JSON, not as agent-cli's `help support` takes it, `multipart/form-data` with each file a part, so no backend of agent-cli's `support` answers it",
+        "run `agent-xcode upgrade`, which rewrites each support file an older skeleton wrote that the app left as it was; for one the app changed, follow the finding upgrade answers, or move it to `agent-xcode help support`'s client (agent-cli's `help support` is the contract)",
+    )
 }
