@@ -4,10 +4,13 @@
 fast = "./gate.sh"
 # About twice what `./gate.sh` takes cold, as `agent-cli help gate` says: 393s
 # with no target/ or swift/.build (2026-12-08, through `factorium worker
-# exclusive --resource ios-simulator`, load 227 at its start, 204 at its end),
-# the api app and the one made `--in-repo` among it, each app's gate run once.
-# On a built target it took 308s (2026-12-07, load 82-239). Time it again when
-# it changes, and set it so.
+# exclusive --resource ios-simulator`, at a load average of 227% of the 18
+# cores at its start, 204% at its end: factorium's `load`, 41 and 37 in
+# `uptime`), the api app and the one made `--in-repo` among it, each app's gate
+# run once. On a built target it took 308s (2026-12-07, load 82% to 239%). The
+# slowest green gate of the 41 landings from 2026-12-06 to 2026-12-08 took 516s
+# (load 147% to 123%), which the limit covers too. Time it again when it
+# changes, and set it so.
 fast_limit = 800
 # What gate.sh lacks, run at promotion: the other six apps `agent-xcode new`
 # makes, each leasing a simulator from the pool (slow.sh).
@@ -15,7 +18,7 @@ slow = "./slow.sh"
 # A promotion runs gate.sh then slow.sh within this one limit, so it is about
 # twice the two together: gate.sh's cold time above, and slow.sh's 695s
 # (2026-12-07, through `factorium worker exclusive --resource ios-simulator`,
-# load 75-239), each app's gate run once, in its release dry run, but the
+# load 239% to 75%), each app's gate run once, in its release dry run, but the
 # one `gated` (samples.sh).
 slow_limit = 2200
 # swift/test.sh and each app's gate run iOS tests on a simulator, a device
