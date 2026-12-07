@@ -5,6 +5,8 @@
 //! `submit` and `publish`, which only the owner runs. Each
 //! test has an app, a state of App Store Connect and an API key of its own.
 
+mod stand_in;
+
 use std::{
     fs,
     path::{Path, PathBuf},
@@ -405,8 +407,7 @@ fn shots_run_the_test_on_a_leased_newest_pro_max_and_leave_no_device() {
     )
     .unwrap();
     let bin = host.root.join("bin");
-    let xcrun = Path::new(env!("CARGO_MANIFEST_DIR")).join("tests/fake/xcrun");
-    std::os::unix::fs::symlink(xcrun, bin.join("xcrun")).unwrap();
+    stand_in::link(&bin);
     // Each records its arguments, and the kinds of the devices there are as
     // it runs.
     for program in ["xcodegen", "xcodebuild"] {
@@ -415,7 +416,7 @@ fn shots_run_the_test_on_a_leased_newest_pro_max_and_leave_no_device() {
         fs::write(
             &path,
             format!(
-                "#!/bin/sh\necho \"$*\" >>'{0}'\ncat \"$FAKE_XCRUN_STATE\"/devices/*/kind >>'{0}.kinds' 2>/dev/null\nexit 0\n",
+                "#!/bin/sh\necho \"$*\" >>'{0}'\n/bin/cat \"$FAKE_XCRUN_STATE\"/devices/*/kind >>'{0}.kinds' 2>/dev/null\nexit 0\n",
                 log.display()
             ),
         )
@@ -424,6 +425,7 @@ fn shots_run_the_test_on_a_leased_newest_pro_max_and_leave_no_device() {
     }
     let mut shots = host.command(&["store", "shots"]);
     shots
+        .env("PATH", &bin)
         .env("FAKE_XCRUN_STATE", host.root.join("xcrun"))
         .env("XDG_CACHE_HOME", host.root.join("cache"));
     let (answer, code) = host.answer(shots);

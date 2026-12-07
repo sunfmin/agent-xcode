@@ -2,7 +2,7 @@
 # A stand-in for `xcrun simctl`, as `agent-xcode simulator` calls it
 # (crates/agent-xcode-service/src/simctl.rs), for the binary's tests of the
 # pool: crates/agent-xcode/tests/simulator.rs. Its state is a directory,
-# $FAKE_XCRUN_STATE: devices/<udid>/{state,kind,apps/<bundle id>}, a
+# $FAKE_XCRUN_STATE: devices/<udid>/{name,state,kind,apps/<bundle id>}, a
 # devices/<udid>/silent making its launchd tell nothing (getenv fails while
 # listapps answers), and `calls`, one line per call that changes a device,
 # written once the change is made: a test waits on it. A boot records
@@ -15,6 +15,8 @@
 # FAKE_XCRUN_NO_RUNTIMES lists no runtime.
 # A real device's reset is held by tests/simulator_device.rs.
 set -eu
+# The caller's PATH holds no system tool (tests/stand_in/mod.rs).
+PATH=/usr/bin:/bin
 state=${FAKE_XCRUN_STATE:?}
 mkdir -p "$state/devices"
 [ "${1:-}" = simctl ] || { echo "xcrun: only simctl here" >&2; exit 2; }
@@ -44,6 +46,17 @@ list)
 	"-j devicetypes")
 		echo '{"devicetypes":[{"identifier":"com.apple.CoreSimulator.SimDeviceType.iPad-Pro-13-inch-M5","name":"iPad Pro 13-inch (M5)"},{"identifier":"com.apple.CoreSimulator.SimDeviceType.iPhone-18-Pro","name":"iPhone 18 Pro"},{"identifier":"com.apple.CoreSimulator.SimDeviceType.iPhone-18-Pro-Max","name":"iPhone 18 Pro Max"},{"identifier":"com.apple.CoreSimulator.SimDeviceType.iPhone-17","name":"iPhone 17"}]}'
 		;;
+	"-j devices")
+		printf '{"devices":{"com.apple.CoreSimulator.SimRuntime.iOS-27-2":['
+		comma=
+		for listed in "$state"/devices/*; do
+			# One deleted meanwhile is not listed.
+			name=$(cat "$listed/name" 2>/dev/null) || continue
+			printf '%s{"udid":"%s","name":"%s"}' "$comma" "${listed##*/}" "$name"
+			comma=,
+		done
+		printf ']}}\n'
+		;;
 	*) echo "xcrun simctl list: not here: $*" >&2; exit 2 ;;
 	esac
 	;;
@@ -52,6 +65,7 @@ create)
 	mkdir -p "$(device "$udid")/apps"
 	echo Shutdown >"$(device "$udid")/state"
 	echo "$2 $3" >"$(device "$udid")/kind"
+	echo "$1" >"$(device "$udid")/name"
 	touch "$(device "$udid")/apps/com.apple.mobilesafari"
 	called create "$udid"
 	echo "$udid"
