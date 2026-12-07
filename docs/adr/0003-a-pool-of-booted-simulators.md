@@ -6,7 +6,7 @@ The owner decided it (2026-12-05): "keep booted simulators in a pool that gates 
 - **One boot at a time** (2026-12-07): two first boots close together took this host past load 200, so a lease that must create a device waits for another's boot to end.
 - **What a release resets**: the apps the lease installed are uninstalled, privacy grants revoked (`simctl privacy reset all`), the keychain emptied (`simctl keychain reset`). What a render test can read and a fresh device sets goes back too: light appearance, text size `large`, no increased contrast, no status bar override, no simulated location, an empty pasteboard. Photos from `simctl addmedia` stay: no command removes them, and no grant to read them survives.
 - **The idle time**: 10 minutes (`release --idle`). No daemon: `release` starts a detached `simulator reap`, which deletes the device if it is still idle when its time is up, and a device idle past its time is deleted with no command run after its release.
-- **Its size**: the devices leased, which factorium's `ios-simulator` slots bound, and at most one idle: of the kind a lease asks for by default, else the last one freed. Three types left idle had held 14, 15 and 14 GB of a 64 GB host (2026-12-07), and other compiles were killed. `store shots`, whose iPhone and iPad no gate leases, releases each with no idle time.
+- **Its size**: the devices leased, which factorium's `ios-simulator` slots bound, and at most one idle: of the kind a lease asks for by default, else the last one freed. Three types left idle had held 14, 15 and 14 GB of a 64 GB host (2026-12-07), and other compiles were killed. `store shots`' devices are kept shut down (0019).
 
 ## Why isolation still holds
 

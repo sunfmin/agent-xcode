@@ -10,6 +10,12 @@ use serde::{Deserialize, Serialize};
 /// and deleted, in seconds, when `release --idle` is not given: 10 minutes.
 pub const IDLE_SECONDS: u64 = 600;
 
+/// How long `store shots` keeps the devices of its displays shut down
+/// after their release (`release --off`), in seconds: a week, so one a
+/// promotion leases a few times a day is booted again rather than made anew,
+/// and one no longer leased gives back its disk.
+pub const OFF_SECONDS: u64 = 7 * 86_400;
+
 /// How long a lease waits for a device it created to finish booting
 /// (`simctl bootstatus -b`), in seconds, when `lease --boot-within` is not
 /// given: 5 minutes, room for a boot on a loaded host.
@@ -66,6 +72,9 @@ pub enum State {
     /// Its holder died before releasing it: a lease takes it once it is
     /// reset, as an idle one.
     Stale,
+    /// Released and reset, then shut down and kept: the next lease of its
+    /// kind boots it again, cheaper than a new device's first boot.
+    Off,
 }
 
 /// What a lease does with the pool: hand over an idle device, reset a stale
@@ -77,7 +86,9 @@ pub enum Lease {
     /// A device whose holder died: reset it as a release would, from the
     /// apps it listed when it was leased.
     Reset { udid: String, apps: Vec<String> },
-    /// No device of its kind is free: create one, once these are shut down
+    /// A device of its kind kept shut down: boot it.
+    Boot(String),
+    /// No device of its kind is free or kept: create one, once these are shut down
     /// and deleted, the free devices of other kinds, dropped from the pool.
     Create(Vec<String>),
 }
@@ -131,11 +142,11 @@ impl Pool {
     }
 
     /// A lease of a device of `kind` to `holder`: an idle one first, then a
-    /// stale one, each leased to `holder` at once so no other lease takes it;
+    /// stale one, then one kept off, each leased to `holder` at once so no other lease takes it;
     /// else `Create`, and the effect crate adds what it created with
     /// [`Pool::booting`].
     pub fn lease(&mut self, kind: &Kind, holder: u32) -> Lease {
-        for wanted in [State::Idle, State::Stale] {
+        for wanted in [State::Idle, State::Stale, State::Off] {
             let found = self
                 .devices
                 .iter_mut()
@@ -146,6 +157,7 @@ impl Pool {
                 device.idle_since = None;
                 return match wanted {
                     State::Idle => Lease::Ready(device.udid.clone()),
+                    State::Off => Lease::Boot(device.udid.clone()),
                     _ => Lease::Reset {
                         udid: device.udid.clone(),
                         apps: device.apps.clone(),
@@ -192,18 +204,20 @@ impl Pool {
             .map(|device| device.apps.clone())
     }
 
-    /// Marks `udid`, reset, idle from `now` for `idle_for` seconds, and
-    /// settles the pool: answers the devices dropped, `udid` among them when
-    /// another stays in its place or `idle_for` is 0.
+    /// Marks `udid`, reset, idle from `now` for `idle_for` seconds, or
+    /// `off`, shut down and kept that long, and settles the pool: answers the
+    /// devices dropped, `udid` among them when it is idle and another stays
+    /// in its place, or `idle_for` is 0.
     pub fn release(
         &mut self,
         udid: &str,
         now: u64,
         idle_for: u64,
+        off: bool,
         likely: Option<&Kind>,
     ) -> Vec<String> {
         if let Some(device) = self.device(udid) {
-            device.state = State::Idle;
+            device.state = if off { State::Off } else { State::Idle };
             device.leased_by = None;
             device.idle_since = Some(now);
             device.idle_for = idle_for;
@@ -254,12 +268,14 @@ impl Device {
     }
 
     /// Whether the pool drops this device at `now`, `dead` the holders that
-    /// no longer run: booting for one of them, or idle or stale for longer
-    /// than its idle time.
+    /// no longer run: booting for one of them, or idle, stale or off for
+    /// longer than its idle time.
     fn due(&self, now: u64, dead: &[u32]) -> bool {
         match (self.state, self.idle_since) {
             (State::Booting, _) => self.leased_by.is_some_and(|holder| dead.contains(&holder)),
-            (State::Idle | State::Stale, Some(since)) => since.saturating_add(self.idle_for) <= now,
+            (State::Idle | State::Stale | State::Off, Some(since)) => {
+                since.saturating_add(self.idle_for) <= now
+            }
             _ => false,
         }
     }
@@ -321,7 +337,7 @@ mod tests {
         pool.booting("B".into(), &iphone(), 11);
         assert!(pool.leased("A", vec![]));
         assert_eq!(pool.releasing("A"), Some(vec![]));
-        assert_eq!(pool.release("A", 100, 600, Some(&iphone())), NONE);
+        assert_eq!(pool.release("A", 100, 600, false, Some(&iphone())), NONE);
         assert_eq!(pool.lease(&iphone(), 12), Lease::Ready("A".into()));
         let older = Kind {
             runtime: "com.apple.CoreSimulator.SimRuntime.iOS-26-0".into(),
@@ -339,7 +355,7 @@ mod tests {
         ] {
             let mut pool = three();
             for (now, udid) in (100..).zip(order) {
-                pool.release(udid, now, 600, Some(&iphone()));
+                pool.release(udid, now, 600, false, Some(&iphone()));
                 let idle = pool.devices.iter().filter(|d| d.free()).count();
                 assert_eq!(idle, 1, "{order:?} at {udid}");
             }
@@ -351,24 +367,27 @@ mod tests {
     #[test]
     fn of_three_devices_of_the_likely_kind_released_one_stays() {
         let mut pool = leased(&[("A", iphone()), ("B", iphone()), ("C", iphone())], &[]);
-        assert_eq!(pool.release("A", 100, 600, Some(&iphone())), NONE);
-        assert_eq!(pool.release("B", 101, 600, Some(&iphone())), ["A"]);
-        assert_eq!(pool.release("C", 102, 600, Some(&iphone())), ["B"]);
+        assert_eq!(pool.release("A", 100, 600, false, Some(&iphone())), NONE);
+        assert_eq!(pool.release("B", 101, 600, false, Some(&iphone())), ["A"]);
+        assert_eq!(pool.release("C", 102, 600, false, Some(&iphone())), ["B"]);
         assert_eq!(held(&pool), ["C"]);
     }
 
     #[test]
     fn with_none_of_the_likely_kind_the_last_one_freed_stays() {
         let mut pool = three();
-        assert_eq!(pool.release("Pad", 100, 600, Some(&iphone())), NONE);
-        assert_eq!(pool.release("Max", 101, 600, Some(&iphone())), ["Pad"]);
+        assert_eq!(pool.release("Pad", 100, 600, false, Some(&iphone())), NONE);
+        assert_eq!(
+            pool.release("Max", 101, 600, false, Some(&iphone())),
+            ["Pad"]
+        );
         assert_eq!(held(&pool), ["Max", "Phone"]);
     }
 
     #[test]
     fn creating_a_device_drops_the_free_ones_of_other_kinds_and_no_leased_one() {
         let mut pool = three();
-        pool.release("Phone", 100, 600, Some(&iphone()));
+        pool.release("Phone", 100, 600, false, Some(&iphone()));
         pool.booting("Booting".into(), &iphone(), 12);
         assert_eq!(
             pool.lease(&kind("iPad-mini"), 11),
@@ -387,7 +406,7 @@ mod tests {
     #[test]
     fn a_device_released_with_no_idle_time_is_dropped_at_once() {
         let mut pool = leased(&[("A", iphone())], &[]);
-        assert_eq!(pool.release("A", 100, 0, Some(&iphone())), ["A"]);
+        assert_eq!(pool.release("A", 100, 0, false, Some(&iphone())), ["A"]);
         assert_eq!(pool, Pool::default());
     }
 
@@ -410,7 +429,7 @@ mod tests {
     #[test]
     fn a_device_idle_past_its_time_is_dropped_and_one_within_it_kept() {
         let mut pool = leased(&[("A", iphone())], &[]);
-        pool.release("A", 100, 5, None);
+        pool.release("A", 100, 5, false, None);
         assert_eq!(pool.settle(104, &[], None), NONE);
         assert_eq!(pool.settle(105, &[], None), ["A"]);
         assert!(pool.devices.is_empty());
@@ -425,10 +444,41 @@ mod tests {
     }
 
     #[test]
+    fn a_device_released_off_is_kept_shut_down_and_booted_again_by_a_lease_of_its_kind() {
+        let mut pool = three();
+        assert_eq!(pool.release("Max", 100, 600, true, Some(&iphone())), NONE);
+        assert_eq!(pool.release("Pad", 101, 600, true, Some(&iphone())), NONE);
+        assert_eq!(
+            pool.release("Phone", 102, 600, false, Some(&iphone())),
+            NONE
+        );
+        assert_eq!(held(&pool), ["Max", "Phone", "Pad"]);
+        assert_eq!(pool.devices[0].state, State::Off);
+        assert_eq!(
+            pool.lease(&kind("iPhone-18-Pro-Max"), 11),
+            Lease::Boot("Max".into())
+        );
+        assert_eq!(held(&pool), ["Max", "Phone", "Pad"]);
+        assert_eq!(
+            pool.lease(&kind("iPad-mini"), 12),
+            Lease::Create(vec!["Phone".into()])
+        );
+        assert_eq!(held(&pool), ["Max", "Pad"]);
+    }
+
+    #[test]
+    fn a_device_off_past_its_time_is_dropped() {
+        let mut pool = leased(&[("A", iphone())], &[]);
+        pool.release("A", 100, 5, true, None);
+        assert_eq!(pool.settle(104, &[], None), NONE);
+        assert_eq!(pool.settle(105, &[], None), ["A"]);
+    }
+
+    #[test]
     fn only_a_leased_device_is_released() {
         let mut pool = leased(&[("A", iphone())], &[]);
         assert_eq!(pool.releasing("B"), None);
-        pool.release("A", 100, 600, None);
+        pool.release("A", 100, 600, false, None);
         assert_eq!(pool.releasing("A"), None);
     }
 }

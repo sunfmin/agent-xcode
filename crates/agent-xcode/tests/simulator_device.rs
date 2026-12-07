@@ -113,8 +113,21 @@ fn held(udid: &str, data: &Path) -> (bool, u64, u64) {
     (installed, grants, certificates)
 }
 
+/// Whether this test was built from cargo-mutants' copy of the tree
+/// (`cargo-mutants-<root>-*.tmp`, `slimfit help costs`), so the binary it
+/// runs is a mutant's. A mutated pool works on the user's real pool: it
+/// could delete its devices and boot new ones, one per mutant. The pool's
+/// logic is held without a device by `agent_xcode_core::pool`'s tests and
+/// tests/simulator.rs, which a mutant still runs.
+fn a_mutants_build() -> bool {
+    env!("CARGO_MANIFEST_DIR").contains("/cargo-mutants-")
+}
+
 #[test]
 fn a_release_takes_away_the_app_the_keychain_item_and_the_grant_its_lease_left() {
+    if a_mutants_build() {
+        return;
+    }
     let dir = std::env::temp_dir().join(format!("agent-xcode-device-{}", std::process::id()));
     let _ = fs::remove_dir_all(&dir);
     fs::create_dir_all(&dir).unwrap();

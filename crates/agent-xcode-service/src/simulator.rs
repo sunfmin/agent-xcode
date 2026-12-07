@@ -39,7 +39,7 @@ pub fn simulator(asked: &Simulator) -> Answer {
             holder.unwrap_or_else(parent),
             *boot_within,
         ),
-        Simulator::Release { udid, idle } => release(udid, *idle),
+        Simulator::Release { udid, idle, off } => release(udid, *idle, *off),
         Simulator::Status => locked(|pool| Ok(pool.clone())).map_or_else(
             |fault| Answer::refused(vec![fault]),
             |pool| Answer::Pool {
@@ -88,7 +88,7 @@ fn lease(
         let ready = match lease {
             Lease::Ready(_) => simctl::answers(&udid),
             Lease::Reset { apps, .. } => reset(&udid, &apps).and_then(|_| simctl::answers(&udid)),
-            Lease::Create(_) => {
+            Lease::Create(_) | Lease::Boot(_) => {
                 simctl::boot(&udid, boot_within).and_then(|()| simctl::answers(&udid))
             }
         }
@@ -124,9 +124,9 @@ fn lease(
 }
 
 /// A device of `kind` for `holder` from the pool, an idle or a stale one as
-/// [`Pool::lease`] decides, else one created: the pool's turn to boot, held
-/// when it created one, the devices dropped, to delete, the lease and its
-/// udid. A lease that has to create a device waits for the turn first, and
+/// [`Pool::lease`] decides, else one kept off or created: the pool's turn to
+/// boot, held when it boots one, the devices dropped, to delete, the lease and
+/// its udid. A lease that has to boot a device waits for the turn first, and
 /// then looks at the pool again: one may have been released meanwhile.
 #[allow(clippy::type_complexity)]
 fn take(kind: &Kind, holder: u32) -> Result<(Option<File>, Vec<String>, Lease, String), Fault> {
@@ -139,10 +139,11 @@ fn take(kind: &Kind, holder: u32) -> Result<(Option<File>, Vec<String>, Lease, S
             let lease = pool.lease(kind, holder);
             let udid = match &lease {
                 Lease::Ready(udid) | Lease::Reset { udid, .. } => udid.clone(),
-                Lease::Create(_) if !waited => {
+                Lease::Create(_) | Lease::Boot(_) if !waited => {
                     *pool = before;
                     return Ok(Err(dropped));
                 }
+                Lease::Boot(udid) => udid.clone(),
                 Lease::Create(unusable) => {
                     dropped.extend_from_slice(unusable);
                     let name = format!("agent-xcode pool {holder}");
@@ -156,7 +157,7 @@ fn take(kind: &Kind, holder: u32) -> Result<(Option<File>, Vec<String>, Lease, S
         })?;
         match taken {
             Ok((dropped, lease, udid)) => {
-                let turn = turn.filter(|_| matches!(lease, Lease::Create(_)));
+                let turn = turn.filter(|_| matches!(lease, Lease::Create(_) | Lease::Boot(_)));
                 return Ok((turn, dropped, lease, udid));
             }
             Err(dropped) => {
@@ -233,8 +234,9 @@ fn likely() -> Option<Kind> {
 
 /// Releases `udid`: resets it, marks it idle for `idle` seconds, deletes the
 /// devices the pool then drops, and starts the reaper that deletes it if it is
-/// still idle then.
-fn release(udid: &str, idle: u64) -> Answer {
+/// still idle then; or, `off`, shuts it down and keeps it that long, which the
+/// next lease's or release's settling deletes once past.
+fn release(udid: &str, idle: u64, off: bool) -> Answer {
     let likely = likely();
     let apps = locked(|pool| Ok((settled(pool, likely.as_ref()), pool.releasing(udid))));
     let (dropped, apps) = match apps {
@@ -251,21 +253,28 @@ fn release(udid: &str, idle: u64) -> Answer {
             ),
         }]);
     };
-    let uninstalled = match reset(udid, &apps) {
+    let uninstalled = match reset(udid, &apps).and_then(|uninstalled| {
+        if off {
+            simctl::shutdown(udid)?;
+        }
+        Ok(uninstalled)
+    }) {
         Ok(uninstalled) => uninstalled,
         Err(why) => {
             let _ = discard(udid);
             return Answer::refused(vec![failed(
-                format!("{udid} could not be reset, so it was deleted: {why}"),
+                format!("{udid} could not be reset or shut down, so it was deleted: {why}"),
                 "nothing to do: the next lease makes a device in its place",
             )]);
         }
     };
-    match locked(|pool| Ok(pool.release(udid, now(), idle, likely.as_ref()))) {
+    match locked(|pool| Ok(pool.release(udid, now(), idle, off, likely.as_ref()))) {
         Ok(dropped) => delete_all(&dropped),
         Err(fault) => return Answer::refused(vec![fault]),
     }
-    reaper(idle);
+    if !off {
+        reaper(idle);
+    }
     Answer::Released {
         released: String::from(udid),
         uninstalled,
