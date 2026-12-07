@@ -63,7 +63,7 @@ check = ["test a_push_creates_the_review_details_never_showing_the_password_and_
 name = "pool-one-idle"
 says = "at most one idle: of the kind a lease asks for by default, else the last one freed."
 source = "docs/adr/0003-a-pool-of-booted-simulators.md:8"
-check = ["test of_three_types_released_in_any_order_only_the_likely_one_stays", "test with_none_of_the_likely_kind_the_last_one_freed_stays", "test of_three_types_released_only_the_default_one_stays_booted_until_another_is_created"]
+check = ["test of_three_types_released_in_any_order_only_the_likely_one_stays", "test of_three_devices_of_the_likely_kind_released_one_stays", "test with_none_of_the_likely_kind_the_last_one_freed_stays", "test of_three_types_released_only_the_default_one_stays_booted_until_another_is_created"]
 
 [[promise]]
 name = "pool-idle-reaped"

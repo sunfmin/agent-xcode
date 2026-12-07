@@ -116,15 +116,15 @@ impl Pool {
             }
         }
         let mut dropped = self.drop_where(|device| device.due(now, dead));
-        let kept = self
-            .devices
-            .iter()
-            .filter(|device| device.free())
-            .max_by_key(|device| {
-                let likely = likely.is_some_and(|kind| device.is(kind));
-                (likely, device.idle_since)
-            })
-            .map(|device| device.udid.clone());
+        // A loop, not `filter` and `max_by_key`: Flux panics on those two.
+        let mut kept: Option<&Device> = None;
+        for device in &self.devices {
+            let rank = device.rank(likely);
+            if device.free() && kept.is_none_or(|kept| kept.rank(likely) <= rank) {
+                kept = Some(device);
+            }
+        }
+        let kept = kept.map(|device| device.udid.clone());
         dropped
             .extend(self.drop_where(|device| device.free() && Some(&device.udid) != kept.as_ref()));
         dropped
@@ -242,6 +242,12 @@ impl Device {
         self.runtime == kind.runtime && self.device_type == kind.device_type
     }
 
+    /// Its rank among the free devices, the highest the one that stays: of
+    /// the kind `likely` first, then by when it was freed.
+    fn rank(&self, likely: Option<&Kind>) -> (bool, Option<u64>) {
+        (likely.is_some_and(|kind| self.is(kind)), self.idle_since)
+    }
+
     /// Whether it is booted with no holder, idle or stale.
     fn free(&self) -> bool {
         matches!(self.state, State::Idle | State::Stale)
@@ -340,6 +346,15 @@ mod tests {
             assert_eq!(held(&pool), ["Phone"], "{order:?}");
             assert_eq!(pool.lease(&iphone(), 11), Lease::Ready("Phone".into()));
         }
+    }
+
+    #[test]
+    fn of_three_devices_of_the_likely_kind_released_one_stays() {
+        let mut pool = leased(&[("A", iphone()), ("B", iphone()), ("C", iphone())], &[]);
+        assert_eq!(pool.release("A", 100, 600, Some(&iphone())), NONE);
+        assert_eq!(pool.release("B", 101, 600, Some(&iphone())), ["A"]);
+        assert_eq!(pool.release("C", 102, 600, Some(&iphone())), ["B"]);
+        assert_eq!(held(&pool), ["C"]);
     }
 
     #[test]
