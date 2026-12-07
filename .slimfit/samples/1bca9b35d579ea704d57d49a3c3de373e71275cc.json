@@ -1,0 +1,49 @@
+{
+  "tip": "1bca9b35d579ea704d57d49a3c3de373e71275cc",
+  "from": "4fa80e7df5891a4cfaf31d9e0f4ae2020d4f8b88",
+  "pool": 32,
+  "drawn": {
+    "rust": [
+      {
+        "name": "crates/agent-xcode-service/src/simulator.rs:133:5: replace take -> Result<(Option<File>, Vec<String>, Lease, String), Fault> with Ok((Some(Default::default()), vec![], Default::default(), \"xyzzy\".into()))",
+        "outcome": "unviable"
+      },
+      {
+        "name": "crates/agent-xcode-service/src/simulator.rs:142:54: replace match guard !waited with false in take",
+        "outcome": "killed"
+      },
+      {
+        "name": "crates/agent-xcode-service/src/simulator.rs:133:5: replace take -> Result<(Option<File>, Vec<String>, Lease, String), Fault> with Ok((None, vec![String::new()], Default::default(), \"xyzzy\".into()))",
+        "outcome": "unviable"
+      },
+      {
+        "name": "crates/agent-xcode-service/src/simulator.rs:30:5: replace simulator -> Answer with Default::default()",
+        "outcome": "unviable"
+      },
+      {
+        "name": "crates/agent-xcode-core/src/pool.rs:274:9: replace Device::due -> bool with true",
+        "outcome": "killed"
+      },
+      {
+        "name": "crates/agent-xcode-service/src/simctl.rs:230:5: replace shutdown -> Result<(), String> with Ok(())",
+        "outcome": "killed"
+      },
+      {
+        "name": "crates/agent-xcode-service/src/simulator.rs:133:5: replace take -> Result<(Option<File>, Vec<String>, Lease, String), Fault> with Ok((Some(Default::default()), vec![\"xyzzy\".into()], Default::default(), \"xyzzy\".into()))",
+        "outcome": "unviable"
+      },
+      {
+        "name": "crates/agent-xcode-core/src/pool.rs:276:13: delete match arm (State::Idle | State::Stale | State::Off, Some(since)) in Device::due",
+        "outcome": "killed"
+      },
+      {
+        "name": "crates/agent-xcode-service/src/simulator.rs:77:5: replace lease -> Answer with Default::default()",
+        "outcome": "unviable"
+      },
+      {
+        "name": "crates/agent-xcode-service/src/simulator.rs:133:5: replace take -> Result<(Option<File>, Vec<String>, Lease, String), Fault> with Ok((Some(Default::default()), vec![\"xyzzy\".into()], Default::default(), String::new()))",
+        "outcome": "unviable"
+      }
+    ]
+  }
+}

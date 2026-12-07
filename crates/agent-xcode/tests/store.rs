@@ -453,6 +453,9 @@ fn shots_run_the_test_on_a_leased_newest_pro_max_and_leave_it_shut_down() {
         ["Shutdown\n"],
         "the device is shut down at its release"
     );
+    let pool = fs::read_to_string(host.root.join("cache/agent-xcode/simulators.json")).unwrap();
+    let pool: serde_json::Value = serde_json::from_str(&pool).unwrap();
+    assert_eq!(pool["devices"][0]["idle_for"], 604_800, "a week: {pool}");
     let tested = fs::read_to_string(host.root.join("xcodebuild")).unwrap();
     assert!(
         tested.contains("-scheme TallyScreenshots -destination id="),
