@@ -1,0 +1,7 @@
+{
+  "tree": "35fe2127554e82bc92e24f91224da4ff78ce0c3b+d1fba762150c532c",
+  "picker": "codex:01a25281-d81b-7a91-a059-7dd5e4da5487:default",
+  "author": "claude-code:4cf7fa17-3f16-5633-a7cb-574b9178f76f:opus",
+  "none": "The pool tests cover both preserving the expired device in an unknown state and deleting the released device, while the fault assertion checks the specific recovery guidance and the generic lock stub requires a missing Default bound.",
+  "added_lines": 16
+}
