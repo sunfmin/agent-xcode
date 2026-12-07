@@ -1,0 +1,39 @@
+{
+  "tree": "1bca9b35d579ea704d57d49a3c3de373e71275cc+e1d1ccf79fb03bb0",
+  "picker": "codex:01a25222-1af1-7450-9900-fa217e80d95b:default",
+  "author": "claude-code:3c472b48-4dc6-5fce-9cc8-47a706e2e046:opus",
+  "picks": {
+    "rust": [
+      {
+        "name": "crates/agent-xcode-core/src/pool.rs:17:32: replace * with +",
+        "why": "The screenshot test checks that the device is shut down immediately after release, so it can pass with a retention period of about one day instead of one week.",
+        "outcome": "killed",
+        "first_outcome": "killed"
+      },
+      {
+        "name": "crates/agent-xcode-service/src/simulator.rs:275:8: delete ! in release",
+        "why": "The immediate shutdown and re-lease assertions can pass even if off releases spawn a detached reaper and ordinary releases skip it.",
+        "outcome": "killed",
+        "first_outcome": "killed"
+      },
+      {
+        "name": "crates/agent-xcode-service/src/simctl.rs:212:5: replace reset -> Result<(), String> with Ok(())",
+        "why": "The new reuse test checks shutdown and reuse of the same UDID, while the real-device test that checks whether reset clears privacy grants and keychain items skips mutant builds.",
+        "outcome": "killed",
+        "first_outcome": "killed"
+      },
+      {
+        "name": "crates/agent-xcode-service/src/simctl.rs:142:33: replace match guard status.success() with true in boot",
+        "why": "Counting boot calls leaves open whether a nonzero bootstatus exit is rejected when the reused device still answers the subsequent probe.",
+        "outcome": "killed",
+        "first_outcome": "killed"
+      }
+    ]
+  },
+  "removed_tests": {
+    "rust": [
+      "crates/agent-xcode/tests/store.rs:400: shots_run_the_test_on_a_leased_newest_pro_max_and_leave_no_device"
+    ]
+  },
+  "added_lines": 39
+}
