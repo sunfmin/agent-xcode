@@ -1,0 +1,49 @@
+{
+  "tip": "f71628f785918a728ecd11673007ada1a2c8add9",
+  "from": "fe1ced2ad38137ef38a95a6c43022719f7ce444a",
+  "pool": 20,
+  "drawn": {
+    "rust": [
+      {
+        "name": "crates/agent-xcode-service/src/simulator.rs:133:5: replace take -> Result<(Option<File>, Vec<String>, Lease, String), Fault> with Ok((Some(Default::default()), vec![\"xyzzy\".into()], Default::default(), \"xyzzy\".into()))",
+        "outcome": "unviable"
+      },
+      {
+        "name": "crates/agent-xcode-service/src/simulator.rs:133:5: replace take -> Result<(Option<File>, Vec<String>, Lease, String), Fault> with Ok((None, vec![], Default::default(), String::new()))",
+        "outcome": "unviable"
+      },
+      {
+        "name": "crates/agent-xcode-service/src/simulator.rs:142:37: delete ! in take",
+        "outcome": "killed"
+      },
+      {
+        "name": "crates/agent-xcode-service/src/simulator.rs:133:5: replace take -> Result<(Option<File>, Vec<String>, Lease, String), Fault> with Ok((None, vec![], Default::default(), \"xyzzy\".into()))",
+        "outcome": "unviable"
+      },
+      {
+        "name": "crates/agent-xcode-service/src/simulator.rs:133:5: replace take -> Result<(Option<File>, Vec<String>, Lease, String), Fault> with Ok((None, vec![String::new()], Default::default(), String::new()))",
+        "outcome": "unviable"
+      },
+      {
+        "name": "crates/agent-xcode-service/src/simulator.rs:399:5: replace opened -> Result<File, Fault> with Ok(Default::default())",
+        "outcome": "unviable"
+      },
+      {
+        "name": "crates/agent-xcode-service/src/simulator.rs:77:5: replace lease -> Answer with Default::default()",
+        "outcome": "unviable"
+      },
+      {
+        "name": "crates/agent-xcode-service/src/simulator.rs:407:5: replace unwritable -> Fault with Default::default()",
+        "outcome": "unviable"
+      },
+      {
+        "name": "crates/agent-xcode-service/src/simulator.rs:133:5: replace take -> Result<(Option<File>, Vec<String>, Lease, String), Fault> with Ok((Some(Default::default()), vec![], Default::default(), \"xyzzy\".into()))",
+        "outcome": "unviable"
+      },
+      {
+        "name": "crates/agent-xcode-service/src/simulator.rs:377:5: replace locked -> Result<T, Fault> with Ok(Default::default())",
+        "outcome": "unviable"
+      }
+    ]
+  }
+}
