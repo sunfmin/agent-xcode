@@ -66,6 +66,12 @@ source = "docs/adr/0003-a-pool-of-booted-simulators.md:8"
 check = ["test of_three_types_released_in_any_order_only_the_likely_one_stays", "test of_three_devices_of_the_likely_kind_released_one_stays", "test with_none_of_the_likely_kind_the_last_one_freed_stays", "test of_three_types_released_only_the_default_one_stays_booted_until_another_is_created"]
 
 [[promise]]
+name = "pool-newer-state-left"
+says = "a device in a state a version does not know is left as it is, never leased or deleted, and the lease goes on."
+source = "docs/adr/0020-one-simulator-pool-for-every-version.md:7"
+check = ["test a_lease_leaves_a_device_in_a_state_it_does_not_know_as_it_is"]
+
+[[promise]]
 name = "pool-idle-reaped"
 says = "No daemon: `release` starts a detached `simulator reap`, which deletes the device if it is still idle when its time is up, and a device idle past its time is deleted with no command run after its release."
 source = "docs/adr/0003-a-pool-of-booted-simulators.md:7"

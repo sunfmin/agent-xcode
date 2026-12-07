@@ -51,7 +51,10 @@ pub struct Kind {
     pub device_type: String,
 }
 
-/// One device of the pool, as the file and `simulator status` hold it.
+/// One device of the pool, as the file and `simulator status` hold it. Every
+/// agent-xcode of the user reads the file, older ones too: a field added here
+/// has a default, and none is removed or given another meaning
+/// (docs/adr/0020-one-simulator-pool-for-every-version.md).
 #[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
 pub struct Device {
     pub udid: String,
@@ -76,7 +79,7 @@ pub struct Device {
 }
 
 /// Where a device of the pool is in its life.
-#[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(rename_all = "snake_case")]
 pub enum State {
     /// Created for a lease, and booting: no other lease takes it.
@@ -91,6 +94,10 @@ pub enum State {
     /// Released and reset, then shut down and kept: the next lease of its
     /// kind boots it again, cheaper than a new device's first boot.
     Off,
+    /// A state a newer agent-xcode wrote, kept as its word: the device is
+    /// that one's, never leased, changed or dropped here.
+    #[serde(untagged)]
+    Newer(String),
 }
 
 /// What a lease does with the pool: hand over an idle device, reset a stale
@@ -303,7 +310,7 @@ impl Device {
     /// no longer run: booting for one of them, or idle, stale or off for
     /// longer than its idle time.
     fn due(&self, now: u64, dead: &[u32]) -> bool {
-        match (self.state, self.idle_since) {
+        match (&self.state, self.idle_since) {
             (State::Booting, _) => self.leased_by.is_some_and(|holder| dead.contains(&holder)),
             (State::Idle | State::Stale | State::Off, Some(since)) => {
                 since.saturating_add(self.idle_for) <= now

@@ -439,15 +439,9 @@ fn doctor_reads_the_execute_bits_of_a_file_git_does_not_track() {
     assert_eq!((plain, runnable), (true, false));
 }
 
-/// An app `new` writes, its gate.sh put back one skeleton: what the gate
-/// reads of `doctor`, stdout, is `{"findings":[]}` exactly, so the gate
-/// passes; the debt is on stderr, naming `agent-xcode upgrade`; and
-/// `next --all` answers it as the one upgrade task (ADR 0011).
-#[test]
-fn an_app_one_skeleton_behind_passes_doctor_with_its_debt_on_stderr_and_next_lists_the_upgrade() {
-    use agent_xcode_core::{MARK, New, SKELETON};
-    let root = scratch("doctor-debt");
-    let new = New {
+/// Writes into `root` the iOS app `new` makes, named Tally.
+fn write_tally(root: &std::path::Path) {
+    let new = agent_xcode_core::New {
         name: String::from("Tally"),
         dir: None,
         platforms: String::from("ios"),
@@ -481,6 +475,58 @@ fn an_app_one_skeleton_behind_passes_doctor_with_its_debt_on_stderr_and_next_lis
             std::fs::set_permissions(&path, std::fs::Permissions::from_mode(0o755)).unwrap();
         }
     }
+}
+
+/// The gate `new` writes, every tool it runs a stub and the lease refused:
+/// it fails, and what the lease answered on its stdout is in what it prints.
+#[cfg(unix)]
+#[test]
+fn a_new_app_s_gate_fails_on_a_refused_lease_and_prints_what_it_answered() {
+    let root = scratch("gate-lease");
+    let app = root.join("app");
+    write_tally(&app);
+    let bin = root.join("bin");
+    std::fs::create_dir_all(&bin).unwrap();
+    let refused = r#"{"error":"the pool is refused","faults":[]}"#;
+    let agent_xcode = format!(
+        "case \"$1\" in\ndoctor) echo '{{\"findings\":[]}}' ;;\n*) echo '{refused}'; exit 1 ;;\nesac\n"
+    );
+    let built = root.join("built");
+    let xcodebuild = format!(": >'{}'\n", built.display());
+    for (program, script) in [
+        ("xcodegen", ""),
+        ("docfit", ""),
+        ("truefit", ""),
+        ("slimfit", ""),
+        ("xcodebuild", xcodebuild.as_str()),
+        ("agent-xcode", agent_xcode.as_str()),
+    ] {
+        let path = bin.join(program);
+        std::fs::write(&path, format!("#!/bin/sh\n{script}")).unwrap();
+        std::fs::set_permissions(&path, std::os::unix::fs::PermissionsExt::from_mode(0o755))
+            .unwrap();
+    }
+    let gate = Command::new(app.join("gate.sh"))
+        .env("PATH", format!("{}:/usr/bin:/bin", bin.display()))
+        .output()
+        .unwrap();
+    let built = built.exists();
+    std::fs::remove_dir_all(&root).unwrap();
+    let stderr = String::from_utf8(gate.stderr).unwrap();
+    assert_eq!(gate.status.code(), Some(1), "{stderr}");
+    assert!(stderr.contains(refused), "the gate printed: {stderr:?}");
+    assert!(!built, "the gate built with no simulator leased");
+}
+
+/// An app `new` writes, its gate.sh put back one skeleton: what the gate
+/// reads of `doctor`, stdout, is `{"findings":[]}` exactly, so the gate
+/// passes; the debt is on stderr, naming `agent-xcode upgrade`; and
+/// `next --all` answers it as the one upgrade task (ADR 0011).
+#[test]
+fn an_app_one_skeleton_behind_passes_doctor_with_its_debt_on_stderr_and_next_lists_the_upgrade() {
+    use agent_xcode_core::{MARK, SKELETON};
+    let root = scratch("doctor-debt");
+    write_tally(&root);
     let dir = root.to_str().unwrap();
     let next_of = |args: &[&str]| {
         let mut command = binary(args);

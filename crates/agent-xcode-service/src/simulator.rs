@@ -5,7 +5,7 @@
 
 use std::{
     fs::{self, File, TryLockError},
-    path::PathBuf,
+    path::{Path, PathBuf},
     process::{Command, Stdio},
     thread,
     time::{Duration, SystemTime, UNIX_EPOCH},
@@ -401,8 +401,7 @@ fn locked<T>(change: impl FnOnce(&mut Pool) -> Result<T, Fault>) -> Result<T, Fa
         .map_err(|error| unwritable(format!("could not be locked: {error}")))?;
     let file = dir.join(FILE);
     let mut pool: Pool = match fs::read_to_string(&file) {
-        Ok(text) => serde_json::from_str(&text)
-            .map_err(|error| unwritable(format!("is not the pool's: {error}")))?,
+        Ok(text) => serde_json::from_str(&text).map_err(|error| unreadable(&file, &error))?,
         Err(_) => Pool::default(),
     };
     let answer = change(&mut pool)?;
@@ -423,7 +422,18 @@ fn opened(name: &str) -> Result<File, Fault> {
         .map_err(|error| unwritable(format!("could not be locked: {error}")))
 }
 
-/// A fault of the pool's file: `why` it failed.
+/// The fault of the pool's `file` when it does not parse.
+fn unreadable(file: &Path, error: &serde_json::Error) -> Fault {
+    let file = file.display();
+    failed(
+        format!("the pool's file {file} is not one this agent-xcode reads: {error}"),
+        &format!(
+            "a newer agent-xcode may have written it: run `brew upgrade sunfmin/tap/agent-xcode`, then this again; if the newest does not read it either, delete {file} while no gate runs: the next lease starts an empty pool and deletes the devices the file held"
+        ),
+    )
+}
+
+/// A fault of writing or locking the pool's files: `why` it failed.
 fn unwritable(why: String) -> Fault {
     failed(
         format!("the pool's file in {} {why}", directory().display()),
