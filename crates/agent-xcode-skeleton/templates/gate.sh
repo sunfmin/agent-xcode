@@ -89,10 +89,11 @@ xcodebuild test -quiet -project {{Name}}.xcodeproj -scheme {{Name}}{{Edition}}Ma
 # first iPhone this Xcode has, and released when the run ends, which resets
 # it to what a fresh device has, so no run sees another's apps, keychain or
 # privacy grants. The lease answers once the device has finished booting,
-# within 5 minutes by default (`agent-xcode simulator lease --help`).
+# within 5 minutes by default (`agent-xcode simulator lease --help`). A
+# refused one answers why on stdout: `|| true` lets the gate print it below.
 udid=
 trap '[ -z "$udid" ] || agent-xcode simulator release "$udid" >/dev/null' EXIT
-lease=$(agent-xcode simulator lease --holder $$)
+lease=$(agent-xcode simulator lease --holder $$) || true
 udid=$(printf '%s' "$lease" | sed -n 's/^{"udid":"\([^"]*\)"}$/\1/p')
 if [ -z "$udid" ]; then
 	echo "gate: agent-xcode simulator lease leased no simulator: $lease" >&2

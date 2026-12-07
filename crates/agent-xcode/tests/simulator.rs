@@ -114,6 +114,13 @@ impl Host {
         serde_json::from_str(&fs::read_to_string(file).unwrap()).unwrap()
     }
 
+    /// Writes `text` as the pool's file.
+    fn write_pool(&self, text: &str) {
+        let dir = self.caches.join("agent-xcode");
+        fs::create_dir_all(&dir).unwrap();
+        fs::write(dir.join("simulators.json"), text).unwrap();
+    }
+
     /// Whether the pool's file holds no device.
     fn drained(&self) -> bool {
         self.pool()["devices"].as_array().is_some_and(Vec::is_empty)
@@ -502,6 +509,55 @@ fn a_device_released_off_is_shut_down_and_booted_again_by_the_next_lease_of_its_
     assert_eq!(host.calls("create").len(), 1);
     assert_eq!(host.calls("boot").len(), 2);
     host.end(&udid);
+}
+
+/// A newer agent-xcode, one not yet released among them, shares the pool: a
+/// device in a state only it knows is left to it, even of the kind asked for
+/// and past its idle time, and the lease goes on.
+#[test]
+fn a_lease_leaves_a_device_in_a_state_it_does_not_know_as_it_is() {
+    let host = Host::new("newer");
+    let newer = serde_json::json!({
+        "udid": "NEWER",
+        "runtime": RUNTIME,
+        "device_type": IPHONE,
+        "state": "hibernating",
+        "idle_since": 1,
+        "idle_for": 1,
+        "apps": ["com.apple.mobilesafari"],
+    });
+    host.write_pool(&serde_json::json!({"devices": [newer]}).to_string());
+    let udid = host.lease();
+    assert_ne!(udid, "NEWER");
+    assert_eq!(host.pool()["devices"][0], newer);
+    let (status, code) = host.run(&["simulator", "status"]);
+    assert_eq!((&status["devices"][0], code), (&newer, 0));
+    let (answer, code) = host.run(&["simulator", "release", &udid, "--idle", "0"]);
+    assert_eq!(code, 0, "{answer}");
+    assert_eq!(host.pool()["devices"], serde_json::json!([newer]));
+    assert_eq!(host.calls("delete"), [format!("delete {udid}")]);
+    host.remove();
+}
+
+#[test]
+fn a_pool_s_file_that_does_not_parse_is_refused_with_a_fix_that_fits_and_left_as_it_is() {
+    let host = Host::new("unparsed");
+    host.write_pool("{\"devices\": 2}");
+    let (answer, code) = host.run(&["simulator", "lease"]);
+    assert_eq!(code, 1, "{answer}");
+    assert_eq!(answer["faults"][0]["code"], "simulator_failed");
+    let fix = answer["faults"][0]["fix"].as_str().unwrap();
+    let file = host.caches.join("agent-xcode/simulators.json");
+    for needed in [
+        "brew upgrade sunfmin/tap/agent-xcode",
+        file.to_str().unwrap(),
+    ] {
+        assert!(fix.contains(needed), "{answer}");
+    }
+    assert!(!fix.contains("writable"), "{answer}");
+    assert_eq!(host.pool(), serde_json::json!({"devices": 2}));
+    assert!(host.calls("create").is_empty());
+    host.remove();
 }
 
 #[test]

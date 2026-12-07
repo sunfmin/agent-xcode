@@ -19,7 +19,8 @@ results=.build/ios/RenderHost.xcresult
 rm -rf "$results"
 udid=
 trap '[ -z "$udid" ] || "$agent_xcode" simulator release "$udid" >/dev/null' EXIT
-lease=$("$agent_xcode" simulator lease --holder $$)
+# A refused lease answers why on stdout: `|| true` lets it be printed below.
+lease=$("$agent_xcode" simulator lease --holder $$) || true
 udid=$(printf '%s' "$lease" | sed -n 's/^{"udid":"\([^"]*\)"}$/\1/p')
 if [ -z "$udid" ]; then
 	echo "swift/test.sh: agent-xcode simulator lease leased no simulator: $lease" >&2

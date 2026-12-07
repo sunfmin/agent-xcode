@@ -27,7 +27,7 @@ pub const VERSION: &str = match option_env!("AGENT_XCODE_RELEASE") {
 /// The skeleton's version, recorded in each new app's `agent-xcode.toml`
 /// and in the header of each file that is the skeleton's: raised whenever a
 /// template changes what a new app gets.
-pub const SKELETON: u32 = 29;
+pub const SKELETON: u32 = 30;
 
 /// The oldest skeleton an app may be at and still pass `doctor`: a file of
 /// a skeleton from this one up to [`SKELETON`] is debt, answered on stderr
@@ -622,7 +622,7 @@ pub enum Refusal {
     UploadFailed,
     /// `simulator lease` found no iOS runtime or iPhone device type in this Xcode, or none of the `--runtime` or `--device-type` given.
     NoSimulator,
-    /// `simctl` failed on a device of the pool: its create, its boot, its check that it answers or its reset, twice for a lease; the message says what it said, and a device that failed is deleted.
+    /// `simctl` failed on a device of the pool: its create, its boot, its check that it answers or its reset, twice for a lease; the message says what it said, and a device that failed is deleted. Or the pool's file could not be read, locked or written.
     SimulatorFailed,
     /// `simulator release` names a device the pool holds no lease of: it was never leased, was released already, or was reaped.
     NotLeased,
