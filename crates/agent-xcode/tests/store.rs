@@ -397,7 +397,7 @@ fn a_screenshot_of_a_language_no_listing_has_or_another_platform_s_display_is_no
 }
 
 #[test]
-fn shots_lease_a_simulator_of_the_newest_pro_max_and_run_the_test_on_it() {
+fn shots_run_the_test_on_a_leased_newest_pro_max_and_leave_no_device() {
     let host = Host::new("shots-device");
     fs::write(
         host.app.join("store/screenshots.toml"),
@@ -407,13 +407,16 @@ fn shots_lease_a_simulator_of_the_newest_pro_max_and_run_the_test_on_it() {
     let bin = host.root.join("bin");
     let xcrun = Path::new(env!("CARGO_MANIFEST_DIR")).join("tests/fake/xcrun");
     std::os::unix::fs::symlink(xcrun, bin.join("xcrun")).unwrap();
+    // Each records its arguments, and the kinds of the devices there are as
+    // it runs.
     for program in ["xcodegen", "xcodebuild"] {
         let path = bin.join(program);
+        let log = host.root.join(program);
         fs::write(
             &path,
             format!(
-                "#!/bin/sh\necho \"$*\" >>'{}'\n",
-                host.root.join(program).display()
+                "#!/bin/sh\necho \"$*\" >>'{0}'\ncat \"$FAKE_XCRUN_STATE\"/devices/*/kind >>'{0}.kinds' 2>/dev/null\nexit 0\n",
+                log.display()
             ),
         )
         .unwrap();
@@ -432,15 +435,14 @@ fn shots_lease_a_simulator_of_the_newest_pro_max_and_run_the_test_on_it() {
         ),
         "{answer}"
     );
-    let kinds: Vec<String> = fs::read_dir(host.root.join("xcrun/devices"))
-        .unwrap()
-        .map(|device| fs::read_to_string(device.unwrap().path().join("kind")).unwrap())
-        .collect();
-    assert_eq!(kinds.len(), 1, "{kinds:?}");
+    let kinds = fs::read_to_string(host.root.join("xcodebuild.kinds")).unwrap();
+    assert_eq!(kinds.lines().count(), 1, "{kinds}");
     assert!(
-        kinds[0].starts_with("com.apple.CoreSimulator.SimDeviceType.iPhone-18-Pro-Max "),
-        "{kinds:?}"
+        kinds.starts_with("com.apple.CoreSimulator.SimDeviceType.iPhone-18-Pro-Max "),
+        "{kinds}"
     );
+    let left = fs::read_dir(host.root.join("xcrun/devices")).unwrap();
+    assert_eq!(left.count(), 0, "the device is deleted at its release");
     let tested = fs::read_to_string(host.root.join("xcodebuild")).unwrap();
     assert!(
         tested.contains("-scheme TallyScreenshots -destination id="),

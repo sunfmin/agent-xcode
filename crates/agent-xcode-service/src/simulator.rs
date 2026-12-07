@@ -13,7 +13,7 @@ use std::{
 
 use agent_xcode_core::{
     Answer, Fault, Refusal, Simulator,
-    pool::{Lease, Pool},
+    pool::{Kind, Lease, Pool},
 };
 
 use crate::simctl;
@@ -74,22 +74,23 @@ fn lease(
     holder: u32,
     boot_within: u64,
 ) -> Answer {
-    let (runtime, device_type) = match kind(runtime, device_type) {
+    let kind = match kind(runtime, device_type) {
         Ok(kind) => kind,
         Err(fault) => return Answer::refused(vec![fault]),
     };
     let mut said = Vec::new();
     for _ in 0..TRIES {
         let taken = locked(|pool| {
-            let dropped = settled(pool);
-            let lease = pool.lease(&runtime, &device_type, holder);
+            let mut dropped = settled(pool, Some(&kind));
+            let lease = pool.lease(&kind, holder);
             let udid = match &lease {
                 Lease::Ready(udid) | Lease::Reset { udid, .. } => udid.clone(),
-                Lease::Create => {
+                Lease::Create(unusable) => {
+                    dropped.extend_from_slice(unusable);
                     let name = format!("agent-xcode pool {holder}");
-                    let udid = simctl::create(&name, &device_type, &runtime)
+                    let udid = simctl::create(&name, &kind.device_type, &kind.runtime)
                         .map_err(|why| failed(why, "see that `xcrun simctl create` works here"))?;
-                    pool.booting(udid.clone(), runtime.clone(), device_type.clone(), holder);
+                    pool.booting(udid.clone(), &kind, holder);
                     udid
                 }
             };
@@ -103,7 +104,9 @@ fn lease(
         let ready = match lease {
             Lease::Ready(_) => simctl::answers(&udid),
             Lease::Reset { apps, .. } => reset(&udid, &apps).and_then(|_| simctl::answers(&udid)),
-            Lease::Create => simctl::boot(&udid, boot_within).and_then(|()| simctl::answers(&udid)),
+            Lease::Create(_) => {
+                simctl::boot(&udid, boot_within).and_then(|()| simctl::answers(&udid))
+            }
         }
         .and_then(|()| simctl::apps(&udid));
         match ready {
@@ -137,7 +140,7 @@ fn lease(
 
 /// The runtime and the device type a lease asks for, each checked; the
 /// newest iOS runtime and the first iPhone when not given.
-fn kind(runtime: Option<&str>, device_type: Option<&str>) -> Result<(String, String), Fault> {
+fn kind(runtime: Option<&str>, device_type: Option<&str>) -> Result<Kind, Fault> {
     let none = |what: String| Fault {
         code: Refusal::NoSimulator,
         message: what,
@@ -165,13 +168,24 @@ fn kind(runtime: Option<&str>, device_type: Option<&str>) -> Result<(String, Str
         Some(device_type) => given(device_type)?,
         None => listed(simctl::first_iphone(), "iPhone device type")?,
     };
-    Ok((runtime, device_type))
+    Ok(Kind {
+        runtime,
+        device_type,
+    })
 }
 
-/// Releases `udid`: resets it, marks it idle for `idle` seconds, and starts
-/// the reaper that deletes it if it is still idle then.
+/// The kind the next lease most likely asks for, the one a lease given none
+/// takes; none when `simctl` does not list it.
+fn likely() -> Option<Kind> {
+    kind(None, None).ok()
+}
+
+/// Releases `udid`: resets it, marks it idle for `idle` seconds, deletes the
+/// devices the pool then drops, and starts the reaper that deletes it if it is
+/// still idle then.
 fn release(udid: &str, idle: u64) -> Answer {
-    let apps = locked(|pool| Ok((settled(pool), pool.releasing(udid))));
+    let likely = likely();
+    let apps = locked(|pool| Ok((settled(pool, likely.as_ref()), pool.releasing(udid))));
     let (dropped, apps) = match apps {
         Ok(found) => found,
         Err(fault) => return Answer::refused(vec![fault]),
@@ -196,9 +210,9 @@ fn release(udid: &str, idle: u64) -> Answer {
             )]);
         }
     };
-    let released = locked(|pool| Ok(pool.release(udid, now(), idle)));
-    if let Err(fault) = released {
-        return Answer::refused(vec![fault]);
+    match locked(|pool| Ok(pool.release(udid, now(), idle, likely.as_ref()))) {
+        Ok(dropped) => delete_all(&dropped),
+        Err(fault) => return Answer::refused(vec![fault]),
     }
     reaper(idle);
     Answer::Released {
@@ -239,22 +253,22 @@ fn reaper(idle: u64) {
     let _ = reap.spawn();
 }
 
-/// Settles the pool and deletes what it dropped: each device idle past its
-/// time, and each booting for a holder that died. A pool with no file holds
-/// nothing, and is left without one.
+/// Settles the pool and deletes what it dropped ([`Pool::settle`]). A pool
+/// with no file holds nothing, and is left without one.
 fn settle() -> Result<Vec<String>, Fault> {
     if !directory().join(FILE).exists() {
         return Ok(Vec::new());
     }
-    let dropped = locked(|pool| Ok(settled(pool)))?;
+    let likely = likely();
+    let dropped = locked(|pool| Ok(settled(pool, likely.as_ref())))?;
     delete_all(&dropped);
     Ok(dropped)
 }
 
 /// Settles `pool` now, with the holders that no longer run: the devices it
 /// dropped, to delete once the lock is let go.
-fn settled(pool: &mut Pool) -> Vec<String> {
-    pool.settle(now(), &dead(&pool.holders()))
+fn settled(pool: &mut Pool, likely: Option<&Kind>) -> Vec<String> {
+    pool.settle(now(), &dead(&pool.holders()), likely)
 }
 
 /// Deletes `udid`, which failed its check or its reset, and drops it from

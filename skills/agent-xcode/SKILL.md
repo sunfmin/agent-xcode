@@ -328,7 +328,7 @@ lease=$(agent-xcode simulator lease --holder $$)
 udid=$(printf '%s' "$lease" | sed -n 's/^{"udid":"\([^"]*\)"}$/\1/p')
 ```
 
-The pool is one file, `agent-xcode/simulators.json` under the user's cache directory (`XDG_CACHE_HOME`, else `~/Library/Caches`), each change made under the lock of `simulators.lock` beside it, so leases at once each get a device of their own. It runs no daemon: each `lease` and `release` first shuts down and deletes every device idle past its time, and each `release` starts a detached `simulator reap` that does so when the device's idle time has passed. A device leased to a process that no longer runs (a gate killed before its trap) is reset and leased again as an idle one. The pool holds no more devices than it has leased at once, and sizes itself no further: factorium's host resource `ios-simulator` bounds how many gates lease at once. Every device it creates is named `agent-xcode pool <holder>`, and only those it deletes.
+The pool is one file, `agent-xcode/simulators.json` under the user's cache directory (`XDG_CACHE_HOME`, else `~/Library/Caches`), each change made under the lock of `simulators.lock` beside it, so leases at once each get a device of their own. It runs no daemon: each `lease` and `release` first shuts down and deletes every device idle past its time, and each `release` starts a detached `simulator reap` that does so when the device's idle time has passed. A device leased to a process that no longer runs (a gate killed before its trap) is reset and leased again as an idle one. Besides the devices leased, the pool keeps at most one booted, since each takes about 14 GB of memory: of those free, one of the kind a lease given no `--runtime` and no `--device-type` takes, else the last one freed; each `lease` and `release` shuts down and deletes the others. A leased device is never taken from its holder. How many gates lease at once, factorium's host resource `ios-simulator` bounds. Every device it creates is named `agent-xcode pool <holder>`, and only those it deletes.
 
 ##### Usage
 
@@ -340,7 +340,7 @@ agent-xcode simulator <COMMAND>
 
 Leases a booted simulator: answers `{"udid": "…"}`, a device of the runtime and the device type asked for, booted, answering, and leased to `--holder` until it is released.
 
-It takes an idle device of the pool, else one whose holder no longer runs (reset first, as a release resets), else creates one (`xcrun simctl create`), boots it and waits until it has booted (`simctl bootstatus <udid> -b`), at most `--boot-within`, so a gate's `xcodebuild` never launches its app on a device still booting. Before it answers it checks the device is booted and answers (`simctl getenv <udid> HOME`); a device that fails is deleted and replaced, once. It records the apps the device lists, so its release uninstalls each other one. It refuses: no iOS runtime or iPhone device type in this Xcode, or a `--runtime` or `--device-type` `simctl` does not list (`no_simulator`); and `simctl` failing twice to create, boot or check a device, naming what it said, or a device twice not booted within `--boot-within` (`simulator_failed`).
+It takes an idle device of the pool, else one whose holder no longer runs (reset first, as a release resets), else shuts down and deletes the idle ones, all of other kinds, creates one (`xcrun simctl create`), boots it and waits until it has booted (`simctl bootstatus <udid> -b`), at most `--boot-within`, so a gate's `xcodebuild` never launches its app on a device still booting. Before it answers it checks the device is booted and answers (`simctl getenv <udid> HOME`); a device that fails is deleted and replaced, once. It records the apps the device lists, so its release uninstalls each other one. It refuses: no iOS runtime or iPhone device type in this Xcode, or a `--runtime` or `--device-type` `simctl` does not list (`no_simulator`); and `simctl` failing twice to create, boot or check a device, naming what it said, or a device twice not booted within `--boot-within` (`simulator_failed`).
 
 ##### Usage
 
@@ -358,9 +358,9 @@ agent-xcode simulator lease [OPTIONS]
 
 #### `agent-xcode simulator release`
 
-Releases a leased simulator: resets it to what a fresh device has, then keeps it booted and idle for the next lease.
+Releases a leased simulator: resets it to what a fresh device has, then keeps it booted and idle for the next lease, or deletes it when another idle one is likelier to be leased.
 
-The reset uninstalls each app the device lists that it did not list at its lease, revokes every privacy grant (`simctl privacy <udid> reset all`), empties its keychain (`simctl keychain <udid> reset`), and sets the light appearance, the default text size and no increased contrast, clears any status bar override and simulated location, and empties the pasteboard. Then it starts a detached `agent-xcode simulator reap --after <idle>`, which shuts the device down and deletes it if it is still idle then. It answers `{"released": "<udid>", "uninstalled": ["<bundle id>", …]}`. It refuses a udid the pool holds no lease of (`not_leased`), and a reset `simctl` fails, deleting the device (`simulator_failed`).
+The reset uninstalls each app the device lists that it did not list at its lease, revokes every privacy grant (`simctl privacy <udid> reset all`), empties its keychain (`simctl keychain <udid> reset`), and sets the light appearance, the default text size and no increased contrast, clears any status bar override and simulated location, and empties the pasteboard. Of the pool's idle devices one then stays booted (`agent-xcode simulator --help`), and it shuts down and deletes the others, this one among them when another stays. Then it starts a detached `agent-xcode simulator reap --after <idle>`, which shuts the device down and deletes it if it is still idle then. It answers `{"released": "<udid>", "uninstalled": ["<bundle id>", …]}`. It refuses a udid the pool holds no lease of (`not_leased`), and a reset `simctl` fails, deleting the device (`simulator_failed`).
 
 ##### Usage
 
@@ -371,7 +371,7 @@ agent-xcode simulator release [OPTIONS] <UDID>
 ##### Arguments
 
 - `<UDID>`: The udid `simulator lease` answered.
-- `--idle <SECONDS>`: How long the device stays booted and idle before it is shut down and deleted, in seconds.
+- `--idle <SECONDS>`: How long the device stays booted and idle before it is shut down and deleted, in seconds; with 0 the release deletes it.
   - Default: `600`
 
 #### `agent-xcode simulator status`
@@ -386,7 +386,7 @@ agent-xcode simulator status
 
 #### `agent-xcode simulator reap`
 
-Waits `--after` seconds, then shuts down and deletes each device of the pool idle past its time, and each booting for a holder that no longer runs: answers `{"reaped": ["<udid>", …]}`. `release` starts one, detached; run by hand it reaps at once.
+Waits `--after` seconds, then shuts down and deletes each device of the pool idle past its time, each idle one but the one that stays booted, and each booting for a holder that no longer runs: answers `{"reaped": ["<udid>", …]}`. `release` starts one, detached; run by hand it reaps at once.
 
 ##### Usage
 
@@ -443,7 +443,7 @@ agent-xcode store push [OPTIONS]
 
 Takes the screenshots: the app's screenshot test run on the 6.9" iPhone and the 13" iPad, each language and scene, each checked and its alpha removed.
 
-It runs `xcodegen generate`, then, for each display, leases a simulator of its newest device type from `agent-xcode simulator`'s pool (the newest `Pro Max` iPhone, the newest `iPad Pro 13-inch`) and runs `xcodebuild test -scheme <Name>Screenshots -destination id=<udid>` (for an app with editions, the first edition's taking `appstore`, `<Name><Edition>Screenshots`), building into `.build/store/`. The test is the app's own, a UI test target in that scheme's test action: it reads `AGENT_XCODE_LOCALES` and `AGENT_XCODE_SCENES` (comma-separated: every locale of `store/`'s editions, and `store/screenshots.toml`'s scenes) and `AGENT_XCODE_SHOTS`, a directory, from its environment (`xcodebuild` passes them as `TEST_RUNNER_AGENT_XCODE_*`), launches the app in each locale (`-AppleLanguages (<locale>)`, `-AppleLocale <locale>`), brings each scene on screen, and writes `XCUIScreen.main.screenshot()`'s PNG to `<AGENT_XCODE_SHOTS>/<locale>/<scene>.png`. Each run's output is in `.build/store/raw/test-<display>.log`. It then writes each as 8-bit RGB laid over white to `.build/store/shots/<locale>/<display>/<nn>-<scene>.png`, `nn` its scene's place, and checks its size is one App Store Connect takes for the display (`APP_IPHONE_67`: 1320x2868 or 1290x2796; `APP_IPAD_PRO_3GEN_129`: 2064x2752 or 2048x2732; either way up).
+It runs `xcodegen generate`, then, for each display, leases a simulator of its newest device type from `agent-xcode simulator`'s pool (the newest `Pro Max` iPhone, the newest `iPad Pro 13-inch`) and runs `xcodebuild test -scheme <Name>Screenshots -destination id=<udid>` (for an app with editions, the first edition's taking `appstore`, `<Name><Edition>Screenshots`), building into `.build/store/`; each simulator is deleted at its release, before the next display's is booted. The test is the app's own, a UI test target in that scheme's test action: it reads `AGENT_XCODE_LOCALES` and `AGENT_XCODE_SCENES` (comma-separated: every locale of `store/`'s editions, and `store/screenshots.toml`'s scenes) and `AGENT_XCODE_SHOTS`, a directory, from its environment (`xcodebuild` passes them as `TEST_RUNNER_AGENT_XCODE_*`), launches the app in each locale (`-AppleLanguages (<locale>)`, `-AppleLocale <locale>`), brings each scene on screen, and writes `XCUIScreen.main.screenshot()`'s PNG to `<AGENT_XCODE_SHOTS>/<locale>/<scene>.png`. Each run's output is in `.build/store/raw/test-<display>.log`. It then writes each as 8-bit RGB laid over white to `.build/store/shots/<locale>/<display>/<nn>-<scene>.png`, `nn` its scene's place, and checks its size is one App Store Connect takes for the display (`APP_IPHONE_67`: 1320x2868 or 1290x2796; `APP_IPAD_PRO_3GEN_129`: 2064x2752 or 2048x2732; either way up).
 
 It answers `{"shots": [{"locale", "display", "scene", "png"}], "findings": [{"finding", "fix"}]}`, `png` a path in the repository. The Mac's screenshots (`APP_DESKTOP`, 2880x1800, 2560x1600, 1440x900 or 1280x800) it does not take: a finding says to put them under `.build/store/shots/<locale>/APP_DESKTOP/`, which `push` uploads.
 
