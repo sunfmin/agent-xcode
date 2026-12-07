@@ -1,0 +1,39 @@
+{
+  "tree": "f71628f785918a728ecd11673007ada1a2c8add9+d1fba762150c532c",
+  "picker": "codex:01a25143-33cf-79f0-9f8b-ca3bf99431f2:default",
+  "author": "claude-code:e0c193ec-ca76-5cd1-b830-30f22edddff1:opus",
+  "picks": {
+    "rust": [
+      {
+        "name": "crates/agent-xcode-core/src/pool.rs:261:13: delete match arm (State::Booting, _) in Device::due",
+        "why": "The killed-lease test keeps the holder alive until its boot finishes, so it may miss a booting entry that needs reaping when its holder dies.",
+        "outcome": "killed",
+        "first_outcome": "killed"
+      },
+      {
+        "name": "crates/agent-xcode-service/src/simctl.rs:142:33: replace match guard status.success() with true in boot",
+        "why": "The concurrency tests let the fake boot succeed, so they miss whether a failed boot is reported correctly when the later readiness check also fails.",
+        "outcome": "killed",
+        "first_outcome": "killed"
+      },
+      {
+        "name": "crates/agent-xcode-service/src/simctl.rs:170:5: replace apps -> Result<Vec<String>, String> with Ok(vec![])",
+        "why": "The new lease tests check device identity and boot order, so they may miss losing the app inventory that a later release uses to preserve preinstalled apps.",
+        "outcome": "killed",
+        "first_outcome": "killed"
+      },
+      {
+        "name": "crates/agent-xcode-service/src/simulator.rs:368:24: replace match guard !cache.is_empty() with true in directory",
+        "why": "The concurrency tests use a populated cache path, so they may miss an empty override putting the boot lock in the wrong directory.",
+        "outcome": "killed",
+        "first_outcome": "killed"
+      }
+    ]
+  },
+  "removed_tests": {
+    "rust": [
+      "crates/agent-xcode/tests/simulator.rs:190: two_leases_at_once_get_two_devices"
+    ]
+  },
+  "added_lines": 70
+}
