@@ -19,8 +19,9 @@ fn simulator_s_verb_is_under_verb() {
         Request::Simulator(Simulator::Release {
             udid: "U".into(),
             idle: 5,
+            off: true,
         }),
-        json!({"command": "simulator", "verb": "release", "udid": "U", "idle": 5}),
+        json!({"command": "simulator", "verb": "release", "udid": "U", "idle": 5, "off": true}),
     );
 }
 

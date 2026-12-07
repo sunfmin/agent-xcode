@@ -891,9 +891,13 @@ fn take(
         &envs,
         &format!("test-{}", display.connect()),
     );
-    // No gate leases a display's device type: it is deleted now, before the
-    // next display's is booted.
-    let _ = simulator::simulator(&Simulator::Release { udid, idle: 0 });
+    // No gate leases a display's device type: it is shut down now, before
+    // the next display's is booted, and kept for the next `store shots`.
+    let _ = simulator::simulator(&Simulator::Release {
+        udid,
+        idle: agent_xcode_core::pool::OFF_SECONDS,
+        off: true,
+    });
     ran
 }
 

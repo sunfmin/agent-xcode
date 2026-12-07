@@ -31,3 +31,4 @@ ignore = [
 "docs/adr/0016-compliance-generated-from-the-declarations.md" = "adr"
 "docs/adr/0017-the-privacy-declarations-held-to-what-the-app-does.md" = "adr"
 "docs/adr/0018-support-speaks-agent-clis-support-contract.md" = "adr"
+"docs/adr/0019-store-shots-devices-kept-shut-down.md" = "adr"
