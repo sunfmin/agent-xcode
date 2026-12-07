@@ -241,6 +241,11 @@ pub(crate) fn reset(udid: &str) -> Result<(), String> {
     Ok(())
 }
 
+/// Shuts `udid` down.
+pub(crate) fn shutdown(udid: &str) -> Result<(), String> {
+    simctl(&["shutdown", udid]).map(drop)
+}
+
 /// Shuts `udid` down, if it runs, and deletes it.
 pub(crate) fn delete(udid: &str) -> Result<(), String> {
     let _ = simctl(&["shutdown", udid]);

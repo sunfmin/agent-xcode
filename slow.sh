@@ -54,4 +54,8 @@ if [ -z "$SUPPORT_BACKEND" ] || [ -z "$SUPPORT_OPERATOR" ]; then
 fi
 export SUPPORT_BACKEND SUPPORT_SESSION SUPPORT_OPERATOR
 
-./samples.sh "$samples" "ios swiftui appstore" "ios,macos swiftui" "ios,macos native" "ios,macos swiftui store,l10n" "ios,macos native l10n gated" "ios,macos swiftui l10n,consent,auth,auth-cn@cn,purchase,telemetry,support,push,compliance@cn editions"
+# The appstore sample runs last: its `store shots` leases a Pro Max and then
+# an iPad, and a lease that creates a device deletes the idle one of another
+# kind, so run before the others it would have the next one boot the default
+# iPhone again. Every other sample leases that iPhone, booted once.
+./samples.sh "$samples" "ios,macos swiftui" "ios,macos native" "ios,macos swiftui store,l10n" "ios,macos native l10n gated" "ios,macos swiftui l10n,consent,auth,auth-cn@cn,purchase,telemetry,support,push,compliance@cn editions" "ios swiftui appstore"

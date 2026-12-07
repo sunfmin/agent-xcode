@@ -485,6 +485,26 @@ fn of_three_types_released_only_the_default_one_stays_booted_until_another_is_cr
 }
 
 #[test]
+fn a_device_released_off_is_shut_down_and_booted_again_by_the_next_lease_of_its_kind() {
+    let host = Host::new("off");
+    let lease = || {
+        let (answer, code) = host.run(&["simulator", "lease", "--device-type", PRO_MAX]);
+        assert_eq!(code, 0, "{answer}");
+        answer["udid"].as_str().unwrap().to_owned()
+    };
+    let udid = lease();
+    let (answer, code) = host.run(&["simulator", "release", &udid, "--off", "--idle", "120"]);
+    assert_eq!(code, 0, "{answer}");
+    let state = fs::read_to_string(host.device(&udid).join("state")).unwrap();
+    assert_eq!(state.trim(), "Shutdown");
+    assert_eq!(host.pool()["devices"][0]["state"], "off");
+    assert_eq!(lease(), udid);
+    assert_eq!(host.calls("create").len(), 1);
+    assert_eq!(host.calls("boot").len(), 2);
+    host.end(&udid);
+}
+
+#[test]
 fn a_device_that_no_longer_answers_is_deleted_and_replaced() {
     let host = Host::new("broken");
     let udid = host.lease();

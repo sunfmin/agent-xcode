@@ -399,7 +399,7 @@ fn a_screenshot_of_a_language_no_listing_has_or_another_platform_s_display_is_no
 }
 
 #[test]
-fn shots_run_the_test_on_a_leased_newest_pro_max_and_leave_no_device() {
+fn shots_run_the_test_on_a_leased_newest_pro_max_and_leave_it_shut_down() {
     let host = Host::new("shots-device");
     fs::write(
         host.app.join("store/screenshots.toml"),
@@ -443,8 +443,16 @@ fn shots_run_the_test_on_a_leased_newest_pro_max_and_leave_no_device() {
         kinds.starts_with("com.apple.CoreSimulator.SimDeviceType.iPhone-18-Pro-Max "),
         "{kinds}"
     );
-    let left = fs::read_dir(host.root.join("xcrun/devices")).unwrap();
-    assert_eq!(left.count(), 0, "the device is deleted at its release");
+    // Kept shut down at its release, for the next `store shots` to boot.
+    let left: Vec<_> = fs::read_dir(host.root.join("xcrun/devices"))
+        .unwrap()
+        .map(|device| fs::read_to_string(device.unwrap().path().join("state")).unwrap())
+        .collect();
+    assert_eq!(
+        left,
+        ["Shutdown\n"],
+        "the device is shut down at its release"
+    );
     let tested = fs::read_to_string(host.root.join("xcodebuild")).unwrap();
     assert!(
         tested.contains("-scheme TallyScreenshots -destination id="),

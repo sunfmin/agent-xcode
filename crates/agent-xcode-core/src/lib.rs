@@ -150,8 +150,9 @@ pub enum Simulator {
         /// seconds.
         boot_within: u64,
     },
-    /// `simulator release`: `udid` reset, then idle for `idle` seconds.
-    Release { udid: String, idle: u64 },
+    /// `simulator release`: `udid` reset, then idle for `idle` seconds, or
+    /// `off`, shut down and kept that long.
+    Release { udid: String, idle: u64, off: bool },
     /// `simulator status`: every device of the pool.
     Status,
     /// `simulator reap`: after `after` seconds, each device idle past its
