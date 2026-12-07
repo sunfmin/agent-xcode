@@ -1,0 +1,39 @@
+{
+  "tree": "ad1495a4d48010a97b11de7d7239932bf1a098dd+db7779d944b5d2c4",
+  "picker": "codex:01a24f81-e566-7162-bd8f-29dc8d321c44:default",
+  "author": "claude-code:92dbcdf2-e2d1-56dd-9f92-f35e99c12112:opus",
+  "picks": {
+    "rust": [
+      {
+        "name": "crates/agent-xcode-core/src/pool.rs:89:9: replace Pool::holders -> Vec<u32> with vec![]",
+        "why": "The core tests pass dead holder IDs directly, so the service could miss abandoned devices if no test exercises holder discovery end to end.",
+        "outcome": "killed",
+        "first_outcome": "killed"
+      },
+      {
+        "name": "crates/agent-xcode-service/src/simctl.rs:142:33: replace match guard status.success() with true in boot",
+        "why": "The replacement-device test exercises a failed readiness check, which may leave an unsuccessful boot exit unchecked.",
+        "outcome": "killed",
+        "first_outcome": "survived"
+      },
+      {
+        "name": "crates/agent-xcode-service/src/simulator.rs:317:24: replace match guard !cache.is_empty() with true in directory",
+        "why": "A test with a populated cache path cannot catch an explicitly empty XDG_CACHE_HOME bypassing the fallback.",
+        "outcome": "killed",
+        "first_outcome": "killed"
+      },
+      {
+        "name": "crates/agent-xcode-skeleton/src/store.rs:297:21: replace && with || in scenes",
+        "why": "The rewritten screenshot test uses valid scene names, so it cannot catch the guard accepting an empty name or one with forbidden characters.",
+        "outcome": "killed",
+        "first_outcome": "killed"
+      }
+    ]
+  },
+  "removed_tests": {
+    "rust": [
+      "crates/agent-xcode/tests/store.rs:400: shots_lease_a_simulator_of_the_newest_pro_max_and_run_the_test_on_it"
+    ]
+  },
+  "added_lines": 90
+}

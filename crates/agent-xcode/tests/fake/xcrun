@@ -9,6 +9,7 @@
 # FAKE_XCRUN_BOOTED_WHEN=<file> holds each boot until that file exists, so a
 # test decides when a boot ends rather than a clock (one never made: a boot
 # that never ends);
+# FAKE_XCRUN_BOOT_FAILS makes each boot fail, saying why on stderr;
 # FAKE_XCRUN_NO_RUNTIMES lists no runtime.
 # A real device's reset is held by tests/simulator_device.rs.
 set -eu
@@ -55,6 +56,10 @@ create)
 	;;
 bootstatus)
 	exists "$1"
+	if [ -n "${FAKE_XCRUN_BOOT_FAILS:-}" ]; then
+		echo "Unable to boot device: the stand-in refuses" >&2
+		exit 149
+	fi
 	if [ -n "${FAKE_XCRUN_BOOTED_WHEN:-}" ]; then
 		while [ ! -e "$FAKE_XCRUN_BOOTED_WHEN" ]; do sleep 0.1; done
 	fi

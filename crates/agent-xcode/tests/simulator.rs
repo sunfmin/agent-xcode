@@ -468,3 +468,18 @@ fn a_boot_slower_than_its_bound_is_refused_naming_the_boot() {
     assert!(host.drained(), "the pool still holds {}", host.pool());
     fs::remove_dir_all(&host.dir).unwrap();
 }
+
+#[test]
+fn a_boot_that_fails_is_refused_with_what_simctl_said() {
+    let host = Host::new("failboot");
+    let mut command = host.command(&["simulator", "lease"]);
+    command.env("FAKE_XCRUN_BOOT_FAILS", "1");
+    let (answer, code) = answer(command);
+    assert_eq!(code, 1, "{answer}");
+    assert_eq!(answer["faults"][0]["code"], "simulator_failed");
+    let message = answer["faults"][0]["message"].as_str().unwrap();
+    assert!(message.contains("bootstatus"), "{answer}");
+    assert!(message.contains("the stand-in refuses"), "{answer}");
+    assert!(host.drained(), "the pool still holds {}", host.pool());
+    fs::remove_dir_all(&host.dir).unwrap();
+}

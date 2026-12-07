@@ -1,0 +1,29 @@
+{
+  "tip": "ad1495a4d48010a97b11de7d7239932bf1a098dd",
+  "from": "12c6eddafebcf5c9477a2a86d6516685c8e52c5b",
+  "pool": 43,
+  "drawn": {
+    "rust": [
+      {
+        "name": "crates/agent-xcode-core/src/pool.rs:253:9: replace Device::free -> bool with true",
+        "outcome": "killed"
+      },
+      {
+        "name": "crates/agent-xcode-service/src/simulator.rs:271:5: replace settled -> Vec<String> with vec![String::new()]",
+        "outcome": "killed"
+      },
+      {
+        "name": "crates/agent-xcode-core/src/pool.rs:248:9: replace Device::rank -> (bool, Option<u64>) with (true, None)",
+        "outcome": "killed"
+      },
+      {
+        "name": "crates/agent-xcode-service/src/simulator.rs:271:5: replace settled -> Vec<String> with vec![\"xyzzy\".into()]",
+        "outcome": "killed"
+      },
+      {
+        "name": "crates/agent-xcode-core/src/pool.rs:242:22: replace == with != in Device::is",
+        "outcome": "killed"
+      }
+    ]
+  }
+}
