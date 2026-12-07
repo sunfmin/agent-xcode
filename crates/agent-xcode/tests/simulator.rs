@@ -186,36 +186,64 @@ fn answer(mut command: Command) -> (serde_json::Value, i32) {
     (answer, output.status.code().expect("the binary exits"))
 }
 
+/// A lease run in the background, with `args`, whose boot is held until
+/// `booted` exists: its stderr is written to `<name>.err` in the host's
+/// directory, where [`Host::waits`] reads it.
+fn held_lease(host: &Host, name: &str, booted: &Path, args: &[&str]) -> std::process::Child {
+    let mut command = host.command(&[&["simulator", "lease"], args].concat());
+    command
+        .env("FAKE_XCRUN_BOOTED_WHEN", booted)
+        .stdout(Stdio::piped())
+        .stderr(fs::File::create(host.dir.join(format!("{name}.err"))).unwrap());
+    command.spawn().unwrap()
+}
+
+/// The udid a lease run with [`held_lease`] answered.
+fn leased(lease: std::process::Child) -> String {
+    let output = lease.wait_with_output().unwrap();
+    let answer: serde_json::Value = serde_json::from_slice(&output.stdout).unwrap();
+    assert_eq!(output.status.code(), Some(0), "{answer}");
+    answer["udid"].as_str().unwrap().to_owned()
+}
+
+impl Host {
+    /// Whether the lease run with [`held_lease`] as `name` said it waits for
+    /// another lease's boot.
+    fn waits(&self, name: &str) -> bool {
+        fs::read_to_string(self.dir.join(format!("{name}.err")))
+            .unwrap_or_default()
+            .lines()
+            .any(|line| line.starts_with(r#"{"waiting":"#))
+    }
+}
+
 #[test]
-fn two_leases_at_once_get_two_devices() {
+fn two_leases_at_once_get_two_devices_booted_one_after_the_other() {
     let host = Host::new("two");
-    // Each boot is held until the test makes this file, and it does only
-    // once the stand-in has created two devices: the second lease takes the
-    // pool's lock while the first one's device is still booting, whatever
-    // the host's load, rather than as a one-second boot might have it.
+    // Each boot is held until the test makes this file: the second lease
+    // comes to its boot while the first one's device is still booting,
+    // whatever the host's load. It waits for that boot to end; before it
+    // waited, both boots began at once.
     let booted = host.dir.join("booted");
-    let leases: Vec<_> = (0..2)
-        .map(|_| {
-            let mut command = host.command(&["simulator", "lease"]);
-            command.env("FAKE_XCRUN_BOOTED_WHEN", &booted);
-            command.stdout(Stdio::piped()).spawn().unwrap()
-        })
-        .collect();
-    until("both leases to create a device", || {
-        host.calls("create").len() == 2
-    });
-    assert!(host.calls("boot").is_empty(), "{:?}", host.calls(""));
+    let leases = [
+        held_lease(&host, "a", &booted, &[]),
+        held_lease(&host, "b", &booted, &[]),
+    ];
+    until(
+        "one lease to wait for the other's boot, or two boots",
+        || {
+            let began = host.calls("began-boot").len();
+            (began == 1 && (host.waits("a") || host.waits("b"))) || began == 2
+        },
+    );
+    assert_eq!(host.calls("began-boot").len(), 1, "{:?}", host.calls(""));
+    assert_eq!(host.calls("create").len(), 1, "{:?}", host.calls(""));
     fs::write(&booted, "").unwrap();
-    let udids: Vec<String> = leases
-        .into_iter()
-        .map(|lease| {
-            let output = lease.wait_with_output().unwrap();
-            let answer: serde_json::Value = serde_json::from_slice(&output.stdout).unwrap();
-            answer["udid"].as_str().unwrap().to_owned()
-        })
-        .collect();
+    let udids = leases.map(leased);
     assert_ne!(udids[0], udids[1]);
     assert_eq!(host.calls("create").len(), 2);
+    assert_eq!(host.calls("boot").len(), 2);
+    assert!(host.calls("overlap").is_empty(), "{:?}", host.calls(""));
     let (status, _) = host.run(&["simulator", "status"]);
     let devices = status["devices"].as_array().unwrap();
     assert_eq!(devices.len(), 2, "{status}");
@@ -228,6 +256,87 @@ fn two_leases_at_once_get_two_devices() {
     let (answer, code) = host.run(&["simulator", "release", &udids[0], "--idle", "1"]);
     assert_eq!(code, 0, "{answer}");
     host.end(&udids[1]);
+}
+
+#[test]
+fn a_lease_of_an_idle_device_answers_while_another_boots() {
+    let host = Host::new("idleboot");
+    let idle = host.lease();
+    let booted = host.dir.join("booted");
+    let booting = held_lease(&host, "booting", &booted, &[]);
+    until("the second device's boot to begin", || {
+        host.calls("began-boot").len() == 2
+    });
+    let (answer, code) = host.run(&["simulator", "release", &idle, "--idle", "120"]);
+    assert_eq!(code, 0, "{answer}");
+    assert_eq!(host.lease(), idle);
+    assert_eq!(host.calls("boot").len(), 1, "{:?}", host.calls(""));
+    fs::write(&booted, "").unwrap();
+    let other = leased(booting);
+    let (answer, code) = host.run(&["simulator", "release", &idle, "--idle", "1"]);
+    assert_eq!(code, 0, "{answer}");
+    host.end(&other);
+}
+
+#[test]
+fn a_lease_waiting_for_a_boot_takes_a_device_released_meanwhile() {
+    let host = Host::new("meanwhile");
+    let first = host.lease();
+    let booted = host.dir.join("booted");
+    let booting = held_lease(&host, "booting", &booted, &[]);
+    until("the second device's boot to begin", || {
+        host.calls("began-boot").len() == 2
+    });
+    let waiting = held_lease(&host, "waiting", &booted, &[]);
+    until("the third lease to wait for the boot", || {
+        host.waits("waiting")
+    });
+    let (answer, code) = host.run(&["simulator", "release", &first, "--idle", "120"]);
+    assert_eq!(code, 0, "{answer}");
+    fs::write(&booted, "").unwrap();
+    let other = leased(booting);
+    assert_eq!(leased(waiting), first);
+    assert_eq!(host.calls("create").len(), 2, "{:?}", host.calls(""));
+    let (answer, code) = host.run(&["simulator", "release", &first, "--idle", "1"]);
+    assert_eq!(code, 0, "{answer}");
+    host.end(&other);
+}
+
+#[test]
+fn a_booting_lease_killed_does_not_block_the_next() {
+    let host = Host::new("killed");
+    // The killed lease's holder, kept alive until its device's boot has
+    // ended, so the pool keeps that device booting until then.
+    let mut holder = Command::new("/bin/sleep").arg("600").spawn().unwrap();
+    let booted = host.dir.join("booted");
+    let mut killed = held_lease(
+        &host,
+        "killed",
+        &booted,
+        &["--holder", &holder.id().to_string()],
+    );
+    until("the killed lease's boot to begin", || {
+        host.calls("began-boot").len() == 1
+    });
+    killed.kill().unwrap();
+    killed.wait().unwrap();
+    // Its boot, the stand-in's, still runs: only the lease was killed.
+    let mut next = host.command(&["simulator", "lease"]);
+    let mut next = next.stdout(Stdio::piped()).spawn().unwrap();
+    until("the next lease to answer", || {
+        next.try_wait().unwrap().is_some()
+    });
+    let udid = leased(next);
+    assert_eq!(host.calls("create").len(), 2, "{:?}", host.calls(""));
+    // The killed lease's boot ends, then its holder: the next release drops
+    // its device, so nothing outlives the test.
+    fs::write(&booted, "").unwrap();
+    until("the killed lease's boot to end", || {
+        host.calls("boot").len() == 2
+    });
+    holder.kill().unwrap();
+    holder.wait().unwrap();
+    host.end(&udid);
 }
 
 #[test]

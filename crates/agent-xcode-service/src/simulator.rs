@@ -4,7 +4,7 @@
 //! file, the clock and which holders run, and does it through `simctl`.
 
 use std::{
-    fs::{self, File},
+    fs::{self, File, TryLockError},
     path::PathBuf,
     process::{Command, Stdio},
     thread,
@@ -80,23 +80,7 @@ fn lease(
     };
     let mut said = Vec::new();
     for _ in 0..TRIES {
-        let taken = locked(|pool| {
-            let mut dropped = settled(pool, Some(&kind));
-            let lease = pool.lease(&kind, holder);
-            let udid = match &lease {
-                Lease::Ready(udid) | Lease::Reset { udid, .. } => udid.clone(),
-                Lease::Create(unusable) => {
-                    dropped.extend_from_slice(unusable);
-                    let name = format!("agent-xcode pool {holder}");
-                    let udid = simctl::create(&name, &kind.device_type, &kind.runtime)
-                        .map_err(|why| failed(why, "see that `xcrun simctl create` works here"))?;
-                    pool.booting(udid.clone(), &kind, holder);
-                    udid
-                }
-            };
-            Ok((dropped, lease, udid))
-        });
-        let (dropped, lease, udid) = match taken {
+        let (turn, dropped, lease, udid) = match take(&kind, holder) {
             Ok(taken) => taken,
             Err(fault) => return Answer::refused(vec![fault]),
         };
@@ -109,6 +93,7 @@ fn lease(
             }
         }
         .and_then(|()| simctl::apps(&udid));
+        drop(turn);
         match ready {
             Ok(apps) => {
                 let recorded = locked(|pool| Ok(pool.leased(&udid, apps)));
@@ -136,6 +121,72 @@ fn lease(
         ),
         "see that `xcrun simctl bootstatus <udid> -b` boots a simulator here; on a loaded host give a boot longer with `--boot-within <seconds>`; each device that failed is deleted",
     )])
+}
+
+/// A device of `kind` for `holder` from the pool, an idle or a stale one as
+/// [`Pool::lease`] decides, else one created: the pool's turn to boot, held
+/// when it created one, the devices dropped, to delete, the lease and its
+/// udid. A lease that has to create a device waits for the turn first, and
+/// then looks at the pool again: one may have been released meanwhile.
+#[allow(clippy::type_complexity)]
+fn take(kind: &Kind, holder: u32) -> Result<(Option<File>, Vec<String>, Lease, String), Fault> {
+    let mut turn = None;
+    loop {
+        let waited = turn.is_some();
+        let taken = locked(|pool| {
+            let mut dropped = settled(pool, Some(kind));
+            let before = pool.clone();
+            let lease = pool.lease(kind, holder);
+            let udid = match &lease {
+                Lease::Ready(udid) | Lease::Reset { udid, .. } => udid.clone(),
+                Lease::Create(_) if !waited => {
+                    *pool = before;
+                    return Ok(Err(dropped));
+                }
+                Lease::Create(unusable) => {
+                    dropped.extend_from_slice(unusable);
+                    let name = format!("agent-xcode pool {holder}");
+                    let udid = simctl::create(&name, &kind.device_type, &kind.runtime)
+                        .map_err(|why| failed(why, "see that `xcrun simctl create` works here"))?;
+                    pool.booting(udid.clone(), kind, holder);
+                    udid
+                }
+            };
+            Ok(Ok((dropped, lease, udid)))
+        })?;
+        match taken {
+            Ok((dropped, lease, udid)) => {
+                let turn = turn.filter(|_| matches!(lease, Lease::Create(_)));
+                return Ok((turn, dropped, lease, udid));
+            }
+            Err(dropped) => {
+                delete_all(&dropped);
+                turn = Some(boot_turn()?);
+            }
+        }
+    }
+}
+
+/// The pool's turn to boot a device, its lock `simulators.boot.lock` held
+/// until the file is dropped, or its process ends: waits while another lease
+/// holds it, saying so on stderr. Only the creation and the boot of a device
+/// take it, since boots at once are what load the host most; nothing else of
+/// the pool waits for it.
+fn boot_turn() -> Result<File, Fault> {
+    let lock = opened("simulators.boot.lock")?;
+    match lock.try_lock() {
+        Ok(()) => Ok(lock),
+        Err(TryLockError::WouldBlock) => {
+            eprintln!(
+                "{}",
+                serde_json::json!({"waiting": "another lease of the pool is booting a device: this one looks at the pool again once that boot ends, and boots one only if it still has to"})
+            );
+            lock.lock()
+                .map_err(|error| unwritable(format!("could not be locked: {error}")))?;
+            Ok(lock)
+        }
+        Err(TryLockError::Error(error)) => Err(unwritable(format!("could not be locked: {error}"))),
+    }
 }
 
 /// The runtime and the device type a lease asks for, each checked; the
@@ -324,15 +375,7 @@ fn directory() -> PathBuf {
 /// when `change` succeeds.
 fn locked<T>(change: impl FnOnce(&mut Pool) -> Result<T, Fault>) -> Result<T, Fault> {
     let dir = directory();
-    let unwritable = |why: String| {
-        failed(
-            format!("the pool's file in {} {why}", dir.display()),
-            "see that the user's cache directory is writable",
-        )
-    };
-    fs::create_dir_all(&dir).map_err(|error| unwritable(format!("could not be made: {error}")))?;
-    let lock = File::create(dir.join("simulators.lock"))
-        .map_err(|error| unwritable(format!("could not be locked: {error}")))?;
+    let lock = opened("simulators.lock")?;
     lock.lock()
         .map_err(|error| unwritable(format!("could not be locked: {error}")))?;
     let file = dir.join(FILE);
@@ -349,6 +392,22 @@ fn locked<T>(change: impl FnOnce(&mut Pool) -> Result<T, Fault>) -> Result<T, Fa
         .and_then(|()| fs::rename(&beside, &file))
         .map_err(|error| unwritable(format!("could not be written: {error}")))?;
     Ok(answer)
+}
+
+/// The lock file `name` in the pool's directory, both made when missing.
+fn opened(name: &str) -> Result<File, Fault> {
+    let dir = directory();
+    fs::create_dir_all(&dir).map_err(|error| unwritable(format!("could not be made: {error}")))?;
+    File::create(dir.join(name))
+        .map_err(|error| unwritable(format!("could not be locked: {error}")))
+}
+
+/// A fault of the pool's file: `why` it failed.
+fn unwritable(why: String) -> Fault {
+    failed(
+        format!("the pool's file in {} {why}", directory().display()),
+        "see that the user's cache directory is writable",
+    )
 }
 
 /// A `simulator_failed` fault: `why`, and its fix.

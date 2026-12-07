@@ -5,7 +5,9 @@
 # $FAKE_XCRUN_STATE: devices/<udid>/{state,kind,apps/<bundle id>}, a
 # devices/<udid>/silent making its launchd tell nothing (getenv fails while
 # listapps answers), and `calls`, one line per call that changes a device,
-# written once the change is made: a test waits on it.
+# written once the change is made: a test waits on it. A boot records
+# `began-boot <udid>` as it starts, and `overlap <udid>` when another device's
+# boot had begun and not yet ended: devices/<udid>/booting marks one booting.
 # FAKE_XCRUN_BOOTED_WHEN=<file> holds each boot until that file exists, so a
 # test decides when a boot ends rather than a clock (one never made: a boot
 # that never ends);
@@ -56,6 +58,12 @@ create)
 	;;
 bootstatus)
 	exists "$1"
+	for other in "$state"/devices/*/booting; do
+		[ -e "$other" ] && called overlap "$1"
+		break
+	done
+	touch "$(device "$1")/booting"
+	called began-boot "$1"
 	if [ -n "${FAKE_XCRUN_BOOT_FAILS:-}" ]; then
 		echo "Unable to boot device: the stand-in refuses" >&2
 		exit 149
@@ -63,6 +71,7 @@ bootstatus)
 	if [ -n "${FAKE_XCRUN_BOOTED_WHEN:-}" ]; then
 		while [ ! -e "$FAKE_XCRUN_BOOTED_WHEN" ]; do sleep 0.1; done
 	fi
+	rm -f "$(device "$1")/booting"
 	echo Booted >"$(device "$1")/state"
 	called boot "$1"
 	;;
