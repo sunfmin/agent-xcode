@@ -13,7 +13,7 @@ use std::{
 
 use agent_xcode_core::{
     Answer, Fault, Refusal, Simulator,
-    pool::{Kind, Lease, Pool},
+    pool::{self, Kind, Lease, Pool},
 };
 
 use crate::simctl;
@@ -146,9 +146,11 @@ fn take(kind: &Kind, holder: u32) -> Result<(Option<File>, Vec<String>, Lease, S
                 Lease::Boot(udid) => udid.clone(),
                 Lease::Create(unusable) => {
                     dropped.extend_from_slice(unusable);
-                    let name = format!("agent-xcode pool {holder}");
-                    let udid = simctl::create(&name, &kind.device_type, &kind.runtime)
-                        .map_err(|why| failed(why, "see that `xcrun simctl create` works here"))?;
+                    let udid =
+                        simctl::create(&pool::name(holder), &kind.device_type, &kind.runtime)
+                            .map_err(|why| {
+                                failed(why, "see that `xcrun simctl create` works here")
+                            })?;
                     pool.booting(udid.clone(), kind, holder);
                     udid
                 }
@@ -326,9 +328,19 @@ fn settle() -> Result<Vec<String>, Fault> {
 }
 
 /// Settles `pool` now, with the holders that no longer run: the devices it
-/// dropped, to delete once the lock is let go.
+/// dropped and those it lost ([`Pool::lost`]), to delete once the lock is let
+/// go. A lease creates its device and records it under one hold of the lock,
+/// so none is lost for being created now. When `simctl` lists no devices, the
+/// lost ones wait for the next settling.
 fn settled(pool: &mut Pool, likely: Option<&Kind>) -> Vec<String> {
-    pool.settle(now(), &dead(&pool.holders()), likely)
+    let lost = pool.lost(simctl::devices().unwrap_or_default());
+    let mut dropped = pool.settle(now(), &dead(&pool.holders()), likely);
+    for (udid, holder) in lost {
+        if !dead(&[holder]).is_empty() {
+            dropped.push(udid);
+        }
+    }
+    dropped
 }
 
 /// Deletes `udid`, which failed its check or its reset, and drops it from

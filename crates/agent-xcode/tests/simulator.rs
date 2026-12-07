@@ -3,6 +3,8 @@
 //! a pool and a stand-in of its own. A real device's reset is held by
 //! tests/simulator_device.rs.
 
+mod stand_in;
+
 use std::{
     fs,
     path::{Path, PathBuf},
@@ -41,8 +43,7 @@ impl Host {
         ));
         let _ = fs::remove_dir_all(&dir);
         fs::create_dir_all(dir.join("bin")).unwrap();
-        let fake = Path::new(env!("CARGO_MANIFEST_DIR")).join("tests/fake/xcrun");
-        std::os::unix::fs::symlink(fake, dir.join("bin/xcrun")).unwrap();
+        stand_in::link(&dir.join("bin"));
         Host {
             xdg_cache: dir.join("cache"),
             caches: dir.join("cache"),
@@ -71,10 +72,7 @@ impl Host {
             .env("HOME", &self.dir)
             .env("XDG_CACHE_HOME", &self.xdg_cache)
             .env("FAKE_XCRUN_STATE", self.dir.join("xcrun"))
-            .env(
-                "PATH",
-                format!("{}:/usr/bin:/bin", self.dir.join("bin").display()),
-            );
+            .env("PATH", self.dir.join("bin"));
         // Where an instrumented binary writes its coverage (slimfit's run):
         // without it, into the directory it runs in.
         if let Some(profile) = std::env::var_os("LLVM_PROFILE_FILE") {
@@ -397,6 +395,42 @@ fn a_dead_holders_lease_is_reset_and_leased_again() {
 }
 
 #[test]
+fn a_device_the_pool_lost_is_deleted_once_its_holder_is_gone() {
+    let host = Host::new("lost");
+    let udid = host.lease();
+    let mut gone = Command::new("/usr/bin/true").spawn().unwrap();
+    gone.wait().unwrap();
+    let dead = format!("agent-xcode pool {}", gone.id());
+    // Devices the pool's file does not hold.
+    let lost = |udid: &str, name: &str| {
+        fs::create_dir_all(host.device(udid)).unwrap();
+        fs::write(host.device(udid).join("state"), "Booted").unwrap();
+        fs::write(host.device(udid).join("name"), name).unwrap();
+    };
+    let alive = format!("agent-xcode pool {}", std::process::id());
+    lost("ALIVE", &alive);
+    lost("OTHER", "iPhone 18 Pro");
+    let commands: [&[&str]; 3] = [
+        &["simulator", "release", &udid, "--idle", "120"],
+        &["simulator", "lease"],
+        &["simulator", "reap"],
+    ];
+    for command in commands {
+        lost("LOST", &dead);
+        let (answer, code) = host.run(command);
+        assert_eq!(code, 0, "{answer}");
+        assert!(!host.device("LOST").exists(), "after {command:?}");
+        assert!(host.device("ALIVE").exists(), "after {command:?}");
+        assert!(host.device("OTHER").exists(), "after {command:?}");
+        if command[1] == "reap" {
+            assert_eq!(answer, serde_json::json!({"reaped": ["LOST"]}));
+        }
+    }
+    assert!(host.device(&udid).exists(), "the pool's own device stays");
+    host.end(&udid);
+}
+
+#[test]
 fn a_device_idle_past_its_time_is_deleted_with_no_command_run() {
     let host = Host::new("idle");
     let udid = host.lease();
@@ -532,6 +566,16 @@ fn a_device_whose_launchd_does_not_answer_is_deleted_and_replaced() {
     assert_ne!(replaced, udid);
     assert!(!host.device(&udid).exists());
     host.end(&replaced);
+}
+
+#[test]
+fn a_command_that_outlives_the_stand_in_never_runs_the_real_xcrun() {
+    let host = Host::new("outlives");
+    fs::remove_file(host.dir.join("bin/xcrun")).unwrap();
+    // A runtime no `simctl` lists, so even the real one would only list.
+    let (answer, _) = host.run(&["simulator", "lease", "--runtime", "none"]);
+    assert_eq!(answer["faults"][0]["code"], "simulator_failed", "{answer}");
+    host.remove();
 }
 
 #[test]

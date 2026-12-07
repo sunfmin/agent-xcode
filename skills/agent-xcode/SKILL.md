@@ -328,7 +328,7 @@ lease=$(agent-xcode simulator lease --holder $$)
 udid=$(printf '%s' "$lease" | sed -n 's/^{"udid":"\([^"]*\)"}$/\1/p')
 ```
 
-The pool is one file, `agent-xcode/simulators.json` under the user's cache directory (`XDG_CACHE_HOME`, else `~/Library/Caches`), each change made under the lock of `simulators.lock` beside it, so leases at once each get a device of their own. It runs no daemon: each `lease` and `release` first shuts down and deletes every device idle past its time, and each `release` starts a detached `simulator reap` that does so when the device's idle time has passed. A device leased to a process that no longer runs (a gate killed before its trap) is reset and leased again as an idle one. Besides the devices leased, the pool keeps at most one booted, since each takes about 14 GB of memory: of those free, one of the kind a lease given no `--runtime` and no `--device-type` takes, else the last one freed; each `lease` and `release` shuts down and deletes the others. Devices released `--off` are kept shut down, using no memory, until their time passes. A leased device is never taken from its holder. How many gates lease at once, factorium's host resource `ios-simulator` bounds. Every device it creates is named `agent-xcode pool <holder>`, and only those it deletes.
+The pool is one file, `agent-xcode/simulators.json` under the user's cache directory (`XDG_CACHE_HOME`, else `~/Library/Caches`), each change made under the lock of `simulators.lock` beside it, so leases at once each get a device of their own. It runs no daemon: each `lease` and `release` first shuts down and deletes every device idle past its time, and each `release` starts a detached `simulator reap` that does so when the device's idle time has passed. A device leased to a process that no longer runs (a gate killed before its trap) is reset and leased again as an idle one. Besides the devices leased, the pool keeps at most one booted, since each takes about 14 GB of memory: of those free, one of the kind a lease given no `--runtime` and no `--device-type` takes, else the last one freed; each `lease` and `release` shuts down and deletes the others. Devices released `--off` are kept shut down, using no memory, until their time passes. A leased device is never taken from its holder. How many gates lease at once, factorium's host resource `ios-simulator` bounds. Every device it creates is named `agent-xcode pool <holder>`, and only those it deletes: each `lease`, `release` and `reap` also shuts down and deletes a device so named that the file does not hold, once the process in its name no longer runs. So give no device of your own such a name, and use one `XDG_CACHE_HOME` for every lease of the user: a pool under another takes this one's devices for lost.
 
 ##### Usage
 
@@ -387,7 +387,7 @@ agent-xcode simulator status
 
 #### `agent-xcode simulator reap`
 
-Waits `--after` seconds, then shuts down and deletes each device of the pool idle or off past its time, each idle one but the one that stays booted, and each booting for a holder that no longer runs: answers `{"reaped": ["<udid>", …]}`. `release` starts one, detached; run by hand it reaps at once.
+Waits `--after` seconds, then shuts down and deletes each device of the pool idle or off past its time, each idle one but the one that stays booted, each booting for a holder that no longer runs, and each the pool named but its file does not hold, its holder gone: answers `{"reaped": ["<udid>", …]}`. `release` starts one, detached; run by hand it reaps at once.
 
 ##### Usage
 

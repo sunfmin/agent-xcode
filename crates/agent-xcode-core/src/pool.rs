@@ -21,6 +21,22 @@ pub const OFF_SECONDS: u64 = 7 * 86_400;
 /// given: 5 minutes, room for a boot on a loaded host.
 pub const BOOT_WITHIN: u64 = 300;
 
+/// What the name of every device the pool creates starts with, its holder
+/// after it.
+const NAMED: &str = "agent-xcode pool ";
+
+/// The name of a device created for `holder`.
+pub fn name(holder: u32) -> String {
+    format!("{NAMED}{holder}")
+}
+
+/// The holder a device named `name` was created for; none when the pool
+/// did not name it.
+fn named_for(name: &str) -> Option<u32> {
+    let holder = name.strip_prefix(NAMED)?.parse().ok()?;
+    (self::name(holder) == name).then_some(holder)
+}
+
 /// The pool: every device it holds, in the order they were created.
 #[derive(Clone, Debug, Default, PartialEq, Eq, Serialize, Deserialize)]
 pub struct Pool {
@@ -106,6 +122,22 @@ impl Pool {
             }
         }
         holders
+    }
+
+    /// Of the devices `simctl` lists, each `(udid, name)`, those the pool
+    /// named and does not hold, each with the holder in its name: lost when
+    /// a lease died between creating one and recording it, or `simctl` failed
+    /// to delete one dropped. Each is to delete once that holder is gone.
+    pub fn lost(&self, listed: Vec<(String, String)>) -> Vec<(String, u32)> {
+        let mut lost = Vec::new();
+        for (udid, name) in listed {
+            if let Some(holder) = named_for(&name)
+                && !self.devices.iter().any(|device| device.udid == udid)
+            {
+                lost.push((udid, holder));
+            }
+        }
+        lost
     }
 
     /// Settles the pool at `now`, `dead` the holders that no longer run:
@@ -441,6 +473,20 @@ mod tests {
         pool.booting("A".into(), &iphone(), 10);
         assert_eq!(pool.settle(100, &[11], None), NONE);
         assert_eq!(pool.settle(100, &[10], None), ["A"]);
+    }
+
+    #[test]
+    fn only_a_device_the_pool_named_and_does_not_hold_is_lost() {
+        let pool = leased(&[("Held", iphone())], &[]);
+        let listed = [
+            ("Held", name(10)),
+            ("Lost", name(18664)),
+            ("Phone", "iPhone 18 Pro".into()),
+            ("Word", "agent-xcode pool mine".into()),
+            ("Signed", "agent-xcode pool +7".into()),
+        ];
+        let listed = listed.map(|(udid, name)| (String::from(udid), name));
+        assert_eq!(pool.lost(listed.into()), [("Lost".into(), 18664)]);
     }
 
     #[test]

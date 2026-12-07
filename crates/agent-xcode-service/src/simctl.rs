@@ -114,6 +114,22 @@ pub(crate) fn knows(identifier: &str) -> Result<bool, String> {
     Ok(named(&runtimes, "runtimes") || named(&types, "devicetypes"))
 }
 
+/// Every device `simctl` lists, of any runtime and in any state: its udid
+/// and its name.
+pub(crate) fn devices() -> Result<Vec<(String, String)>, String> {
+    let listed = listed(&["devices"])?;
+    let runtimes = listed["devices"].as_object().cloned().unwrap_or_default();
+    Ok(runtimes
+        .values()
+        .filter_map(|devices| devices.as_array())
+        .flatten()
+        .filter_map(|device| {
+            let udid = device["udid"].as_str()?;
+            Some((String::from(udid), String::from(device["name"].as_str()?)))
+        })
+        .collect())
+}
+
 /// Creates a device named `name`: its udid.
 pub(crate) fn create(name: &str, device_type: &str, runtime: &str) -> Result<String, String> {
     let output = simctl(&["create", name, device_type, runtime])?;
