@@ -13,7 +13,6 @@ use std::{
 
 use agent_xcode_core::{
     Answer, Change, Fault, Finding, Refusal, Shot, Simulator, Store, StoreAction, Version,
-    pool::IDLE_SECONDS,
 };
 use agent_xcode_skeleton::{
     connect,
@@ -892,10 +891,9 @@ fn take(
         &envs,
         &format!("test-{}", display.connect()),
     );
-    let _ = simulator::simulator(&Simulator::Release {
-        udid,
-        idle: IDLE_SECONDS,
-    });
+    // No gate leases a display's device type: it is deleted now, before the
+    // next display's is booted.
+    let _ = simulator::simulator(&Simulator::Release { udid, idle: 0 });
     ran
 }
 

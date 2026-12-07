@@ -19,6 +19,10 @@ const BINARY: &str = env!("CARGO_BIN_EXE_agent-xcode");
 const RUNTIME: &str = "com.apple.CoreSimulator.SimRuntime.iOS-27-2";
 const IPHONE: &str = "com.apple.CoreSimulator.SimDeviceType.iPhone-18-Pro";
 
+/// Two other device types the stand-in lists.
+const PRO_MAX: &str = "com.apple.CoreSimulator.SimDeviceType.iPhone-18-Pro-Max";
+const IPAD: &str = "com.apple.CoreSimulator.SimDeviceType.iPad-Pro-13-inch-M5";
+
 /// A pool and a stand-in of one test's own, under the system's temporary
 /// directory.
 struct Host {
@@ -299,6 +303,42 @@ fn a_device_idle_past_its_time_is_deleted_with_no_command_run() {
     assert!(!host.device(&udid).exists());
     assert_eq!(host.calls("delete"), [format!("delete {udid}")]);
     host.remove();
+}
+
+#[test]
+fn of_three_types_released_only_the_default_one_stays_booted_until_another_is_created() {
+    let host = Host::new("types");
+    let lease = |device_type: &str| {
+        let (answer, code) = host.run(&["simulator", "lease", "--device-type", device_type]);
+        assert_eq!(code, 0, "{answer}");
+        answer["udid"].as_str().unwrap().to_owned()
+    };
+    // The devices the stand-in still has, and the pool's with their states.
+    let held = || {
+        let (status, _) = host.run(&["simulator", "status"]);
+        let devices = status["devices"].as_array().unwrap().clone();
+        let pool: Vec<(String, String)> = devices
+            .iter()
+            .map(|device| {
+                let text = |key: &str| device[key].as_str().unwrap().to_owned();
+                (text("udid"), text("state"))
+            })
+            .collect();
+        assert!(pool.iter().all(|(udid, _)| host.device(udid).exists()));
+        let made = fs::read_dir(host.dir.join("xcrun/devices")).unwrap();
+        assert_eq!(made.count(), pool.len(), "{status}");
+        pool
+    };
+    let udids = [IPHONE, PRO_MAX, IPAD].map(lease);
+    assert_eq!(held().len(), 3);
+    for udid in &udids {
+        let (answer, code) = host.run(&["simulator", "release", udid, "--idle", "120"]);
+        assert_eq!(code, 0, "{answer}");
+    }
+    assert_eq!(held(), [(udids[0].clone(), String::from("idle"))]);
+    let ipad = lease(IPAD);
+    assert_eq!(held(), [(ipad.clone(), String::from("leased"))]);
+    host.end(&ipad);
 }
 
 #[test]
