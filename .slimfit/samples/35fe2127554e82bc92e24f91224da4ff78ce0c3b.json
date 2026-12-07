@@ -1,0 +1,25 @@
+{
+  "tip": "35fe2127554e82bc92e24f91224da4ff78ce0c3b",
+  "from": "295791c4d6d7ee53e8dd0f73f49e84b1b6a0a17a",
+  "pool": 4,
+  "drawn": {
+    "rust": [
+      {
+        "name": "crates/agent-xcode-service/src/simulator.rs:427:5: replace unreadable -> Fault with Default::default()",
+        "outcome": "unviable"
+      },
+      {
+        "name": "crates/agent-xcode-service/src/simulator.rs:398:5: replace locked -> Result<T, Fault> with Ok(Default::default())",
+        "outcome": "unviable"
+      },
+      {
+        "name": "crates/agent-xcode-core/src/pool.rs:313:9: replace Device::due -> bool with true",
+        "outcome": "killed"
+      },
+      {
+        "name": "crates/agent-xcode-core/src/pool.rs:313:9: replace Device::due -> bool with false",
+        "outcome": "killed"
+      }
+    ]
+  }
+}
