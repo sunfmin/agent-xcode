@@ -1,0 +1,6 @@
+{
+  "mark": "promise",
+  "sentence": "**The events generated, never written**: `agent-xcode telemetry` generates `TrackedEvent` from the plan, a function for each event with its properties typed and its initializer `fileprivate`, so an app's code names only an event of the plan; doctor's `telemetry_plan` holds the generated file to the plan, so a plan changed without the command fails the app's gate.",
+  "source": "docs/adr/0013-one-tracking-plan-the-events-are-generated-from.md:6",
+  "why": "a promise of agent-xcode's own behaviour, or of the app it writes"
+}

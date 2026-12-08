@@ -1,0 +1,6 @@
+{
+  "mark": "promise",
+  "sentence": "**The phone number bound, held by the client**: the logins answer `phone`; while an account that must have one has none, `AuthClient.send` refuses all but the binding and the deletion, and the entry shows only the binding.",
+  "source": "docs/adr/0010-china-signs-in-with-a-phone-number-and-wechat.md:9",
+  "why": "a promise of agent-xcode's own behaviour, or of the app it writes"
+}

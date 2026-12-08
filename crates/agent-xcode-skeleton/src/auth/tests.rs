@@ -227,8 +227,8 @@ fn with_consent_the_user_agrees_before_signing_in() {
     assert_eq!(counter.matches("import TallyKit\n").count(), 1, "{counter}");
 }
 
-/// With editions, each edition says how its users sign in and holds
-/// Google's URL scheme in its own Info.plist; none is shared.
+/// With editions, each edition links GoogleSignIn, says how its users sign
+/// in and holds Google's URL scheme in its own Info.plist; none is shared.
 #[test]
 fn each_edition_has_its_own_ways_to_sign_in() {
     let with = made("ios", "swiftui", "l10n,auth", "global,cn").unwrap();
@@ -249,7 +249,12 @@ fn each_edition_has_its_own_ways_to_sign_in() {
         "{written:?}"
     );
     assert!(!written.contains(&"Apps/Shared/Info.plist"), "{written:?}");
-    assert!(!file(&with, "project.yml").contains("INFOPLIST_FILE: Apps/Shared/Info.plist"));
+    let project = file(&with, "project.yml");
+    assert!(!project.contains("INFOPLIST_FILE: Apps/Shared/Info.plist"));
+    for name in ["TallyGlobal", "TallyCn"] {
+        let block = target(project, name);
+        assert!(block.contains("- package: GoogleSignIn\n"), "{block}");
+    }
 }
 
 /// Auth's words are the catalog's and its screens SwiftUI: without `l10n`

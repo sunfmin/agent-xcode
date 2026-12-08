@@ -1,0 +1,6 @@
+{
+  "mark": "promise",
+  "sentence": "**An attachment only when ticked**: `FeedbackForm.feedback` is what is sent, each attachment in it only while its box is ticked; picking a screenshot ticks its box, the log's never is until the user ticks it, and each box says what it attaches.",
+  "source": "docs/adr/0014-support-through-the-signed-in-users-client.md:6",
+  "why": "a promise of agent-xcode's own behaviour, or of the app it writes"
+}

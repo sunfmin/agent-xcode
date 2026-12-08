@@ -4,8 +4,13 @@
 # tool's agents what to do, and promises nothing of the tool.
 [promises]
 sources = ["docs/adr/*.md"]
-# nextest prints `<binary> <test>`; truefit matches a name after `::`.
-tests = "cargo nextest list --workspace --message-format oneline | sed 's/ /::/'"
+# nextest prints `<binary> <test>`; truefit matches a name after `::`. Then
+# the Swift tests an app's capabilities bring, listed from their templates:
+# they run in the gates of the sample apps (slow.sh).
+tests = """
+cargo nextest list --workspace --message-format oneline | sed 's/ /::/'
+grep -rhA1 '@Test' crates/agent-xcode-skeleton/templates | sed -n 's/.*func \\([A-Za-z0-9]*\\)(.*/\\1/p'
+"""
 
 [[promise]]
 name = "doctor-read-only"
@@ -31,7 +36,7 @@ why_forever = true
 name = "pool-two-leases-two-devices"
 says = "Its state is one file under the user's cache directory, changed under a file lock: two leases at once get two devices."
 source = "docs/adr/0003-a-pool-of-booted-simulators.md:5"
-check = ["test two_leases_at_once_get_two_devices"]
+check = ["test two_leases_at_once_get_two_devices_booted_one_after_the_other"]
 why = "Each lease picks and marks its device in one step under the pool's file lock, so two leases never pick one device whatever order they run in; the test runs two at once."
 why_forever = true
 
@@ -81,13 +86,241 @@ check = ["test a_device_idle_past_its_time_is_deleted_with_no_command_run"]
 name = "older-skeleton-is-debt"
 says = "`doctor` leaves it out of `findings` and writes it on stderr, one `{\"debt\": {…}}` line each, its fix `agent-xcode upgrade`"
 source = "docs/adr/0011-an-older-skeleton-is-debt-not-a-red-gate.md:5"
-check = ["test an_app_behind_the_skeleton_is_debt_that_fails_nothing_and_next_schedules_its_upgrade", "test an_app_one_skeleton_behind_passes_doctor_with_its_debt_on_stderr_and_next_lists_the_upgrade"]
+check = ["test an_app_behind_the_skeleton_is_debt_and_next_schedules_one_upgrade_beside_another_finding", "test an_app_one_skeleton_behind_passes_doctor_with_its_debt_on_stderr_and_next_lists_the_upgrade"]
 
 [[promise]]
 name = "required-skeleton-fails"
 says = "a file below it stays a finding and fails the gate"
 source = "docs/adr/0011-an-older-skeleton-is-debt-not-a-red-gate.md:7"
 check = ["test a_file_below_the_required_skeleton_is_a_finding_and_one_at_it_debt"]
+
+[[promise]]
+name = "deployment-at-or-above-lowest"
+says = "a `Deployment` is made only by a constructor that holds its major version at or above its platform's lowest"
+source = "docs/adr/0002-no-refinement-until-agent-xcode-decides.md:5"
+check = ["test every_fault_is_named_at_once"]
+
+[[promise]]
+name = "in-repo-gate-runs-alone"
+says = "**The app's gate runs alone** in its directory: `swift test` in place of `slimfit check`, and no `docfit check`."
+source = "docs/adr/0004-an-app-in-a-product-repository.md:6"
+check = ["test in_repo_writes_none_of_what_the_root_keeps_and_its_gate_runs_alone"]
+
+[[promise]]
+name = "store-readiness-only-read"
+says = "**Readiness is read, never pushed**: `store status` answers whether App Store Connect holds each material App Review needs"
+source = "docs/adr/0005-the-app-store-listing-through-app-store-connects-api.md:8"
+check = ["test status_answers_each_material_ready_or_not_with_a_fix_for_each_not_ready"]
+
+[[promise]]
+name = "upgrade-leaves-the-app-s-own"
+says = "every seed `new` wrote, a headed file whose header was taken off, and one edited under its header."
+source = "docs/adr/0006-upgrade-brings-an-app-to-the-current-skeleton.md:6"
+check = ["test an_edited_file_and_the_app_s_own_are_left_and_named", "test a_superseded_seed_left_as_written_is_rewritten_and_one_changed_is_left"]
+
+[[promise]]
+name = "skeleton-change-raises-version"
+says = "it hashes what `new` writes for a set of choices and fails until `VERSION` is raised and the pair it records is updated."
+source = "docs/adr/0006-upgrade-brings-an-app-to-the-current-skeleton.md:8"
+check = ["test what_new_writes_changes_only_with_the_skeleton_s_version"]
+
+[[promise]]
+name = "editions-differ-in-their-own-directory"
+says = "What differs between editions is their configuration and `Apps/Editions/<edition>/`"
+source = "docs/adr/0007-editions-an-app-target-each-sharing-the-package.md:6"
+check = ["test editions_make_an_app_target_per_edition_and_platform_sharing_the_package", "test a_capability_only_cn_takes_is_in_no_target_of_global"]
+
+[[promise]]
+name = "package-capability-is-the-whole-app-s"
+says = "The package's capabilities (`store`, `l10n`, `api`) are the whole app's, since every edition shares the package; `--with store@cn` is refused (`bad_edition`)."
+source = "docs/adr/0007-editions-an-app-target-each-sharing-the-package.md:9"
+check = ["test a_bad_edition_twice_one_unnamed_and_the_package_s_capability_are_refused"]
+
+[[promise]]
+name = "gate-renders-every-edition"
+says = "**The gate**: every edition's render tests, on every platform."
+source = "docs/adr/0007-editions-an-app-target-each-sharing-the-package.md:10"
+check = ["test editions_make_an_app_target_per_edition_and_platform_sharing_the_package"]
+
+[[promise]]
+name = "consent-asked-again-on-new-terms"
+says = "the answer is kept with the version of the terms it was given to; a raised version asks every user again."
+source = "docs/adr/0008-consent-gates-whatever-leaves-the-device.md:6"
+check = ["test anAnswerIsKeptUntilTheTermsChange"]
+
+[[promise]]
+name = "ai-processing-only-with-its-own-consent"
+says = "`.aiProcessing` is allowed only with it."
+source = "docs/adr/0008-consent-gates-whatever-leaves-the-device.md:7"
+check = ["test personalDataGoesToTheAIProcessorOnlyWithItsOwnConsent"]
+
+[[promise]]
+name = "consent-recorded-only-once-agreed"
+says = "takes the call of the backend's own consent command through the generated client, made only once agreed"
+source = "docs/adr/0008-consent-gates-whatever-leaves-the-device.md:9"
+check = ["test theConsentIsRecordedOnlyOnceTheUserAgrees"]
+
+[[promise]]
+name = "reporting-modules-take-the-gate"
+says = "Telemetry, push and every later module that reports take the gate rather than open a way of their own."
+source = "docs/adr/0008-consent-gates-whatever-leaves-the-device.md:10"
+check = ["test beforeTheUserAgreesNothingIsSentAndNothingThatReportsStarts", "test beforeTheUserAgreesNothingIsCollectedOrSent", "test beforeTheUserAgreesNothingIsAskedOrRegistered"]
+
+[[promise]]
+name = "provider-hands-the-backend-its-credential"
+says = "each handed to the backend's `auth <provider>`, which verifies it."
+source = "docs/adr/0009-accounts-through-the-backends-sessions.md:7"
+check = ["test eachProviderHandsTheBackendWhatItGot", "test anAnonymousAccountIsMadeOnTheDeviceAndEachRequestIsAttested"]
+
+[[promise]]
+name = "each-request-attested"
+says = "every request carries App Attest's assertion where the device supports it"
+source = "docs/adr/0009-accounts-through-the-backends-sessions.md:9"
+check = ["test anAnonymousAccountIsMadeOnTheDeviceAndEachRequestIsAttested"]
+
+[[promise]]
+name = "every-edition-links-google-sign-in"
+says = "Every edition links it, and `appSignIn` decides."
+source = "docs/adr/0009-accounts-through-the-backends-sessions.md:17"
+check = ["test each_edition_has_its_own_ways_to_sign_in"]
+
+[[promise]]
+name = "edition-without-auth-cn-requires-no-phone"
+says = "an edition without `auth-cn` declares them `false` and `nil`."
+source = "docs/adr/0010-china-signs-in-with-a-phone-number-and-wechat.md:6"
+check = ["test with_auth_cn_of_one_edition_only_it_links_wechat_and_requires_a_phone"]
+
+[[promise]]
+name = "phone-bound-before-anything-else"
+says = "while an account that must have one has none, `AuthClient.send` refuses all but the binding and the deletion, and the entry shows only the binding."
+source = "docs/adr/0010-china-signs-in-with-a-phone-number-and-wechat.md:9"
+check = ["test anAccountWithoutItsPhoneReachesOnlyTheBinding", "test with_auth_cn_of_one_edition_only_it_links_wechat_and_requires_a_phone"]
+
+[[promise]]
+name = "only-cn-holds-wechat"
+says = "only the cn edition's iOS archive holds WeChat's classes."
+source = "docs/adr/0010-china-signs-in-with-a-phone-number-and-wechat.md:19"
+check = ["test with_auth_cn_of_one_edition_only_it_links_wechat_and_requires_a_phone"]
+
+[[promise]]
+name = "older-skeleton-is-one-task"
+says = "every file of an older skeleton is one task, `drift-skeleton_version`, since one `upgrade` rewrites them all."
+source = "docs/adr/0011-an-older-skeleton-is-debt-not-a-red-gate.md:6"
+check = ["test an_app_behind_the_skeleton_is_debt_and_next_schedules_one_upgrade_beside_another_finding"]
+
+[[promise]]
+name = "newer-rule-fails-once-taken"
+says = "Once the app's record takes that skeleton the rule fails its gate, so an app's gate turns red only through a change of its own."
+source = "docs/adr/0011-an-older-skeleton-is-debt-not-a-red-gate.md:8"
+check = ["test a_rule_a_newer_skeleton_brought_is_debt_in_an_app_at_an_older_one_and_fails_once_it_takes_it"]
+
+[[promise]]
+name = "unrecorded-skeleton-held-to-every-rule"
+says = "An app whose record records no skeleton is held to every rule."
+source = "docs/adr/0011-an-older-skeleton-is-debt-not-a-red-gate.md:8"
+check = ["test a_rule_a_newer_skeleton_brought_is_debt_in_an_app_at_an_older_one_and_fails_once_it_takes_it"]
+
+[[promise]]
+name = "other-findings-still-fail"
+says = "**What still fails**: every other finding, as before."
+source = "docs/adr/0011-an-older-skeleton-is-debt-not-a-red-gate.md:9"
+check = ["test an_app_behind_the_skeleton_is_debt_and_next_schedules_one_upgrade_beside_another_finding"]
+
+[[promise]]
+name = "purchase-finished-only-once-reported"
+says = "is finished only once the backend answered; unreachable, it stays unfinished"
+source = "docs/adr/0012-the-backend-judges-every-purchase.md:7"
+check = ["test aPurchaseIsTiedToTheUserAndFinishedOnlyOnceTheBackendHasIt", "test aTransactionTheBackendDidNotTakeStaysUnfinished", "test aRefundTheBackendReportsTakesTheEntitlementAway"]
+
+[[promise]]
+name = "device-entitlements-only-until-the-backend-answers"
+says = "The device's verified `currentEntitlements` are shown only until the backend answers."
+source = "docs/adr/0012-the-backend-judges-every-purchase.md:7"
+check = ["test untilTheBackendAnswersTheDevicesVerifiedEntitlementsAreShown", "test theBackendsAnswerWinsOverTheDevices"]
+
+[[promise]]
+name = "telemetry-only-through-consent"
+says = "through `whenAllowed(.reporting)`, and every request goes through `uplink(.reporting, through:)`."
+source = "docs/adr/0013-one-tracking-plan-the-events-are-generated-from.md:5"
+check = ["test beforeTheUserAgreesNothingIsCollectedOrSent", "test withdrawingDropsWhatWasNotSent"]
+
+[[promise]]
+name = "events-generated-from-the-plan"
+says = "doctor's `telemetry_plan` holds the generated file to the plan, so a plan changed without the command fails the app's gate."
+source = "docs/adr/0013-one-tracking-plan-the-events-are-generated-from.md:6"
+check = ["test events_the_plan_no_longer_generates_and_collected_data_other_than_the_inventory_drift", "test the_plan_generates_a_typed_function_for_each_event"]
+
+[[promise]]
+name = "personal-property-in-the-inventory"
+says = "every property the plan marks personal must be in its `fields`"
+source = "docs/adr/0013-one-tracking-plan-the-events-are-generated-from.md:7"
+check = ["test a_plan_or_inventory_that_breaks_its_format_names_each_place"]
+
+[[promise]]
+name = "attachment-only-when-ticked"
+says = "each attachment in it only while its box is ticked; picking a screenshot ticks its box, the log's never is until the user ticks it"
+source = "docs/adr/0014-support-through-the-signed-in-users-client.md:6"
+check = ["test pickedScreenshotsAndTheLogGoOnlyWhileTheirBoxesAreTicked", "test theFeedbackFormSaysWhatItAttachesAndAttachesOnlyWhatIsTicked"]
+
+[[promise]]
+name = "read-only-once-recorded"
+says = "the inbox's unread count follows the backend's record, marked only once recorded"
+source = "docs/adr/0014-support-through-the-signed-in-users-client.md:7"
+check = ["test theInboxCountsWhatTheUserHasNotReadAndReadingItTellsTheBackend", "test aReadTheBackendRefusedLeavesTheMessageUnread"]
+
+[[promise]]
+name = "push-never-prompts-at-launch"
+says = "the permission is asked with context, or provisionally, never at first launch."
+source = "docs/adr/0015-push-registered-through-consent-for-the-signed-in-user.md:3"
+check = ["test launchAsksOnlyQuietlyAndAFeatureAsksWithThePrompt", "test beforeTheUserAgreesNothingIsAskedOrRegistered"]
+
+[[promise]]
+name = "push-registered-only-while-consented"
+says = "started through `consent.whenAllowed(.reporting)` and sent only while it allows"
+source = "docs/adr/0015-push-registered-through-consent-for-the-signed-in-user.md:5"
+check = ["test beforeTheUserAgreesNothingIsAskedOrRegistered"]
+
+[[promise]]
+name = "push-token-registered-once-per-change"
+says = "a token handed over at every launch is registered once, and a new one replaces it."
+source = "docs/adr/0015-push-registered-through-consent-for-the-signed-in-user.md:7"
+check = ["test aTokenIsRegisteredOnceAndAChangedOneOnceMoreAcrossLaunches"]
+
+[[promise]]
+name = "compliance-page-generated"
+says = "These are generated from declaration files, never written by hand in the page."
+source = "docs/adr/0016-compliance-generated-from-the-declarations.md:3"
+check = ["test the_declarations_follow_the_two_inventories", "test declarations_not_generated_now_and_pins_other_than_the_sdk_inventory_drift", "test thePageListsWhatTheGeneratedDeclarationsHold"]
+
+[[promise]]
+name = "compliance-page-of-one-edition"
+says = "what it writes in the package and `Apps/Shared` is every edition's; each edition's AppCompliance.swift holds its page, or nil for an edition without one."
+source = "docs/adr/0016-compliance-generated-from-the-declarations.md:6"
+check = ["test one_edition_takes_the_page_alone"]
+
+[[promise]]
+name = "privacy-manifest-held-to-the-app"
+says = "doctor's `required_reason` and `collected_data` hold it to the Swift the app ships and to data-inventory.yaml."
+source = "docs/adr/0017-the-privacy-declarations-held-to-what-the-app-does.md:5"
+check = ["test a_required_reason_api_undeclared_drifts_and_one_declared_or_in_a_test_does_not", "test events_the_plan_no_longer_generates_and_collected_data_other_than_the_inventory_drift"]
+
+[[promise]]
+name = "older-support-client-named"
+says = "finds a source the app ships that sends `support/feedback` and never `multipart/form-data`; in an app at an older skeleton it is debt (ADR 0011)."
+source = "docs/adr/0018-support-speaks-agent-clis-support-contract.md:7"
+check = ["test a_client_sending_support_feedback_as_json_is_the_older_contract_and_debt_before_skeleton_25"]
+
+[[promise]]
+name = "superseded-seed-taken-only-as-written"
+says = "**Upgrade takes a superseded seed left as written**"
+source = "docs/adr/0018-support-speaks-agent-clis-support-contract.md:8"
+check = ["test a_superseded_seed_left_as_written_is_rewritten_and_one_changed_is_left", "test skeleton_25_s_counter_render_test_left_as_written_is_rewritten"]
+
+[[promise]]
+name = "pool-file-only-grows"
+says = "So the file only grows: a new state is a new word, a new field has a default, and no field is removed or changes its meaning."
+source = "docs/adr/0020-one-simulator-pool-for-every-version.md:9"
+check = ["test a_lease_leaves_a_device_in_a_state_it_does_not_know_as_it_is"]
 
 # The simulator pool run by gates at once, its own code stepped by a seed:
 # crates/agent-xcode/examples/pool-sim.rs.

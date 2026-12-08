@@ -1,0 +1,6 @@
+{
+  "mark": "promise",
+  "sentence": "**`telemetry`, on `consent`**: the telemetry starts collecting, and MetricKit's subscription starts, through `whenAllowed(.reporting)`, and every request goes through `uplink(.reporting, through:)`. Without `consent` it is refused `bad_telemetry`; it is the whole app's, each edition naming its own endpoint in AppTelemetry.swift.",
+  "source": "docs/adr/0013-one-tracking-plan-the-events-are-generated-from.md:5",
+  "why": "a promise of agent-xcode's own behaviour, or of the app it writes"
+}

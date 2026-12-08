@@ -1,0 +1,37 @@
+{
+  "tip": "3dbc145a52997ddaba13261df8cb57cf14c26f38",
+  "from": "61ae49e5d1c9642b6a48803f82f722aca0e09517",
+  "pool": 8,
+  "drawn": {
+    "rust": [
+      {
+        "name": "crates/agent-xcode-service/src/release.rs:387:9: replace <impl connect::Connect for Upload<'_>>::wait -> Result<(Option<String>, String), Fault> with Ok((None, \"xyzzy\".into()))",
+        "outcome": "survived"
+      },
+      {
+        "name": "crates/agent-xcode-service/src/release.rs:387:9: replace <impl connect::Connect for Upload<'_>>::wait -> Result<(Option<String>, String), Fault> with Ok((Some(\"xyzzy\".into()), String::new()))",
+        "outcome": "survived"
+      },
+      {
+        "name": "crates/agent-xcode-skeleton/src/connect.rs:322:5: replace upload -> Result<Uploaded, Fault> with Ok(Default::default())",
+        "outcome": "unviable"
+      },
+      {
+        "name": "crates/agent-xcode-service/src/release.rs:377:9: replace <impl connect::Connect for Upload<'_>>::call -> Result<String, Fault> with Ok(\"xyzzy\".into())",
+        "outcome": "survived"
+      },
+      {
+        "name": "crates/agent-xcode-service/src/release.rs:342:9: replace Signing::upload -> Result<Uploaded, Fault> with Ok(Default::default())",
+        "outcome": "unviable"
+      },
+      {
+        "name": "crates/agent-xcode-service/src/release.rs:387:9: replace <impl connect::Connect for Upload<'_>>::wait -> Result<(Option<String>, String), Fault> with Ok((None, String::new()))",
+        "outcome": "survived"
+      },
+      {
+        "name": "crates/agent-xcode-service/src/release.rs:387:9: replace <impl connect::Connect for Upload<'_>>::wait -> Result<(Option<String>, String), Fault> with Ok((Some(String::new()), \"xyzzy\".into()))",
+        "outcome": "survived"
+      }
+    ]
+  }
+}

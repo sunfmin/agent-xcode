@@ -1,0 +1,6 @@
+{
+  "mark": "promise",
+  "sentence": "**Readiness is read, never pushed**: `store status` answers whether App Store Connect holds each material App Review needs (each listing field, the screenshots of each display, the review details, the age rating), each one lacking a finding whose fix names a person's step as such.",
+  "source": "docs/adr/0005-the-app-store-listing-through-app-store-connects-api.md:8",
+  "why": "a promise of agent-xcode's own behaviour, or of the app it writes"
+}

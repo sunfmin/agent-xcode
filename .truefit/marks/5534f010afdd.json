@@ -1,0 +1,6 @@
+{
+  "mark": "not",
+  "sentence": "The owner decided it (2026-12-04, for iMealAgent's production release): one app ships as a global edition and a China edition, \"同一个 package，两个 App 配置，各自 bundle ID、设置和 SDK\". Only the China edition takes the WeChat SDK, real-name verification and its filing's text.",
+  "source": "docs/adr/0007-editions-an-app-target-each-sharing-the-package.md:3",
+  "why": "the owner's requirement on the apps, the decision's context; what agent-xcode does for it is the promise of 0007's editions and 0010's only-cn-holds-wechat"
+}

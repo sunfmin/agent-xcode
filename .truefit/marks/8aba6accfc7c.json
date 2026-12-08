@@ -1,0 +1,6 @@
+{
+  "mark": "not",
+  "sentence": "WeChat's OpenSDK ships for CocoaPods and by hand only, not Swift Package Manager; CocoaPods' trunk went read-only on 2026-12-02; the SDK needs a Universal Link.",
+  "source": "docs/adr/0010-china-signs-in-with-a-phone-number-and-wechat.md:3",
+  "why": "how Tencent and CocoaPods ship, facts of other systems"
+}

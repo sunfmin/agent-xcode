@@ -1,0 +1,6 @@
+{
+  "mark": "promise",
+  "sentence": "**Its words and screens**: keys of the String Catalog, so `consent` needs `l10n`; the screens are SwiftUI, and `--ui native` is refused, a native app writing its own on the same `Consent`. Telemetry, push and every later module that reports take the gate rather than open a way of their own.",
+  "source": "docs/adr/0008-consent-gates-whatever-leaves-the-device.md:10",
+  "why": "a promise of agent-xcode's own behaviour, or of the app it writes"
+}

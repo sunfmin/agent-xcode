@@ -1,0 +1,6 @@
+{
+  "mark": "promise",
+  "sentence": "The owner decided it (2026-12-04, for iMealAgent's production release): China's edition shows in the app its SDK list, its personal-information collection list, its third-party sharing list, its filing number and the name and filing or registration number of each model it calls; content its AI generated is labelled as such (《人工智能生成合成内容标识办法》, in force from 2025-09-01). These are generated from declaration files, never written by hand in the page.",
+  "source": "docs/adr/0016-compliance-generated-from-the-declarations.md:3",
+  "why": "a promise of agent-xcode's own behaviour, or of the app it writes"
+}

@@ -1,0 +1,6 @@
+{
+  "mark": "promise",
+  "sentence": "**The backend holds what was read**: the inbox's unread count follows the backend's record, marked only once recorded, so each device shows the same.",
+  "source": "docs/adr/0014-support-through-the-signed-in-users-client.md:7",
+  "why": "a promise of agent-xcode's own behaviour, or of the app it writes"
+}

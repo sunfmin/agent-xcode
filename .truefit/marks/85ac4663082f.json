@@ -1,0 +1,6 @@
+{
+  "mark": "promise",
+  "sentence": "**The AI processing apart**: its own toggle, off until turned on, naming who receives the data; `.aiProcessing` is allowed only with it.",
+  "source": "docs/adr/0008-consent-gates-whatever-leaves-the-device.md:7",
+  "why": "a promise of agent-xcode's own behaviour, or of the app it writes"
+}

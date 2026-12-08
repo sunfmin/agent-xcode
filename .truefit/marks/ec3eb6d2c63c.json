@@ -1,0 +1,6 @@
+{
+  "mark": "not",
+  "sentence": "**StoreKitTest in the iOS render-test target**: `SKTestSession` needs a host app and a simulator, both of which that target has, and the gate runs it; the session buys (`buyProduct`) and the app gets each transaction through `Transaction.updates`: `Product.purchase` never returned the first time a test process called it on the leased simulator, holding it until it was ended.",
+  "source": "docs/adr/0012-the-backend-judges-every-purchase.md:10",
+  "why": "how the tests are run and what StoreKit did in them"
+}

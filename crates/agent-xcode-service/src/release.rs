@@ -521,3 +521,48 @@ fn upload_failed(message: String) -> Fault {
         fix: String::from("run `release` again: it stamps a new build number"),
     }
 }
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use agent_xcode_skeleton::connect::Connect;
+
+    /// A key that signs nothing, and a package that is not there, stop each
+    /// request before `curl` runs: nothing here reaches App Store Connect.
+    #[test]
+    fn an_upload_hands_on_what_its_client_refuses() {
+        // "no key", base64.
+        let client = Client::open("KEY", "ISSUER", "bm8ga2V5", Refusal::UploadFailed).unwrap();
+        let package = client.key().with_file_name("Tally.pkg");
+        let upload = Upload {
+            client: &client,
+            package: &package,
+            waiting: OnceCell::new(),
+        };
+        let unsigned = "openssl signed nothing with ASC_PRIVATE_KEY_B64";
+
+        let called = upload.call("POST", "/v1/buildUploads", "{}").unwrap_err();
+        assert_eq!(called.code, Refusal::NoCredentials);
+        assert!(called.message.starts_with(unsigned), "{called:?}");
+
+        let waited = upload
+            .wait("/v1/buildUploads/U", |answer| {
+                panic!("nothing was asked, yet it answered {answer}")
+            })
+            .unwrap_err();
+        assert_eq!(waited.code, Refusal::NoCredentials);
+        assert!(waited.message.starts_with(unsigned), "{waited:?}");
+
+        let part = Part {
+            method: String::from("PUT"),
+            url: String::from("https://u.invalid/1"),
+            offset: 0,
+            length: 1,
+            headers: Vec::new(),
+        };
+        let sent = upload.send(&part).unwrap_err();
+        assert_eq!(sent.code, Refusal::UploadFailed);
+        let unread = format!("{} could not be read: ", package.display());
+        assert!(sent.message.starts_with(&unread), "{sent:?}");
+    }
+}

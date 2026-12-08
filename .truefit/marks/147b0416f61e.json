@@ -1,0 +1,6 @@
+{
+  "mark": "promise",
+  "sentence": "**Versioned**: the answer is kept with the version of the terms it was given to; a raised version asks every user again.",
+  "source": "docs/adr/0008-consent-gates-whatever-leaves-the-device.md:6",
+  "why": "a promise of agent-xcode's own behaviour, or of the app it writes"
+}

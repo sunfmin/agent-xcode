@@ -1,0 +1,6 @@
+{
+  "mark": "not",
+  "sentence": "The owner decided it (2026-12-04, for iMealAgent's production release): the China edition signs in with a phone number and a texted code, WeChat, and Sign in with Apple, and every account must have a phone number bound.",
+  "source": "docs/adr/0010-china-signs-in-with-a-phone-number-and-wechat.md:3",
+  "why": "the owner's requirement on the apps, the decision's context; what agent-xcode does for it is the promise of 0010:9, phone-bound-before-anything-else"
+}

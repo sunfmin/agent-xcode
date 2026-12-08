@@ -1,0 +1,6 @@
+{
+  "mark": "not",
+  "sentence": "The owner decided it (2026-12-04, for iMealAgent's production release): telemetry is the app's own, one tracking-plan.yaml its only source, which the backend reads too for its schema and its reports; crashes and hangs go through MetricKit to the app's own backend; and all of it only once the user agreed ([ADR 0008](0008-consent-gates-whatever-leaves-the-device.md)).",
+  "source": "docs/adr/0013-one-tracking-plan-the-events-are-generated-from.md:3",
+  "why": "the owner's requirement on the apps, the decision's context; what agent-xcode does for it is the promise of 0013:5, telemetry-only-through-consent"
+}

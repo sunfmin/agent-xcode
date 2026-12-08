@@ -1,0 +1,6 @@
+{
+  "mark": "not",
+  "sentence": "**A `debt` key in doctor's answer on stdout**: every gate made so far compares stdout to `{\"findings\":[]}` whole, so any new key turns them red: the failure this decision ends.",
+  "source": "docs/adr/0011-an-older-skeleton-is-debt-not-a-red-gate.md:13",
+  "why": "a considered option and why it was not taken, not what the system does"
+}
