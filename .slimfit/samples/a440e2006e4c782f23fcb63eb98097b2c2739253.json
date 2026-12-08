@@ -1,0 +1,21 @@
+{
+  "tip": "a440e2006e4c782f23fcb63eb98097b2c2739253",
+  "from": "7c47e526b04ee9662e0ee9478e42da1b2ddafaf1",
+  "pool": 3,
+  "drawn": {
+    "rust": [
+      {
+        "name": "crates/agent-xcode-service/src/simctl.rs:249:5: replace user -> Result<String, String> with Ok(String::new())",
+        "outcome": "killed"
+      },
+      {
+        "name": "crates/agent-xcode-service/src/simctl.rs:249:5: replace user -> Result<String, String> with Ok(\"xyzzy\".into())",
+        "outcome": "killed"
+      },
+      {
+        "name": "crates/agent-xcode-service/src/simctl.rs:229:5: replace reset -> Result<(), String> with Ok(())",
+        "outcome": "killed"
+      }
+    ]
+  }
+}
