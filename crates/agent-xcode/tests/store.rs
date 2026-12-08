@@ -86,7 +86,15 @@ impl Host {
         let mut command = Command::new(BINARY);
         command
             .args(args)
-            .args(["--dir", self.app.to_str().unwrap()])
+            .args(["--dir", self.app.to_str().unwrap()]);
+        self.environment(&mut command);
+        command
+    }
+
+    /// `command` given this host's stand-in as `curl` and its key, and run by
+    /// no factorium worker.
+    fn environment<'a>(&self, command: &'a mut Command) -> &'a mut Command {
+        command
             .env(
                 "PATH",
                 format!(
@@ -100,8 +108,7 @@ impl Host {
             .env("ASC_ISSUER_ID", "ISSUER")
             .env("ASC_PRIVATE_KEY_B64", &self.p8)
             .env_remove("FACTORIUM_WORKER")
-            .env_remove("TRUEFIT_FAULT");
-        command
+            .env_remove("TRUEFIT_FAULT")
     }
 
     /// Runs `command`: its answer and its exit code.
@@ -830,4 +837,117 @@ fn status_answers_each_material_ready_or_not_with_a_fix_for_each_not_ready() {
         "{:?}",
         host.calls()
     );
+}
+
+/// truefit.toml's contract of the stand-in, `[[standin]] app-store-connect`.
+fn contract() -> toml::Value {
+    let file = Path::new(env!("CARGO_MANIFEST_DIR")).join("../../truefit.toml");
+    let whole: toml::Value = toml::from_str(&fs::read_to_string(file).unwrap()).unwrap();
+    named(&whole["standin"], "app-store-connect")
+}
+
+/// The table of `tables` whose `name` is `name`.
+fn named(tables: &toml::Value, name: &str) -> toml::Value {
+    let tables = tables.as_array().unwrap();
+    let found = tables.iter().find(|t| t["name"].as_str() == Some(name));
+    found.unwrap_or_else(|| panic!("no {name}")).clone()
+}
+
+/// The words of a command line in truefit.toml.
+fn words(line: &toml::Value) -> Vec<String> {
+    let line = line.as_array().unwrap().iter();
+    line.map(|word| word.as_str().unwrap().to_owned()).collect()
+}
+
+impl Host {
+    /// `line` run from `dir` as the contract's `real` side is, the stand-in
+    /// the `curl` on PATH: its stdout, its stderr and whether it succeeded.
+    fn contract_run(&self, dir: &Path, line: &[String], worker: &str) -> (String, String, bool) {
+        let output = self
+            .environment(&mut Command::new(&line[0]))
+            .args(&line[1..])
+            .current_dir(dir)
+            .env("FACTORIUM_WORKER", worker)
+            .output()
+            .unwrap();
+        (
+            String::from_utf8(output.stdout).unwrap(),
+            String::from_utf8(output.stderr).unwrap(),
+            output.status.success(),
+        )
+    }
+}
+
+/// The repository's root, where truefit runs a `ready`.
+fn repository() -> PathBuf {
+    let root = Path::new(env!("CARGO_MANIFEST_DIR")).join("../..");
+    root.canonicalize().unwrap()
+}
+
+/// The contract's `side` (`run` or `real`) given `case`'s arguments, its
+/// wrapper by its whole path, as truefit starts it.
+fn case_line(side: &str, case: &str) -> Vec<String> {
+    let contract = contract();
+    let mut line = words(&contract[side]);
+    line[0] = repository().join(&line[0]).display().to_string();
+    line.extend(words(&named(&contract["case"], case)["args"]));
+    line
+}
+
+#[test]
+fn the_contracts_stand_in_answers_from_any_directory() {
+    let host = Host::new("contract-directory");
+    let line = case_line("run", "app-infos");
+    let (stdout, stderr, _) = host.contract_run(&host.root, &line, "");
+    assert_eq!(
+        stdout,
+        "exit 0\n{\"data\":[{\"attributes\":{\"state\":\"PREPARE_FOR_SUBMISSION\"},\"id\":\"2\",\"type\":\"appInfos\"}]}\n",
+        "{stderr}"
+    );
+}
+
+#[test]
+fn the_contracts_real_run_is_ready_only_with_its_app_record_read_by_one_get() {
+    let host = Host::new("contract-ready");
+    let ready = words(&contract()["ready"]);
+    let (_, stderr, held) = host.contract_run(&repository(), &ready, "");
+    assert!(!held, "ready with no record: {stderr}");
+    assert_eq!(host.calls(), ["GET /v1/apps"], "{stderr}");
+
+    // The bundle id under another id is not the record the cases name.
+    let mut other = connect();
+    other["apps"] =
+        json!({"11": {"bundleId": "com.example.storecontract", "name": "Store Contract"}});
+    fs::write(host.root.join("asc.json"), other.to_string()).unwrap();
+    assert!(!host.contract_run(&repository(), &ready, "").2);
+
+    let record = repository().join("crates/agent-xcode/tests/fake/asc/asc.json");
+    fs::copy(record, host.root.join("asc.json")).unwrap();
+    let (_, stderr, held) = host.contract_run(&repository(), &ready, "");
+    assert!(held, "not ready with the record: {stderr}");
+    assert_eq!(host.calls(), ["GET /v1/apps"; 3]);
+}
+
+#[test]
+fn the_contract_sends_no_release_under_a_factorium_worker() {
+    let host = Host::new("contract-release");
+    let name = "release-a-version-not-approved";
+    let case = named(&contract()["case"], name);
+    let ready = words(&case["ready"]);
+    assert!(!host.contract_run(&repository(), &ready, "some-worker").2);
+    assert!(host.contract_run(&repository(), &ready, "").2);
+
+    // Whatever truefit.toml says, the wrapper itself refuses it.
+    let line = case_line("real", name);
+    let (stdout, stderr, sent) = host.contract_run(&host.root, &line, "some-worker");
+    assert!(!sent, "{stdout}");
+    assert!(stderr.contains("FACTORIUM_WORKER"), "{stderr}");
+    assert!(host.calls().is_empty(), "{:?}", host.calls());
+
+    // The owner's run sends it, and a worker's gate still runs the stand-in.
+    for (side, worker) in [("real", ""), ("run", "some-worker")] {
+        let (stdout, stderr, _) = host.contract_run(&host.root, &case_line(side, name), worker);
+        assert!(stdout.contains("\"status\":\"409\""), "{stdout}{stderr}");
+    }
+    assert_eq!(host.calls(), ["POST /v1/appStoreVersionReleaseRequests"; 2]);
 }
