@@ -7,6 +7,7 @@
 //! credentials too, it archives with signing off and stops there.
 
 use std::{
+    cell::OnceCell,
     env, fs,
     path::{Path, PathBuf},
     process::Command,
@@ -16,7 +17,7 @@ use std::{
 
 use agent_xcode_core::{Answer, Fault, Finding, Refusal, Release, Released, Uploaded};
 use agent_xcode_skeleton::{
-    connect::{self, State},
+    connect::{self, Part, State},
     release::{self, Archive, Key, Plan},
 };
 
@@ -338,67 +339,52 @@ impl Signing {
         archive: &Archive,
         package: &Path,
     ) -> Result<Uploaded, Fault> {
-        let platform = archive.platform.connect();
-        let body = connect::upload_body(app, &plan.version, &plan.build, platform);
-        let upload = connect::created(
-            Refusal::UploadFailed,
-            &self.client.call("POST", "/v1/buildUploads", Some(&body))?,
-            "starting the build upload",
-        )?;
         let size = fs::metadata(package)
             .map_err(|error| {
                 upload_failed(format!("{} could not be read: {error}", package.display()))
             })?
             .len();
-        let name = package
-            .file_name()
-            .map(|name| name.to_string_lossy().into_owned())
-            .unwrap_or_default();
-        let (_, uti) = archive.platform.package();
-        let body = connect::file_body(&upload, &name, size, uti);
-        let (file, parts) = connect::parts(&self.client.call(
-            "POST",
-            "/v1/buildUploadFiles",
-            Some(&body),
-        )?)?;
-        for part in &parts {
-            self.client.send(package, part)?;
-        }
-        let body = connect::commit_body(&file, &md5(package, Refusal::UploadFailed)?);
-        let path = format!("/v1/buildUploadFiles/{file}");
-        connect::created(
-            Refusal::UploadFailed,
-            &self.client.call("PATCH", &path, Some(&body))?,
-            "committing the build's file",
-        )?;
-        let started = Instant::now();
-        self.wait(
-            started,
-            &format!("/v1/buildUploads/{upload}"),
-            connect::upload_state,
-        )?;
-        let lookup = connect::build_lookup(app, &plan.build, platform);
-        let (build, processing) = self.wait(started, &lookup, connect::build_state)?;
-        let Some(build) = build else {
-            return Err(upload_failed(format!(
-                "App Store Connect listed the build at {lookup} without its id"
-            )));
-        };
-        Ok(Uploaded {
-            platform: String::from(platform),
-            build,
-            processing,
-        })
+        let name = package.file_name().unwrap_or_default().to_string_lossy();
+        connect::upload(
+            &Upload {
+                client: &self.client,
+                package,
+                waiting: OnceCell::new(),
+            },
+            &connect::Package {
+                app,
+                version: &plan.version,
+                number: &plan.build,
+                platform: archive.platform,
+                name: &name,
+                size,
+                md5: &md5(package, Refusal::UploadFailed)?,
+            },
+        )
+    }
+}
+
+/// One package's upload through `client`, and since when it waits for App
+/// Store Connect to process it.
+struct Upload<'a> {
+    client: &'a Client,
+    package: &'a Path,
+    waiting: OnceCell<Instant>,
+}
+
+impl connect::Connect for Upload<'_> {
+    fn call(&self, method: &str, path: &str, body: &str) -> Result<String, Fault> {
+        self.client.call(method, path, Some(body))
+    }
+
+    fn send(&self, part: &Part) -> Result<(), Fault> {
+        self.client.send(self.package, part)
     }
 
     /// Asks `path` every [`POLL`] until `read` answers done or refused, or
-    /// [`PROCESSING`] has passed since `started`.
-    fn wait(
-        &self,
-        started: Instant,
-        path: &str,
-        read: fn(&str) -> State,
-    ) -> Result<(Option<String>, String), Fault> {
+    /// [`PROCESSING`] has passed since the first wait began.
+    fn wait(&self, path: &str, read: fn(&str) -> State) -> Result<(Option<String>, String), Fault> {
+        let started = self.waiting.get_or_init(Instant::now);
         let mut last = String::new();
         while started.elapsed() < PROCESSING {
             match read(&self.client.call("GET", path, None)?) {

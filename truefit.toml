@@ -105,14 +105,20 @@ standins = ["crates/agent-xcode/tests/fake/curl"]
 # apart, both sides run through tests/fake/connect, which signs a token
 # with the key in the environment and prints only what agent-xcode reads.
 # Its real run needs the key and an app record shaped as the cases'
-# tests/fake/asc/asc.json (its ids among them), which no host has yet.
+# tests/fake/asc/asc.json (its ids among them), which no host has yet: `ready`
+# asks for the record by a GET alone, so without it no case, and no write, is
+# sent.
 
 [[standin]]
 name = "app-store-connect"
 run = ["crates/agent-xcode/tests/fake/connect", "crates/agent-xcode/tests/fake/curl"]
 real = ["crates/agent-xcode/tests/fake/connect", "curl"]
 needs = "the optokens profile apple-dev-signing in the environment, and an App Store Connect app record com.example.storecontract shaped as crates/agent-xcode/tests/fake/asc/asc.json, its ids among it"
-ready = ["sh", "-c", "test -n \"$ASC_KEY_ID\" && test -n \"$ASC_ISSUER_ID\" && test -n \"$ASC_PRIVATE_KEY_B64\""]
+ready = ["sh", "-c", """
+test -n "$ASC_KEY_ID" && test -n "$ASC_ISSUER_ID" && test -n "$ASC_PRIVATE_KEY_B64" &&
+crates/agent-xcode/tests/fake/connect curl --globoff --silent --show-error --max-time 8 --request GET --header 'Authorization: Bearer {token}' \
+  'https://api.appstoreconnect.apple.com/v1/apps?filter[bundleId]=com.example.storecontract&fields[apps]=bundleId,name' |
+grep -qF '"bundleId":"com.example.storecontract","name":"Store Contract"},"id":"1","type":"apps"'"""]
 version = ["curl", "--version"]
 faults = ["unauthorized"]
 
@@ -173,6 +179,8 @@ args = ["--globoff", "--silent", "--show-error", "--request", "DELETE", "--heade
 
 [[standin.case]]
 name = "release-a-version-not-approved"
+needs = "the owner, who alone releases (docs/adr/0005), so never a factorium worker (FACTORIUM_WORKER set)"
+ready = ["sh", "-c", "test -z \"$FACTORIUM_WORKER\""]
 dir = "crates/agent-xcode/tests/fake/asc"
 args = ["--globoff", "--silent", "--show-error", "--request", "POST", "--header", "Authorization: Bearer {token}", "--header", "Content-Type: application/json", "--data", "{\"data\":{\"type\":\"appStoreVersionReleaseRequests\",\"attributes\":{},\"relationships\":{\"appStoreVersion\":{\"data\":{\"type\":\"appStoreVersions\",\"id\":\"4\"}}}}}", "https://api.appstoreconnect.apple.com/v1/appStoreVersionReleaseRequests"]
 

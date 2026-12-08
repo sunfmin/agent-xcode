@@ -41,6 +41,7 @@ dependencies = [
  "agent-xcode-skeleton",
  "clap",
  "serde_json",
+ "toml",
  "yaml-rust2",
 ]
 

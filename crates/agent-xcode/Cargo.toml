@@ -21,3 +21,4 @@ agent-xcode-service = { path = "../agent-xcode-service", optional = true }
 
 [dev-dependencies]
 yaml-rust2 = "0.13.2"
+toml = "0.9"

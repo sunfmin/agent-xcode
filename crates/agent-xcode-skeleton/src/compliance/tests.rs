@@ -271,13 +271,16 @@ fn the_declarations_follow_the_two_inventories() {
     assert_eq!(before.contents, file(&with, DECLARED));
 
     let grown = format!(
-        "{sdks}  - name: Maps \"Pro\"\n    developer: Maps Inc.\n    version: 1.0\n    purpose: Shows where a meal was eaten.\n    collects: [coarse_location]\n    privacy_policy: https://maps.example/privacy\n"
+        "{sdks}  - name: Maps \"Pro\"\n    developer: Maps Inc.\n    version: 1.0\n    purpose: \"Where\\ta\\\\b\\r\\nmeal was.\"\n    collects: [coarse_location]\n    privacy_policy: https://maps.example/privacy\n"
     );
     let after = declared(record, Some(&grown), Some(data)).unwrap();
     assert!(
         after
             .contents
             .contains("name: \"Maps \\\"Pro\\\"\", developer: \"Maps Inc.\", version: \"1.0\"")
+            && after
+                .contents
+                .contains(r#"purpose: "Where\ta\\b\r\nmeal was.""#)
             && after.contents.contains("collects: [\"coarse_location\"]"),
         "{}",
         after.contents
@@ -358,5 +361,35 @@ fn blanks_are_missing_and_named_editions_are_declared() {
             && made.contents.contains("editions: [\"cn\"]"),
         "{}",
         made.contents
+    );
+}
+
+/// An inventory of another shape is refused at its place, each key naming
+/// what it holds.
+#[test]
+fn an_sdk_inventory_of_another_shape_is_refused_at_its_place() {
+    let with = made("ios", WITH, "global,cn").unwrap();
+    let record = file(&with, "agent-xcode.toml");
+    let refused = |sdks: &str| declared(record, Some(sdks), None).unwrap_err();
+    assert_eq!(
+        refused("- Maps\n"),
+        ["sdk-inventory.yaml: no mapping of `sdks`"]
+    );
+    assert_eq!(
+        refused("sdks: none\n"),
+        ["sdk-inventory.yaml: `sdks` is missing or no list of the third-party SDKs the app links"]
+    );
+    assert_eq!(
+        refused(
+            "sdks:\n  - Maps\n  - version: '1'\n    developer: Maps Inc.\n    collects: name\n    editions: cn\n"
+        ),
+        [
+            "sdk-inventory.yaml: sdks[0]: no mapping of `name`, `developer`, `version`, `purpose`, `collects`, `privacy_policy`, `editions`, `package`",
+            "sdk-inventory.yaml: sdks[1].name: the SDK's name, as its developer calls it",
+            "sdk-inventory.yaml: sdks[1].privacy_policy: its privacy policy's `https://` link",
+            "sdk-inventory.yaml: sdks[1].purpose: what the app uses it for, in a sentence",
+            "sdk-inventory.yaml: sdks[1].collects: a list of the kinds of data it collects, `[]` for none, each as data-inventory.yaml's `category` names it",
+            "sdk-inventory.yaml: sdks[1].editions: a list of the editions that link it, such as `[cn]`",
+        ]
     );
 }

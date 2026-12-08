@@ -4,16 +4,27 @@
 # {token}` becomes a token signed with the API key in the environment
 # (ASC_KEY_ID, ASC_ISSUER_ID, ASC_PRIVATE_KEY_B64, as the optokens profile
 # apple-dev-signing holds them), as agent-xcode signs one; any other
-# Authorization is sent as it is. It prints the program's exit code, then
+# Authorization is sent as it is. truefit runs each case in a directory of its
+# own, so a relative path to the stand-in is taken as the file beside this one;
+# a bare name is looked up on PATH. Under a factorium worker (FACTORIUM_WORKER
+# set) it refuses to give a release request to any program but the stand-in: a
+# release is the owner's (docs/adr/0005). It prints the program's exit code, then
 # only what agent-xcode reads of its answer (crates/agent-xcode-skeleton/src/
 # store.rs, store/ and connect.rs): each resource's type, id and the attributes it
 # reads, the territory it names, each error's status and code, and whether a
 # list has a next page.
 use strict;
 use warnings;
+use File::Temp;
+use FindBin;
 use JSON::PP;
 use MIME::Base64;
 
+$ARGV[0] =~ s{^[^/].*/}{$FindBin::Bin/};
+if (length($ENV{FACTORIUM_WORKER} // '') && $ARGV[0] ne "$FindBin::Bin/curl" && grep { /appStoreVersionReleaseRequests/i } @ARGV) {
+	print STDERR "connect: not sent: a release is the owner's (docs/adr/0005), and this runs under a factorium worker (FACTORIUM_WORKER is set)\n";
+	exit 1;
+}
 my @command = map { $_ eq 'Authorization: Bearer {token}' ? 'Authorization: Bearer ' . token() : $_ } @ARGV;
 my $out;
 {
@@ -61,12 +72,11 @@ sub token {
 	my $now = time;
 	my $input = $url->(qq({"alg":"ES256","kid":"$id","typ":"JWT"})) . '.'
 		. $url->(qq({"iss":"$issuer","iat":$now,"exp":@{[$now + 1200]},"aud":"appstoreconnect-v1"}));
-	my $key = "/tmp/connect-$$.p8";
-	open my $k, '>', $key or die $!;
-	print $k decode_base64($p8);
-	close $k;
-	my $der = `printf '%s' '$input' | openssl dgst -sha256 -sign $key`;
-	unlink $key;
+	# Only this user reads it (File::Temp makes it 0600), gone when $key is.
+	my $key = File::Temp->new(TEMPLATE => 'connect-XXXXXXXX', TMPDIR => 1, SUFFIX => '.p8');
+	print $key decode_base64($p8);
+	close $key;
+	my $der = `printf '%s' '$input' | openssl dgst -sha256 -sign '$key'`;
 	my ($r, $s) = integers($der);
 	return "$input." . $url->(pad($r) . pad($s));
 }

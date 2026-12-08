@@ -1,21 +1,62 @@
 {
-  "suites": {
-    "rust": {
-      "prod_lines": 13081,
-      "test_lines": 10300,
-      "tests": 291,
-      "failures": 0,
-      "test_seconds": 0.027,
-      "covered_lines": 7786,
-      "uncovered_lines": 7
+  "kept": [
+    {
+      "hash": "e3cc0283a90b8bc8",
+      "reason": "Each row is a different app new writes (platforms, ui, with, in a repository), held to no finding and no debt; the other test drifts one telemetry app of one platform, so it asserts none of these rows, and no two rows share a setup to pay once",
+      "suite": "rust",
+      "test": "agent-xcode-doctor::tests::every_app_new_writes_keeps_every_rule"
+    },
+    {
+      "hash": "348383b59e1c8b4a",
+      "reason": "The only test of a repository with no project: it asserts the project and render_gate findings; the binary test over its lines asserts only that no gate_resource finding is made, through a spawned process on other files",
+      "suite": "rust",
+      "test": "agent-xcode-doctor::tests::a_repository_with_no_project_drifts_from_project"
+    },
+    {
+      "hash": "cf4df5f26496690d",
+      "kind": "slow-test",
+      "reason": "Its time is the real device's: about 24 real xcrun simctl processes of 0.11 to 0.18s CPU each are nearly all of it (the lease, the app, grant and certificate put on the device, the release's reset, and what the device then holds). Only a real simulator shows that the reset takes them away; the pool's logic is held on a stand-in xcrun by tests/simulator.rs.",
+      "seconds": 2.6630000000000003,
+      "suite": "rust",
+      "suite_seconds": 27.037,
+      "test": "agent-xcode::simulator_device::a_release_takes_away_the_app_the_keychain_item_and_the_grant_its_lease_left"
     }
-  },
+  ],
+  "kept_levels": [
+    {
+      "level": 638.0,
+      "metric": "uncovered_lines",
+      "reason": "The rise came with release, store, the simulator pool, upgrade, editions and telemetry: source lines grew from 1323 to 13081 and uncovered lines from 104 to 638, a smaller share. Fast tests of the malformed plans, inventories and record, the telemetry command and gray screenshots then took it to 502. About 360 of those are in agent-xcode-service, the effect crate: mostly what it answers when xcodebuild, simctl, App Store Connect or the disk fails. The rest are short spans across the pure crates, some of them const constructors only the compiler runs; the larger ones stay uncovered tasks of their own.",
+      "suite": "rust"
+    }
+  ],
+  "kept_spans": [
+    {
+      "end": 401,
+      "file": "crates/agent-xcode-service/src/release.rs",
+      "function": "Signing::upload",
+      "hash": "c75892c7a79582b6",
+      "reason": "The adapter under connect::upload, whose fast tests hold the order of the requests and the ids they carry: what is left reads the package, hashes it with openssl, sends through openssl and curl, and polls App Store Connect every 20 s for up to 45 min. Only a test that spawns those processes, or sleeps, reaches it.",
+      "start": 335,
+      "suite": "rust"
+    }
+  ],
   "loosened": [],
-  "kept": [],
   "measured": {
     "rust": {
-      "uncovered_lines": 638,
-      "test_seconds": 31.217
+      "test_seconds": 31.217,
+      "uncovered_lines": 638
+    }
+  },
+  "suites": {
+    "rust": {
+      "covered_lines": 7786,
+      "failures": 0,
+      "prod_lines": 13081,
+      "test_lines": 10300,
+      "test_seconds": 0.027,
+      "tests": 291,
+      "uncovered_lines": 7
     }
   }
 }

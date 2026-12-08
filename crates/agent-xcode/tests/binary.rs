@@ -722,6 +722,54 @@ fn app(test: &str, with: &str) -> (std::path::PathBuf, std::path::PathBuf) {
     (root, app)
 }
 
+/// `telemetry` writes the events the app's plan names and stages them; a
+/// plan that breaks its format is refused, the events left as they were;
+/// and a place it cannot write is a finding.
+#[test]
+fn telemetry_writes_and_stages_the_plan_s_events_or_says_what_stopped_it() {
+    let (root, app) = app("telemetry", "\"l10n\", \"consent\", \"telemetry\"");
+    let telemetry = || run(binary(&["telemetry", "--dir", app.to_str().unwrap()]));
+    let plan = app.join("tracking-plan.yaml");
+    std::fs::write(&plan, "events:\n  app_closed:\n    description: Closed.\n").unwrap();
+    std::fs::write(app.join("data-inventory.yaml"), "data: []\n").unwrap();
+    let events = "Packages/TallyKit/Sources/TallyKit/Telemetry/TrackedEvents.swift";
+    let at = app.join(events);
+    let (made, made_code) = telemetry();
+    let swift = std::fs::read_to_string(&at).unwrap_or_default();
+    let staged = git(&app, &["diff", "--cached", "--name-only"]);
+    std::fs::write(&plan, "events: 1\n").unwrap();
+    let (refused, refused_code) = telemetry();
+    let left = std::fs::read_to_string(&at).unwrap_or_default();
+    std::fs::write(&plan, "events: {}\n").unwrap();
+    std::fs::remove_file(&at).unwrap();
+    std::fs::create_dir(&at).unwrap();
+    let (unwritten, _) = telemetry();
+    std::fs::remove_dir_all(&root).unwrap();
+    assert_eq!(
+        (made_code, made),
+        (0, serde_json::json!({ "written": [at], "findings": [] }))
+    );
+    assert!(swift.contains("func appClosed()"), "{swift}");
+    assert_eq!(staged.trim(), events);
+    assert_eq!(
+        (refused_code, &refused["faults"][0]["code"]),
+        (1, &"bad_tracking_plan".into()),
+        "{refused}"
+    );
+    assert_eq!(left, swift, "a refused telemetry wrote the events");
+    let finding = &unwritten["findings"][0];
+    assert!(
+        finding["finding"]
+            .as_str()
+            .is_some_and(|said| said.contains("TrackedEvents.swift could not be written: ")),
+        "{unwritten}"
+    );
+    assert_eq!(
+        finding["fix"],
+        "make it writable, then run `agent-xcode telemetry` again"
+    );
+}
+
 /// Serves `body` once, on loopback, to the first request: its URL.
 fn served_once(body: &'static str) -> String {
     use std::io::{Read, Write};

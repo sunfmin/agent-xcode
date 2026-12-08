@@ -14,7 +14,7 @@ use agent_xcode_core::{Fault, Refusal};
 use yaml_rust2::Yaml;
 
 use crate::telemetry::{
-    self, CATEGORIES, INVENTORY, Item, document, is_category, keys_of, mapping, shown,
+    self, CATEGORIES, INVENTORY, Item, document, in_editions, is_category, keys_of, mapping, shown,
 };
 use crate::{File, SwiftuiScreens, recorded_list, recorded_name};
 
@@ -204,7 +204,7 @@ fn inventoried(text: &str, editions: &[&str], faults: &mut Vec<String>) -> Vec<S
             version: text("version", faults),
             purpose: text("purpose", faults),
             collects: collects(&item["collects"], &at, faults),
-            editions: in_editions(&item["editions"], editions, &at, faults),
+            editions: in_editions(&item["editions"], editions, &at, "link it", faults),
             package: package(&item["package"], &at, faults),
             name,
             privacy_policy,
@@ -263,36 +263,6 @@ fn collects(value: &Yaml, at: &str, faults: &mut Vec<String>) -> Vec<String> {
         }
     }
     kinds
-}
-
-/// The editions `value`, an SDK's `editions` at `at`, names: each one of
-/// `editions`; none, every edition links it.
-fn in_editions(value: &Yaml, editions: &[&str], at: &str, faults: &mut Vec<String>) -> Vec<String> {
-    let mut named = Vec::new();
-    if value.is_badvalue() {
-        return named;
-    }
-    let Some(listed) = value.as_vec() else {
-        faults.push(format!(
-            "{at}.editions: a list of the editions that link it, such as `[cn]`"
-        ));
-        return named;
-    };
-    for item in listed {
-        match item.as_str() {
-            Some(edition) if editions.contains(&edition) => named.push(String::from(edition)),
-            _ => faults.push(format!(
-                "{at}.editions: `{}` is no edition of the app's agent-xcode.toml{}",
-                shown(item),
-                if editions.is_empty() {
-                    String::from(", which has none: leave out `editions`")
-                } else {
-                    format!(", which has {}", editions.join(", "))
-                }
-            )),
-        }
-    }
-    named
 }
 
 /// `text` as a Swift string literal.
