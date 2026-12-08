@@ -31,7 +31,7 @@ why_forever = true
 name = "pool-two-leases-two-devices"
 says = "Its state is one file under the user's cache directory, changed under a file lock: two leases at once get two devices."
 source = "docs/adr/0003-a-pool-of-booted-simulators.md:5"
-check = ["test two_leases_at_once_get_two_devices"]
+check = ["test two_leases_at_once_get_two_devices_booted_one_after_the_other"]
 why = "Each lease picks and marks its device in one step under the pool's file lock, so two leases never pick one device whatever order they run in; the test runs two at once."
 why_forever = true
 
