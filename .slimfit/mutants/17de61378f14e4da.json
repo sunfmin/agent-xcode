@@ -1,0 +1,7 @@
+{
+  "tree": "a5cb64cd8d57cab8c68562df7945d10abbd4bcb5+d1fba762150c532c",
+  "picker": "codex:01a253a9-cd21-7a00-a269-c3506090bc77:default",
+  "author": "claude-code:132a7a57-f696-555b-a256-da5a24fbbc4b:opus",
+  "none": "The Rust edit only changes the command in one finding’s text, and the empty-vector mutant would suppress every finding without testing whether the command is correct.",
+  "added_lines": 2
+}
