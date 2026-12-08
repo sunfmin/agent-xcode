@@ -68,13 +68,11 @@ pub(crate) fn named(name: &str, faults: &mut Vec<Fault>) -> Option<&'static str>
 }
 
 /// Each capability of `names` in [`CAPABILITIES`]' order; a fault for each
-/// that is none. An empty name is no choice.
+/// that is none.
 pub(crate) fn chosen(names: &[&str], faults: &mut Vec<Fault>) -> Vec<&'static str> {
     let mut chosen: Vec<&'static str> = Vec::new();
     for name in names {
-        if !name.is_empty() {
-            chosen.extend(named(name, faults));
-        }
+        chosen.extend(named(name, faults));
     }
     CAPABILITIES
         .into_iter()
