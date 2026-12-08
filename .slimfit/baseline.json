@@ -12,6 +12,17 @@
   },
   "loosened": [],
   "kept": [],
+  "kept_spans": [
+    {
+      "suite": "rust",
+      "file": "crates/agent-xcode-service/src/release.rs",
+      "start": 335,
+      "end": 401,
+      "function": "Signing::upload",
+      "hash": "c75892c7a79582b6",
+      "reason": "The adapter under connect::upload, whose fast tests hold the order of the requests and the ids they carry: what is left reads the package, hashes it with openssl, sends through openssl and curl, and polls App Store Connect every 20 s for up to 45 min. Only a test that spawns those processes, or sleeps, reaches it."
+    }
+  ],
   "measured": {
     "rust": {
       "uncovered_lines": 638,

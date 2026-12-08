@@ -5,14 +5,14 @@
 //! has processed the build. Pure: the effect crate sends what this writes
 //! and hands back what it was answered.
 
-use agent_xcode_core::{Fault, Refusal};
+use agent_xcode_core::{Fault, Refusal, Uploaded};
 use base64::{
     Engine,
     engine::general_purpose::{STANDARD_NO_PAD, URL_SAFE_NO_PAD},
 };
 use serde_json::Value;
 
-use crate::fault;
+use crate::{fault, release::Platform};
 
 /// The API's root.
 pub const API: &str = "https://api.appstoreconnect.apple.com";
@@ -114,7 +114,7 @@ pub fn app_lookup(bundle_id: &str) -> String {
 /// The path that looks up build `build` of app `app` on `platform`
 /// (`IOS`, `MAC_OS`): an upload names no build, and a release's platforms
 /// share its number.
-pub fn build_lookup(app: &str, build: &str, platform: &str) -> String {
+fn build_lookup(app: &str, build: &str, platform: &str) -> String {
     format!(
         "/v1/builds?filter[app]={app}&filter[version]={build}&filter[preReleaseVersion.platform]={platform}&fields[builds]=version,processingState"
     )
@@ -148,7 +148,7 @@ pub fn app_id(code: Refusal, answer: &str, bundle_id: &str) -> Result<String, Fa
 
 /// The body that starts the upload of build `build` of version `version`
 /// for `platform` (App Store Connect's name) of the app `app`.
-pub fn upload_body(app: &str, version: &str, build: &str, platform: &str) -> String {
+fn upload_body(app: &str, version: &str, build: &str, platform: &str) -> String {
     let attributes = object([
         ("cfBundleShortVersionString", Value::from(version)),
         ("cfBundleVersion", Value::from(build)),
@@ -160,7 +160,7 @@ pub fn upload_body(app: &str, version: &str, build: &str, platform: &str) -> Str
 
 /// The body that reserves the upload `upload`'s one file, the package
 /// `name` of `size` bytes and type `uti`.
-pub fn file_body(upload: &str, name: &str, size: u64, uti: &str) -> String {
+fn file_body(upload: &str, name: &str, size: u64, uti: &str) -> String {
     let attributes = object([
         ("assetType", Value::from("ASSET")),
         ("fileName", Value::from(name)),
@@ -172,7 +172,7 @@ pub fn file_body(upload: &str, name: &str, size: u64, uti: &str) -> String {
 }
 
 /// The body that commits the file `file`, every part sent, its MD5 `md5`.
-pub fn commit_body(file: &str, md5: &str) -> String {
+fn commit_body(file: &str, md5: &str) -> String {
     let checksum = object([
         ("hash", Value::from(md5)),
         ("algorithm", Value::from("MD5")),
@@ -292,8 +292,72 @@ pub enum State {
     Failed(Fault),
 }
 
+/// A package to upload as a build: the build `number` of `version` of the
+/// app `app` (its id), and the package's file name, size in bytes and MD5.
+pub struct Package<'a> {
+    pub app: &'a str,
+    pub version: &'a str,
+    pub number: &'a str,
+    pub platform: Platform,
+    pub name: &'a str,
+    pub size: u64,
+    pub md5: &'a str,
+}
+
+/// What [`upload`] asks of App Store Connect.
+pub trait Connect {
+    /// Calls `path` with `method` and `body`: what it answered.
+    fn call(&self, method: &str, path: &str, body: &str) -> Result<String, Fault>;
+    /// Sends `part` of the package.
+    fn send(&self, part: &Part) -> Result<(), Fault>;
+    /// Reads `path` until `read` says done, the build's id and its last
+    /// state, or failed.
+    fn wait(&self, path: &str, read: fn(&str) -> State) -> Result<(Option<String>, String), Fault>;
+}
+
+/// Uploads `package` through `connect`: starts the upload, reserves its
+/// file, sends each part, commits it, then waits until the upload is
+/// complete and TestFlight has processed the build it became.
+pub fn upload(connect: &impl Connect, package: &Package) -> Result<Uploaded, Fault> {
+    let platform = package.platform.connect();
+    let body = upload_body(package.app, package.version, package.number, platform);
+    let upload = created(
+        Refusal::UploadFailed,
+        &connect.call("POST", "/v1/buildUploads", &body)?,
+        "starting the build upload",
+    )?;
+    let (_, uti) = package.platform.package();
+    let body = file_body(&upload, package.name, package.size, uti);
+    let (file, parts) = parts(&connect.call("POST", "/v1/buildUploadFiles", &body)?)?;
+    for part in &parts {
+        connect.send(part)?;
+    }
+    let path = format!("/v1/buildUploadFiles/{file}");
+    let body = commit_body(&file, package.md5);
+    created(
+        Refusal::UploadFailed,
+        &connect.call("PATCH", &path, &body)?,
+        "committing the build's file",
+    )?;
+    connect.wait(&format!("/v1/buildUploads/{upload}"), upload_state)?;
+    let lookup = build_lookup(package.app, package.number, platform);
+    let (build, processing) = connect.wait(&lookup, build_state)?;
+    match build {
+        Some(build) => Ok(Uploaded {
+            platform: String::from(platform),
+            build,
+            processing,
+        }),
+        None => Err(fault(
+            Refusal::UploadFailed,
+            format!("App Store Connect listed the build at {lookup} without its id"),
+            FIX,
+        )),
+    }
+}
+
 /// Where the upload is, from the answer to reading it.
-pub fn upload_state(answer: &str) -> State {
+fn upload_state(answer: &str) -> State {
     let during = "processing the upload";
     let value = match parsed(Refusal::UploadFailed, answer, during) {
         Ok(value) => value,
@@ -315,7 +379,7 @@ pub fn upload_state(answer: &str) -> State {
 
 /// Where the build is, from the answer to [`build_lookup`]: waiting while
 /// it is not listed yet, done once TestFlight may hand it out (`VALID`).
-pub fn build_state(answer: &str) -> State {
+fn build_state(answer: &str) -> State {
     let during = "processing the build for TestFlight";
     let value = match parsed(Refusal::UploadFailed, answer, during) {
         Ok(value) => value,
@@ -504,31 +568,6 @@ mod tests {
     }
 
     #[test]
-    fn the_bodies_say_what_app_store_connect_asks() {
-        let upload: Value = serde_json::from_str(&upload_body("A", "1.2.3", "7", "IOS")).unwrap();
-        assert_eq!(
-            upload["data"]["attributes"],
-            json!({"cfBundleShortVersionString": "1.2.3", "cfBundleVersion": "7", "platform": "IOS"})
-        );
-        assert_eq!(
-            upload["data"]["relationships"]["app"]["data"],
-            json!({"type": "apps", "id": "A"})
-        );
-        let file: Value =
-            serde_json::from_str(&file_body("U", "Tally.ipa", 42, "com.apple.ipa")).unwrap();
-        assert_eq!(file["data"]["attributes"]["fileSize"], 42);
-        assert_eq!(
-            file["data"]["relationships"]["buildUpload"]["data"]["id"],
-            "U"
-        );
-        let commit: Value = serde_json::from_str(&commit_body("F", "abc")).unwrap();
-        assert_eq!(
-            commit["data"]["attributes"],
-            json!({"sourceFileChecksums": {"file": {"hash": "abc", "algorithm": "MD5"}}, "uploaded": true})
-        );
-    }
-
-    #[test]
     fn the_parts_are_read_from_the_reservation() {
         let answer = r#"{"data": {"id": "F", "attributes": {"uploadOperations": [{"method": "PUT", "url": "https://u/1", "offset": 0, "length": 10, "requestHeaders": [{"name": "Content-Type", "value": "application/octet-stream"}]}]}}}"#;
         let (file, parts) = parts(answer).unwrap();
@@ -623,11 +662,167 @@ mod tests {
         );
     }
 
+    /// App Store Connect answering each request as `answers` pairs it,
+    /// `<method> <path>`, and keeping what it was asked, in order.
+    struct Scripted<'a> {
+        answers: &'a [(&'a str, &'a str)],
+        asked: std::cell::RefCell<Vec<(String, Value)>>,
+    }
+
+    impl Scripted<'_> {
+        fn answer(&self, request: String, body: Value) -> &str {
+            let answer = self.answers.iter().find(|(asked, _)| *asked == request);
+            let (_, answer) = answer.unwrap_or_else(|| panic!("not expected: {request}"));
+            self.asked.borrow_mut().push((request, body));
+            answer
+        }
+    }
+
+    impl Connect for Scripted<'_> {
+        fn call(&self, method: &str, path: &str, body: &str) -> Result<String, Fault> {
+            let body = serde_json::from_str::<Value>(body).unwrap();
+            Ok(self.answer(format!("{method} {path}"), body).to_owned())
+        }
+
+        fn send(&self, part: &Part) -> Result<(), Fault> {
+            let bytes = json!([part.offset, part.length]);
+            self.answer(format!("{} {}", part.method, part.url), bytes);
+            Ok(())
+        }
+
+        fn wait(
+            &self,
+            path: &str,
+            read: fn(&str) -> State,
+        ) -> Result<(Option<String>, String), Fault> {
+            match read(self.answer(format!("GET {path}"), Value::Null)) {
+                State::Done { build, state } => Ok((build, state)),
+                State::Failed(fault) => Err(fault),
+                State::Waiting(state) => panic!("{path} left waiting: {state}"),
+            }
+        }
+    }
+
+    /// The upload of a Mac package of 15 bytes, answered as `answers`: its
+    /// outcome, and each request with its body, or the bytes it sent.
+    fn uploaded(answers: &[(&str, &str)]) -> (Result<Uploaded, Fault>, Vec<(String, Value)>) {
+        let connect = Scripted {
+            answers,
+            asked: std::cell::RefCell::default(),
+        };
+        let package = Package {
+            app: "A",
+            version: "1.2.3",
+            number: "7",
+            platform: Platform::Macos,
+            name: "Tally.pkg",
+            size: 15,
+            md5: "abc",
+        };
+        let outcome = upload(&connect, &package);
+        (outcome, connect.asked.into_inner())
+    }
+
+    const STARTED: (&str, &str) = ("POST /v1/buildUploads", r#"{"data": {"id": "U"}}"#);
+    const RESERVED: (&str, &str) = (
+        "POST /v1/buildUploadFiles",
+        r#"{"data": {"id": "F", "attributes": {"uploadOperations": [{"method": "PUT", "url": "https://u/1", "offset": 0, "length": 10}, {"method": "PUT", "url": "https://u/2", "offset": 10, "length": 5}]}}}"#,
+    );
+    const SENT: [(&str, &str); 2] = [("PUT https://u/1", ""), ("PUT https://u/2", "")];
+    const COMMIT: &str = "PATCH /v1/buildUploadFiles/F";
+    const COMPLETE: (&str, &str) = (
+        "GET /v1/buildUploads/U",
+        r#"{"data": {"id": "U", "attributes": {"state": {"state": "COMPLETE"}}}}"#,
+    );
+    const LOOKUP: &str = "GET /v1/builds?filter[app]=A&filter[version]=7&filter[preReleaseVersion.platform]=MAC_OS&fields[builds]=version,processingState";
+
     #[test]
-    fn a_build_is_looked_up_by_its_app_number_and_platform() {
+    fn an_upload_sends_every_part_before_it_commits_and_answers_the_build_it_became() {
+        let (outcome, asked) = uploaded(&[
+            STARTED,
+            RESERVED,
+            SENT[0],
+            SENT[1],
+            (COMMIT, r#"{"data": {"id": "F"}}"#),
+            COMPLETE,
+            (
+                LOOKUP,
+                r#"{"data": [{"id": "B", "attributes": {"processingState": "VALID"}}]}"#,
+            ),
+        ]);
         assert_eq!(
-            build_lookup("6843223816", "1796442383", "MAC_OS"),
-            "/v1/builds?filter[app]=6843223816&filter[version]=1796442383&filter[preReleaseVersion.platform]=MAC_OS&fields[builds]=version,processingState"
+            outcome,
+            Ok(Uploaded {
+                platform: String::from("MAC_OS"),
+                build: String::from("B"),
+                processing: String::from("VALID"),
+            })
         );
+        let expected = [
+            (
+                STARTED.0,
+                json!({"data": {
+                    "type": "buildUploads",
+                    "attributes": {"cfBundleShortVersionString": "1.2.3", "cfBundleVersion": "7", "platform": "MAC_OS"},
+                    "relationships": {"app": {"data": {"type": "apps", "id": "A"}}}
+                }}),
+            ),
+            (
+                RESERVED.0,
+                json!({"data": {
+                    "type": "buildUploadFiles",
+                    "attributes": {"assetType": "ASSET", "fileName": "Tally.pkg", "fileSize": 15, "uti": "com.apple.pkg"},
+                    "relationships": {"buildUpload": {"data": {"type": "buildUploads", "id": "U"}}}
+                }}),
+            ),
+            (SENT[0].0, json!([0, 10])),
+            (SENT[1].0, json!([10, 5])),
+            (
+                COMMIT,
+                json!({"data": {
+                    "type": "buildUploadFiles",
+                    "id": "F",
+                    "attributes": {"sourceFileChecksums": {"file": {"hash": "abc", "algorithm": "MD5"}}, "uploaded": true}
+                }}),
+            ),
+            (COMPLETE.0, Value::Null),
+            (LOOKUP, Value::Null),
+        ]
+        .map(|(request, body)| (String::from(request), body));
+        assert_eq!(asked, expected);
+    }
+
+    #[test]
+    fn an_upload_stops_at_a_refused_commit_and_refuses_a_build_without_its_id() {
+        let (outcome, asked) = uploaded(&[
+            STARTED,
+            RESERVED,
+            SENT[0],
+            SENT[1],
+            (COMMIT, r#"{"errors": [{"status": "409"}]}"#),
+        ]);
+        let fault = outcome.unwrap_err();
+        assert_eq!(fault.code, Refusal::UploadFailed);
+        assert_eq!(
+            fault.message,
+            "App Store Connect refused while committing the build's file: 409"
+        );
+        assert_eq!(asked.last().unwrap().0, COMMIT);
+
+        let (outcome, _) = uploaded(&[
+            STARTED,
+            RESERVED,
+            SENT[0],
+            SENT[1],
+            (COMMIT, r#"{"data": {"id": "F"}}"#),
+            COMPLETE,
+            (
+                LOOKUP,
+                r#"{"data": [{"attributes": {"processingState": "VALID"}}]}"#,
+            ),
+        ]);
+        let fault = outcome.unwrap_err();
+        assert_eq!(fault.code, Refusal::UploadFailed);
+        assert!(fault.message.ends_with(" without its id"), "{fault:?}");
     }
 }
