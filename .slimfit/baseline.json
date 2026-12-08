@@ -11,6 +11,15 @@
       "reason": "The only test of a repository with no project: it asserts the project and render_gate findings; the binary test over its lines asserts only that no gate_resource finding is made, through a spawned process on other files",
       "suite": "rust",
       "test": "agent-xcode-doctor::tests::a_repository_with_no_project_drifts_from_project"
+    },
+    {
+      "hash": "cf4df5f26496690d",
+      "kind": "slow-test",
+      "reason": "Its time is the real device's: about 24 real xcrun simctl processes of 0.11 to 0.18s CPU each are nearly all of it (the lease, the app, grant and certificate put on the device, the release's reset, and what the device then holds). Only a real simulator shows that the reset takes them away; the pool's logic is held on a stand-in xcrun by tests/simulator.rs.",
+      "seconds": 2.6630000000000003,
+      "suite": "rust",
+      "suite_seconds": 27.037,
+      "test": "agent-xcode::simulator_device::a_release_takes_away_the_app_the_keychain_item_and_the_grant_its_lease_left"
     }
   ],
   "kept_levels": [
