@@ -1,6 +1,6 @@
 //! `agent-xcode store`: reads the app's `store/`, and through App Store
-//! Connect's API pushes its listing, its screenshots and App Review's
-//! details, reads each version's state and whether each material App
+//! Connect's API pushes its listing, its screenshots, App Review's details
+//! and the storefronts each edition is offered in, reads each version's state and whether each material App
 //! Review needs is held, and (only for the owner) submits a version for
 //! review and releases it; `store shots` takes the screenshots with the app's own
 //! screenshot test. What differs and what is sent is the skeleton's
@@ -20,6 +20,7 @@ use agent_xcode_skeleton::{
         self, App, Display, Edition, HeldVersion, Level,
         ready::{self, Judged, Place},
         review::{self, Detail},
+        storefronts::{self, Difference, Storefronts},
     },
 };
 
@@ -296,6 +297,11 @@ fn push(app: &App, editions: &[Edition], shots: &[Taken], dry_run: bool) -> Resu
     }
     for (edition, wanted) in editions.iter().zip(&wanted) {
         let app_id = app_id(&client, app, edition)?;
+        if let Some(wanted) = &edition.storefronts {
+            let difference = push_storefronts(&client, edition, wanted, &app_id, dry_run)?;
+            changes.extend(difference.change);
+            findings.extend(difference.later);
+        }
         let info = store::editable_info(&client.call("GET", &store::infos(&app_id), None)?)?;
         let gives = |level: Level| {
             edition
@@ -373,6 +379,59 @@ fn push(app: &App, editions: &[Edition], shots: &[Taken], dry_run: bool) -> Resu
         pushed: !dry_run,
         findings,
     })
+}
+
+/// How App Store Connect's storefronts of `edition`, the app `app_id`,
+/// differ from `wanted`, made to hold them unless `dry_run`.
+fn push_storefronts(
+    client: &Client,
+    edition: &Edition,
+    wanted: &Storefronts,
+    app_id: &str,
+    dry_run: bool,
+) -> Result<Difference, Fault> {
+    let difference = match storefronts_differ(client, edition, wanted, app_id)? {
+        Some(difference) => difference,
+        None => {
+            let listed = pages(client, String::from(storefronts::TERRITORIES))?;
+            storefronts::unset(&edition.name, wanted, app_id, &listed)?
+        }
+    };
+    if !dry_run {
+        let during = format!("setting {}'s storefronts", edition.name);
+        for (method, path, body) in &difference.requests {
+            store::accepted(&client.call(method, path, Some(body))?, &during)?;
+        }
+    }
+    Ok(difference)
+}
+
+/// How the storefronts App Store Connect holds of `edition`, the app
+/// `app_id`, differ from `wanted`, none when it holds none yet.
+fn storefronts_differ(
+    client: &Client,
+    edition: &Edition,
+    wanted: &Storefronts,
+    app_id: &str,
+) -> Result<Option<Difference>, Fault> {
+    let answer = client.call("GET", &storefronts::path(app_id), None)?;
+    let Some(held) = storefronts::held(&answer)? else {
+        return Ok(None);
+    };
+    let listed = pages(client, held.storefronts.clone())?;
+    storefronts::differs(&edition.name, wanted, &held, &listed).map(Some)
+}
+
+/// Each page of the storefronts listed at `path`.
+fn pages(client: &Client, path: String) -> Result<Vec<String>, Fault> {
+    let mut pages = Vec::new();
+    let mut next = Some(path);
+    while let Some(path) = next {
+        let page = client.call("GET", &path, None)?;
+        next = storefronts::next(&page)?;
+        pages.push(page);
+    }
+    Ok(pages)
 }
 
 /// The changes of `edition`'s listing at `level` under `parent`, on
@@ -528,6 +587,15 @@ fn status(app: &App, editions: &[Edition]) -> Result<Answer, Fault> {
     for edition in editions {
         let app_id = app_id(&client, app, edition)?;
         judged.extend(info_materials(&client, edition, &app_id)?);
+        if let Some(wanted) = &edition.storefronts {
+            let difference = storefronts_differ(&client, edition, wanted, &app_id)?;
+            let place = Place {
+                edition: &edition.name,
+                platform: None,
+                locale: None,
+            };
+            judged.push(ready::storefronts(place, difference.as_ref()));
+        }
         for platform in &app.platforms {
             let held = held_versions(&client, &app_id, platform)?;
             if let Some(newest) = held.first() {

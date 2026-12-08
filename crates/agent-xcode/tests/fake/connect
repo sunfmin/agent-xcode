@@ -10,8 +10,9 @@
 # set) it refuses to give a release request to any program but the stand-in: a
 # release is the owner's (docs/adr/0005). It prints the program's exit code, then
 # only what agent-xcode reads of its answer (crates/agent-xcode-skeleton/src/
-# store.rs and connect.rs): each resource's type, id and the attributes it
-# reads, and each error's status and code.
+# store.rs, store/ and connect.rs): each resource's type, id and the attributes it
+# reads, the territory it names, each error's status and code, and whether a
+# list has a next page.
 use strict;
 use warnings;
 use File::Temp;
@@ -41,6 +42,7 @@ my @READ = qw(bundleId state appStoreState appVersionState versionString platfor
 	contactFirstName contactLastName contactPhone contactEmail notes demoAccountRequired demoAccountName demoAccountPassword
 	alcoholTobaccoOrDrugUseOrReferences contests gambling gamblingSimulated horrorOrFearThemes matureOrSuggestiveThemes
 	medicalOrTreatmentInformation profanityOrCrudeHumor sexualContentGraphicAndNudity sexualContentOrNudity
+	availableInNewTerritories available
 	unrestrictedWebAccess violenceCartoonOrFantasy violenceRealistic violenceRealisticProlongedGraphicOrSadistic);
 my $json = JSON::PP->new->canonical;
 my $answer = eval { $json->decode($out) } or do { print "no JSON\n"; exit 0 };
@@ -49,6 +51,7 @@ $shape{errors} = [map { { status => $_->{status}, code => $_->{code} } } @{ $ans
 if (my $data = $answer->{data}) {
 	$shape{data} = ref $data eq 'ARRAY' ? [map { resource($_) } @$data] : resource($data);
 }
+$shape{next} = JSON::PP::true if ($answer->{links} // {})->{next};
 print $json->encode(\%shape), "\n";
 
 sub resource {
@@ -57,7 +60,8 @@ sub resource {
 	my %kept = map { exists $a->{$_} ? ($_ => $a->{$_}) : () } @READ;
 	$kept{assetDeliveryState} = $a->{assetDeliveryState}{state} if $a->{assetDeliveryState};
 	$kept{uploadOperations} = scalar @{ $a->{uploadOperations} } if $a->{uploadOperations};
-	return { type => $r->{type}, id => $r->{id}, attributes => \%kept };
+	my $territory = $r->{relationships}{territory}{data}{id};
+	return { type => $r->{type}, id => $r->{id}, attributes => \%kept, $territory ? (territory => $territory) : () };
 }
 
 # A token for the key in the environment, ES256, for 20 minutes.

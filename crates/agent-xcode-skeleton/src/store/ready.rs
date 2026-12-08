@@ -1,15 +1,17 @@
 //! Whether App Store Connect holds each material App Review needs of an
 //! edition: every listing field of every language, the screenshots of each
-//! display, the review details, the age rating, and a version to hold
-//! them. Each one not ready is a finding with its fix, a person's step
+//! display, the review details, the age rating, the storefronts its file
+//! says, and a version to hold them. Each one not ready is a finding with its fix, a person's step
 //! named as such.
 
 use agent_xcode_core::{Fault, Finding, Material};
 
 use super::{
-    DIR, Display, EDITABLE, FIELDS, Field, Held, HeldVersion, Level, Listing, editable,
+    DIR, Display, EDITABLE, EDITION_FILE, FIELDS, Field, Held, HeldVersion, Level, Listing,
+    editable,
     review::{self, Review},
     single,
+    storefronts::{self, Difference},
 };
 
 /// A material judged: where it is and whether it is ready, and, when not,
@@ -161,6 +163,40 @@ pub fn age_rating(place: Place, declared: bool) -> Judged {
         )
     });
     place.judged(String::from("age rating"), lack)
+}
+
+/// The storefronts of `place`'s edition, `difference` how App Store
+/// Connect's differ from what its file says, none when it holds none yet:
+/// ready when they do not.
+pub fn storefronts(place: Place, difference: Option<&Difference>) -> Judged {
+    let edition = place.edition;
+    let lack = match difference {
+        None => Some((
+            format!("App Store Connect holds no storefronts of {edition}"),
+            String::from(PUSH),
+        )),
+        Some(Difference { change, later, .. }) => {
+            let change = change.as_ref().map(|change| {
+                (
+                    format!(
+                        "App Store Connect's storefronts of {edition} are {}, and {DIR}/{edition}/{EDITION_FILE} says {}",
+                        change.was.as_deref().unwrap_or_default(),
+                        change.now
+                    ),
+                    String::from(PUSH),
+                )
+            });
+            let later = later.clone().map(|later| (later.finding, later.fix));
+            match (change, later) {
+                (Some((change, push)), Some((later, person))) => Some((
+                    format!("{change}; {later}"),
+                    format!("{push}, then {person}"),
+                )),
+                (change, later) => change.or(later),
+            }
+        }
+    };
+    place.judged(String::from(storefronts::ONLY), lack)
 }
 
 /// A version at `place` to hold the materials, of `versions`: ready, and
