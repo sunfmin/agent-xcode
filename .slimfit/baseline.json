@@ -1,32 +1,45 @@
 {
-  "suites": {
-    "rust": {
-      "prod_lines": 13081,
-      "test_lines": 10300,
-      "tests": 291,
-      "failures": 0,
-      "test_seconds": 0.027,
-      "covered_lines": 7786,
-      "uncovered_lines": 7
-    }
-  },
-  "loosened": [],
-  "kept": [],
-  "kept_spans": [
+  "kept": [
     {
+      "hash": "e3cc0283a90b8bc8",
+      "reason": "Each row is a different app new writes (platforms, ui, with, in a repository), held to no finding and no debt; the other test drifts one telemetry app of one platform, so it asserts none of these rows, and no two rows share a setup to pay once",
       "suite": "rust",
-      "file": "crates/agent-xcode-service/src/release.rs",
-      "start": 335,
-      "end": 401,
-      "function": "Signing::upload",
-      "hash": "c75892c7a79582b6",
-      "reason": "The adapter under connect::upload, whose fast tests hold the order of the requests and the ids they carry: what is left reads the package, hashes it with openssl, sends through openssl and curl, and polls App Store Connect every 20 s for up to 45 min. Only a test that spawns those processes, or sleeps, reaches it."
+      "test": "agent-xcode-doctor::tests::every_app_new_writes_keeps_every_rule"
+    },
+    {
+      "hash": "348383b59e1c8b4a",
+      "reason": "The only test of a repository with no project: it asserts the project and render_gate findings; the binary test over its lines asserts only that no gate_resource finding is made, through a spawned process on other files",
+      "suite": "rust",
+      "test": "agent-xcode-doctor::tests::a_repository_with_no_project_drifts_from_project"
     }
   ],
+  "kept_spans": [
+    {
+      "end": 401,
+      "file": "crates/agent-xcode-service/src/release.rs",
+      "function": "Signing::upload",
+      "hash": "c75892c7a79582b6",
+      "reason": "The adapter under connect::upload, whose fast tests hold the order of the requests and the ids they carry: what is left reads the package, hashes it with openssl, sends through openssl and curl, and polls App Store Connect every 20 s for up to 45 min. Only a test that spawns those processes, or sleeps, reaches it.",
+      "start": 335,
+      "suite": "rust"
+    }
+  ],
+  "loosened": [],
   "measured": {
     "rust": {
-      "uncovered_lines": 638,
-      "test_seconds": 31.217
+      "test_seconds": 31.217,
+      "uncovered_lines": 638
+    }
+  },
+  "suites": {
+    "rust": {
+      "covered_lines": 7786,
+      "failures": 0,
+      "prod_lines": 13081,
+      "test_lines": 10300,
+      "test_seconds": 0.027,
+      "tests": 291,
+      "uncovered_lines": 7
     }
   }
 }
