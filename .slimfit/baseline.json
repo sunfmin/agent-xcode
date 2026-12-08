@@ -2,8 +2,8 @@
   "suites": {
     "rust": {
       "prod_lines": 13081,
-      "test_lines": 10300,
-      "tests": 291,
+      "test_lines": 10295,
+      "tests": 282,
       "failures": 0,
       "test_seconds": 0.027,
       "covered_lines": 7786,
@@ -11,11 +11,24 @@
     }
   },
   "loosened": [],
-  "kept": [],
+  "kept": [
+    {
+      "suite": "rust",
+      "test": "agent-xcode-doctor::tests::every_app_new_writes_keeps_every_rule",
+      "hash": "e3cc0283a90b8bc8",
+      "reason": "Each row is a different app new writes (platforms, ui, with, in a repository), held to no finding and no debt; the other test drifts one telemetry app of one platform, so it asserts none of these rows, and no two rows share a setup to pay once"
+    },
+    {
+      "suite": "rust",
+      "test": "agent-xcode-doctor::tests::a_repository_with_no_project_drifts_from_project",
+      "hash": "348383b59e1c8b4a",
+      "reason": "The only test of a repository with no project: it asserts the project and render_gate findings; the binary test over its lines asserts only that no gate_resource finding is made, through a spawned process on other files"
+    }
+  ],
   "measured": {
     "rust": {
       "uncovered_lines": 638,
-      "test_seconds": 31.217
+      "test_seconds": 28.256
     }
   }
 }

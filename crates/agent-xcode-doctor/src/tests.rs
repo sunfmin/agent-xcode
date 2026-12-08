@@ -3,7 +3,7 @@
 //! each drift is made by changing one file of it, or by a project made by
 //! hand.
 
-use agent_xcode_core::{New, Rule};
+use agent_xcode_core::{Drift, New, Rule};
 use agent_xcode_skeleton::{Target, plan};
 
 use crate::{File, Judged, doctor};
@@ -120,10 +120,14 @@ fn text(files: &[File], path: &str) -> String {
 
 /// Each drift of `files`: its rule, its file and its line.
 fn drifts(files: &[File]) -> Vec<(Rule, String, Option<usize>)> {
-    doctor(files)
-        .findings
-        .into_iter()
-        .map(|drift| (drift.rule, drift.file, drift.line))
+    places(&doctor(files).findings)
+}
+
+/// Each of `drifts`: its rule, its file and its line.
+fn places(drifts: &[Drift]) -> Vec<(Rule, String, Option<usize>)> {
+    drifts
+        .iter()
+        .map(|drift| (drift.rule, drift.file.clone(), drift.line))
         .collect()
 }
 
@@ -249,29 +253,101 @@ fn a_ui_framework_imported_in_the_package_drifts_and_in_the_app_does_not() {
     );
 }
 
+/// Swift that breaks a rule and Swift that keeps it, each in a file of its
+/// own: every break is laid in one app and every keeping in another, so
+/// each app is read once, and each file is held to its own lines.
 #[test]
-fn an_escape_from_the_checker_with_no_comment_drifts_and_one_commented_does_not() {
-    let path = "Packages/TallyKit/Sources/TallyKit/Box.swift";
-    let bare = "import Foundation\n\nfinal class Box: @unchecked Sendable {\n    nonisolated(unsafe) static var shared = 0 // read only on the main thread\n}\n";
-    assert_eq!(
-        drifts(&with(app(), path, bare)),
-        vec![drift(Rule::UnsafeConcurrency, path, Some(3))]
-    );
-    let said = "import Foundation\n\n// Safe: every access holds `lock`.\nfinal class Box: @unchecked Sendable {\n    /* the lock */\n    nonisolated(unsafe) static var shared = 0\n}\n";
-    assert_eq!(drifts(&with(app(), path, said)), vec![]);
-}
-
-#[test]
-fn an_api_the_scan_finds_drifts_but_in_a_comment_or_another_name() {
-    let path = "Apps/iOS/Old.swift";
-    let old = "import SwiftUI\n\nstruct Old: View {\n    var body: some View {\n        NavigationView { Text(\"a\").foregroundColor(.red) }\n    }\n}\n";
-    assert_eq!(
-        drifts(&with(app(), path, old)),
-        vec![drift(Rule::CurrentSwiftui, path, Some(5))]
-    );
-    let fine =
-        "import XCTest\n\n// NavigationView was here.\nlet shot = XCUIScreen.main.screenshot()\n";
-    assert_eq!(drifts(&with(app(), path, fine)), vec![]);
+fn swift_that_breaks_a_rule_drifts_at_its_lines_and_swift_that_keeps_it_does_not() {
+    let xctest = "import XCTest\n\nfinal class OldTests: XCTestCase {}\n";
+    // Each file's path and text, and the rule and lines it drifts at.
+    type Case<'a> = (&'a str, &'a str, Rule, &'a [usize]);
+    let broken: [Case; 6] = [
+        (
+            "Packages/TallyKit/Sources/TallyKit/Box.swift",
+            "import Foundation\n\nfinal class Box: @unchecked Sendable {\n    nonisolated(unsafe) static var shared = 0 // read only on the main thread\n}\n",
+            Rule::UnsafeConcurrency,
+            &[3],
+        ),
+        (
+            "Apps/iOS/Work.swift",
+            "func work() {\n    Task.detached { await crunch() }\n    MainActor.assumeIsolated { draw() }\n}\n",
+            Rule::UnsafeConcurrency,
+            &[2, 3],
+        ),
+        (
+            "Apps/iOS/Old.swift",
+            "import SwiftUI\n\nstruct Old: View {\n    var body: some View {\n        NavigationView { Text(\"a\").foregroundColor(.red) }\n    }\n}\n",
+            Rule::CurrentSwiftui,
+            &[5],
+        ),
+        (
+            "Packages/TallyKit/Tests/TallyKitTests/OldTests.swift",
+            xctest,
+            Rule::Xctest,
+            &[1],
+        ),
+        (
+            "Apps/iOS/Screen.swift",
+            "import SwiftUI\n\nstruct Screen: View {\n    @State var count = 0\n    var body: some View {\n        ForEach(items.indices, id: \\.self) { Text(\"\\($0)\") }\n        ForEach(Array(items.enumerated()), id: \\.offset) { Text($0.element) }\n    }\n}\n\nextension EnvironmentValues {\n    @Entry var now = Date()\n    @Entry var id: UUID = UUID()\n    @Entry var model: Model = Model()\n}\n",
+            Rule::SwiftuiState,
+            &[4, 6, 7, 12, 13, 14],
+        ),
+        (
+            "Apps/iOS/UITests/Journey.swift",
+            "import XCTest\n\nfinal class Journey: XCTestCase {\n    func testTabs() {\n        let app = XCUIApplication()\n        app.tabBars.buttons[\"Log\"].tap()\n        app.cells.element(boundBy: 0).tap()\n        app.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.5)).tap()\n    }\n}\n",
+            Rule::UiTestQuery,
+            &[6, 7, 8],
+        ),
+    ];
+    let kept: [Case; 6] = [
+        (
+            "Packages/TallyKit/Sources/TallyKit/Box.swift",
+            "import Foundation\n\n// Safe: every access holds `lock`.\nfinal class Box: @unchecked Sendable {\n    /* the lock */\n    nonisolated(unsafe) static var shared = 0\n}\n",
+            Rule::UnsafeConcurrency,
+            &[],
+        ),
+        (
+            "Apps/iOS/Work.swift",
+            "func work() {\n    // Off the actor: the decode must not inherit its priority.\n    Task.detached { await crunch() }\n    MainActor.assumeIsolated { draw() } // the delegate is called on main\n    // Task.detached was here.\n}\n",
+            Rule::UnsafeConcurrency,
+            &[],
+        ),
+        (
+            "Apps/iOS/Old.swift",
+            "import XCTest\n\n// NavigationView was here.\nlet shot = XCUIScreen.main.screenshot()\n",
+            Rule::CurrentSwiftui,
+            &[],
+        ),
+        ("Tests/UI/Journey.swift", xctest, Rule::Xctest, &[]),
+        // Its state is kept; its `@StateObject` is another rule's.
+        (
+            "Apps/iOS/Screen.swift",
+            "import SwiftUI\n\nstruct Screen: View {\n    @State private var count = 0\n    @StateObject var legacy = 0 // another rule's\n    var body: some View {\n        ForEach(items) { Text($0.name) }\n        // ForEach(items.indices) is what not to write.\n    }\n}\n\nextension EnvironmentValues {\n    @Entry var spacing: CGFloat = 8\n    @Entry var tint = Color.blue\n    @Entry var model: Model? = nil\n}\n",
+            Rule::CurrentSwiftui,
+            &[5],
+        ),
+        (
+            "Apps/iOS/UITests/Journey.swift",
+            "import XCTest\n\nfinal class Journey: XCTestCase {\n    func testTabs() {\n        let app = XCUIApplication()\n        // not app.tabBars: the iPad has none\n        app.buttons[\"tab.log\"].tap()\n    }\n}\n",
+            Rule::UiTestQuery,
+            &[],
+        ),
+    ];
+    for (which, cases) in [("broken", broken), ("kept", kept)] {
+        let files = cases
+            .iter()
+            .fold(app(), |files, (path, text, _, _)| with(files, path, text));
+        let mut found = drifts(&files);
+        for (path, _, rule, lines) in cases {
+            let here: Vec<_> = found.extract_if(.., |(_, file, _)| file == path).collect();
+            let expected: Vec<_> = lines
+                .iter()
+                .map(|line| drift(rule, path, Some(*line)))
+                .collect();
+            assert_eq!(here, expected, "{which}: {path}, {rule:?}");
+        }
+        assert_eq!(found, [], "{which}: a drift in no case's file");
+    }
 }
 
 #[test]
@@ -329,17 +405,6 @@ fn a_test_target_in_no_scheme_drifts_from_scheme_tests() {
         vec![drift(Rule::SchemeTests, PBXPROJ, Some(8))]
     );
     assert_eq!(drifts(&with(by_hand_app, SCHEME, &scheme(true))), vec![]);
-}
-
-#[test]
-fn a_package_test_with_xctest_drifts_and_a_ui_test_does_not() {
-    let path = "Packages/TallyKit/Tests/TallyKitTests/OldTests.swift";
-    let old = "import XCTest\n\nfinal class OldTests: XCTestCase {}\n";
-    assert_eq!(
-        drifts(&with(app(), path, old)),
-        vec![drift(Rule::Xctest, path, Some(1))]
-    );
-    assert_eq!(drifts(&with(app(), "Tests/UI/Journey.swift", old)), vec![]);
 }
 
 #[test]
@@ -752,21 +817,6 @@ fn a_third_party_package_undeclared_drifts_and_apples_or_one_declared_do_not() {
 }
 
 #[test]
-fn task_detached_or_assume_isolated_with_no_comment_drifts_and_one_commented_does_not() {
-    let path = "Apps/iOS/Work.swift";
-    let bare = "func work() {\n    Task.detached { await crunch() }\n    MainActor.assumeIsolated { draw() }\n}\n";
-    assert_eq!(
-        drifts(&with(app(), path, bare)),
-        vec![
-            drift(Rule::UnsafeConcurrency, path, Some(2)),
-            drift(Rule::UnsafeConcurrency, path, Some(3)),
-        ]
-    );
-    let said = "func work() {\n    // Off the actor: the decode must not inherit its priority.\n    Task.detached { await crunch() }\n    MainActor.assumeIsolated { draw() } // the delegate is called on main\n    // Task.detached was here.\n}\n";
-    assert_eq!(drifts(&with(app(), path, said)), vec![]);
-}
-
-#[test]
 fn gcd_drifts_unless_in_a_comment_or_departed_from() {
     let path = "Apps/iOS/Old.swift";
     let old = "import Foundation\n\nlet queue = DispatchQueue(label: \"q\")\nlet done = DispatchSemaphore(value: 0)\nlet group = DispatchGroup()\nfunc later() { DispatchQueue.main.async { } }\n";
@@ -789,24 +839,6 @@ fn gcd_drifts_unless_in_a_comment_or_departed_from() {
 }
 
 #[test]
-fn swiftui_state_breaks_drift_and_their_keeping_does_not() {
-    let path = "Apps/iOS/Screen.swift";
-    let broken = "import SwiftUI\n\nstruct Screen: View {\n    @State var count = 0\n    var body: some View {\n        ForEach(items.indices, id: \\.self) { Text(\"\\($0)\") }\n        ForEach(Array(items.enumerated()), id: \\.offset) { Text($0.element) }\n    }\n}\n\nextension EnvironmentValues {\n    @Entry var now = Date()\n    @Entry var id: UUID = UUID()\n    @Entry var model: Model = Model()\n}\n";
-    assert_eq!(
-        drifts(&with(app(), path, broken)),
-        [4, 6, 7, 12, 13, 14]
-            .into_iter()
-            .map(|line| drift(Rule::SwiftuiState, path, Some(line)))
-            .collect::<Vec<_>>()
-    );
-    let kept = "import SwiftUI\n\nstruct Screen: View {\n    @State private var count = 0\n    @StateObject var legacy = 0 // another rule's\n    var body: some View {\n        ForEach(items) { Text($0.name) }\n        // ForEach(items.indices) is what not to write.\n    }\n}\n\nextension EnvironmentValues {\n    @Entry var spacing: CGFloat = 8\n    @Entry var tint = Color.blue\n    @Entry var model: Model? = nil\n}\n";
-    assert_eq!(
-        drifts(&with(app(), path, kept)),
-        vec![drift(Rule::CurrentSwiftui, path, Some(5))]
-    );
-}
-
-#[test]
 fn swift_testing_breaks_drift_and_their_keeping_does_not() {
     let path = "Packages/TallyKit/Tests/TallyKitTests/CountTests.swift";
     let broken = "import Testing\n@testable import TallyKit\n\nstruct CountTests {\n    func setUp() {}\n\n    @Test func testAdds() {\n        #expect(!Count().isEmpty)\n    }\n\n    @Test(arguments: [1, 2])\n    func testEach(n: Int) {}\n}\n";
@@ -823,21 +855,6 @@ fn swift_testing_breaks_drift_and_their_keeping_does_not() {
     let xctest =
         "import XCTest\n\nfinal class Journey: XCTestCase {\n    override func setUp() {}\n}\n";
     assert_eq!(drifts(&with(app(), journey, xctest)), vec![]);
-}
-
-#[test]
-fn a_ui_test_finding_by_position_drifts_and_by_identifier_does_not() {
-    let path = "Apps/iOS/UITests/Journey.swift";
-    let broken = "import XCTest\n\nfinal class Journey: XCTestCase {\n    func testTabs() {\n        let app = XCUIApplication()\n        app.tabBars.buttons[\"Log\"].tap()\n        app.cells.element(boundBy: 0).tap()\n        app.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.5)).tap()\n    }\n}\n";
-    assert_eq!(
-        drifts(&with(app(), path, broken)),
-        [6, 7, 8]
-            .into_iter()
-            .map(|line| drift(Rule::UiTestQuery, path, Some(line)))
-            .collect::<Vec<_>>()
-    );
-    let kept = "import XCTest\n\nfinal class Journey: XCTestCase {\n    func testTabs() {\n        let app = XCUIApplication()\n        // not app.tabBars: the iPad has none\n        app.buttons[\"tab.log\"].tap()\n    }\n}\n";
-    assert_eq!(drifts(&with(app(), path, kept)), vec![]);
 }
 
 /// The app `new --with store` writes, its store's sources in `STORE`.
@@ -941,19 +958,19 @@ fn at_skeletons(gate: u32, layout: u32) -> (Vec<File>, String) {
 }
 
 #[test]
-fn an_app_behind_the_skeleton_is_debt_that_fails_nothing_and_next_schedules_its_upgrade() {
+fn an_app_behind_the_skeleton_is_debt_and_next_schedules_one_upgrade_beside_another_finding() {
     use agent_xcode_core::SKELETON;
     let (files, swift) = at_skeletons(SKELETON - 1, 6);
-    let judged = doctor(&files);
-    assert_eq!(judged.findings, vec![], "behind is no finding");
-    let debt: Vec<_> = judged
-        .debt
-        .iter()
-        .map(|drift| (drift.rule, drift.file.clone(), drift.line))
-        .collect();
+    let board = "Apps/iOS/LaunchScreen.storyboard";
+    let judged = doctor(&sized(files, board, 900));
     assert_eq!(
-        debt,
-        vec![
+        places(&judged.findings),
+        [drift(Rule::Storyboard, board, None)],
+        "behind is no finding"
+    );
+    assert_eq!(
+        places(&judged.debt),
+        [
             drift(Rule::SkeletonVersion, &swift, Some(1)),
             drift(Rule::SkeletonVersion, "gate.sh", Some(2)),
         ]
@@ -964,11 +981,22 @@ fn an_app_behind_the_skeleton_is_debt_that_fails_nothing_and_next_schedules_its_
     }
     assert!(judged.debt[1].fix.contains("`agent-xcode upgrade`"));
     let tasks = crate::tasks(&judged);
-    assert_eq!(tasks.len(), 1, "one upgrade clears both: {tasks:?}");
-    assert_eq!(tasks[0].kind, "drift-skeleton_version");
-    assert_eq!(tasks[0].files, [swift.as_str(), "gate.sh"]);
+    assert_eq!(
+        tasks
+            .iter()
+            .map(|task| (task.kind.as_str(), task.files.clone()))
+            .collect::<Vec<_>>(),
+        [
+            ("drift-storyboard", vec![String::from(board)]),
+            (
+                "drift-skeleton_version",
+                vec![swift, String::from("gate.sh")]
+            ),
+        ],
+        "one upgrade clears both files, and only them"
+    );
     assert!(
-        tasks[0].steps.contains("`agent-xcode upgrade`"),
+        tasks[1].steps.contains("`agent-xcode upgrade`"),
         "{tasks:?}"
     );
 }
@@ -1088,42 +1116,42 @@ fn a_file_below_the_required_skeleton_is_a_finding_and_one_at_it_debt() {
     assert_eq!(tasks[0].files, [swift.as_str(), "gate.sh"]);
 }
 
-#[test]
-fn an_upgrade_task_takes_only_skeleton_drifts_beside_another_finding() {
-    use agent_xcode_core::SKELETON;
-    let (files, swift) = at_skeletons(SKELETON - 1, 6);
-    let board = "Apps/iOS/LaunchScreen.storyboard";
-    let judged = doctor(&sized(files, board, 900));
-    let tasks: Vec<_> = crate::tasks(&judged)
-        .into_iter()
-        .map(|task| (task.kind, task.files))
-        .collect();
-    assert_eq!(
-        tasks,
-        vec![
-            (String::from("drift-storyboard"), vec![String::from(board)]),
-            (
-                String::from("drift-skeleton_version"),
-                vec![swift, String::from("gate.sh")]
-            ),
-        ]
-    );
-}
-
 /// The events generated from the tracking plan.
 const TRACKED: &str = "Packages/TallyKit/Sources/TallyKit/Telemetry/TrackedEvents.swift";
 
+/// The tracking plan's drifts and the privacy manifest's, two rules of one
+/// app: each app here breaks both, and is held to every drift it makes.
 #[test]
-fn generated_events_the_plan_no_longer_generates_drift_and_a_broken_plan_names_its_place() {
+fn events_the_plan_no_longer_generates_and_collected_data_other_than_the_inventory_drift() {
     let app = made("ios", "swiftui", "l10n,consent,telemetry");
     let plan = text(&app, "tracking-plan.yaml");
+    let inventory = text(&app, "data-inventory.yaml");
+    let manifest = text(&app, PRIVACY);
+    let crash = line_with(&manifest, "NSPrivacyCollectedDataTypeCrashData");
 
     let grown = with(
         app.clone(),
         "tracking-plan.yaml",
         &format!("{plan}  app_closed:\n    description: The app went to the background.\n"),
     );
-    assert_eq!(drifts(&grown), [drift(Rule::TelemetryPlan, TRACKED, None)]);
+    let linked = with(
+        grown,
+        "data-inventory.yaml",
+        &inventory.replacen(
+            "linked_to_user: false\n    tracking: false\n    retention_days: 90",
+            "linked_to_user: true\n    tracking: false\n    retention_days: 90",
+            1,
+        ),
+    );
+    assert_eq!(
+        drifts(&linked),
+        [
+            drift(Rule::TelemetryPlan, TRACKED, None),
+            drift(Rule::CollectedData, PRIVACY, crash),
+        ],
+        "an event more in the plan; data linked to the user in the inventory alone"
+    );
+
     let edited = with(
         app.clone(),
         TRACKED,
@@ -1132,21 +1160,61 @@ fn generated_events_the_plan_no_longer_generates_drift_and_a_broken_plan_names_i
             text(&app, TRACKED)
         ),
     );
-    assert_eq!(drifts(&edited), [drift(Rule::TelemetryPlan, TRACKED, None)]);
+    let purposed = with(
+        edited,
+        "data-inventory.yaml",
+        &inventory.replace(
+            "purposes: [app_functionality]",
+            "purposes: [app_functionality, analytics]",
+        ),
+    );
     assert_eq!(
-        drifts(&without(app.clone(), TRACKED)),
-        [drift(Rule::TelemetryPlan, TRACKED, None)]
+        drifts(&purposed),
+        [
+            drift(Rule::TelemetryPlan, TRACKED, None),
+            drift(Rule::CollectedData, PRIVACY, crash),
+        ],
+        "the events edited; a purpose more in the inventory alone"
+    );
+
+    let extra = with(
+        without(app.clone(), TRACKED),
+        PRIVACY,
+        &manifest.replace(
+            "NSPrivacyCollectedDataTypeCrashData",
+            "NSPrivacyCollectedDataTypeDeviceID",
+        ),
+    );
+    let device = line_with(&text(&extra, PRIVACY), "NSPrivacyCollectedDataTypeDeviceID");
+    assert_eq!(
+        drifts(&extra),
+        [
+            drift(Rule::TelemetryPlan, TRACKED, None),
+            drift(Rule::CollectedData, PRIVACY, None),
+            drift(Rule::CollectedData, PRIVACY, device),
+        ],
+        "the events missing; a type declared that the inventory lacks, for one it has"
     );
 
     let broken = with(
-        app.clone(),
+        without(app.clone(), PRIVACY),
         "tracking-plan.yaml",
         &plan.replace("type: string", "type: text"),
     );
     let judged = doctor(&broken);
+    let consent = "Packages/TallyKit/Sources/TallyKit/Consent.swift";
     assert_eq!(
-        drifts(&broken),
-        [drift(Rule::TelemetryPlan, "tracking-plan.yaml", None)]
+        places(&judged.findings),
+        [
+            drift(Rule::TelemetryPlan, "tracking-plan.yaml", None),
+            drift(
+                Rule::RequiredReason,
+                consent,
+                line_with(&text(&app, consent), "UserDefaults")
+            ),
+            drift(Rule::CollectedData, "data-inventory.yaml", None),
+        ],
+        "a plan that breaks its format; no privacy manifest"
     );
     assert!(
         judged.findings[0]
@@ -1155,7 +1223,7 @@ fn generated_events_the_plan_no_longer_generates_drift_and_a_broken_plan_names_i
         "{judged:?}"
     );
     assert_eq!(
-        drifts(&without(app.clone(), "data-inventory.yaml")),
+        drifts(&without(app, "data-inventory.yaml")),
         [drift(Rule::TelemetryPlan, "data-inventory.yaml", None)]
     );
 
@@ -1170,68 +1238,6 @@ fn generated_events_the_plan_no_longer_generates_drift_and_a_broken_plan_names_i
 
 /// The declarations generated from the SDK and data inventories.
 const DECLARED: &str = "Packages/TallyKit/Sources/TallyKit/Compliance/Declared.swift";
-
-#[test]
-fn declarations_the_inventories_no_longer_generate_drift_and_a_broken_sdk_inventory_names_its_place()
- {
-    let app = made("ios", "swiftui", "l10n,consent,auth,telemetry,compliance");
-    assert_eq!(drifts(&app), []);
-    let sdks = text(&app, "sdk-inventory.yaml");
-
-    let grown = with(
-        app.clone(),
-        "sdk-inventory.yaml",
-        &format!(
-            "{sdks}  - name: Maps\n    developer: Maps Inc.\n    version: '1'\n    purpose: Maps.\n    collects: []\n    privacy_policy: https://maps.example/privacy\n"
-        ),
-    );
-    assert_eq!(
-        drifts(&grown),
-        [drift(Rule::ComplianceDeclarations, DECLARED, None)]
-    );
-    let kept = with(
-        app.clone(),
-        "data-inventory.yaml",
-        &text(&app, "data-inventory.yaml").replace("retention_days: 90", "retention_days: 30"),
-    );
-    assert_eq!(
-        drifts(&kept),
-        [drift(Rule::ComplianceDeclarations, DECLARED, None)]
-    );
-    assert_eq!(
-        drifts(&without(app.clone(), DECLARED)),
-        [drift(Rule::ComplianceDeclarations, DECLARED, None)]
-    );
-
-    let broken = with(
-        app.clone(),
-        "sdk-inventory.yaml",
-        &sdks.replace("collects: [name,", "collects: [names,"),
-    );
-    let judged = doctor(&broken);
-    assert_eq!(
-        drifts(&broken),
-        [drift(
-            Rule::ComplianceDeclarations,
-            "sdk-inventory.yaml",
-            None
-        )]
-    );
-    assert!(
-        judged.findings[0]
-            .finding
-            .contains("sdks[0].collects: `names`"),
-        "{judged:?}"
-    );
-
-    // An inventory in an app not made `--with compliance` is the app's own.
-    let plain = with(
-        made("ios", "swiftui", ""),
-        "sdk-inventory.yaml",
-        "sdks: 1\n",
-    );
-    assert_eq!(drifts(&plain), []);
-}
 
 /// The editions sample of the slow gate: consent, telemetry and compliance
 /// in China's edition, with the accounts, purchases, support and push.
@@ -1339,51 +1345,6 @@ fn a_required_reason_api_undeclared_drifts_and_one_declared_or_in_a_test_does_no
     assert_eq!(of(Rule::RequiredReason, &carried), []);
 }
 
-#[test]
-fn collected_data_other_than_the_inventory_drifts() {
-    let app = made("ios", "swiftui", "l10n,consent,telemetry");
-    let inventory = text(&app, "data-inventory.yaml");
-    let manifest = text(&app, PRIVACY);
-    let crash = line_with(&manifest, "NSPrivacyCollectedDataTypeCrashData");
-
-    let linked = with(
-        app.clone(),
-        "data-inventory.yaml",
-        &inventory.replacen(
-            "linked_to_user: false\n    tracking: false\n    retention_days: 90",
-            "linked_to_user: true\n    tracking: false\n    retention_days: 90",
-            1,
-        ),
-    );
-    assert_eq!(of(Rule::CollectedData, &linked), [place(PRIVACY, crash)]);
-    let purposed = with(
-        app.clone(),
-        "data-inventory.yaml",
-        &inventory.replace(
-            "purposes: [app_functionality]",
-            "purposes: [app_functionality, analytics]",
-        ),
-    );
-    assert_eq!(of(Rule::CollectedData, &purposed), [place(PRIVACY, crash)]);
-    let extra = with(
-        app.clone(),
-        PRIVACY,
-        &manifest.replace(
-            "NSPrivacyCollectedDataTypeCrashData",
-            "NSPrivacyCollectedDataTypeDeviceID",
-        ),
-    );
-    let device = line_with(&text(&extra, PRIVACY), "NSPrivacyCollectedDataTypeDeviceID");
-    assert_eq!(
-        of(Rule::CollectedData, &extra),
-        [place(PRIVACY, None), place(PRIVACY, device)]
-    );
-    assert_eq!(
-        of(Rule::CollectedData, &without(app.clone(), PRIVACY)),
-        [place("data-inventory.yaml", None)]
-    );
-}
-
 /// A `Package.resolved` of format 2 pinning each of `identities`, the
 /// runtime first.
 fn resolved(identities: &[&str]) -> String {
@@ -1401,12 +1362,31 @@ fn resolved(identities: &[&str]) -> String {
     )
 }
 
+/// The SDK inventory against what is generated from it and against what
+/// is pinned, two rules of one app, each app here held to every drift it
+/// makes.
 #[test]
-fn a_pinned_package_not_in_the_sdk_inventory_drifts_and_so_does_an_sdk_none_pins() {
+fn declarations_not_generated_now_and_pins_other_than_the_sdk_inventory_drift() {
     let app = made("ios", "swiftui", "l10n,consent,auth,telemetry,compliance");
     let pinned = "Tally.xcodeproj/project.xcworkspace/xcshareddata/swiftpm/Package.resolved";
-    let kept = with(app.clone(), pinned, &resolved(&["googlesignin-ios"]));
-    assert_eq!(of(Rule::SdkInventory, &kept), []);
+    let sdks = text(&app, "sdk-inventory.yaml");
+    let declarations = drift(Rule::ComplianceDeclarations, DECLARED, None);
+    assert_eq!(
+        drifts(&app),
+        [],
+        "with no Package.resolved nothing is held to the pins"
+    );
+
+    let kept = with(
+        with(app.clone(), pinned, &resolved(&["googlesignin-ios"])),
+        "data-inventory.yaml",
+        &text(&app, "data-inventory.yaml").replace("retention_days: 90", "retention_days: 30"),
+    );
+    assert_eq!(
+        drifts(&kept),
+        std::slice::from_ref(&declarations),
+        "the data inventory changed; each SDK pinned"
+    );
 
     let more = with(
         app.clone(),
@@ -1414,9 +1394,15 @@ fn a_pinned_package_not_in_the_sdk_inventory_drifts_and_so_does_an_sdk_none_pins
         &resolved(&["googlesignin-ios", "appauth-ios"]),
     );
     let line = line_with(&text(&more, pinned), "\"appauth-ios\"");
-    assert_eq!(of(Rule::SdkInventory, &more), [place(pinned, line)]);
+    assert_eq!(
+        drifts(&without(more.clone(), DECLARED)),
+        [
+            declarations.clone(),
+            drift(Rule::SdkInventory, pinned, line)
+        ],
+        "the declarations missing; a package pinned that is no SDK of the inventory"
+    );
     // An SDK named as its package is pinned is that package.
-    let sdks = text(&app, "sdk-inventory.yaml");
     let named = with(
         more,
         "sdk-inventory.yaml",
@@ -1424,28 +1410,61 @@ fn a_pinned_package_not_in_the_sdk_inventory_drifts_and_so_does_an_sdk_none_pins
             "{sdks}  - name: AppAuth-iOS\n    developer: OpenID Foundation\n    version: '1'\n    purpose: OAuth.\n    collects: []\n    privacy_policy: https://openid.net/privacy\n"
         ),
     );
-    assert_eq!(of(Rule::SdkInventory, &named), []);
+    assert_eq!(
+        drifts(&named),
+        [declarations],
+        "an SDK more in the inventory, named as its package"
+    );
 
     let gone = with(app.clone(), pinned, &resolved(&[]));
     let line = line_with(&sdks, "package: googlesignin-ios");
     assert_eq!(
-        of(Rule::SdkInventory, &gone),
-        [place("sdk-inventory.yaml", line)]
+        drifts(&gone),
+        [drift(Rule::SdkInventory, "sdk-inventory.yaml", line)],
+        "an SDK whose package none pins"
     );
 
-    // Nothing to hold the inventory to without a Package.resolved, or
-    // without compliance.
-    assert_eq!(of(Rule::SdkInventory, &app), []);
-    let plain = with(
-        made("ios", "swiftui", "l10n,consent,auth"),
-        pinned,
-        &resolved(&["appauth-ios"]),
+    let broken = with(
+        app,
+        "sdk-inventory.yaml",
+        &sdks.replace("collects: [name,", "collects: [names,"),
     );
-    assert_eq!(of(Rule::SdkInventory, &plain), []);
+    let judged = doctor(&broken);
+    assert_eq!(
+        places(&judged.findings),
+        [drift(
+            Rule::ComplianceDeclarations,
+            "sdk-inventory.yaml",
+            None
+        )]
+    );
+    assert!(
+        judged.findings[0]
+            .finding
+            .contains("sdks[0].collects: `names`"),
+        "{judged:?}"
+    );
+
+    // An inventory in an app not made `--with compliance` is the app's own,
+    // and its pins are held to none.
+    let plain = with(
+        with(
+            made("ios", "swiftui", "l10n,consent,auth"),
+            pinned,
+            &resolved(&["appauth-ios"]),
+        ),
+        "sdk-inventory.yaml",
+        "sdks: 1\n",
+    );
+    assert_eq!(drifts(&plain), []);
 }
 
+/// The editions app's two rules: a purpose string is translated into each
+/// language, and an edition kept in the country links no overseas SDK. That
+/// the app as made keeps both is
+/// [`an_app_with_consent_telemetry_and_compliance_keeps_the_privacy_rules`].
 #[test]
-fn a_purpose_string_untranslated_in_a_language_of_the_app_drifts() {
+fn an_untranslated_purpose_string_and_an_overseas_sdk_kept_in_the_country_drift() {
     let app = made_editions(EVERYTHING);
     let info = "Apps/Editions/cn/Info.plist";
     let camera = "<key>NSCameraUsageDescription</key>\n\t<string>Photograph a meal.</string>\n";
@@ -1454,43 +1473,70 @@ fn a_purpose_string_untranslated_in_a_language_of_the_app_drifts() {
         info,
         &text(&app, info).replacen("<key>", &format!("{camera}\t<key>"), 1),
     );
-    let line = line_with(&text(&asked, info), "NSCameraUsageDescription");
-    assert_eq!(of(Rule::UsageDescription, &asked), [place(info, line)]);
-    let finding = doctor(&asked)
-        .findings
-        .into_iter()
-        .find(|drift| drift.rule == Rule::UsageDescription)
-        .unwrap();
+    let record = text(&app, "agent-xcode.toml");
+    // `asked`, its `[residency]` keeping `editions` in the country and
+    // listing `overseas`.
+    let residing = |editions: &str, overseas: &str| {
+        let residency =
+            format!("{record}\n[residency]\neditions = [{editions}]\noverseas = [{overseas}]\n");
+        with(asked.clone(), "agent-xcode.toml", &residency)
+    };
+    let sdks = text(&app, "sdk-inventory.yaml");
+
+    let project = text(&app, "project.yml").replacen("        ASSETCATALOG_COMPILER_APPICON_NAME", "        INFOPLIST_KEY_NSMicrophoneUsageDescription: Speak a meal.\n        ASSETCATALOG_COMPILER_APPICON_NAME", 1);
+    let judged = doctor(&with(
+        residing(r#""cn""#, r#""GoogleSignIn""#),
+        "project.yml",
+        &project,
+    ));
+    let camera_line = line_with(&text(&asked, info), "NSCameraUsageDescription");
+    let microphone_line = line_with(&project, "NSMicrophoneUsageDescription");
+    let google = line_with(&sdks, "name: GoogleSignIn");
+    assert_eq!(
+        places(&judged.findings),
+        [
+            drift(Rule::UsageDescription, info, camera_line),
+            drift(Rule::UsageDescription, "project.yml", microphone_line),
+            drift(Rule::OverseasSdk, "sdk-inventory.yaml", google),
+        ]
+    );
     assert!(
-        finding.finding.contains("no translation in zh-Hans"),
-        "{finding:?}"
+        judged.findings[0]
+            .finding
+            .contains("no translation in zh-Hans"),
+        "{judged:?}"
     );
 
+    // Translated in a String Catalog; linked by the global edition alone,
+    // the SDK stays out of China's.
     let catalog = r#"{ "sourceLanguage" : "en", "strings" : { "NSCameraUsageDescription" : { "localizations" : { "zh-Hans" : { "stringUnit" : { "state" : "translated", "value" : "拍一张餐食的照片。" } } } } }, "version" : "1.0" }"#;
-    assert_eq!(
-        of(
-            Rule::UsageDescription,
-            &with(asked.clone(), "Apps/Shared/InfoPlist.xcstrings", catalog)
+    let global = with(
+        residing(r#""cn""#, r#""GoogleSignIn""#),
+        "sdk-inventory.yaml",
+        &sdks.replace(
+            "    package: googlesignin-ios\n",
+            "    package: googlesignin-ios\n    editions: [global]\n",
         ),
-        []
     );
-    let strings = with(
-        asked.clone(),
+    let found = drifts(&with(global, "Apps/Shared/InfoPlist.xcstrings", catalog));
+    for rule in [Rule::UsageDescription, Rule::OverseasSdk] {
+        assert!(found.iter().all(|(one, _, _)| *one != rule), "{found:?}");
+    }
+
+    // Translated in a .strings file; an edition and an SDK that are none of
+    // the app's.
+    let wrong = with(
+        residing(r#""hk""#, r#""Maps""#),
         "Apps/Shared/zh-Hans.lproj/InfoPlist.strings",
         "\"NSCameraUsageDescription\" = \"拍一张餐食的照片。\";\n",
     );
-    assert_eq!(of(Rule::UsageDescription, &strings), []);
-
-    let project = text(&app, "project.yml");
-    let set = with(
-        app.clone(),
-        "project.yml",
-        &project.replacen("        ASSETCATALOG_COMPILER_APPICON_NAME", "        INFOPLIST_KEY_NSMicrophoneUsageDescription: Speak a meal.\n        ASSETCATALOG_COMPILER_APPICON_NAME", 1),
-    );
-    let line = line_with(&text(&set, "project.yml"), "NSMicrophoneUsageDescription");
+    let line = line_with(&text(&wrong, "agent-xcode.toml"), "[residency]");
     assert_eq!(
-        of(Rule::UsageDescription, &set),
-        [place("project.yml", line)]
+        drifts(&wrong),
+        [
+            drift(Rule::OverseasSdk, "agent-xcode.toml", line),
+            drift(Rule::OverseasSdk, "agent-xcode.toml", line),
+        ]
     );
 
     // An app of one language has nothing to translate it into.
@@ -1502,49 +1548,6 @@ fn a_purpose_string_untranslated_in_a_language_of_the_app_drifts() {
         &text(&one, info).replacen("<key>", &format!("{camera}\t<key>"), 1),
     );
     assert_eq!(of(Rule::UsageDescription, &asked), []);
-}
-
-/// The editions app's `agent-xcode.toml` with `[residency]` keeping
-/// `editions` in the country and listing `overseas`.
-fn residing(editions: &str, overseas: &str) -> Vec<File> {
-    let app = made_editions(EVERYTHING);
-    let record = text(&app, "agent-xcode.toml");
-    with(
-        app,
-        "agent-xcode.toml",
-        &format!("{record}\n[residency]\neditions = [{editions}]\noverseas = [{overseas}]\n"),
-    )
-}
-
-#[test]
-fn an_edition_kept_in_the_country_linking_an_overseas_sdk_drifts() {
-    let sdks = text(&made_editions(EVERYTHING), "sdk-inventory.yaml");
-    let google = line_with(&sdks, "name: GoogleSignIn");
-    assert_eq!(
-        of(Rule::OverseasSdk, &residing(r#""cn""#, r#""GoogleSignIn""#)),
-        [place("sdk-inventory.yaml", google)]
-    );
-    // Linked by the global edition alone, it stays out of China's.
-    let global = with(
-        residing(r#""cn""#, r#""GoogleSignIn""#),
-        "sdk-inventory.yaml",
-        &sdks.replace(
-            "    package: googlesignin-ios\n",
-            "    package: googlesignin-ios\n    editions: [global]\n",
-        ),
-    );
-    assert_eq!(of(Rule::OverseasSdk, &global), []);
-    assert_eq!(of(Rule::OverseasSdk, &made_editions(EVERYTHING)), []);
-
-    let wrong = residing(r#""hk""#, r#""Maps""#);
-    let line = line_with(&text(&wrong, "agent-xcode.toml"), "[residency]");
-    assert_eq!(
-        of(Rule::OverseasSdk, &wrong),
-        [
-            place("agent-xcode.toml", line),
-            place("agent-xcode.toml", line)
-        ]
-    );
 }
 
 #[test]
