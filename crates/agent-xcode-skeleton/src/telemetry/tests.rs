@@ -1,6 +1,6 @@
 use agent_xcode_core::{Fault, New, Refusal};
 
-use super::{HEADER, events, regenerate};
+use super::{HEADER, MAX_NAME, events, regenerate};
 use crate::{Added, File, Target, add, plan};
 
 /// The files `--with telemetry` writes whatever else the app chose, the
@@ -365,6 +365,97 @@ fn a_plan_or_inventory_that_breaks_its_format_names_each_place() {
         [
             "tracking-plan.yaml: events.counted.editions: `cn` is no edition of the app's agent-xcode.toml, which has none: leave out `editions`"
         ]
+    );
+}
+
+/// A value of another shape than its key takes is refused at its place, and
+/// what is read past it still is: a fault shows a scalar as written, and a
+/// list or a mapping as `…`.
+#[test]
+fn a_value_of_another_shape_is_refused_at_its_place() {
+    let plan = "events:
+  listed: [1]
+  closed:
+    description: Closed.
+    editions: cn
+    properties: [count]
+  opened:
+    description: Opened.
+    editions: [1, true, 1.5, ~, [cn]]
+    properties:
+      Bad-Name:
+        type: int
+      a_1: int
+      b_1:
+        type: int
+        description: One.
+        personal: false
+        optional: maybe
+      b1:
+        type: int
+        description: The same in Swift.
+        personal: false
+";
+    let rest = "    category: product_interaction\n    purposes: [analytics]\n    linked_to_user: false\n    tracking: false\n    retention_days: 30\n";
+    let inventory = format!(
+        "data:\n  - usage\n  - name: one\n{rest}    fields: opened.b_1\n  - name: one\n{rest}    fields: [opened, opened.b_1]\n"
+    );
+    let no_edition = |shown: &str| {
+        format!(
+            "tracking-plan.yaml: events.opened.editions: `{shown}` is no edition of the app's agent-xcode.toml, which has global, cn"
+        )
+    };
+    assert_eq!(
+        events(plan, &inventory, &["global", "cn"]).unwrap_err(),
+        [
+            String::from(
+                "tracking-plan.yaml: events.listed: no mapping of `description`, `properties`, `editions`"
+            ),
+            String::from(
+                "tracking-plan.yaml: events.closed.editions: a list of the editions that track the event, such as `[cn]`"
+            ),
+            String::from(
+                "tracking-plan.yaml: events.closed.properties: a mapping of each property's name to its `type`, `description` and `personal`"
+            ),
+            no_edition("1"),
+            no_edition("true"),
+            no_edition("1.5"),
+            no_edition("null"),
+            no_edition("…"),
+            format!(
+                "tracking-plan.yaml: events.opened.properties.Bad-Name: a property's name is lowercase words joined by `_`, starting with a letter, at most {MAX_NAME} characters, and no Swift keyword"
+            ),
+            String::from(
+                "tracking-plan.yaml: events.opened.properties.a_1: no mapping of `type`, `description`, `personal`, `optional`"
+            ),
+            String::from(
+                "tracking-plan.yaml: events.opened.properties.b_1.optional: `true` or `false`"
+            ),
+            String::from(
+                "tracking-plan.yaml: events.opened.properties.b1: its Swift name, `b1`, is another property's too"
+            ),
+            String::from(
+                "data-inventory.yaml: data[0]: no mapping of `name`, `description`, `category`, `purposes`, `linked_to_user`, `tracking`, `retention_days`, `fields`"
+            ),
+            String::from(
+                "data-inventory.yaml: data[1].fields: a list of the plan's properties it holds, each `<event>.<property>`"
+            ),
+            String::from("data-inventory.yaml: data[2].name: `one` names another item too"),
+            String::from(
+                "data-inventory.yaml: data[2].fields: `opened` is no `<event>.<property>` of tracking-plan.yaml"
+            ),
+        ]
+    );
+    assert_eq!(
+        events("", "items: []\n", &[]).unwrap_err(),
+        [
+            "tracking-plan.yaml is empty",
+            "data-inventory.yaml: `data` is missing or no list of what the app collects",
+        ]
+    );
+    assert_eq!(
+        events("- opened\n", NOTHING_PERSONAL, &[]).unwrap_err(),
+        ["tracking-plan.yaml: no mapping of `events`"]
     );
 }
 

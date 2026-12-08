@@ -341,31 +341,7 @@ fn event(
         return None;
     }
     let description = described(value, at, faults);
-    let mut tracked = Vec::new();
-    match &value["editions"] {
-        Yaml::BadValue => {}
-        Yaml::Array(list) => {
-            for item in list {
-                match item.as_str() {
-                    Some(edition) if editions.contains(&edition) => {
-                        tracked.push(String::from(edition));
-                    }
-                    _ => faults.push(format!(
-                        "{at}.editions: `{}` is no edition of the app's agent-xcode.toml{}",
-                        shown(item),
-                        if editions.is_empty() {
-                            String::from(", which has none: leave out `editions`")
-                        } else {
-                            format!(", which has {}", editions.join(", "))
-                        }
-                    )),
-                }
-            }
-        }
-        _ => faults.push(format!(
-            "{at}.editions: a list of the editions that track the event, such as `[cn]`"
-        )),
-    }
+    let tracked = in_editions(&value["editions"], editions, at, "track the event", faults);
     let mut properties: Vec<Property> = Vec::new();
     match &value["properties"] {
         Yaml::BadValue => {}
@@ -400,6 +376,43 @@ fn event(
         editions: tracked,
         properties,
     })
+}
+
+/// The editions `value`, the `editions` of an event or an SDK at `at`, names:
+/// each one of `editions`, the app's; none, every edition. `does` says in a
+/// fault what they do, such as `link it`.
+pub(crate) fn in_editions(
+    value: &Yaml,
+    editions: &[&str],
+    at: &str,
+    does: &str,
+    faults: &mut Vec<String>,
+) -> Vec<String> {
+    let mut named = Vec::new();
+    if value.is_badvalue() {
+        return named;
+    }
+    let Some(listed) = value.as_vec() else {
+        faults.push(format!(
+            "{at}.editions: a list of the editions that {does}, such as `[cn]`"
+        ));
+        return named;
+    };
+    for item in listed {
+        match item.as_str() {
+            Some(edition) if editions.contains(&edition) => named.push(String::from(edition)),
+            _ => faults.push(format!(
+                "{at}.editions: `{}` is no edition of the app's agent-xcode.toml{}",
+                shown(item),
+                if editions.is_empty() {
+                    String::from(", which has none: leave out `editions`")
+                } else {
+                    format!(", which has {}", editions.join(", "))
+                }
+            )),
+        }
+    }
+    named
 }
 
 /// The property `name`, `value` in the plan at `at`, checked: none when it

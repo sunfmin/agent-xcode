@@ -440,6 +440,23 @@ fn a_departure_with_its_adr_holds_and_one_without_drifts() {
     );
 }
 
+#[test]
+fn a_record_that_is_no_toml_drifts_from_departure_saying_why() {
+    let files = with(app(), "agent-xcode.toml", "name = \n");
+    let found = doctor(&files)
+        .findings
+        .into_iter()
+        .find(|drift| drift.rule == Rule::Departure)
+        .unwrap();
+    assert!(
+        found
+            .finding
+            .starts_with("agent-xcode.toml does not parse: "),
+        "{found:?}"
+    );
+    assert!(found.fix.starts_with("make it TOML: "), "{found:?}");
+}
+
 /// The project file of a project made by hand, with no `project.yml`.
 const PBXPROJ: &str = "Tally.xcodeproj/project.pbxproj";
 
