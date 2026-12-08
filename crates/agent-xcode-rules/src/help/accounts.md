@@ -6,7 +6,7 @@ How an app signs its users in and keeps their session: one client of the backend
 - The package's `AuthClient` (`agent-xcode new --with auth` writes it) is the one client of it, an actor. It sends each request with `Authorization: Bearer <access>`; when the backend answers 401 it refreshes once, however many requests got 401 meanwhile (the refresh in flight is shared), and sends each once more with the new token. A refresh the backend refuses signs the user out: `AuthFailure.signedOut`, and the sign-in screen.
 - The session has one home, the `TokenStore`: `KeychainTokenStore` on a device (readable after the first unlock, never backed up to another device), `MemoryTokenStore` in a test. Nothing else keeps a token: not `UserDefaults`, not a file, not a view.
 - Signing out forgets the session first, then logs it out at the backend (`session logout`) if the backend answers, so a user offline is still signed out.
-- Every request to the backend that needs the user goes through `account.client.send`; a module that builds its own request with a token escapes the refresh.
+- Every request to the backend that needs the user goes through `account.client.send`, or, with `api`, the generated client on a transport that refreshes the same session ([backend](help:backend), Calling as the signed-in user); a module that builds its own request with a token escapes the refresh.
 
 ## The providers
 
