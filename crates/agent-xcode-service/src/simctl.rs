@@ -222,7 +222,8 @@ pub(crate) fn uninstall(udid: &str, bundle: &str) -> Result<(), String> {
 /// The rest of a reset, what a fresh device has: every privacy grant
 /// revoked, the keychain emptied, the light appearance, the default text
 /// size, no increased contrast, no status bar override, no simulated
-/// location and an empty pasteboard. The record of why is
+/// location, an empty pasteboard and a `testmanagerd` just started. The
+/// record of why is
 /// docs/adr/0003-a-pool-of-booted-simulators.md.
 pub(crate) fn reset(udid: &str) -> Result<(), String> {
     for args in [
@@ -238,7 +239,18 @@ pub(crate) fn reset(udid: &str) -> Result<(), String> {
     ] {
         simctl(args)?;
     }
-    Ok(())
+    // The device's launchd keeps the service in the domain of the host's user.
+    let service = format!("user/{}/com.apple.testmanagerd", user()?);
+    simctl(&["spawn", udid, "launchctl", "kickstart", "-k", &service]).map(drop)
+}
+
+/// The numeric id of the user this runs as, as `id -u` says it.
+fn user() -> Result<String, String> {
+    let output = Command::new("id")
+        .arg("-u")
+        .output()
+        .map_err(|error| format!("`id -u` could not run: {error}"))?;
+    Ok(String::from_utf8_lossy(&output.stdout).trim().to_owned())
 }
 
 /// Shuts `udid` down.
