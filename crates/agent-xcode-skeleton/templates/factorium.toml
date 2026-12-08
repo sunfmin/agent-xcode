@@ -2,15 +2,16 @@
 # (`agent-xcode help hand-in`).
 [gate]
 fast = "./gate.sh"
-# About twice what `./gate.sh` takes cold, from an empty .build, timed under
-# `factorium worker exclusive` at the load this host's gates run at: a limit
-# timed on a quiet host is outgrown once gates run side by side. It also
-# covers, with room to spare, the slowest gate of the recent landings, where
-# there are any (`factorium issue show <checkout> <n> --steps`, `ran_ms` of
-# each of `landings`' `gates`): one cold run can be faster than an ordinary
-# landing. Time it, set it so, and write here the times measured and the load
-# with its unit: factorium's `load` is the load average in % of the cores,
-# `uptime`'s the bare average.
+# About twice what `./gate.sh` takes cold, and never under 600: twice a short
+# gate is a limit one slow download breaks. Cold is an empty .build and the
+# package cache filled, timed under `factorium worker exclusive` at the load
+# this host's gates run at: a limit timed on a quiet host is outgrown once
+# gates run side by side. It also covers, with room to spare, the slowest gate
+# of the recent landings, where there are any (`factorium issue show
+# <checkout> <n> --steps`, `ran_ms` of each of `landings`' `gates`): one cold
+# run can be faster than an ordinary landing. Time it, set it so, and write
+# here the times measured and the load with its unit: factorium's `load` is
+# the load average in % of the cores, `uptime`'s the bare average.
 fast_limit = 900
 {{#ios}}
 # The gate runs the iOS render tests on a simulator, a device the host shares:
@@ -35,6 +36,6 @@ limit = 3600
 # and agent-xcode its own, an older skeleton's files among them as one
 # `agent-xcode upgrade` task (`agent-xcode next --help`).
 [idle]
-tasks = "slimfit --version && truefit --version && docfit --version && agent-xcode --version && slimfit next --all --sample 5 && truefit next --all && docfit next --all && agent-xcode next --all"
+tasks = "slimfit --version && truefit --version && docfit --version && agent-xcode --version && slimfit next --all && truefit next --all && docfit next --all && agent-xcode next --all"
 every = 86400
 limit = 3600

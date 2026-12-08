@@ -51,6 +51,9 @@ truefit contract
 # factorium`).
 slimfit check
 
+# The doctests, which nextest does not run.
+cargo test --quiet --doc --workspace
+
 # The Swift runtime package's tests, macOS on this host and iOS on a simulator
 # of their own (swift/test.sh).
 swift/test.sh
