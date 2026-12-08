@@ -48,8 +48,18 @@ truefit contract
 
 # The tests, the real binary's among them, run by slimfit in place of
 # `cargo nextest run`: it holds the change to its baseline (`slimfit help
-# factorium`).
+# factorium`). No test leaves a process behind: a reaper of this tree's binary
+# that runs after them and did not before is one a test started without
+# crates/agent-xcode/tests/scratch, which ends them. It would write its
+# coverage into this tree once the tree is removed.
+reapers() { pgrep -fl "^$PWD/.* simulator reap" || true; }
+before=$(reapers)
 slimfit check
+left=$(reapers | grep -vxF -e "$before" || true)
+if [ -n "$left" ]; then
+	echo "gate: a test left a reaper running: give it a Scratch, named in its commands' environment (crates/agent-xcode/tests/scratch/mod.rs): $left" >&2
+	exit 1
+fi
 
 # The doctests, which nextest does not run.
 cargo test --quiet --doc --workspace

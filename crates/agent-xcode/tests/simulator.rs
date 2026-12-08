@@ -3,6 +3,7 @@
 //! a pool and a stand-in of its own. A real device's reset is held by
 //! tests/simulator_device.rs.
 
+mod scratch;
 mod stand_in;
 
 use std::{
@@ -12,6 +13,8 @@ use std::{
     thread,
     time::{Duration, Instant},
 };
+
+use scratch::Scratch;
 
 /// The binary cargo built for these tests.
 const BINARY: &str = env!("CARGO_BIN_EXE_agent-xcode");
@@ -25,10 +28,9 @@ const IPHONE: &str = "com.apple.CoreSimulator.SimDeviceType.iPhone-18-Pro";
 const PRO_MAX: &str = "com.apple.CoreSimulator.SimDeviceType.iPhone-18-Pro-Max";
 const IPAD: &str = "com.apple.CoreSimulator.SimDeviceType.iPad-Pro-13-inch-M5";
 
-/// A pool and a stand-in of one test's own, under the system's temporary
-/// directory.
+/// A pool and a stand-in of one test's own.
 struct Host {
-    dir: PathBuf,
+    dir: Scratch,
     /// The `XDG_CACHE_HOME` the binary is given: `cache` under `dir`.
     xdg_cache: PathBuf,
     /// Where the binary keeps the pool's file under it.
@@ -37,12 +39,8 @@ struct Host {
 
 impl Host {
     fn new(test: &str) -> Host {
-        let dir = std::env::temp_dir().join(format!(
-            "agent-xcode-simulator-{test}-{}",
-            std::process::id()
-        ));
-        let _ = fs::remove_dir_all(&dir);
-        fs::create_dir_all(dir.join("bin")).unwrap();
+        let dir = Scratch::new(&format!("simulator-{test}"));
+        fs::create_dir(dir.join("bin")).unwrap();
         stand_in::link(&dir.join("bin"));
         Host {
             xdg_cache: dir.join("cache"),
@@ -68,8 +66,8 @@ impl Host {
         command
             .args(args)
             .env_clear()
-            .current_dir(&self.dir)
-            .env("HOME", &self.dir)
+            .current_dir(&*self.dir)
+            .env("HOME", &*self.dir)
             .env("XDG_CACHE_HOME", &self.xdg_cache)
             .env("FAKE_XCRUN_STATE", self.dir.join("xcrun"))
             .env("PATH", self.dir.join("bin"));
@@ -141,28 +139,14 @@ impl Host {
         });
     }
 
-    /// Releases `udid` with an idle time of one second, waits until every
+    /// Releases `udid` with an idle time of one second, and waits until every
     /// device of this host is deleted (the reaper the release started
-    /// deletes `udid`), and removes this host.
+    /// deletes `udid`).
     fn end(self, udid: &str) {
         let (answer, code) = self.run(&["simulator", "release", udid, "--idle", "1"]);
         assert_eq!(code, 0, "{answer}");
         self.deleted();
         assert!(self.drained(), "the pool still holds {}", self.pool());
-        self.remove();
-    }
-
-    /// Removes this host. A reaper that found nothing to delete may still be
-    /// writing the pool's file as it is removed, so a removal that fails is
-    /// tried again; one that still fails leaves the directory, which the next
-    /// run of the same test removes first: a test proves the pool, not this.
-    fn remove(self) {
-        for _ in 0..50 {
-            if fs::remove_dir_all(&self.dir).is_ok() || !self.dir.exists() {
-                return;
-            }
-            thread::sleep(Duration::from_millis(100));
-        }
     }
 }
 
@@ -397,7 +381,6 @@ fn a_lease_of_another_kind_keeps_the_idle_device_of_the_default_one() {
     assert_eq!(host.calls("delete"), [format!("delete {left}")]);
     assert_eq!(host.lease(), iphone);
     release(&iphone, &["--off"]);
-    host.remove();
 }
 
 #[test]
@@ -407,7 +390,7 @@ fn a_released_device_is_reset_and_leased_again_without_a_boot() {
     // What the lease installed: the stand-in's app, beside the one the
     // device listed at its lease.
     fs::write(host.device(&udid).join("apps/com.example.tally"), "").unwrap();
-    let (answer, code) = host.run(&["simulator", "release", &udid, "--idle", "5"]);
+    let (answer, code) = host.run(&["simulator", "release", &udid, "--idle", "120"]);
     assert_eq!(code, 0, "{answer}");
     assert_eq!(
         answer,
@@ -428,7 +411,7 @@ fn a_released_device_is_reset_and_leased_again_without_a_boot() {
     }
     let (status, _) = host.run(&["simulator", "status"]);
     assert_eq!(status["devices"][0]["state"], "idle", "{status}");
-    assert_eq!(status["devices"][0]["idle_for"], 5, "{status}");
+    assert_eq!(status["devices"][0]["idle_for"], 120, "{status}");
     assert_eq!(host.lease(), udid);
     assert_eq!(host.calls("create").len(), 1);
     assert_eq!(host.calls("boot").len(), 1);
@@ -508,7 +491,25 @@ fn a_device_idle_past_its_time_is_deleted_with_no_command_run() {
     assert!(host.drained(), "the pool still holds {}", host.pool());
     assert!(!host.device(&udid).exists());
     assert_eq!(host.calls("delete"), [format!("delete {udid}")]);
-    host.remove();
+}
+
+/// A release's reaper outlives the release, and not the test.
+#[test]
+fn a_reaper_still_waiting_ends_with_its_test() {
+    let host = Host::new("ends");
+    let udid = host.lease();
+    let (answer, code) = host.run(&["simulator", "release", &udid, "--idle", "120"]);
+    assert_eq!(code, 0, "{answer}");
+    let left = host.dir.processes();
+    assert_eq!(left.len(), 1, "{left:?}");
+    let (pid, command) = &left[0];
+    assert!(command.contains("simulator reap --after 120"), "{command}");
+    drop(host);
+    let runs = Command::new("/bin/kill")
+        .args(["-0", pid])
+        .output()
+        .unwrap();
+    assert!(!runs.status.success(), "{pid} outlived its test: {command}");
 }
 
 #[test]
@@ -592,7 +593,6 @@ fn a_lease_leaves_a_device_in_a_state_it_does_not_know_as_it_is() {
     assert_eq!(code, 0, "{answer}");
     assert_eq!(host.pool()["devices"], serde_json::json!([newer]));
     assert_eq!(host.calls("delete"), [format!("delete {udid}")]);
-    host.remove();
 }
 
 #[test]
@@ -613,14 +613,13 @@ fn a_pool_s_file_that_does_not_parse_is_refused_with_a_fix_that_fits_and_left_as
     assert!(!fix.contains("writable"), "{answer}");
     assert_eq!(host.pool(), serde_json::json!({"devices": 2}));
     assert!(host.calls("create").is_empty());
-    host.remove();
 }
 
 #[test]
 fn a_device_that_no_longer_answers_is_deleted_and_replaced() {
     let host = Host::new("broken");
     let udid = host.lease();
-    let (answer, code) = host.run(&["simulator", "release", &udid, "--idle", "30"]);
+    let (answer, code) = host.run(&["simulator", "release", &udid, "--idle", "120"]);
     assert_eq!(code, 0, "{answer}");
     fs::write(host.device(&udid).join("state"), "Shutdown\n").unwrap();
     let replaced = host.lease();
@@ -644,7 +643,6 @@ fn a_release_of_a_device_not_leased_is_refused_with_its_fix() {
             .contains("simulator lease"),
         "{answer}"
     );
-    fs::remove_dir_all(&host.dir).unwrap();
 }
 
 #[test]
@@ -663,14 +661,13 @@ fn a_lease_with_no_ios_runtime_is_refused_with_its_fix() {
         "{answer}"
     );
     assert!(host.calls("create").is_empty());
-    fs::remove_dir_all(&host.dir).unwrap();
 }
 
 #[test]
 fn a_device_whose_launchd_does_not_answer_is_deleted_and_replaced() {
     let host = Host::new("silent");
     let udid = host.lease();
-    let (answer, code) = host.run(&["simulator", "release", &udid, "--idle", "30"]);
+    let (answer, code) = host.run(&["simulator", "release", &udid, "--idle", "120"]);
     assert_eq!(code, 0, "{answer}");
     // Booted, and listing its apps, but its launchd tells nothing.
     fs::write(host.device(&udid).join("silent"), "").unwrap();
@@ -687,7 +684,6 @@ fn a_command_that_outlives_the_stand_in_never_runs_the_real_xcrun() {
     // A runtime no `simctl` lists, so even the real one would only list.
     let (answer, _) = host.run(&["simulator", "lease", "--runtime", "none"]);
     assert_eq!(answer["faults"][0]["code"], "simulator_failed", "{answer}");
-    host.remove();
 }
 
 #[test]
@@ -709,7 +705,6 @@ fn a_lease_of_a_runtime_simctl_does_not_list_is_refused_with_its_fix() {
         "{answer}"
     );
     assert!(host.calls("create").is_empty());
-    fs::remove_dir_all(&host.dir).unwrap();
 }
 
 #[test]
@@ -751,7 +746,6 @@ fn a_boot_slower_than_its_bound_is_refused_naming_the_boot() {
     );
     assert_eq!(host.calls("delete").len(), 2, "{answer}");
     assert!(host.drained(), "the pool still holds {}", host.pool());
-    fs::remove_dir_all(&host.dir).unwrap();
 }
 
 #[test]
@@ -766,5 +760,4 @@ fn a_boot_that_fails_is_refused_with_what_simctl_said() {
     assert!(message.contains("bootstatus"), "{answer}");
     assert!(message.contains("the stand-in refuses"), "{answer}");
     assert!(host.drained(), "the pool still holds {}", host.pool());
-    fs::remove_dir_all(&host.dir).unwrap();
 }

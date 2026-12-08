@@ -3,11 +3,15 @@
 //! needs Xcode and an iOS simulator runtime, as the gate's iOS tests do, and
 //! runs under the gate's hold of the host resource `ios-simulator`.
 
+mod scratch;
+
 use std::{
     fs,
     path::Path,
     process::{Command, Output},
 };
+
+use scratch::Scratch;
 
 /// The binary cargo built for these tests.
 const BINARY: &str = env!("CARGO_BIN_EXE_agent-xcode");
@@ -28,9 +32,16 @@ fn ran(program: &str, args: &[&str]) -> Output {
     output
 }
 
-/// The binary's answer to `args`, which must succeed.
-fn agent_xcode(args: &[&str]) -> serde_json::Value {
-    let output = Command::new(BINARY).args(args).output().unwrap();
+/// The binary's answer to `args`, which must succeed. Its environment names
+/// `dir`, so the reaper a release starts on the user's pool ends with the
+/// test: the device stays idle for the next lease, and the next command of
+/// the pool deletes it once past its time.
+fn agent_xcode(dir: &Scratch, args: &[&str]) -> serde_json::Value {
+    let output = Command::new(BINARY)
+        .args(args)
+        .env("AGENT_XCODE_TEST", dir.join("device"))
+        .output()
+        .unwrap();
     let answer: serde_json::Value = serde_json::from_slice(&output.stdout).unwrap();
     assert_eq!(output.status.code(), Some(0), "{answer}");
     answer
@@ -129,9 +140,7 @@ fn a_release_takes_away_the_app_the_keychain_item_and_the_grant_its_lease_left()
     if a_mutants_build() {
         return;
     }
-    let dir = std::env::temp_dir().join(format!("agent-xcode-device-{}", std::process::id()));
-    let _ = fs::remove_dir_all(&dir);
-    fs::create_dir_all(&dir).unwrap();
+    let dir = Scratch::new("device");
     let app = probe_app(&dir);
     let certificate = dir.join("certificate.pem").display().to_string();
     let key = dir.join("key.pem").display().to_string();
@@ -154,7 +163,7 @@ fn a_release_takes_away_the_app_the_keychain_item_and_the_grant_its_lease_left()
         ],
     );
 
-    let leased = agent_xcode(&["simulator", "lease"]);
+    let leased = agent_xcode(&dir, &["simulator", "lease"]);
     let udid = leased["udid"].as_str().unwrap().to_owned();
     let home = ran("xcrun", &["simctl", "getenv", &udid, "HOME"]);
     let data = std::path::PathBuf::from(String::from_utf8_lossy(&home.stdout).trim());
@@ -175,7 +184,7 @@ fn a_release_takes_away_the_app_the_keychain_item_and_the_grant_its_lease_left()
         (installed, grants, certificates)
     );
 
-    let released = agent_xcode(&["simulator", "release", &udid]);
+    let released = agent_xcode(&dir, &["simulator", "release", &udid]);
     assert_eq!(
         released["uninstalled"],
         serde_json::json!([PROBE]),
@@ -183,5 +192,4 @@ fn a_release_takes_away_the_app_the_keychain_item_and_the_grant_its_lease_left()
     );
     // What the next lease of this device sees.
     assert_eq!(held(&udid, &data), (false, 0, 0));
-    fs::remove_dir_all(&dir).unwrap();
 }
