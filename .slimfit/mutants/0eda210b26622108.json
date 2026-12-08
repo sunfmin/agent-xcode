@@ -1,0 +1,7 @@
+{
+  "tree": "a440e2006e4c782f23fcb63eb98097b2c2739253+d1fba762150c532c",
+  "picker": "codex:01a257ab-4744-7e51-af4d-30777b47c487:default",
+  "author": "claude-code:9146c2b6-7907-5f3e-a1a3-27c96132aca1:opus",
+  "none": "The release tests require the restart call and its failure to propagate, and the stand-in checks the full service target against the host UID, rejecting both UID substitutions.",
+  "added_lines": 9
+}
