@@ -1,5 +1,4 @@
-//! A seeded simulation of the simulator pool: `truefit sim` runs it
-//! (tests/sim), and each line it prints is a step of models/Pool.tla.
+//! A seeded simulation of the simulator pool: `truefit sim` runs it, and each line it prints is a step of models/Pool.tla.
 //!
 //! Two gates lease and release devices through the pool's own code
 //! (`agent_xcode_core::pool`), each call one hold of the pool's lock, as
@@ -37,10 +36,12 @@ enum Doing {
     Releasing,
 }
 
-/// A gate, and the command it runs, if any: each its process while it runs.
+/// A gate, its process and whether it still runs, and the command it runs,
+/// if any.
 #[derive(Clone, Default)]
 struct Gate {
-    pid: Option<u32>,
+    pid: u32,
+    alive: bool,
     command: Option<(u32, Doing)>,
     /// The device it leased, or its command works on.
     at: Option<String>,
@@ -52,9 +53,8 @@ struct Sim {
     now: u64,
     pool: Pool,
     gates: [Gate; GATES],
-    /// Each process begun, by the model's number for it: a gate's, 1 or 2; its
-    /// command's, 3 or 4.
-    processes: Vec<usize>,
+    /// The processes begun.
+    begun: u32,
     /// The device in each of the model's places.
     places: [Option<String>; DEVICES],
     made: u32,
@@ -70,7 +70,7 @@ fn main() {
         now: 100,
         pool: Pool::default(),
         gates: Default::default(),
-        processes: Vec::new(),
+        begun: 0,
         places: Default::default(),
         made: 0,
     };
@@ -165,10 +165,11 @@ impl Sim {
         }
     }
 
-    /// Begins a process the model numbers `number`: its pid, never one used.
+    /// Begins a process: its pid, never one used, whose last digit is the
+    /// model's `number` for it: a gate's, 1 or 2; its command's, 3 or 4.
     fn begin(&mut self, number: usize) -> u32 {
-        self.processes.push(number);
-        1000 + self.processes.len() as u32
+        self.begun += 1;
+        self.begun * 10 + number as u32
     }
 
     /// The pool's holders that no longer run.
@@ -176,7 +177,7 @@ impl Sim {
         let runs = |pid: &u32| {
             *pid == NEWER
                 || self.gates.iter().any(|gate| {
-                    gate.pid == Some(*pid)
+                    (gate.alive && gate.pid == *pid)
                         || gate.command.is_some_and(|(command, _)| command == *pid)
                 })
         };
@@ -215,8 +216,9 @@ impl Sim {
             }
         };
         self.pool.keep_one(Some(&kind(KINDS[0])));
-        if self.gates[g].pid.is_none() {
-            self.gates[g].pid = Some(self.begin(g + 1));
+        if !self.gates[g].alive {
+            self.gates[g].pid = self.begin(g + 1);
+            self.gates[g].alive = true;
         }
         self.gates[g].command = Some((command, Doing::Leasing));
         self.gates[g].at = Some(udid);
@@ -235,11 +237,9 @@ impl Sim {
 
     /// The lease of the gate `g` hands its device over.
     fn leased(&mut self, g: usize) -> Option<String> {
-        // The gate's pid, or the one it had when it died.
-        let last = self.processes.iter().rposition(|number| *number == g + 1);
         let (command, udid) = self.ends(g, &[Doing::Leasing])?;
-        let holder = 1001 + last? as u32;
-        if self.pool.leased(&udid, command, holder, vec![]) && self.gates[g].pid.is_some() {
+        let holder = self.gates[g].pid;
+        if self.pool.leased(&udid, command, holder, vec![]) && self.gates[g].alive {
             self.gates[g].at = Some(udid);
         }
         Some(format!("gate {} leased", g + 1))
@@ -254,7 +254,7 @@ impl Sim {
                 .release(&udid, command, self.now, IDLE, off, Some(&likely));
             return Some(format!("gate {} released, off {off}", g + 1));
         }
-        if self.gates[g].command.is_some() || self.gates[g].pid.is_none() {
+        if self.gates[g].command.is_some() || !self.gates[g].alive {
             return None;
         }
         let udid = self.gates[g].at.clone()?;
@@ -284,7 +284,9 @@ impl Sim {
             gate.at = None;
             return Some(format!("the command of gate {} dies", g + 1));
         }
-        gate.pid.take()?;
+        if !std::mem::take(&mut gate.alive) {
+            return None;
+        }
         if gate.command.is_none() {
             gate.at = None;
         }
@@ -369,10 +371,6 @@ impl Sim {
             let place = self.places.iter().position(|p| p.as_ref() == Some(udid));
             place.map_or(0, |place| place + 1)
         };
-        let number = |pid: u32| match pid {
-            NEWER => NEWER as usize,
-            pid => self.processes[pid as usize - 1001],
-        };
         let pool: Vec<Value> = self
             .places
             .iter()
@@ -392,7 +390,7 @@ impl Sim {
                 json!({
                     "state": state,
                     "kind": device.device_type,
-                    "by": device.leased_by.map_or(0, number),
+                    "by": device.leased_by.map_or(0, |pid| pid % 10),
                     "late": self.late(device),
                 })
             })
@@ -404,7 +402,7 @@ impl Sim {
         };
         json!({
             "pool": pool,
-            "alive": self.gates.each_ref().map(|gate| gate.pid.is_some()),
+            "alive": self.gates.each_ref().map(|gate| gate.alive),
             "command": self.gates.each_ref().map(doing),
             "at": self.gates.each_ref().map(|gate| gate.at.as_ref().map_or(0, place)),
         })

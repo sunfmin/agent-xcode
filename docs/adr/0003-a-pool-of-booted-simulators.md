@@ -10,7 +10,7 @@ The owner decided it (2026-12-05): "keep booted simulators in a pool that gates 
 
 ## Why isolation still holds
 
-A run holds its device alone until its release. It never sees what an earlier run left either, because a release resets the device before any other lease takes it, and a dead holder's device is reset before it is leased again. A device is leased to the `lease` or `release` at work on it, so no gate's death frees it.
+A run holds its device alone until its release. It never sees what an earlier run left either, because a release resets the device before any other lease takes it, and a dead holder's device is reset before it is leased again.
 
 ## Considered Options
 

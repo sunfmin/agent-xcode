@@ -47,11 +47,14 @@ Init ==
 
 Free(p) == {d \in Devices : p[d].state \in {"idle", "stale"}}
 
+(* `expire` with no holder dead, as a release's last hold of the lock does. *)
+DropLate(p) == [d \in Devices |->
+    IF p[d].state \in {"idle", "stale", "off"} /\ p[d].late THEN None ELSE p[d]]
+
 Expire(p) == [d \in Devices |->
     CASE p[d].state = "leased" /\ Dead(p[d].by) -> Device("stale", p[d].kind, 0)
       [] p[d].state = "booting" /\ Dead(p[d].by) -> None
-      [] p[d].state \in {"idle", "stale", "off"} /\ p[d].late -> None
-      [] OTHER -> p[d]]
+      [] OTHER -> DropLate(p)[d]]
 
 (* Each pool `keep_one` may leave.                                          *)
 KeepOne(p) ==
@@ -118,12 +121,8 @@ Releasing(g) ==
 Released(g) ==
     /\ command[g] = "releasing"
     /\ \E state \in {"idle", "off"} :
-        pool' \in KeepOne(LET p == IF Held(g)
-                                   THEN [pool EXCEPT ![at[g]] = Device(state, @.kind, 0)]
-                                   ELSE pool
-                          IN  [d \in Devices |->
-                                IF p[d].state \in {"idle", "stale", "off"} /\ p[d].late
-                                THEN None ELSE p[d]])
+        pool' \in KeepOne(DropLate(
+            IF Held(g) THEN [pool EXCEPT ![at[g]] = Device(state, @.kind, 0)] ELSE pool))
     /\ at' = [at EXCEPT ![g] = 0]
     /\ Ends(g)
     /\ UNCHANGED alive
@@ -168,10 +167,7 @@ NewerKeeps(d) ==
 
 NewerReleases(d) ==
     /\ pool[d].by = Newer
-    /\ pool' \in KeepOne([x \in Devices |->
-            IF x = d THEN Device("idle", pool[d].kind, 0)
-            ELSE IF pool[x].state \in {"idle", "stale", "off"} /\ pool[x].late
-                 THEN None ELSE pool[x]])
+    /\ pool' \in KeepOne(DropLate([pool EXCEPT ![d] = Device("idle", @.kind, 0)]))
     /\ UNCHANGED <<alive, command, at>>
 
 Next ==

@@ -2,12 +2,12 @@
   "date": "2026-12-08",
   "reached": {
     "pool-newer-state-left": {
-      "seed": "3393207585",
-      "seeds": 50
+      "seed": "1506430318",
+      "seeds": 45
     },
     "pool-one-idle": {
-      "seed": "3393207585",
-      "seeds": 99
+      "seed": "1506430318",
+      "seeds": 100
     }
   },
   "seeds": 100

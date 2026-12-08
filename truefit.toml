@@ -92,7 +92,7 @@ check = ["test a_file_below_the_required_skeleton_is_a_finding_and_one_at_it_deb
 # The simulator pool run by gates at once, its own code stepped by a seed:
 # crates/agent-xcode/examples/pool-sim.rs.
 [sim]
-run = ["crates/agent-xcode/tests/sim"]
+run = ["cargo", "run", "--quiet", "--package", "agent-xcode", "--example", "pool-sim", "--"]
 seeds = 100
 code = ["crates/agent-xcode/examples/pool-sim.rs", "crates/agent-xcode-core/src/pool.rs"]
 

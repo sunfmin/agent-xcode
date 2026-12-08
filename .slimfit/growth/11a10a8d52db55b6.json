@@ -1,0 +1,10 @@
+{
+  "tree": "cfaa2dc28aefa20e261f837504342140a04d27ff+90f476c302421465",
+  "lines": 37,
+  "serves": "agent-xcode#140",
+  "considered": "marking the task not (false: two orders break the promises on the released code); stepping the real binary through its stand-in xcrun (a socket-ordered harness, several times the code) instead of the pool's own pure functions",
+  "reviewer": "codex:01a25711-5ca0-7253-9fb2-b6c06f3e81df:default",
+  "author": "claude-code:e4aca853-2e2e-5487-a836-d5be5cf1b44e:opus",
+  "cut": "In crates/agent-xcode/examples/pool-sim.rs, encode the model process number in each fresh PID and retain each gate's last PID so the simulation can drop the process history and its reverse lookup. In models/Pool.tla, share the idle, stale, and off expiry rule across Expire, Released, and NewerReleases. In truefit.toml, invoke the example with cargo run and delete the build-and-exec wrapper at crates/agent-xcode/tests/sim.",
+  "answer": "Made all three: the pid's last digit is the model's number, DropLate is the one expiry rule, and [sim] run is cargo run"
+}
