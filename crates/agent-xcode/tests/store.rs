@@ -5,6 +5,7 @@
 //! `submit` and `publish`, which only the owner runs. Each
 //! test has an app, a state of App Store Connect and an API key of its own.
 
+mod scratch;
 mod stand_in;
 
 use std::{
@@ -13,6 +14,7 @@ use std::{
     process::Command,
 };
 
+use scratch::Scratch;
 use serde_json::{Value, json};
 
 /// The binary cargo built for these tests.
@@ -35,19 +37,16 @@ fn connect() -> Value {
     })
 }
 
-/// One test's app, App Store Connect and key, under the system's temporary
-/// directory.
+/// One test's app, App Store Connect and key.
 struct Host {
-    root: PathBuf,
+    root: Scratch,
     app: PathBuf,
     p8: String,
 }
 
 impl Host {
     fn new(test: &str) -> Host {
-        let root =
-            std::env::temp_dir().join(format!("agent-xcode-store-{test}-{}", std::process::id()));
-        let _ = fs::remove_dir_all(&root);
+        let root = Scratch::new(&format!("store-{test}"));
         let app = root.join("Tally");
         fs::create_dir_all(app.join("store/main")).unwrap();
         fs::create_dir_all(root.join("bin")).unwrap();
@@ -165,12 +164,6 @@ impl Host {
         bytes.extend([8, 2, 0, 0, 0, 0, 0, 0, 0]);
         bytes.extend(body.as_bytes());
         fs::write(dir.join(name), bytes).unwrap();
-    }
-}
-
-impl Drop for Host {
-    fn drop(&mut self) {
-        let _ = fs::remove_dir_all(&self.root);
     }
 }
 
