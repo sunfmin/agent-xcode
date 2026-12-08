@@ -1,0 +1,13 @@
+{
+  "tree": "0954c34dd20e61dfcc66e83a458d93ce1d678a8c+d1fba762150c532c",
+  "picker": "codex:01a255b4-c501-7fa3-ba78-b8e426551d1a:default",
+  "author": "claude-code:789f0b34-b856-51a2-b4cc-20dafbbce657:opus",
+  "none": "Slimfit lists no Rust candidates. The diff updates documentation and replaces two render-only tests with broader runtime documentation checks.",
+  "removed_tests": {
+    "rust": [
+      "crates/agent-xcode-rules/tests/render_api.rs:38: help_render_writes_every_declaration_a_render_test_calls",
+      "crates/agent-xcode-rules/tests/render_api.rs:64: help_render_sends_no_one_to_agent_xcodes_source"
+    ]
+  },
+  "added_lines": 0
+}
