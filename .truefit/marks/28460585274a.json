@@ -1,0 +1,6 @@
+{
+  "mark": "promise",
+  "sentence": "**Upgrade takes a superseded seed left as written**: every file of the client is a seed, which ADR 0006 has `upgrade` never write.",
+  "source": "docs/adr/0018-support-speaks-agent-clis-support-contract.md:8",
+  "why": "a promise of agent-xcode's own behaviour, or of the app it writes"
+}

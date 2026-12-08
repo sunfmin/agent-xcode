@@ -1,0 +1,6 @@
+{
+  "mark": "promise",
+  "sentence": "**`push`, on `consent` and `auth`**: registering the device's token is reporting, started through `consent.whenAllowed(.reporting)` and sent only while it allows; the token is the signed-in user's, sent by `AuthClient` with the access token.",
+  "source": "docs/adr/0015-push-registered-through-consent-for-the-signed-in-user.md:5",
+  "why": "a promise of agent-xcode's own behaviour, or of the app it writes"
+}

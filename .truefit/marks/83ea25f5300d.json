@@ -1,0 +1,6 @@
+{
+  "mark": "promise",
+  "sentence": "Every edition links it, and `appSignIn` decides.",
+  "source": "docs/adr/0009-accounts-through-the-backends-sessions.md:17",
+  "why": "a promise of agent-xcode's own behaviour, or of the app it writes"
+}

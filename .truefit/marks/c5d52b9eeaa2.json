@@ -1,0 +1,6 @@
+{
+  "mark": "promise",
+  "sentence": "**Each edition's values, in its AppAuth.swift**: `appRequiresPhone` and `appWeChat`, which the shared entry and sign-in screen read; an edition without `auth-cn` declares them `false` and `nil`. A template says so with `{{#auth-cn@app}}`, a section on in every edition's block when any edition takes the capability.",
+  "source": "docs/adr/0010-china-signs-in-with-a-phone-number-and-wechat.md:6",
+  "why": "a promise of agent-xcode's own behaviour, or of the app it writes"
+}

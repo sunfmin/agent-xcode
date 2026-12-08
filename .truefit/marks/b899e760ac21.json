@@ -1,0 +1,6 @@
+{
+  "mark": "not",
+  "sentence": "**Not the generated client**: an app with `support` need not have `api`, and support's commands are the same in every backend, so `AuthClient` keeps sending them, as ADR 0014 decided.",
+  "source": "docs/adr/0018-support-speaks-agent-clis-support-contract.md:6",
+  "why": "why the generated client is not used, a choice of structure"
+}

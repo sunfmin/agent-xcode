@@ -1,0 +1,6 @@
+{
+  "mark": "promise",
+  "sentence": "**One edition may take it alone, `compliance@cn`**: what it writes in the package and `Apps/Shared` is every edition's; each edition's AppCompliance.swift holds its page, or nil for an edition without one.",
+  "source": "docs/adr/0016-compliance-generated-from-the-declarations.md:6",
+  "why": "a promise of agent-xcode's own behaviour, or of the app it writes"
+}

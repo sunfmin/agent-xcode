@@ -1,0 +1,6 @@
+{
+  "mark": "not",
+  "sentence": "**The client in the agent-xcode runtime package**: one copy for every app, but the app could no longer change how it signs in or what its deletion asks without a fork; a seed in the app's package is the app's own, as `consent` is.",
+  "source": "docs/adr/0009-accounts-through-the-backends-sessions.md:15",
+  "why": "a considered option and why it was not taken, not what the system does"
+}

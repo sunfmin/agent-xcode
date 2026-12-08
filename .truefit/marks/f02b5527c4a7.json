@@ -1,0 +1,6 @@
+{
+  "mark": "not",
+  "sentence": "**Fail one skeleton behind, pass further back**: still red on every raise.",
+  "source": "docs/adr/0011-an-older-skeleton-is-debt-not-a-red-gate.md:14",
+  "why": "a considered option and why it was not taken, not what the system does"
+}

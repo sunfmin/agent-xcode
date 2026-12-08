@@ -1,0 +1,6 @@
+{
+  "mark": "promise",
+  "sentence": "The owner decided it (2026-12-04, for iMealAgent's production release): the backend sends notifications to APNs itself, for support's replies and renewal reminders; the permission is asked with context, or provisionally, never at first launch.",
+  "source": "docs/adr/0015-push-registered-through-consent-for-the-signed-in-user.md:3",
+  "why": "a promise of agent-xcode's own behaviour, or of the app it writes"
+}

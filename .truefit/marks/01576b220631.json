@@ -1,0 +1,6 @@
+{
+  "mark": "promise",
+  "sentence": "So the file only grows: a new state is a new word, a new field has a default, and no field is removed or changes its meaning.",
+  "source": "docs/adr/0020-one-simulator-pool-for-every-version.md:9",
+  "why": "a promise of agent-xcode's own behaviour, or of the app it writes"
+}

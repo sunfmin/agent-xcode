@@ -1,0 +1,6 @@
+{
+  "mark": "not",
+  "sentence": "Releases before this one do not read past an unknown state: a new state is written only once a release holding this decision is installed.",
+  "source": "docs/adr/0020-one-simulator-pool-for-every-version.md:19",
+  "why": "a rule for the order of releases, which a person keeps; no run of agent-xcode knows what is installed elsewhere"
+}

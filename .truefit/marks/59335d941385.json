@@ -1,0 +1,6 @@
+{
+  "mark": "promise",
+  "sentence": "**What still fails**: every other finding, as before.",
+  "source": "docs/adr/0011-an-older-skeleton-is-debt-not-a-red-gate.md:9",
+  "why": "a promise of agent-xcode's own behaviour, or of the app it writes"
+}

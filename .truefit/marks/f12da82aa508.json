@@ -1,0 +1,6 @@
+{
+  "mark": "not",
+  "sentence": "It is raised only for such a change, never with each raise of `SKELETON`, and never past it.",
+  "source": "docs/adr/0011-an-older-skeleton-is-debt-not-a-red-gate.md:7",
+  "why": "a rule for who raises REQUIRED_SKELETON; that it is never past SKELETON is a const assertion the compiler holds"
+}

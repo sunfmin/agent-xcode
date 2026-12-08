@@ -1,0 +1,6 @@
+{
+  "mark": "promise",
+  "sentence": "What differs between editions is their configuration and `Apps/Editions/<edition>/`: its `Info.plist` fragment (`INFOPLIST_FILE`, merged into what Xcode generates) and the code that calls an SDK only it links.",
+  "source": "docs/adr/0007-editions-an-app-target-each-sharing-the-package.md:6",
+  "why": "a promise of agent-xcode's own behaviour, or of the app it writes"
+}

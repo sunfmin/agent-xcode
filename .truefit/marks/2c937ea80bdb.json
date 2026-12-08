@@ -1,0 +1,6 @@
+{
+  "mark": "not",
+  "sentence": "**The generated OpenAPI client for the support commands**, as the issue asked: the skeleton could then call only a command the backend's document holds, and neither sample's backend has one; the commands are the same in every backend, as the sessions' and the purchases' are, so the client writes them once ([ADR 0009](0009-accounts-through-the-backends-sessions.md)).",
+  "source": "docs/adr/0014-support-through-the-signed-in-users-client.md:12",
+  "why": "a considered option and why it was not taken, not what the system does"
+}

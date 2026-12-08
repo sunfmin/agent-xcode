@@ -1,0 +1,6 @@
+{
+  "mark": "promise",
+  "sentence": "**Doctor names the older client**: `support_contract`, brought by skeleton 25, finds a source the app ships that sends `support/feedback` and never `multipart/form-data`; in an app at an older skeleton it is debt (ADR 0011).",
+  "source": "docs/adr/0018-support-speaks-agent-clis-support-contract.md:7",
+  "why": "a promise of agent-xcode's own behaviour, or of the app it writes"
+}

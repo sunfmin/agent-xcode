@@ -1,0 +1,6 @@
+{
+  "mark": "not",
+  "sentence": "**Remove the departure now**: `agent-cli doctor` would then name agent-xcode-rules, which has nothing to refine, on every idle run.",
+  "source": "docs/adr/0002-no-refinement-until-agent-xcode-decides.md:11",
+  "why": "a considered option and why it was not taken, not what the system does"
+}

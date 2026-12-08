@@ -1,0 +1,6 @@
+{
+  "mark": "promise",
+  "sentence": "**Anonymous accounts attested**: every request carries App Attest's assertion where the device supports it, so the backend can refuse a script.",
+  "source": "docs/adr/0009-accounts-through-the-backends-sessions.md:9",
+  "why": "a promise of agent-xcode's own behaviour, or of the app it writes"
+}
