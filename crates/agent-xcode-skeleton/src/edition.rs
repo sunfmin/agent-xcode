@@ -15,26 +15,9 @@
 
 use agent_xcode_core::{Fault, Refusal};
 
-use crate::{CAPABILITIES, fault, recorded_list, sections};
-
-/// The capabilities one edition may take alone, as `<capability>@<edition>`:
-/// those whose targets, settings or SDK are an app target's. What one of
-/// them writes in the package or `Apps/Shared`, which every edition shares,
-/// is written when any edition takes it.
-pub const OF_AN_EDITION: [&str; 3] = ["appstore", "auth-cn", "compliance"];
-
-/// The capabilities of the package, which are the whole app's.
-pub const WHOLE_APP: [&str; 9] = [
-    "store",
-    "l10n",
-    "api",
-    "consent",
-    "auth",
-    "purchase",
-    "telemetry",
-    "support",
-    "push",
-];
+use crate::capability::{self, OF_AN_EDITION, quoted};
+use crate::template::{fill, sections};
+use crate::{fault, recorded_list};
 
 /// The longest name an edition may have.
 const MAX_EDITION: usize = 16;
@@ -76,7 +59,7 @@ impl Each {
         }
     }
 
-    /// Its values as [`crate::fill`] takes them.
+    /// Its values as [`fill`] takes them.
     pub(crate) fn filled(&self) -> Vec<(&str, &str)> {
         self.values
             .iter()
@@ -237,9 +220,8 @@ pub(crate) fn split<'a>(
             whole.push(item);
             continue;
         };
-        match CAPABILITIES.iter().find(|capability| **capability == name) {
-            Some(capability) => alone.push((*capability, edition)),
-            None => faults.push(crate::unknown_capability(name)),
+        if let Some(capability) = capability::named(name, faults) {
+            alone.push((capability, edition));
         }
     }
     (whole, alone)
@@ -286,13 +268,6 @@ pub(crate) fn cases(editions: &[Edition]) -> String {
         .collect()
 }
 
-/// `names` as the manual and a fix write them: `` `appstore` ``,
-/// comma-separated.
-pub fn quoted(names: &[&str]) -> String {
-    let quoted: Vec<String> = names.iter().map(|name| format!("`{name}`")).collect();
-    quoted.join(", ")
-}
-
 /// `template` with each block `{{*editions}}`…`{{/editions}}` repeated once
 /// per edition of `each`, filled with its values, its sections kept as the
 /// edition chose and `on` says for the app.
@@ -308,7 +283,7 @@ pub(crate) fn repeated(template: &str, each: &[Each], on: &impl Fn(&str) -> bool
         } else if marker.ends_with("{{/*editions}}") {
             inside = false;
             for edition in each {
-                let filled = crate::fill(&block, &edition.filled());
+                let filled = fill(&block, &edition.filled());
                 written.push_str(&sections(&filled, &|name| edition.on(name, on)));
             }
         } else if inside {

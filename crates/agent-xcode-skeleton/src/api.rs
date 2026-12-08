@@ -8,7 +8,8 @@
 
 use agent_xcode_core::{Fault, Finding, Refusal};
 
-use crate::{File, fault, hash, is_name, recorded_name, recorded_with};
+use crate::template::hash;
+use crate::{File, fault, is_name, recorded_name, recorded_with};
 
 /// The backend's OpenAPI document, as the effect crate read and checked it.
 #[derive(Clone, Debug, PartialEq, Eq)]

@@ -8,9 +8,9 @@
 
 use agent_xcode_core::{Fault, Finding, RUNTIME_URL, Refusal};
 
+use crate::template::{Mode, hash, header};
 use crate::{
-    Choices, File, MARK, Mode, VERSION, chosen, fault, hash, is_name, recorded_list, recorded_name,
-    recorded_with,
+    Choices, File, VERSION, chosen, fault, is_name, recorded_list, recorded_name, recorded_with,
 };
 
 /// What `upgrade` writes, in order, the record last; and what it leaves for
@@ -181,22 +181,6 @@ fn recorded_choices(record: &str) -> Option<Choices> {
         place: None,
         editions: crate::edition::recorded(record),
     })
-}
-
-/// The hash a file's header records, and what it heads: none when it has no
-/// header, its first line or, after a script's `#!` line, its second.
-fn header(text: &str) -> Option<(u64, String)> {
-    let (first, rest) = text.split_once('\n')?;
-    let (line, body) = if first.starts_with("#!") {
-        let (line, rest) = rest.split_once('\n')?;
-        (line, format!("{first}\n{rest}"))
-    } else {
-        (first, String::from(rest))
-    };
-    let (_, recorded) = line.split_once(MARK)?;
-    let (_, hex) = recorded.split_once(", ")?;
-    let recorded = u64::from_str_radix(hex.trim(), 16).ok()?;
-    Some((recorded, body))
 }
 
 /// Each pin of the runtime the app's own files hold, `project.yml`'s and,

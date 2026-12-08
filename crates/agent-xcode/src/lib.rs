@@ -516,7 +516,7 @@ fn help() -> Help {
         )
         .constant(
             "WHOLE_APP",
-            agent_xcode_skeleton::quoted(&agent_xcode_skeleton::WHOLE_APP),
+            agent_xcode_skeleton::quoted(&agent_xcode_skeleton::whole_app()),
         )
         .constant("LANGUAGES", agent_xcode_skeleton::listed_languages())
 }

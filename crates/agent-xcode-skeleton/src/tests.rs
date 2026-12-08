@@ -1,9 +1,10 @@
 use agent_xcode_core::{Fault, New, Refusal};
 
 use super::{
-    Added, Document, File, MARK, Place, Pulled, Target, VERSION, add, hash, headed, plan, pull,
-    recorded_source, root_needs, sections, unparsable,
+    Added, Document, File, MARK, Place, Pulled, Target, VERSION, add, plan, pull, recorded_source,
+    root_needs, unparsable,
 };
+use crate::template::{hash, headed, sections};
 
 /// A request for `name` on `platforms` with `ui`, the rest as `new`'s defaults.
 fn new(name: &str, platforms: &str, ui: &str) -> New {
@@ -441,6 +442,10 @@ fn add_refuses_a_directory_with_no_app_and_an_unknown_capability() {
     )
     .unwrap_err();
     assert_eq!(faults[0].code, Refusal::NotAnApp);
+    let record = Some("name = \"Tally\"\n");
+    let faults = add("", "", None, "here", record, None, &none).unwrap_err();
+    let codes: Vec<Refusal> = faults.iter().map(|fault| fault.code).collect();
+    assert_eq!(codes, [Refusal::UnknownCapability]);
 }
 
 /// An app made before `with` was recorded gets the line.

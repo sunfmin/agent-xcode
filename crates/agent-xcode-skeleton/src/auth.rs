@@ -12,7 +12,7 @@
 
 use agent_xcode_core::{Fault, Refusal};
 
-use crate::SwiftuiScreens;
+use crate::capability::SwiftuiScreens;
 
 /// What `auth` is to the check of what its screens need, and what `add
 /// auth` leaves to be done by hand.
