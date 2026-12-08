@@ -310,8 +310,8 @@ fn a_lease_waiting_for_a_boot_takes_a_device_released_meanwhile() {
 #[test]
 fn a_booting_lease_killed_does_not_block_the_next() {
     let host = Host::new("killed");
-    // The killed lease's holder, kept alive until its device's boot has
-    // ended, so the pool keeps that device booting until then.
+    // The killed lease's holder, alive throughout: the pool drops the device
+    // because the lease booting it is gone.
     let mut holder = Command::new("/bin/sleep").arg("600").spawn().unwrap();
     let booted = host.dir.join("booted");
     let mut killed = held_lease(
@@ -332,16 +332,72 @@ fn a_booting_lease_killed_does_not_block_the_next() {
         next.try_wait().unwrap().is_some()
     });
     let udid = leased(next);
-    assert_eq!(host.calls("create").len(), 2, "{:?}", host.calls(""));
-    // The killed lease's boot ends, then its holder: the next release drops
-    // its device, so nothing outlives the test.
+    let created = host.calls("create");
+    assert_eq!(created.len(), 2, "{:?}", host.calls(""));
+    assert_eq!(
+        host.calls("delete"),
+        [created[0].replace("create", "delete")]
+    );
+    // The killed lease's boot ends, so nothing outlives the test.
     fs::write(&booted, "").unwrap();
-    until("the killed lease's boot to end", || {
-        host.calls("boot").len() == 2
-    });
     holder.kill().unwrap();
     holder.wait().unwrap();
     host.end(&udid);
+}
+
+/// The gate dies while its lease still boots the device: the pool leaves the
+/// device to that lease until it has ended, then to the next one.
+#[test]
+fn a_device_a_lease_is_booting_stays_its_own_when_the_gate_dies() {
+    let host = Host::new("gatedies");
+    let mut gate = Command::new("/bin/sleep").arg("600").spawn().unwrap();
+    let booted = host.dir.join("booted");
+    let holder = gate.id().to_string();
+    let lease = held_lease(&host, "lease", &booted, &["--holder", &holder]);
+    until("the lease's boot to begin", || {
+        host.calls("began-boot").len() == 1
+    });
+    gate.kill().unwrap();
+    gate.wait().unwrap();
+    let (answer, code) = host.run(&["simulator", "reap"]);
+    fs::write(&booted, "").unwrap();
+    assert_eq!((answer, code), (serde_json::json!({"reaped": []}), 0));
+    let udid = leased(lease);
+    assert_eq!(host.lease(), udid);
+    assert_eq!(host.calls(&format!("privacy {udid} reset all")).len(), 1);
+    host.end(&udid);
+}
+
+/// A lease of another kind settles the pool as a release does: of the idle
+/// device and one a dead gate left, the one of the default kind stays.
+#[test]
+fn a_lease_of_another_kind_keeps_the_idle_device_of_the_default_one() {
+    let host = Host::new("otherkind");
+    let mut gate = Command::new("/bin/sleep").arg("600").spawn().unwrap();
+    let holder = gate.id().to_string();
+    let lease = |device_type: &str, more: &[&str]| {
+        let args = ["simulator", "lease", "--device-type", device_type];
+        let (answer, code) = host.run(&[&args, more].concat());
+        assert_eq!(code, 0, "{answer}");
+        answer["udid"].as_str().unwrap().to_owned()
+    };
+    let release = |udid: &str, more: &[&str]| {
+        let args = ["simulator", "release", udid, "--idle", "120"];
+        let (answer, code) = host.run(&[&args, more].concat());
+        assert_eq!(code, 0, "{answer}");
+    };
+    let ipad = lease(IPAD, &[]);
+    release(&ipad, &["--off"]);
+    let iphone = lease(IPHONE, &[]);
+    let left = lease(PRO_MAX, &["--holder", &holder]);
+    release(&iphone, &[]);
+    gate.kill().unwrap();
+    gate.wait().unwrap();
+    assert_eq!(lease(IPAD, &[]), ipad);
+    assert_eq!(host.calls("delete"), [format!("delete {left}")]);
+    assert_eq!(host.lease(), iphone);
+    release(&iphone, &["--off"]);
+    host.remove();
 }
 
 #[test]

@@ -12,8 +12,9 @@ fast = "./gate.sh"
 # (load 147% to 123%), which the limit covers too. Time it again when it
 # changes, and set it so.
 fast_limit = 800
-# What gate.sh lacks, run at promotion: the other six apps `agent-xcode new`
-# makes, each leasing a simulator from the pool (slow.sh).
+# What gate.sh lacks, run at promotion: the pool's simulation and model, and
+# the other six apps `agent-xcode new` makes, each leasing a simulator from
+# the pool (slow.sh).
 slow = "./slow.sh"
 # A promotion runs gate.sh then slow.sh within this one limit, so it is about
 # twice the two together: gate.sh's cold time above, and slow.sh's 695s

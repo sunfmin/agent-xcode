@@ -1,6 +1,7 @@
 #!/usr/bin/env bash
 # The slow gate: what gate.sh lacks, run at promotion, never gate.sh itself
-# (factorium.toml's [gate] slow). Six apps `agent-xcode new` makes, each green
+# (factorium.toml's [gate] slow). The simulator pool's simulation and model
+# (truefit.toml), then six apps `agent-xcode new` makes, each green
 # on its own gate (samples.sh): `--platforms ios`, `ios,macos`, `ios,macos
 # --ui native`, `ios,macos --with store,l10n`, `ios,macos --ui native
 # --with l10n` and `ios,macos --with
@@ -23,6 +24,11 @@ cd "$(dirname "$0")"
 PATH="$HOME/.cargo/bin:$PATH"
 RUSTUP_TOOLCHAIN=$(./verify.sh --toolchain)
 export PATH RUSTUP_TOOLCHAIN
+
+# The simulator pool in every order of its gates, and seeded runs of its code
+# (truefit.toml, `truefit --help`): about a minute.
+truefit sim
+truefit model
 
 samples=$(mktemp -d)
 backend_pid=
