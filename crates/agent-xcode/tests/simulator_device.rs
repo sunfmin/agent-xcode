@@ -115,8 +115,9 @@ fn held(udid: &str, data: &Path) -> (bool, u64, u64) {
 }
 
 /// The process id of the `testmanagerd` the device `udid` runs, as its
-/// launchd lists it (`"PID" = 123;`).
-fn testmanagerd(udid: &str) -> u32 {
+/// launchd lists it (`"PID" = 123;`); none when it runs none, since launchd
+/// starts it on demand and may end it.
+fn testmanagerd(udid: &str) -> Option<u32> {
     let listed = ran(
         "xcrun",
         &[
@@ -128,13 +129,10 @@ fn testmanagerd(udid: &str) -> u32 {
             "com.apple.testmanagerd",
         ],
     );
-    let listed = String::from_utf8_lossy(&listed.stdout).into_owned();
-    listed
+    String::from_utf8_lossy(&listed.stdout)
         .lines()
         .find_map(|line| line.trim().strip_prefix("\"PID\" = ")?.strip_suffix(';'))
-        .unwrap_or_else(|| panic!("no testmanagerd runs: {listed}"))
-        .parse()
-        .unwrap()
+        .map(|pid| pid.parse().unwrap())
 }
 
 /// Whether this test was built from cargo-mutants' copy of the tree
@@ -208,6 +206,10 @@ fn a_release_takes_away_the_app_the_keychain_item_and_the_grant_its_lease_left()
     );
     // What the next lease of this device sees.
     assert_eq!(held(&udid, &data), (false, 0, 0));
-    assert_ne!(testmanagerd(&udid), served);
+    let next = testmanagerd(&udid);
+    assert!(
+        next.is_some() && next != served,
+        "{served:?}, then {next:?}"
+    );
     fs::remove_dir_all(&dir).unwrap();
 }
