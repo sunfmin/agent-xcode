@@ -10,7 +10,7 @@
 
 use agent_xcode_core::{Fault, Refusal};
 
-use crate::SwiftuiScreens;
+use crate::capability::SwiftuiScreens;
 
 /// What `support` needs of the app, `given` naming where its choices came
 /// from (`--with`, or the app's record): `auth`, whose signed-in user each

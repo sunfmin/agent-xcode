@@ -7,6 +7,19 @@ use agent_xcode_core::{Fault, Refusal};
 
 use crate::fault;
 
+/// What `add l10n` leaves to be done by hand, since it writes only files the
+/// app lacks: the finding, and its fix.
+pub(crate) const BY_HAND: [(&str, &str); 2] = [
+    (
+        "project.yml builds no catalog yet: Apps/Shared/Localizable.xcstrings is in no app target, and Xcode generates no symbol from its keys",
+        "in project.yml, add `Apps/Shared` to each app target's `sources`, `STRING_CATALOG_GENERATE_SYMBOLS: YES` under `settings: base:` and `developmentLanguage: <the catalog's sourceLanguage>` under `options:`, as `agent-xcode new --with l10n` writes them",
+    ),
+    (
+        "the views still write their words as literals, and the render tests draw no language: both are the app's own, so `add l10n` left them as they are",
+        "run the package's tests: LocalizationTests names each literal by file and line; give each a key in the catalog and write `Text(.key)` (`String(localized: .key)` in UIKit and AppKit), then compare the render tests with what `agent-xcode new --with l10n` writes",
+    ),
+];
+
 /// Each key of the seeded catalog the languages translate, and the choices
 /// it is written for (all of them; `a|b`, either): the views name each by
 /// the symbol Xcode generates from it, `.addOne`.

@@ -21,8 +21,11 @@ extern crate flux_core;
 
 use agent_xcode_core::{Deployment, Fault, Finding, MAX_NAME, New, Os, Refusal};
 
+use capability::CAPABILITIES;
+
 mod api;
 mod auth;
+mod capability;
 mod compliance;
 pub mod connect;
 mod consent;
@@ -38,10 +41,10 @@ mod telemetry;
 mod upgrade;
 
 pub use api::{Document, Pulled, pull, recorded_source, unparsable};
+pub use capability::{OF_AN_EDITION, listed, quoted, whole_app};
 pub use compliance::{
     SDKS as SDK_INVENTORY, Sdk, declared, linked as linked_sdks, taken as takes_compliance,
 };
-pub use edition::{OF_AN_EDITION, WHOLE_APP, quoted};
 pub use l10n::listed as listed_languages;
 pub use root::{ROLE, needs as root_needs};
 pub use telemetry::{
@@ -53,41 +56,6 @@ pub use upgrade::{Upgraded, upgrade};
 /// The skeleton's version: its home is `agent_xcode_core::SKELETON`, which
 /// doctor reads too.
 pub use agent_xcode_core::{MARK, SKELETON as VERSION};
-
-/// Each capability `new --with` and `add` take, as they name it.
-pub const CAPABILITIES: [&str; 12] = [
-    "store",
-    "l10n",
-    "api",
-    "appstore",
-    "consent",
-    "auth",
-    "auth-cn",
-    "purchase",
-    "telemetry",
-    "support",
-    "push",
-    "compliance",
-];
-
-/// What `add l10n` leaves to be done by hand, since it writes only files the
-/// app lacks: the finding, and its fix.
-const L10N_BY_HAND: [(&str, &str); 2] = [
-    (
-        "project.yml builds no catalog yet: Apps/Shared/Localizable.xcstrings is in no app target, and Xcode generates no symbol from its keys",
-        "in project.yml, add `Apps/Shared` to each app target's `sources`, `STRING_CATALOG_GENERATE_SYMBOLS: YES` under `settings: base:` and `developmentLanguage: <the catalog's sourceLanguage>` under `options:`, as `agent-xcode new --with l10n` writes them",
-    ),
-    (
-        "the views still write their words as literals, and the render tests draw no language: both are the app's own, so `add l10n` left them as they are",
-        "run the package's tests: LocalizationTests names each literal by file and line; give each a key in the catalog and write `Text(.key)` (`String(localized: .key)` in UIKit and AppKit), then compare the render tests with what `agent-xcode new --with l10n` writes",
-    ),
-];
-
-/// What `add appstore` leaves to be done by hand: the finding, and its fix.
-const APPSTORE_BY_HAND: (&str, &str) = (
-    "project.yml has no screenshot test yet: Tests/Screenshots/iOS is in no target, and no scheme runs it",
-    "in project.yml, add the target `<Name>Screenshots` (`type: bundle.ui-testing`, `platform: iOS`, `sources: [Tests/Screenshots/iOS]`, depending on the iOS app) and the scheme `<Name>Screenshots` testing it, as `agent-xcode new --with appstore` writes them",
-);
 
 /// The agent-xcode commit this binary was built from: a new app's Swift
 /// runtime package is pinned to it.
@@ -958,41 +926,18 @@ pub fn plan(
         ));
     }
     let (whole, alone) = edition::split(&new.with, &mut faults);
-    let with = capabilities(whole.into_iter(), &mut faults);
+    let with = capability::chosen(&whole, &mut faults);
     let editions = edition::chosen(&new.editions, &alone, &mut faults);
     let languages = l10n::languages(&new.languages, with.contains(&"l10n"), &mut faults);
     let document = api::chosen(with.contains(&"api"), openapi, &mut faults);
-    if with.contains(&"consent") {
-        faults.extend(consent::SCREENS.needs(with.contains(&"l10n"), native, "--with"));
-    }
-    if with.contains(&"auth") {
-        faults.extend(auth::SCREENS.needs(with.contains(&"l10n"), native, "--with"));
-    }
-    if with.contains(&"auth-cn") || alone.iter().any(|(capability, _)| *capability == "auth-cn") {
-        faults.extend(auth::china_needs(with.contains(&"auth"), "--with"));
-    }
-    if with.contains(&"purchase") {
-        faults.extend(purchase::needs(with.contains(&"auth"), "--with"));
-    }
-    if with.contains(&"telemetry") {
-        faults.extend(telemetry::needs(with.contains(&"consent"), "--with"));
-    }
-    if with.contains(&"support") {
-        faults.extend(support::needs(with.contains(&"auth"), "--with"));
-    }
-    if with.contains(&"push") {
-        faults.extend(push::needs(
-            with.contains(&"consent"),
-            with.contains(&"auth"),
-            "--with",
-        ));
-    }
-    if with.contains(&"compliance")
-        || alone
-            .iter()
-            .any(|(capability, _)| *capability == "compliance")
-    {
-        faults.extend(compliance::needs(with.contains(&"telemetry"), "--with"));
+    for capability in CAPABILITIES {
+        // One of the package's that an edition takes alone is refused above.
+        let of_an_edition = OF_AN_EDITION.contains(&capability)
+            && alone.iter().any(|(taken, _)| *taken == capability);
+        if with.contains(&capability) || of_an_edition {
+            let has = |name: &str| with.contains(&name);
+            faults.extend(capability::needs(capability, &has, native, "--with"));
+        }
     }
     match target {
         Target::Missing | Target::Empty => {}
@@ -1065,7 +1010,7 @@ pub fn add(
     exists: &impl Fn(&str) -> bool,
 ) -> Result<Added, Vec<Fault>> {
     let mut faults = Vec::new();
-    let chosen = capabilities([capability].into_iter(), &mut faults);
+    let chosen = capability::chosen(&[capability], &mut faults);
     let languages = l10n::languages(languages, chosen == ["l10n"], &mut faults);
     let document = api::chosen(chosen == ["api"], openapi, &mut faults);
     let name = record.and_then(recorded_name).filter(|name| is_name(name));
@@ -1084,18 +1029,8 @@ pub fn add(
     let had = recorded_with(record);
     let native = record.lines().any(|line| line == "ui = \"native\"");
     if !had.contains(capability) {
-        let given = "the app's agent-xcode.toml";
-        let faults = match *capability {
-            "consent" => consent::SCREENS.needs(had.contains(&"l10n"), native, given),
-            "auth" => auth::SCREENS.needs(had.contains(&"l10n"), native, given),
-            "auth-cn" => auth::china_needs(had.contains(&"auth"), given),
-            "purchase" => purchase::needs(had.contains(&"auth"), given),
-            "telemetry" => telemetry::needs(had.contains(&"consent"), given),
-            "support" => support::needs(had.contains(&"auth"), given),
-            "push" => push::needs(had.contains(&"consent"), had.contains(&"auth"), given),
-            "compliance" => compliance::needs(had.contains(&"telemetry"), given),
-            _ => Vec::new(),
-        };
+        let has = |name: &str| had.contains(&name);
+        let faults = capability::needs(capability, &has, native, "the app's agent-xcode.toml");
         if !faults.is_empty() {
             return Err(faults);
         }
@@ -1155,54 +1090,14 @@ pub fn add(
         }
     }
     if !had.contains(capability) {
-        if *capability == "l10n" {
-            added.by_hand.extend(by_hand_findings(&L10N_BY_HAND));
-        }
-        if *capability == "api" {
-            added.by_hand.extend(api::by_hand(name));
-        }
-        if *capability == "consent" {
-            added.by_hand.extend(consent::SCREENS.by_hand());
-        }
-        if *capability == "auth" {
-            added.by_hand.extend(auth::SCREENS.by_hand());
-        }
-        if *capability == "auth-cn" {
-            added.by_hand.extend(auth::CHINA_SCREENS.by_hand());
-        }
-        if *capability == "purchase" {
-            added.by_hand.extend(purchase::SCREENS.by_hand());
-        }
-        if *capability == "telemetry" {
-            added.by_hand.extend(by_hand_findings(&telemetry::BY_HAND));
-        }
-        if *capability == "support" {
-            added.by_hand.extend(support::SCREENS.by_hand());
-        }
-        if *capability == "push" {
-            added.by_hand.extend(by_hand_findings(&push::BY_HAND));
-        }
-        if *capability == "compliance" {
-            added.by_hand.extend(compliance::SCREENS.by_hand());
-        }
-        if *capability == "appstore" && platforms.contains(&"ios") {
-            added.by_hand.push(Finding {
-                finding: String::from(APPSTORE_BY_HAND.0),
-                fix: String::from(APPSTORE_BY_HAND.1),
-            });
-        }
+        added.by_hand = capability::by_hand(capability, name, platforms.contains(&"ios"));
         let mut with = had;
         with.push(capability);
         let mut contents = rerecorded(record, "with", &with_toml(&with, &editions));
         if let Some(document) = &document {
             contents = api::rerecorded(&contents, document);
         }
-        if *capability == "auth" {
-            contents.push_str(auth::DEPENDENCY);
-        }
-        if *capability == "auth-cn" {
-            contents.push_str(auth::CHINA_DEPENDENCY);
-        }
+        contents.push_str(capability::dependencies(capability));
         added.files.push(File {
             path: String::from("agent-xcode.toml"),
             contents,
@@ -1313,40 +1208,6 @@ pub fn add_edition(
     Ok(added)
 }
 
-/// Each capability of `names` in [`CAPABILITIES`]' order; a fault for each
-/// that is none. An empty name is no choice.
-fn capabilities<'a>(
-    names: impl Iterator<Item = &'a str>,
-    faults: &mut Vec<Fault>,
-) -> Vec<&'static str> {
-    let mut chosen: Vec<&'static str> = Vec::new();
-    for name in names.filter(|name| !name.is_empty()) {
-        match CAPABILITIES.iter().find(|capability| **capability == name) {
-            Some(capability) => chosen.push(capability),
-            None => faults.push(unknown_capability(name)),
-        }
-    }
-    CAPABILITIES
-        .into_iter()
-        .filter(|capability| chosen.contains(capability))
-        .collect()
-}
-
-/// The refusal of `name`, which is no capability.
-pub(crate) fn unknown_capability(name: &str) -> Fault {
-    fault(
-        Refusal::UnknownCapability,
-        format!("`{name}` is no capability"),
-        &format!("choose from {}", listed()),
-    )
-}
-
-/// [`CAPABILITIES`] as the manual and a fix write them: `` `store` ``,
-/// comma-separated.
-pub fn listed() -> String {
-    quoted(&CAPABILITIES)
-}
-
 /// The text of the file at `path` among `files`, none when it is not there.
 pub(crate) fn text_of<'a>(files: &'a [File], path: &str) -> Option<&'a str> {
     files
@@ -1422,96 +1283,6 @@ fn rerecorded(record: &str, field: &str, listed: &str) -> String {
         written.push_str(&line);
     }
     written
-}
-
-/// A capability whose screens are SwiftUI and whose words are keys of the
-/// String Catalog `l10n` seeds: what the check of what it needs names.
-pub(crate) struct SwiftuiScreens {
-    /// The capability, as `--with` names it.
-    pub(crate) capability: &'static str,
-    /// Its refusal when the app lacks what it needs.
-    pub(crate) refusal: Refusal,
-    /// Its screens, as a refusal names them.
-    pub(crate) screens: &'static str,
-    /// The package's type a native app writes its own screens on.
-    pub(crate) model: &'static str,
-    /// The help topic that says how.
-    pub(crate) topic: &'static str,
-    /// What `add` leaves to be done by hand in the app's own files beyond
-    /// its keys in the catalog: each finding, and its fix.
-    pub(crate) by_hand: &'static [(&'static str, &'static str)],
-}
-
-impl SwiftuiScreens {
-    /// What the capability needs of an app with `l10n` or not and `native`
-    /// or not, as `given` names where they came from: `l10n`, whose
-    /// catalog holds its words, and SwiftUI, which its screens are written
-    /// in; a fault for each it lacks.
-    pub(crate) fn needs(&self, l10n: bool, native: bool, given: &str) -> Vec<Fault> {
-        let Self {
-            capability,
-            refusal,
-            screens,
-            model,
-            topic,
-            ..
-        } = self;
-        let mut faults = Vec::new();
-        if !l10n {
-            faults.push(fault(
-                *refusal,
-                format!("{given} has `{capability}` but no `l10n`: the words of {screens} are keys of the String Catalog"),
-                &format!("add `l10n` to --with (`--with l10n,{capability}`), or `agent-xcode add l10n` first"),
-            ));
-        }
-        if native {
-            faults.push(fault(
-                *refusal,
-                format!("{given} has `{capability}` with the native UI: {screens} are SwiftUI"),
-                &format!("make the app `--ui swiftui` to take `{capability}`, or write {screens} in UIKit or AppKit by hand on the package's `{model}` (`agent-xcode help {topic}`)"),
-            ));
-        }
-        faults
-    }
-
-    /// What `add` leaves to be done by hand, since it writes only files the
-    /// app lacks: the capability's keys in the catalog, then its own.
-    pub(crate) fn by_hand(&self) -> Vec<Finding> {
-        let Self {
-            capability,
-            screens,
-            by_hand,
-            ..
-        } = self;
-        let keys: Vec<String> = l10n::keys_of(capability)
-            .iter()
-            .map(|key| format!("`{key}`"))
-            .collect();
-        let none = String::new();
-        let (last, rest) = keys.split_last().unwrap_or((&none, &[]));
-        let mut findings = vec![Finding {
-            finding: format!(
-                "Apps/Shared/Localizable.xcstrings has none of the keys of {screens} yet, so the app does not build"
-            ),
-            fix: format!(
-                "add the keys {} and {last}, each translated into every language of the catalog, as `agent-xcode new --with l10n,{capability}` writes them",
-                rest.join(", ")
-            ),
-        }];
-        findings.extend(by_hand_findings(by_hand));
-        findings
-    }
-}
-
-/// Each finding of `by_hand` and its fix, as `add` answers them.
-pub(crate) fn by_hand_findings(by_hand: &[(&str, &str)]) -> Vec<Finding> {
-    by_hand
-        .iter()
-        .map(|(finding, fix)| Finding {
-            finding: String::from(*finding),
-            fix: String::from(*fix),
-        })
-        .collect()
 }
 
 /// A refusal's fault.
@@ -1740,11 +1511,10 @@ fn values(
     let both = choices.ios && choices.macos;
     // Each third-party package a capability chosen fetches, declared.
     let mut dependencies = String::new();
-    if on("auth") {
-        dependencies.push_str(auth::DEPENDENCY);
-    }
-    if on("auth-cn") {
-        dependencies.push_str(auth::CHINA_DEPENDENCY);
+    for capability in CAPABILITIES {
+        if on(capability) {
+            dependencies.push_str(capability::dependencies(capability));
+        }
     }
     let platforms_words = match (choices.ios, choices.macos) {
         (true, true) => "iOS, iPadOS and macOS",

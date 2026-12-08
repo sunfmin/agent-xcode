@@ -5,7 +5,7 @@
 
 use agent_xcode_core::Refusal;
 
-use crate::SwiftuiScreens;
+use crate::capability::SwiftuiScreens;
 
 /// What `consent` is to the check of what its screens need, and what
 /// `add consent` leaves to be done by hand.

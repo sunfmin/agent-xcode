@@ -8,7 +8,7 @@
 
 use agent_xcode_core::{Fault, Refusal};
 
-use crate::SwiftuiScreens;
+use crate::capability::SwiftuiScreens;
 
 /// What `purchase` needs of the app, `given` naming where its choices came
 /// from (`--with`, or the app's record): `auth`, whose user each purchase is

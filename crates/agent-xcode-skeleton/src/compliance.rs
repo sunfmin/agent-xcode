@@ -13,10 +13,11 @@
 use agent_xcode_core::{Fault, Refusal};
 use yaml_rust2::Yaml;
 
+use crate::capability::SwiftuiScreens;
 use crate::telemetry::{
     self, CATEGORIES, INVENTORY, Item, document, is_category, keys_of, mapping, shown,
 };
-use crate::{File, SwiftuiScreens, recorded_list, recorded_name};
+use crate::{File, recorded_list, recorded_name};
 
 /// The SDK inventory, at the app's root.
 pub const SDKS: &str = "sdk-inventory.yaml";
