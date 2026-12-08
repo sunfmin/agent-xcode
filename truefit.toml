@@ -63,13 +63,13 @@ check = ["test a_push_creates_the_review_details_never_showing_the_password_and_
 name = "pool-one-idle"
 says = "at most one idle: of the kind a lease asks for by default, else the last one freed."
 source = "docs/adr/0003-a-pool-of-booted-simulators.md:8"
-check = ["test of_three_types_released_in_any_order_only_the_likely_one_stays", "test of_three_devices_of_the_likely_kind_released_one_stays", "test with_none_of_the_likely_kind_the_last_one_freed_stays", "test of_three_types_released_only_the_default_one_stays_booted_until_another_is_created"]
+check = ["sim", "model pool", "test of_three_types_released_in_any_order_only_the_likely_one_stays", "test of_three_devices_of_the_likely_kind_released_one_stays", "test with_none_of_the_likely_kind_the_last_one_freed_stays", "test of_three_types_released_only_the_default_one_stays_booted_until_another_is_created", "test a_lease_of_another_kind_keeps_the_idle_device_of_the_default_one"]
 
 [[promise]]
 name = "pool-newer-state-left"
 says = "a device in a state a version does not know is left as it is, never leased or deleted, and the lease goes on."
 source = "docs/adr/0020-one-simulator-pool-for-every-version.md:7"
-check = ["test a_lease_leaves_a_device_in_a_state_it_does_not_know_as_it_is"]
+check = ["sim", "model pool", "test a_lease_leaves_a_device_in_a_state_it_does_not_know_as_it_is", "test a_command_changes_no_device_it_no_longer_holds"]
 
 [[promise]]
 name = "pool-idle-reaped"
@@ -88,6 +88,43 @@ name = "required-skeleton-fails"
 says = "a file below it stays a finding and fails the gate"
 source = "docs/adr/0011-an-older-skeleton-is-debt-not-a-red-gate.md:7"
 check = ["test a_file_below_the_required_skeleton_is_a_finding_and_one_at_it_debt"]
+
+# The simulator pool run by gates at once, its own code stepped by a seed:
+# crates/agent-xcode/examples/pool-sim.rs.
+[sim]
+run = ["crates/agent-xcode/tests/sim"]
+seeds = 100
+code = ["crates/agent-xcode/examples/pool-sim.rs", "crates/agent-xcode-core/src/pool.rs"]
+
+# The same, in every order: gates and their commands dying at any moment,
+# beside a newer agent-xcode.
+[[model]]
+name = "pool"
+spec = "models/Pool.tla"
+config = "models/Pool.cfg"
+limit = 300
+commit = "2878d7461bad0bffaf01b0db0a104fe88a66638a"
+covers = [
+  { action = "Reap", file = "crates/agent-xcode-service/src/simulator.rs", function = "settle, settled, expired, locked" },
+  { action = "Reap", file = "crates/agent-xcode-core/src/pool.rs", function = "Pool::expire, Pool::keep_one, Device::due, Device::rank, Device::free" },
+  { action = "Take", file = "crates/agent-xcode-service/src/simulator.rs", function = "take" },
+  { action = "Take", file = "crates/agent-xcode-core/src/pool.rs", function = "Pool::lease, Pool::booting" },
+  { action = "Leased", file = "crates/agent-xcode-service/src/simulator.rs", function = "lease" },
+  { action = "Leased", file = "crates/agent-xcode-core/src/pool.rs", function = "Pool::leased, Pool::held" },
+  { action = "Releasing", file = "crates/agent-xcode-service/src/simulator.rs", function = "release" },
+  { action = "Releasing", file = "crates/agent-xcode-core/src/pool.rs", function = "Pool::releasing" },
+  { action = "Released", file = "crates/agent-xcode-core/src/pool.rs", function = "Pool::release, Pool::settle" },
+  { action = "Discard", file = "crates/agent-xcode-service/src/simulator.rs", function = "discard" },
+  { action = "Discard", file = "crates/agent-xcode-core/src/pool.rs", function = "Pool::remove" },
+  { action = "GateDies", file = "crates/agent-xcode-service/src/simulator.rs", function = "dead" },
+  { action = "CommandDies", file = "crates/agent-xcode-service/src/simulator.rs", function = "command, dead" },
+]
+
+[model.trace]
+pool = "r.state.pool"
+alive = "r.state.alive"
+command = "r.state.command"
+at = "r.state.at"
 
 # The stand-ins the tests drive in place of a real program, each tied to it
 # by cases run on both sides (`truefit --help`, "truefit contract").

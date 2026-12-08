@@ -383,7 +383,7 @@ agent-xcode simulator release [OPTIONS] <UDID>
 
 #### `agent-xcode simulator status`
 
-Lists the pool: `{"devices": [{"udid", "runtime", "device_type", "state", "leased_by", "idle_since", "idle_for", "apps"}]}`, `state` one of `booting`, `leased`, `idle`, `stale` (its holder died before releasing it) and `off` (shut down and kept, `release --off`), or a newer agent-xcode's own word, `leased_by` the holder's process while booting or leased, `idle_since` when it became idle, stale or off, in seconds since the epoch. It reads the pool and changes nothing.
+Lists the pool: `{"devices": [{"udid", "runtime", "device_type", "state", "leased_by", "idle_since", "idle_for", "apps"}]}`, `state` one of `booting`, `leased`, `idle`, `stale` (its holder died before releasing it) and `off` (shut down and kept, `release --off`), or a newer agent-xcode's own word, `leased_by` the process it is leased to while booting or leased (the holder's, or the `lease` or `release` still at work on it), `idle_since` when it became idle, stale or off, in seconds since the epoch. It reads the pool and changes nothing.
 
 ##### Usage
 
@@ -393,7 +393,7 @@ agent-xcode simulator status
 
 #### `agent-xcode simulator reap`
 
-Waits `--after` seconds, then shuts down and deletes each device of the pool idle or off past its time, each idle one but the one that stays booted, each booting for a holder that no longer runs, and each the pool named but its file does not hold, its holder gone: answers `{"reaped": ["<udid>", …]}`. `release` starts one, detached; run by hand it reaps at once.
+Waits `--after` seconds, then shuts down and deletes each device of the pool idle or off past its time, each idle one but the one that stays booted, each booting for a `lease` that no longer runs, and each the pool named but its file does not hold, its holder gone: answers `{"reaped": ["<udid>", …]}`. `release` starts one, detached; run by hand it reaps at once.
 
 ##### Usage
 

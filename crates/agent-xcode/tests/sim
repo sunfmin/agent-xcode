@@ -1,0 +1,8 @@
+#!/bin/sh
+# One seed of the simulation of the simulator pool
+# (crates/agent-xcode/examples/pool-sim.rs): `truefit sim` appends the seed.
+# Builds what it runs first.
+set -eu
+cd "$(dirname "$0")/../../.."
+cargo build --quiet --package agent-xcode --example pool-sim
+exec target/debug/examples/pool-sim "$@"

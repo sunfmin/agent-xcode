@@ -1,0 +1,30 @@
+{
+  "commit": "2878d7461bad0bffaf01b0db0a104fe88a66638a",
+  "date": "2026-12-08",
+  "inputs": "7b90bcb2f7b63a138366b02c965b1c5913ff525dd6c041b3d3e5c615cedb7e32",
+  "result": "passes",
+  "traces": {
+    "accept": [
+      {
+        "breaks": null,
+        "file": ".truefit/traces/pool/accept/8.jsonl",
+        "result": "allowed",
+        "step": null
+      }
+    ],
+    "reject": [
+      {
+        "breaks": "PoolOneIdle",
+        "file": ".truefit/traces/pool/reject/default-dropped-for-another-kind.jsonl",
+        "result": "disallowed",
+        "step": 53
+      },
+      {
+        "breaks": "PoolNewerStateLeft",
+        "file": ".truefit/traces/pool/reject/newer-state-written-over.jsonl",
+        "result": "disallowed",
+        "step": 7
+      }
+    ]
+  }
+}
