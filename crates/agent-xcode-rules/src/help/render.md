@@ -10,10 +10,10 @@ It keeps no reference image: one breaks on every simulator or Xcode update and d
 
 ## The harness
 
-The harness is agent-xcode's Swift runtime: the library `AgentXcodeRenderTesting` of the Swift package `AgentXcodeRuntime`. An app depends on it in `project.yml`, pinned to a commit, as `agent-xcode new` writes it, rather than keep a copy. Its API is the next section, whole: a render test needs nothing else.
+The harness is agent-xcode's Swift runtime: the library `AgentXcodeRenderTesting` of the Swift package `AgentXcodeRuntime`. An app depends on it in `project.yml`, pinned to a commit, as `agent-xcode new` writes it, rather than keep a copy. Its API is the next section, whole, as of this agent-xcode's commit: a render test needs nothing else, and an app whose pin is older moves it first, with `agent-xcode upgrade` ([shape](help:shape)).
 
 - The render tests are a unit-test target hosted by the app (on iOS, UIKit's own views answer accessibility only in a test bundle an app hosts), using `@testable import` of the app, plus the package's test fakes for the edges (scripted engine, in-memory store, fixed clock).
-- `render` puts the subject in a window of the stated size: on iOS a new `UIWindow` on the app's scene (real safe areas) holding a `UIHostingController` or the view controller, made key and visible; on macOS a borderless `NSWindow` holding an `NSHostingController` or the `NSViewController`, never ordered front. It turns animations off, waits until the screen has settled (Settling, below), lets the test interact, settles again, draws the window, writes `<name>.png` and `<name>.json` and hides or closes the window.
+- `render` puts the subject in a window of the stated size: on iOS a new `UIWindow` on the app's scene (its safe area: Safe areas, below) holding a `UIHostingController` or the view controller, made key and visible; on macOS a borderless `NSWindow` holding an `NSHostingController` or the `NSViewController`, never ordered front. It turns animations off, waits until the screen has settled (Settling, below), lets the test interact, settles again, draws the window, writes `<name>.png` and `<name>.json` and hides or closes the window.
 - SwiftUI builds no accessibility tree unless something is listening. The harness switches it on through a private symbol (`_AXSSetAutomationEnabled` through `dlsym` on iOS, `AXEnhancedUserInterface` on macOS), which can vanish in any OS release. When the switch is not found it fails the test, never returning an empty word list that silently passes `#expect(!rendered.says(…))`.
 - Give each element a script or a test finds an `accessibilityIdentifier` (`.accessibilityIdentifier("counter.add")` in SwiftUI, the property on a native view), named `<screen>.<element>`: a script finds elements by it, so it outlives a change of words or language.
 - Interact through accessibility (`Screen.activate`, `type`, `perform`, `increment`, `decrement`), never by setting state behind the view's back.
@@ -307,6 +307,13 @@ struct ListScreenRenderTests {
     }
 }
 ```
+
+## Safe areas
+
+On iOS the window sits at the top left of the simulator's screen and has that device's safe area where it meets the screen's edges, not the safe area of the phone its `size` stands for. On an iPhone of 402×874 pt with a home indicator, every size has the top inset, 62 pt, and only one that reaches the screen's bottom has the bottom inset, 34 pt: 402×874 and 440×956 have it, 375×667 has 0.
+
+- What sits at the bottom (a tab bar, a button over the home indicator) is drawn with the indicator's inset only in the matrix's largest row. To draw it in a smaller one, add the inset to the subject: `.safeAreaPadding(.bottom, 34)` on a SwiftUI view, `additionalSafeAreaInsets.bottom = 34` on a view controller.
+- `expectLaidOut` holds words to the window, not to the safe area, and a background has no words: hold where a bar's background starts by a pixel (What to assert, below), in a row that has the inset.
 
 ## Settling
 

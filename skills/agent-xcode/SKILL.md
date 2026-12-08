@@ -334,7 +334,7 @@ fi
 
 A refused lease exits 1 with its error on stdout, which `$lease` captures: without `|| true`, `set -e` ends the gate before it prints it.
 
-The pool is one file, `agent-xcode/simulators.json` under the user's cache directory (`XDG_CACHE_HOME`, else `~/Library/Caches`), each change made under the lock of `simulators.lock` beside it, so leases at once each get a device of their own. Every agent-xcode of the user shares it, whatever its version: a device in a state only a newer one knows is left as it is, never leased or deleted, until that one takes it. It runs no daemon: each `lease` and `release` first shuts down and deletes every device idle past its time, and each `release` starts a detached `simulator reap` that does so when the device's idle time has passed. A device leased to a process that no longer runs (a gate killed before its trap) is reset and leased again as an idle one. Besides the devices leased, the pool keeps at most one booted, since each takes about 14 GB of memory: of those free, one of the kind a lease given no `--runtime` and no `--device-type` takes, else the last one freed; each `lease` and `release` shuts down and deletes the others. Devices released `--off` are kept shut down, using no memory, until their time passes. A leased device is never taken from its holder. How many gates lease at once, factorium's host resource `ios-simulator` bounds. Every device it creates is named `agent-xcode pool <holder>`, and only those it deletes: each `lease`, `release` and `reap` also shuts down and deletes a device so named that the file does not hold, once the process in its name no longer runs. So give no device of your own such a name, and use one `XDG_CACHE_HOME` for every lease of the user: a pool under another takes this one's devices for lost.
+The pool is one file, `agent-xcode/simulators.json` under the user's cache directory (`XDG_CACHE_HOME`, else `~/Library/Caches`), each change made under the lock of `simulators.lock` beside it, so leases at once each get a device of their own. Every agent-xcode of the user shares it, whatever its version: a device in a state only a newer one knows is left as it is, never leased or deleted, until that one takes it. It runs no daemon: each `lease` and `release` first shuts down and deletes every device idle past its time, and each `release` starts a detached `simulator reap` that does so when the device's idle time has passed. A device leased to a process that no longer runs (a gate killed before its trap) is reset and leased again as an idle one. Besides the devices leased, the pool keeps at most one booted, since each takes about 14 GB of memory: of those free, one of the kind a lease given no `--runtime` and no `--device-type` takes, else the last one freed; each `lease` and `release` shuts down and deletes the others. Devices released `--off` are kept shut down, using no memory, until their time passes. A leased device is never taken from its holder. How many gates lease at once, factorium's host resource `ios-simulator` bounds, which a repository's gate holds by `resources = ["ios-simulator"]` under `[gate]` in its `factorium.toml`. Every device it creates is named `agent-xcode pool <holder>`, and only those it deletes: each `lease`, `release` and `reap` also shuts down and deletes a device so named that the file does not hold, once the process in its name no longer runs. So give no device of your own such a name, and use one `XDG_CACHE_HOME` for every lease of the user: a pool under another takes this one's devices for lost.
 
 ##### Usage
 
@@ -544,7 +544,15 @@ agent-xcode help [TOPIC]
 
 Uploads a version of an app `agent-xcode new` made to TestFlight: runs its gate drawing every language, stamps the version into `project.yml`, archives and exports each platform for App Store Connect, uploads each through App Store Connect's API and waits until TestFlight has processed it. Submitting for review and releasing on the App Store stay a person's, in App Store Connect.
 
-factorium's cut runs it, as the `[cut]` of the `factorium.toml` `new` writes says: `(eval "$(optokens env apple-dev-signing)"; agent-xcode release $FACTORIUM_VERSION)`, in a clone of the base's tip. An agent working on an app never runs it but with `--dry-run`: an upload happens only in a cut.
+factorium's cut runs it, in a clone of the base's tip, as the `[cut]` of the `factorium.toml` `new` writes says:
+
+```toml
+[cut]
+steps = ['(eval "$(optokens env apple-dev-signing)"; agent-xcode release $FACTORIUM_VERSION)']
+limit = 3600
+```
+
+An app has no `formula`, which is a Homebrew tool's. For an app made `--in-repo`, whose root `new` writes no `[cut]` in, add this one to the root's `factorium.toml` with `--dir <the app's directory>` after the version. The table's keys are `factorium help factorium-toml`'s. An agent working on an app never runs it but with `--dry-run`: an upload happens only in a cut.
 
 It reads `agent-xcode.toml` at `--dir`, `.` when not given, for the app's name, platforms and editions, and `project.yml` for each app target's bundle identifier, the first `PRODUCT_BUNDLE_IDENTIFIER` under the target. Then, in order:
 
@@ -673,6 +681,7 @@ Where logic, views, models and the store go: use it before a new screen, a new k
 - Use one main type per file, with files in folders by feature. The scheme the gate builds is declared in `project.yml` (or, in a repo without one, committed as a shared scheme), one per platform, and its test action lists every test target the gate must run, the package's too, since xcodebuild runs only the tests its scheme names.
 - An app of several editions is one package and an app target per edition and platform; what differs between editions is configuration and each edition's own directory, `Apps/Editions/<edition>`, never an `#if` ([platforms](help:platforms)).
 - A Swift package this repo's apps share with other apps (the render harness, the HTTP layer to a backend) is a dependency pinned to a commit in `project.yml`, never a copy of its files.
+- agent-xcode's Swift runtime, `AgentXcodeRuntime`, is such a package, with three products: `AgentXcodeRenderTesting` ([render](help:render)), `AgentXcodeHTTP` ([backend](help:backend)) and `WechatOpenSDK` ([accounts](help:accounts)). This manual describes it at the commit this agent-xcode was built from, and an app pinned to an older one may lack what a topic names. `agent-xcode upgrade --dry-run` lists `project.yml` in `written` when the pin is another commit; `agent-xcode upgrade` moves it, there and in the package's `Package.swift`, with the skeleton's files. The package's next `swift build` then moves its `Package.resolved`: commit it too.
 
 ### `agent-xcode help uikit-appkit`
 
@@ -816,10 +825,10 @@ It keeps no reference image: one breaks on every simulator or Xcode update and d
 
 #### The harness
 
-The harness is agent-xcode's Swift runtime: the library `AgentXcodeRenderTesting` of the Swift package `AgentXcodeRuntime`. An app depends on it in `project.yml`, pinned to a commit, as `agent-xcode new` writes it, rather than keep a copy. Its API is the next section, whole: a render test needs nothing else.
+The harness is agent-xcode's Swift runtime: the library `AgentXcodeRenderTesting` of the Swift package `AgentXcodeRuntime`. An app depends on it in `project.yml`, pinned to a commit, as `agent-xcode new` writes it, rather than keep a copy. Its API is the next section, whole, as of this agent-xcode's commit: a render test needs nothing else, and an app whose pin is older moves it first, with `agent-xcode upgrade` ([shape](help:shape)).
 
 - The render tests are a unit-test target hosted by the app (on iOS, UIKit's own views answer accessibility only in a test bundle an app hosts), using `@testable import` of the app, plus the package's test fakes for the edges (scripted engine, in-memory store, fixed clock).
-- `render` puts the subject in a window of the stated size: on iOS a new `UIWindow` on the app's scene (real safe areas) holding a `UIHostingController` or the view controller, made key and visible; on macOS a borderless `NSWindow` holding an `NSHostingController` or the `NSViewController`, never ordered front. It turns animations off, waits until the screen has settled (Settling, below), lets the test interact, settles again, draws the window, writes `<name>.png` and `<name>.json` and hides or closes the window.
+- `render` puts the subject in a window of the stated size: on iOS a new `UIWindow` on the app's scene (its safe area: Safe areas, below) holding a `UIHostingController` or the view controller, made key and visible; on macOS a borderless `NSWindow` holding an `NSHostingController` or the `NSViewController`, never ordered front. It turns animations off, waits until the screen has settled (Settling, below), lets the test interact, settles again, draws the window, writes `<name>.png` and `<name>.json` and hides or closes the window.
 - SwiftUI builds no accessibility tree unless something is listening. The harness switches it on through a private symbol (`_AXSSetAutomationEnabled` through `dlsym` on iOS, `AXEnhancedUserInterface` on macOS), which can vanish in any OS release. When the switch is not found it fails the test, never returning an empty word list that silently passes `#expect(!rendered.says(…))`.
 - Give each element a script or a test finds an `accessibilityIdentifier` (`.accessibilityIdentifier("counter.add")` in SwiftUI, the property on a native view), named `<screen>.<element>`: a script finds elements by it, so it outlives a change of words or language.
 - Interact through accessibility (`Screen.activate`, `type`, `perform`, `increment`, `decrement`), never by setting state behind the view's back.
@@ -1114,6 +1123,13 @@ struct ListScreenRenderTests {
 }
 ```
 
+#### Safe areas
+
+On iOS the window sits at the top left of the simulator's screen and has that device's safe area where it meets the screen's edges, not the safe area of the phone its `size` stands for. On an iPhone of 402×874 pt with a home indicator, every size has the top inset, 62 pt, and only one that reaches the screen's bottom has the bottom inset, 34 pt: 402×874 and 440×956 have it, 375×667 has 0.
+
+- What sits at the bottom (a tab bar, a button over the home indicator) is drawn with the indicator's inset only in the matrix's largest row. To draw it in a smaller one, add the inset to the subject: `.safeAreaPadding(.bottom, 34)` on a SwiftUI view, `additionalSafeAreaInsets.bottom = 34` on a view controller.
+- `expectLaidOut` holds words to the window, not to the safe area, and a background has no words: hold where a bar's background starts by a pixel (What to assert, below), in a row that has the inset.
+
 #### Settling
 
 Wait for a condition, never a count of sleeps. For example: the model's state says the async answer has arrived, the expected word is present, or two successive renders give the same words. Bound the wait and fail with what was last seen. `render` turns animations off itself, and `Settle` is how a test says what it waits for.
@@ -1215,8 +1231,86 @@ How an app talks to its backend: an agent-cli tool's `serve`, through a client g
 #### The transport
 
 - The client calls through agent-xcode's runtime, its product `AgentXcodeHTTP`, pinned by the package to the commit `project.yml` pins: `Backend.client(server:token:)` in the package builds a `Client` on its `Transport`. No app writes its own `URLSession` code for its backend.
-- `Transport` sends `Authorization: Bearer <token>` when the app's token closure answers one, asked again for each request; names each request by an `X-Request-ID` of its own, the same on its retries; gives up on a request its server leaves waiting past its `timeout` (30 s unless given); and sends an idempotent request (GET, HEAD, OPTIONS, PUT, DELETE, TRACE) again, up to `retries` more times (2 unless given), when the network failed or the server answered 502, 503 or 504. A `POST`, which every agent-cli command is, is sent once: it may have been done.
+- `Transport` (The transport's API, below) sends `Authorization: Bearer <token>` when the app's token closure answers one, asked again for each request; names each request by an `X-Request-ID` of its own, the same on its retries; gives up on a request its server leaves waiting past its `timeout` (30 s unless given); and sends an idempotent request (GET, HEAD, OPTIONS, PUT, DELETE, TRACE) again, up to `retries` more times (2 unless given), when the network failed or the server answered 502, 503 or 504. A `POST`, which every agent-cli command is, is sent once: it may have been done.
 - A refusal is a Swift error: `Transport` throws `Refused`, its `status`, `error`, `requestID`, and `faults`, each with the backend's `code`, `message` and `fix`. The generated client wraps it in its `ClientError`; `Refused(error)` finds it there, and is nil for any other failure. The app decides what a refusal shows by its code, never by its message.
+
+#### The transport's API
+
+`import AgentXcodeHTTP`, whole, for an app that gives `Client` a transport of its own making or reads a refusal:
+
+```swift
+struct Transport: ClientTransport {
+    static let requestID = HTTPField.Name("X-Request-ID")!
+    init(
+        token: @escaping @Sendable () async throws -> String? = { nil },
+        timeout: Duration = .seconds(30),
+        retries: Int = 2,
+        backoff: Duration = .milliseconds(200),
+        session: URLSession = .shared
+    )
+    func send(
+        _ request: HTTPRequest, body: HTTPBody?, baseURL: URL, operationID: String
+    ) async throws -> (HTTPResponse, HTTPBody?)
+}
+
+struct Refused: Error, Equatable, Sendable {
+    let status: Int
+    let error: String
+    let faults: [Fault]
+    let requestID: String
+    init(status: Int, error: String, faults: [Fault], requestID: String)
+    init?(_ error: any Error)
+
+    struct Fault: Codable, Equatable, Sendable {
+        let code: String
+        let message: String
+        let fix: String
+        init(code: String, message: String, fix: String)
+    }
+}
+```
+
+- `backoff` is the wait before the first retry, doubled before each next one; `session` is what sends, another only in a test.
+- `send` is `ClientTransport`'s one requirement (swift-openapi-runtime's, `import OpenAPIRuntime`; `HTTPRequest` and `HTTPResponse` are `import HTTPTypes`): a transport that wraps `Transport` implements it and calls it. It throws `Refused` for a status from 400 up whose body is the refused shape, 401 among them; any other answer, whatever its status, is returned; a network's failure is thrown as its `URLError`.
+- `Refused(error)` takes what a call of the generated client threw; the other initializers are for a test's fake.
+
+#### Calling as the signed-in user
+
+`Transport` refreshes no session. In an app with both `api` and `auth`, the generated client calls as the user through a transport that wraps it, which the app writes in its package: on 401 it refreshes the session of `AuthClient` ([accounts](help:accounts)), once however many requests got 401 meanwhile, and sends the request once more.
+
+```swift
+import AgentXcodeHTTP
+import Foundation
+import HTTPTypes
+import OpenAPIRuntime
+
+extension Backend {
+    public static func client(session: AuthClient) -> Client {
+        let transport = Transport(token: { await session.session?.access })
+        return Client(serverURL: session.backend, transport: SessionTransport(session: session, transport: transport))
+    }
+}
+
+struct SessionTransport: ClientTransport {
+    let session: AuthClient
+    let transport: any ClientTransport
+
+    func send(
+        _ request: HTTPRequest, body: HTTPBody?, baseURL: URL, operationID: String
+    ) async throws -> (HTTPResponse, HTTPBody?) {
+        let sent = await session.session
+        do {
+            return try await transport.send(request, body: body, baseURL: baseURL, operationID: operationID)
+        } catch let refused as Refused where refused.status == 401 {
+            // Another request may have refreshed it meanwhile: its token is then used as it is.
+            if await session.session?.access == sent?.access { _ = try await session.refresh() }
+            return try await transport.send(request, body: body, baseURL: baseURL, operationID: operationID)
+        }
+    }
+}
+```
+
+Signed out, or its refresh refused, a call throws `AuthFailure.signedOut`, wrapped in the generated client's `ClientError` as `underlyingError`. This path adds no App Attest assertion and does not hold back an account that must bind a phone number, which `AuthClient.send` does: a command the backend serves only with an assertion goes through `AuthClient.send`.
 
 #### Tests
 
@@ -1247,7 +1341,8 @@ How an app asks for consent before anything leaves the device: one gate in the p
 
 #### The record of the consent
 
-- With a backend ([backend](help:backend)), the consent is recorded there by a command of the backend's own, called through the client generated from its document: `Consent(terms:record:)` takes the call, and makes it only once the user agreed, with the version and the AI answer. The app keeps no second client for it.
+- With a backend ([backend](help:backend)), the consent is recorded there by a command of the backend's own, called through the client generated from its document: `Consent(terms:record:)` takes the call, and makes it only once the user agreed, with a `ConsentRecord`: `version` (an `Int`, the terms') and `aiProcessing` (a `Bool`). The app keeps no second client for it.
+- The command's name and fields are the backend's to choose: the app's closure maps the record onto them, and nothing else fixes a path or a body. It is called at each agreement, a changed AI answer among them, so the last one recorded holds; declining and withdrawing call nothing, and a call that fails is not made again.
 
 #### The privacy manifest
 
@@ -1275,7 +1370,7 @@ How an app signs its users in and keeps their session: one client of the backend
 - The package's `AuthClient` (`agent-xcode new --with auth` writes it) is the one client of it, an actor. It sends each request with `Authorization: Bearer <access>`; when the backend answers 401 it refreshes once, however many requests got 401 meanwhile (the refresh in flight is shared), and sends each once more with the new token. A refresh the backend refuses signs the user out: `AuthFailure.signedOut`, and the sign-in screen.
 - The session has one home, the `TokenStore`: `KeychainTokenStore` on a device (readable after the first unlock, never backed up to another device), `MemoryTokenStore` in a test. Nothing else keeps a token: not `UserDefaults`, not a file, not a view.
 - Signing out forgets the session first, then logs it out at the backend (`session logout`) if the backend answers, so a user offline is still signed out.
-- Every request to the backend that needs the user goes through `account.client.send`; a module that builds its own request with a token escapes the refresh.
+- Every request to the backend that needs the user goes through `account.client.send`, or, with `api`, the generated client on a transport that refreshes the same session ([backend](help:backend), Calling as the signed-in user); a module that builds its own request with a token escapes the refresh.
 
 #### The providers
 
@@ -1375,10 +1470,29 @@ How an app reports what happens in it: one tracking plan the app's typed events 
 
 #### The client
 
-- The package's `Telemetry` (`agent-xcode new --with telemetry` writes it, on `consent`) collects only once the user agreed to reporting, and sends only through the consent's uplink ([privacy](help:privacy)): `track(_:)` drops an event before then, and one of an edition the app is not. Each report waits in a `ReportStore`, a file kept across launches, and goes in the order it was made: the events at the head of the queue in one batch of at most `batchSize`, each diagnostic alone, a `POST` of `{"command": "telemetry", "verb": "events" | "diagnostic", "edition", …}` to the endpoint's path of its verb, `<endpoint>/events` or `<endpoint>/diagnostic`, where an agent-cli backend serves each command ([backend](help:backend)). A request the network refuses stays first, sent again at the next flush, every 30 seconds once the user agreed; the user withdrawn, what was not sent is dropped.
+- The package's `Telemetry` (`agent-xcode new --with telemetry` writes it, on `consent`) collects only once the user agreed to reporting, and sends only through the consent's uplink ([privacy](help:privacy)): `track(_:)` drops an event before then, and one of an edition the app is not. Each report waits in a `ReportStore`, a file kept across launches, and goes in the order it was made: the events at the head of the queue in one batch of at most `batchSize`, each diagnostic alone, a `POST` to the endpoint's path of its verb, `<endpoint>/events` or `<endpoint>/diagnostic`, where an agent-cli backend serves each command ([backend](help:backend)), its body as What the backend receives, below, says. A request the network refuses stays first, sent again at the next flush, every 30 seconds once the user agreed; the user withdrawn, what was not sent is dropped.
 - `appTelemetry` names the endpoint, `<backend>/telemetry`, and the edition each report carries: in `Apps/Shared/AppTelemetry.swift`, or each edition's `Apps/Editions/<edition>/AppTelemetry.swift`, so each edition reports to its own backend ([platforms](help:platforms)).
 - `URLSessionUplink` sends no credential. The backend of an app `--with auth` serves reports only to a signed-in caller ([accounts](help:accounts)): the entry gives `Telemetry` an uplink of its own whose `send` hands the request to `account.client.send(_:)`, which carries the session's access token and refreshes it, and throws on a status that is not 2xx, as `URLSessionUplink` does. Signed out, `send` throws `signedOut`: a report made before sign-in waits in the queue, and goes at the first flush once there is a session.
 - `Diagnostics` subscribes to MetricKit once the user agreed, and hands each diagnostic payload, crashes, hangs and exceeded resources, to the telemetry. `LogBuffer` keeps the newest log lines on the device, each redacted as it is written (email addresses, bearer tokens, long numbers), for a report of the user's feedback to attach ([support](help:support)); it sends nothing itself.
+
+#### What the backend receives
+
+`POST <endpoint>/events`, with `Content-Type: application/json`:
+
+```json
+{"command": "telemetry", "verb": "events", "edition": "cn", "events": [{"name": "app_opened", "time": 1796732387600, "properties": {"platform": "ios"}}]}
+```
+
+`POST <endpoint>/diagnostic`:
+
+```json
+{"command": "telemetry", "verb": "diagnostic", "edition": "cn", "time": 1796732387600, "payload": {"crashDiagnostics": []}}
+```
+
+- `edition` is left out by an app of one edition. `time` is when the report was made, in milliseconds since 1970. `name` and the keys of `properties` are the plan's names, each value the JSON string, number or boolean of its `type`; an optional property not given is left out. `payload` is MetricKit's own JSON (`MXDiagnosticPayload.jsonRepresentation()`).
+- The body names no user, no device and no report: who sent it is the request's access token, where the app's uplink sends one, and a batch whose answer was lost arrives again, the same.
+- Any 2xx takes the request, its body unread. Any other status, a 4xx too, keeps it first in the queue, sent again at each flush with everything behind it waiting: the backend answers 2xx to a batch holding an event its plan lacks, and drops that event, rather than refuse the batch.
+- The backend may have its plan before the app reports: doctor's `telemetry_plan` reads `tracking-plan.yaml` only in an app whose `agent-xcode.toml` lists `telemetry`. A `data-inventory.yaml` is held to the privacy manifest in any app (`collected_data`, [privacy](help:privacy)).
 
 #### The checks
 

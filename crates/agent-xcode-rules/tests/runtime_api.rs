@@ -1,31 +1,56 @@
-//! `help render` is the only manual of the render harness (ADR 0001): every
-//! declaration a render test calls is written there with its signature, so an
+//! The help is the only manual of the Swift runtime (ADR 0001): every
+//! declaration an app calls is written in its topic with its signature, so an
 //! app's agent never reads the runtime's source to learn it.
 //!
 //! The declarations are read from the source: each `public` one of the
-//! runtime's product `AgentXcodeRenderTesting`, and each top-level one of the
-//! render helpers the skeleton writes into every app. One the help lacks,
-//! signature and all, fails here, naming it.
+//! runtime's products `AgentXcodeRenderTesting` (`help render`) and
+//! `AgentXcodeHTTP` (`help backend`), and each top-level one of the render
+//! helpers the skeleton writes into every app. One the help lacks, signature
+//! and all, fails here, naming it.
 
 use std::path::Path;
 
-/// The Swift files whose declarations a render test calls, from this crate's
-/// directory, and whether only their `public` declarations count (the
-/// runtime's) or every top-level one (the skeleton's helpers, internal to the
-/// app's test target).
-const SOURCES: &[(&str, Scope)] = &[
-    (
-        "../../swift/AgentXcodeRuntime/Sources/AgentXcodeRenderTesting",
-        Scope::Public,
-    ),
-    (
-        "../agent-xcode-skeleton/templates/render/Layout.swift",
-        Scope::TopLevel,
-    ),
-    (
-        "../agent-xcode-skeleton/templates/l10n/Languages.swift",
-        Scope::TopLevel,
-    ),
+/// A topic, and the Swift whose declarations it is the manual of.
+struct Manual {
+    topic: &'static str,
+    help: &'static str,
+    /// The Swift files, from this crate's directory, and whether only their
+    /// `public` declarations count (the runtime's) or every top-level one (the
+    /// skeleton's helpers, internal to the app's test target).
+    sources: &'static [(&'static str, Scope)],
+    /// The fewest declarations the sources hold: fewer read, and they moved.
+    least: usize,
+}
+
+const MANUALS: &[Manual] = &[
+    Manual {
+        topic: "render",
+        help: include_str!("../src/help/render.md"),
+        sources: &[
+            (
+                "../../swift/AgentXcodeRuntime/Sources/AgentXcodeRenderTesting",
+                Scope::Public,
+            ),
+            (
+                "../agent-xcode-skeleton/templates/render/Layout.swift",
+                Scope::TopLevel,
+            ),
+            (
+                "../agent-xcode-skeleton/templates/l10n/Languages.swift",
+                Scope::TopLevel,
+            ),
+        ],
+        least: 20,
+    },
+    Manual {
+        topic: "backend",
+        help: include_str!("../src/help/backend.md"),
+        sources: &[(
+            "../../swift/AgentXcodeRuntime/Sources/AgentXcodeHTTP",
+            Scope::Public,
+        )],
+        least: 10,
+    },
 ];
 
 #[derive(Clone, Copy)]
@@ -35,45 +60,51 @@ enum Scope {
 }
 
 #[test]
-fn help_render_writes_every_declaration_a_render_test_calls() {
-    let help = normalize(include_str!("../src/help/render.md"));
+fn help_writes_every_declaration_of_the_runtime_an_app_calls() {
     let mut missing = Vec::new();
-    let mut found = 0;
-    for (source, scope) in SOURCES {
-        for (file, text) in swift_files(&Path::new(env!("CARGO_MANIFEST_DIR")).join(source)) {
-            for declaration in declarations(&text, *scope) {
-                found += 1;
-                if !help.contains(&declaration) {
-                    missing.push(format!("{file}: {declaration}"));
+    for manual in MANUALS {
+        let topic = manual.topic;
+        let help = normalize(manual.help);
+        let mut found = 0;
+        for (source, scope) in manual.sources {
+            for (file, text) in swift_files(&Path::new(env!("CARGO_MANIFEST_DIR")).join(source)) {
+                for declaration in declarations(&text, *scope) {
+                    found += 1;
+                    if !help.contains(&declaration) {
+                        missing.push(format!("help {topic}: {file}: {declaration}"));
+                    }
                 }
             }
         }
+        assert!(
+            found >= manual.least,
+            "only {found} declarations read for help {topic}: has the runtime moved?"
+        );
     }
     assert!(
-        found >= 20,
-        "only {found} declarations read: has the runtime moved?"
-    );
-    assert!(
         missing.is_empty(),
-        "`agent-xcode help render` lacks these declarations, as their source writes them; add each to its section \"The harness's API\" with what it does:\n{}",
+        "`agent-xcode help` lacks these declarations, as their source writes them; add each to its topic's API with what it does:\n{}",
         missing.join("\n")
     );
 }
 
 #[test]
-fn help_render_sends_no_one_to_agent_xcodes_source() {
-    let help = include_str!("../src/help/render.md").to_lowercase();
-    for pointer in [
-        "agent-xcode's repository",
-        "github.com/sunfmin",
-        "sources/agentxcode",
-        "render.swift",
-        "read the source",
-    ] {
-        assert!(
-            !help.contains(pointer),
-            "help render points at agent-xcode's source: {pointer:?}"
-        );
+fn help_sends_no_one_to_the_runtimes_source() {
+    for Manual { topic, help, .. } in MANUALS {
+        let help = help.to_lowercase();
+        for pointer in [
+            "agent-xcode's repository",
+            "github.com/sunfmin",
+            "sources/agentxcode",
+            "render.swift",
+            "transport.swift",
+            "read the source",
+        ] {
+            assert!(
+                !help.contains(pointer),
+                "help {topic} points at agent-xcode's source: {pointer:?}"
+            );
+        }
     }
 }
 

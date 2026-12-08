@@ -16,10 +16,29 @@ How an app reports what happens in it: one tracking plan the app's typed events 
 
 ## The client
 
-- The package's `Telemetry` (`agent-xcode new --with telemetry` writes it, on `consent`) collects only once the user agreed to reporting, and sends only through the consent's uplink ([privacy](help:privacy)): `track(_:)` drops an event before then, and one of an edition the app is not. Each report waits in a `ReportStore`, a file kept across launches, and goes in the order it was made: the events at the head of the queue in one batch of at most `batchSize`, each diagnostic alone, a `POST` of `{"command": "telemetry", "verb": "events" | "diagnostic", "edition", …}` to the endpoint's path of its verb, `<endpoint>/events` or `<endpoint>/diagnostic`, where an agent-cli backend serves each command ([backend](help:backend)). A request the network refuses stays first, sent again at the next flush, every 30 seconds once the user agreed; the user withdrawn, what was not sent is dropped.
+- The package's `Telemetry` (`agent-xcode new --with telemetry` writes it, on `consent`) collects only once the user agreed to reporting, and sends only through the consent's uplink ([privacy](help:privacy)): `track(_:)` drops an event before then, and one of an edition the app is not. Each report waits in a `ReportStore`, a file kept across launches, and goes in the order it was made: the events at the head of the queue in one batch of at most `batchSize`, each diagnostic alone, a `POST` to the endpoint's path of its verb, `<endpoint>/events` or `<endpoint>/diagnostic`, where an agent-cli backend serves each command ([backend](help:backend)), its body as What the backend receives, below, says. A request the network refuses stays first, sent again at the next flush, every 30 seconds once the user agreed; the user withdrawn, what was not sent is dropped.
 - `appTelemetry` names the endpoint, `<backend>/telemetry`, and the edition each report carries: in `Apps/Shared/AppTelemetry.swift`, or each edition's `Apps/Editions/<edition>/AppTelemetry.swift`, so each edition reports to its own backend ([platforms](help:platforms)).
 - `URLSessionUplink` sends no credential. The backend of an app `--with auth` serves reports only to a signed-in caller ([accounts](help:accounts)): the entry gives `Telemetry` an uplink of its own whose `send` hands the request to `account.client.send(_:)`, which carries the session's access token and refreshes it, and throws on a status that is not 2xx, as `URLSessionUplink` does. Signed out, `send` throws `signedOut`: a report made before sign-in waits in the queue, and goes at the first flush once there is a session.
 - `Diagnostics` subscribes to MetricKit once the user agreed, and hands each diagnostic payload, crashes, hangs and exceeded resources, to the telemetry. `LogBuffer` keeps the newest log lines on the device, each redacted as it is written (email addresses, bearer tokens, long numbers), for a report of the user's feedback to attach ([support](help:support)); it sends nothing itself.
+
+## What the backend receives
+
+`POST <endpoint>/events`, with `Content-Type: application/json`:
+
+```json
+{"command": "telemetry", "verb": "events", "edition": "cn", "events": [{"name": "app_opened", "time": 1796732387600, "properties": {"platform": "ios"}}]}
+```
+
+`POST <endpoint>/diagnostic`:
+
+```json
+{"command": "telemetry", "verb": "diagnostic", "edition": "cn", "time": 1796732387600, "payload": {"crashDiagnostics": []}}
+```
+
+- `edition` is left out by an app of one edition. `time` is when the report was made, in milliseconds since 1970. `name` and the keys of `properties` are the plan's names, each value the JSON string, number or boolean of its `type`; an optional property not given is left out. `payload` is MetricKit's own JSON (`MXDiagnosticPayload.jsonRepresentation()`).
+- The body names no user, no device and no report: who sent it is the request's access token, where the app's uplink sends one, and a batch whose answer was lost arrives again, the same.
+- Any 2xx takes the request, its body unread. Any other status, a 4xx too, keeps it first in the queue, sent again at each flush with everything behind it waiting: the backend answers 2xx to a batch holding an event its plan lacks, and drops that event, rather than refuse the batch.
+- The backend may have its plan before the app reports: doctor's `telemetry_plan` reads `tracking-plan.yaml` only in an app whose `agent-xcode.toml` lists `telemetry`. A `data-inventory.yaml` is held to the privacy manifest in any app (`collected_data`, [privacy](help:privacy)).
 
 ## The checks
 

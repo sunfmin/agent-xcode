@@ -20,7 +20,8 @@ How an app asks for consent before anything leaves the device: one gate in the p
 
 ## The record of the consent
 
-- With a backend ([backend](help:backend)), the consent is recorded there by a command of the backend's own, called through the client generated from its document: `Consent(terms:record:)` takes the call, and makes it only once the user agreed, with the version and the AI answer. The app keeps no second client for it.
+- With a backend ([backend](help:backend)), the consent is recorded there by a command of the backend's own, called through the client generated from its document: `Consent(terms:record:)` takes the call, and makes it only once the user agreed, with a `ConsentRecord`: `version` (an `Int`, the terms') and `aiProcessing` (a `Bool`). The app keeps no second client for it.
+- The command's name and fields are the backend's to choose: the app's closure maps the record onto them, and nothing else fixes a path or a body. It is called at each agreement, a changed AI answer among them, so the last one recorded holds; declining and withdrawing call nothing, and a call that fails is not made again.
 
 ## The privacy manifest
 
