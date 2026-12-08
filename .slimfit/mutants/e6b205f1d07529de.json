@@ -1,0 +1,40 @@
+{
+  "tree": "9ba6cf3287ae28f63461002a63c271dd5033344a+dc7665277ace644e",
+  "picker": "codex:01a25774-ea30-7283-aafc-38c90e9dcbc0:default",
+  "author": "claude-code:03c68dd8-8969-5715-9e01-8a57f9865daf:opus",
+  "picks": {
+    "rust": [
+      {
+        "name": "crates/agent-xcode-skeleton/src/store/storefronts.rs:63:26: replace > with >= in Storefronts::held",
+        "why": "An equal split should display the offered territories, and the assertions on the previous availability use unequal splits.",
+        "outcome": "killed",
+        "first_outcome": "survived"
+      },
+      {
+        "name": "crates/agent-xcode-skeleton/src/store/storefronts.rs:89:41: replace match guard named.is_empty() with false in Storefronts::said",
+        "why": "An existing availability with every territory disabled should print “no storefront”, while the creation tests start with availability absent.",
+        "outcome": "killed",
+        "first_outcome": "survived"
+      },
+      {
+        "name": "crates/agent-xcode-skeleton/src/store/storefronts.rs:91:43: replace match guard named.is_empty() with false in Storefronts::said",
+        "why": "The parser accepts an empty exclusion list, but the push tests exercise the display text only with a named exclusion.",
+        "outcome": "killed",
+        "first_outcome": "survived"
+      },
+      {
+        "name": "crates/agent-xcode-service/src/simulator.rs:82:9: delete match arm (None, None) in lease",
+        "why": "A default lease would resolve the preferred kind a second time, which the fixed device inventory in the tests may hide.",
+        "outcome": "survived",
+        "first_outcome": "survived"
+      },
+      {
+        "name": "crates/agent-xcode-core/src/pool.rs:293:54: replace != with == in Pool::remove",
+        "why": "The ownership regression test checks refused removals, so it may miss a successful discard retaining its target and erasing every unrelated pool entry.",
+        "outcome": "killed",
+        "first_outcome": "killed"
+      }
+    ]
+  },
+  "added_lines": 430
+}
