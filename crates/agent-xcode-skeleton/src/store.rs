@@ -2,11 +2,11 @@
 //! each edition in each language; how it differs from what App Store
 //! Connect holds, and the requests that make App Store Connect hold it; the
 //! screenshots each platform shows, the sizes App Store Connect takes and
-//! whether a PNG is one; App Review's details (`review`), and whether each
-//! material App Review needs is held (`ready`); and the requests that read
-//! a version's state, submit it for review and release it. Pure: the effect
-//! crate reads the files, sends what this writes and hands back what it was
-//! answered.
+//! whether a PNG is one; App Review's details (`review`), the storefronts an
+//! edition is offered in (`storefronts`), and whether each material App
+//! Review needs is held (`ready`); and the requests that read a version's
+//! state, submit it for review and release it. Pure: the effect crate reads
+//! the files, sends what this writes and hands back what it was answered.
 
 use agent_xcode_core::{Change, Fault, Refusal};
 use serde_json::Value;
@@ -19,12 +19,14 @@ use crate::{
 
 pub mod ready;
 pub mod review;
+pub mod storefronts;
 
 /// The app's listing, inside its repository: a directory per edition, each
 /// holding a `<locale>.toml` per language.
 pub const DIR: &str = "store";
 
-/// An edition's own settings, beside its languages: its `bundle_id`.
+/// An edition's own settings, beside its languages: its `bundle_id` and its
+/// storefronts.
 pub const EDITION_FILE: &str = "edition.toml";
 
 /// The scenes the screenshots show, in the order the store shows them:
@@ -167,12 +169,14 @@ pub struct Listing {
 }
 
 /// An edition: its directory's name, its bundle identifier when its
-/// `edition.toml` gives one (else the app's), its languages, sorted, and
-/// App Review's details when its `review.toml` gives them.
+/// `edition.toml` gives one (else the app's), its storefronts when that
+/// says them (else App Store Connect's, never read), its languages, sorted,
+/// and App Review's details when its `review.toml` gives them.
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct Edition {
     pub name: String,
     pub bundle_id: Option<String>,
+    pub storefronts: Option<storefronts::Storefronts>,
     pub listings: Vec<Listing>,
     pub review: Option<review::Review>,
 }
@@ -182,6 +186,7 @@ pub struct Edition {
 pub fn edition(name: &str, files: &[(String, String)]) -> Result<Edition, Vec<Fault>> {
     let mut faults = Vec::new();
     let mut bundle_id = None;
+    let mut storefronts = None;
     let mut listings = Vec::new();
     let mut review = None;
     for (file, text) in files {
@@ -210,10 +215,17 @@ pub fn edition(name: &str, files: &[(String, String)]) -> Result<Edition, Vec<Fa
             for (key, value) in &table {
                 match (key.as_str(), value.as_str()) {
                     ("bundle_id", Some(id)) => bundle_id = Some(String::from(id)),
+                    (storefronts::ONLY | storefronts::EXCEPT, _) => {}
                     _ => faults.push(bad(format!(
-                        "{path} holds `{key}`: it takes only `bundle_id`, a string"
+                        "{path} holds `{key}`: it takes only `bundle_id`, a string, and one of `{}` and `{}`, a list of territory ids",
+                        storefronts::ONLY,
+                        storefronts::EXCEPT
                     ))),
                 }
+            }
+            match storefronts::Storefronts::read(&path, &table) {
+                Ok(read) => storefronts = read,
+                Err(fault) => faults.push(fault),
             }
             continue;
         }
@@ -258,6 +270,7 @@ pub fn edition(name: &str, files: &[(String, String)]) -> Result<Edition, Vec<Fa
         Ok(Edition {
             name: String::from(name),
             bundle_id,
+            storefronts,
             listings,
             review,
         })

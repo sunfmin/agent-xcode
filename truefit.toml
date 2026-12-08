@@ -60,6 +60,12 @@ source = "docs/adr/0005-the-app-store-listing-through-app-store-connects-api.md:
 check = ["test a_push_creates_the_review_details_never_showing_the_password_and_the_next_finds_no_change", "test a_review_account_whose_variable_is_unset_is_refused_naming_it"]
 
 [[promise]]
+name = "store-storefronts-held"
+says = "`push` makes the app's availability the storefronts the file says, and `status` answers them ready only when App Store Connect holds exactly that."
+source = "docs/adr/0021-an-editions-storefronts-in-its-edition-toml.md:6"
+check = ["test an_edition_of_one_storefront_or_of_every_one_but_it_pushes_what_it_says_once", "test a_storefront_that_differs_is_not_ready_and_a_push_changes_it_alone", "test storefronts_apple_adds_later_once_set_otherwise_are_a_persons_to_change"]
+
+[[promise]]
 name = "pool-one-idle"
 says = "at most one idle: of the kind a lease asks for by default, else the last one freed."
 source = "docs/adr/0003-a-pool-of-booted-simulators.md:8"
@@ -189,6 +195,36 @@ args = ["--globoff", "--silent", "--show-error", "--request", "POST", "--header"
 name = "age-rating-of-an-info"
 dir = "crates/agent-xcode/tests/fake/asc"
 args = ["--globoff", "--silent", "--show-error", "--request", "GET", "--header", "Authorization: Bearer {token}", "https://api.appstoreconnect.apple.com/v1/appInfos/2/ageRatingDeclaration"]
+
+[[standin.case]]
+name = "availability-of-an-app"
+dir = "crates/agent-xcode/tests/fake/asc"
+args = ["--globoff", "--silent", "--show-error", "--request", "GET", "--header", "Authorization: Bearer {token}", "https://api.appstoreconnect.apple.com/v1/apps/1/appAvailabilityV2"]
+
+[[standin.case]]
+name = "no-availability-of-an-app"
+dir = "crates/agent-xcode/tests/fake/asc"
+args = ["--globoff", "--silent", "--show-error", "--request", "GET", "--header", "Authorization: Bearer {token}", "https://api.appstoreconnect.apple.com/v1/apps/11/appAvailabilityV2"]
+
+[[standin.case]]
+name = "territories-of-an-availability"
+dir = "crates/agent-xcode/tests/fake/asc"
+args = ["--globoff", "--silent", "--show-error", "--request", "GET", "--header", "Authorization: Bearer {token}", "https://api.appstoreconnect.apple.com/v2/appAvailabilities/1/territoryAvailabilities?include=territory&limit=200"]
+
+[[standin.case]]
+name = "a-page-of-territories"
+dir = "crates/agent-xcode/tests/fake/asc"
+args = ["--globoff", "--silent", "--show-error", "--request", "GET", "--header", "Authorization: Bearer {token}", "https://api.appstoreconnect.apple.com/v1/territories?limit=1"]
+
+[[standin.case]]
+name = "patch-a-territory-availability"
+dir = "crates/agent-xcode/tests/fake/asc"
+args = ["--globoff", "--silent", "--show-error", "--request", "PATCH", "--header", "Authorization: Bearer {token}", "--header", "Content-Type: application/json", "--data", "{\"data\":{\"type\":\"territoryAvailabilities\",\"id\":\"eyJzIjoiMSIsInQiOiJDSE4ifQ\",\"attributes\":{\"available\":false}}}", "https://api.appstoreconnect.apple.com/v1/territoryAvailabilities/eyJzIjoiMSIsInQiOiJDSE4ifQ"]
+
+[[standin.case]]
+name = "an-availability-lacking-a-territory"
+dir = "crates/agent-xcode/tests/fake/asc"
+args = ["--globoff", "--silent", "--show-error", "--request", "POST", "--header", "Authorization: Bearer {token}", "--header", "Content-Type: application/json", "--data", "{\"data\":{\"type\":\"appAvailabilities\",\"attributes\":{\"availableInNewTerritories\":false},\"relationships\":{\"app\":{\"data\":{\"type\":\"apps\",\"id\":\"11\"}},\"territoryAvailabilities\":{\"data\":[{\"type\":\"territoryAvailabilities\",\"id\":\"${USA}\"}]}}},\"included\":[{\"type\":\"territoryAvailabilities\",\"id\":\"${USA}\",\"attributes\":{\"available\":true},\"relationships\":{\"territory\":{\"data\":{\"type\":\"territories\",\"id\":\"USA\"}}}}]}", "https://api.appstoreconnect.apple.com/v2/appAvailabilities"]
 
 [[standin.case]]
 name = "a-token-it-does-not-take"

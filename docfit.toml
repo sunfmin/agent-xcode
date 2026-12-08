@@ -33,3 +33,4 @@ ignore = [
 "docs/adr/0018-support-speaks-agent-clis-support-contract.md" = "adr"
 "docs/adr/0019-store-shots-devices-kept-shut-down.md" = "adr"
 "docs/adr/0020-one-simulator-pool-for-every-version.md" = "adr"
+"docs/adr/0021-an-editions-storefronts-in-its-edition-toml.md" = "adr"

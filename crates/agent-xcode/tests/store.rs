@@ -1,7 +1,7 @@
 //! `agent-xcode store`, the real binary on a stand-in of App Store Connect's
 //! API (tests/fake/curl, its contract in truefit.toml): what `push` finds
 //! differs and what it writes, the screenshots it uploads and replaces,
-//! App Review's details, `status` and whether each material is ready, and
+//! App Review's details, the storefronts, `status` and whether each material is ready, and
 //! `submit` and `publish`, which only the owner runs. Each
 //! test has an app, a state of App Store Connect and an API key of its own.
 
@@ -827,6 +827,286 @@ fn status_answers_each_material_ready_or_not_with_a_fix_for_each_not_ready() {
     );
     assert!(
         host.calls().iter().all(|call| call.starts_with("GET ")),
+        "{:?}",
+        host.calls()
+    );
+}
+
+impl Host {
+    /// A host whose edition's `edition.toml` is `edition`, its App Store
+    /// Connect knowing the storefronts `territories`, the app's availability
+    /// not set.
+    fn storefronts(test: &str, edition: &str, territories: &[&str]) -> Host {
+        let host = Host::new(test);
+        host.edition(edition);
+        let mut held = connect();
+        for territory in territories {
+            held["territories"][territory] = json!({"currency": "USD"});
+        }
+        host.hold(&held);
+        host
+    }
+
+    fn edition(&self, text: &str) {
+        fs::write(self.app.join("store/main/edition.toml"), text).unwrap();
+    }
+
+    fn hold(&self, held: &Value) {
+        fs::write(self.root.join("asc.json"), held.to_string()).unwrap();
+    }
+
+    /// The storefronts App Store Connect offers the app in, sorted, and
+    /// whether it offers it in those Apple adds later.
+    fn offered(&self) -> (Vec<String>, Value) {
+        let held = self.connect();
+        let mut offered: Vec<String> = held["territoryAvailabilities"]
+            .as_object()
+            .unwrap_or_else(|| panic!("no availability: {held}"))
+            .values()
+            .filter(|row| row["available"] == true)
+            .map(|row| row["territory"].as_str().unwrap().to_owned())
+            .collect();
+        offered.sort();
+        let later = held["appAvailabilities"]["1"]["availableInNewTerritories"].clone();
+        (offered, later)
+    }
+
+    /// Whether `store status` answers the storefronts ready (none when it
+    /// answers no such material), and the finding and the fix it gives of
+    /// them, empty when none.
+    fn storefronts_ready(&self) -> (Option<bool>, String) {
+        let (answer, code) = self.run(&["store", "status"]);
+        assert_eq!(code, 0, "{answer}");
+        let ready = answer["materials"]
+            .as_array()
+            .unwrap()
+            .iter()
+            .find(|material| material["material"] == "storefronts")
+            .map(|material| material["ready"].as_bool().unwrap());
+        let said = answer["findings"]
+            .as_array()
+            .unwrap()
+            .iter()
+            .filter(|finding| finding["finding"].as_str().unwrap().contains("storefronts"))
+            .map(|finding| {
+                format!(
+                    "{} | {}",
+                    finding["finding"].as_str().unwrap(),
+                    finding["fix"].as_str().unwrap()
+                )
+            })
+            .collect();
+        (ready, said)
+    }
+
+    /// The requests that changed an availability.
+    fn availability_writes(&self) -> Vec<String> {
+        self.calls()
+            .into_iter()
+            .filter(|call| !call.starts_with("GET ") && call.contains("vailabilities"))
+            .collect()
+    }
+}
+
+/// The changes of the storefronts in `answer`.
+fn storefront_changes(answer: &Value) -> Vec<String> {
+    changes(answer)
+        .into_iter()
+        .filter(|change| change.contains("storefronts"))
+        .collect()
+}
+
+#[test]
+fn an_edition_of_one_storefront_or_of_every_one_but_it_pushes_what_it_says_once() {
+    for (test, edition, now, offered, later) in [
+        (
+            "storefronts-only",
+            "storefronts = [\"CHN\"]\n",
+            "CHN",
+            vec!["CHN"],
+            false,
+        ),
+        (
+            "storefronts-except",
+            "storefronts_except = [\"CHN\"]\n",
+            "every storefront but CHN",
+            vec!["FRA", "JPN", "USA"],
+            true,
+        ),
+    ] {
+        let host = Host::storefronts(test, edition, &["USA", "CHN", "FRA", "JPN"]);
+        let (ready, said) = host.storefronts_ready();
+        assert_eq!(ready, Some(false));
+        assert!(said.ends_with("| run `agent-xcode store push`"), "{said}");
+
+        let change = format!("info - storefronts: none -> {now}");
+        let (dry, code) = host.run(&["store", "push", "--dry-run"]);
+        assert_eq!((code, storefront_changes(&dry)), (0, vec![change.clone()]));
+        assert_eq!(host.availability_writes(), Vec::<String>::new());
+
+        let (pushed, code) = host.run(&["store", "push"]);
+        assert_eq!((code, storefront_changes(&pushed)), (0, vec![change]));
+        assert_eq!(
+            host.offered(),
+            (
+                offered.into_iter().map(String::from).collect(),
+                json!(later)
+            )
+        );
+        assert_eq!(host.storefronts_ready(), (Some(true), String::new()));
+
+        let (again, code) = host.run(&["store", "push"]);
+        assert_eq!((code, changes(&again)), (0, Vec::<String>::new()));
+        assert_eq!(host.availability_writes(), ["POST /v2/appAvailabilities"]);
+    }
+}
+
+#[test]
+fn a_storefront_that_differs_is_not_ready_and_a_push_changes_it_alone() {
+    let host = Host::storefronts(
+        "storefronts-differ",
+        "storefronts_except = [\"CHN\"]\n",
+        &["USA", "CHN", "FRA", "JPN"],
+    );
+    host.run(&["store", "push"]);
+    let mut held = host.connect();
+    held["territoryAvailabilities"]["1-CHN"]["available"] = json!(true);
+    held["territoryAvailabilities"]["1-FRA"]["available"] = json!(false);
+    host.hold(&held);
+
+    let (ready, said) = host.storefronts_ready();
+    assert_eq!(ready, Some(false));
+    assert!(
+        said.contains("every storefront but FRA")
+            && said.contains("store/main/edition.toml says every storefront but CHN")
+            && said.ends_with("| run `agent-xcode store push`"),
+        "{said}"
+    );
+    let (pushed, code) = host.run(&["store", "push"]);
+    assert_eq!(
+        (code, storefront_changes(&pushed)),
+        (
+            0,
+            vec![String::from(
+                "info - storefronts: every storefront but FRA -> every storefront but CHN"
+            )]
+        )
+    );
+    assert_eq!(
+        host.availability_writes()[1..],
+        [
+            "PATCH /v1/territoryAvailabilities/1-CHN",
+            "PATCH /v1/territoryAvailabilities/1-FRA"
+        ]
+    );
+    assert_eq!(host.storefronts_ready(), (Some(true), String::new()));
+}
+
+#[test]
+fn storefronts_apple_adds_later_once_set_otherwise_are_a_persons_to_change() {
+    let host = Host::storefronts(
+        "storefronts-later",
+        "storefronts_except = [\"CHN\"]\n",
+        &["USA", "CHN", "FRA"],
+    );
+    host.run(&["store", "push"]);
+    host.edition("storefronts = [\"CHN\"]\n");
+
+    let (ready, said) = host.storefronts_ready();
+    assert_eq!(ready, Some(false));
+    assert!(
+        said.contains("run `agent-xcode store push`, then a person"),
+        "{said}"
+    );
+    let (pushed, code) = host.run(&["store", "push"]);
+    assert_eq!(code, 0, "{pushed}");
+    assert_eq!(host.offered(), (vec![String::from("CHN")], json!(true)));
+    let findings = pushed["findings"].to_string();
+    assert!(
+        findings.contains("storefronts Apple adds later") && findings.contains("a person"),
+        "{findings}"
+    );
+
+    // The storefronts of today are as the file says; those to come are not.
+    let (ready, said) = host.storefronts_ready();
+    assert_eq!(ready, Some(false));
+    assert!(said.contains("| a person"), "{said}");
+    let mut held = host.connect();
+    held["appAvailabilities"]["1"]["availableInNewTerritories"] = json!(false);
+    host.hold(&held);
+    assert_eq!(host.storefronts_ready(), (Some(true), String::new()));
+}
+
+#[test]
+fn every_page_of_storefronts_is_read() {
+    let all: Vec<String> = (b'A'..=b'J')
+        .flat_map(|a| (b'A'..=b'Z').map(move |b| format!("Z{}{}", char::from(a), char::from(b))))
+        .collect();
+    let all: Vec<&str> = all.iter().map(String::as_str).collect();
+    let host = Host::storefronts("storefronts-pages", "storefronts = [\"ZJZ\"]\n", &all);
+    let (pushed, code) = host.run(&["store", "push"]);
+    assert_eq!(code, 0, "{pushed}");
+    assert_eq!(host.offered(), (vec![String::from("ZJZ")], json!(false)));
+    assert_eq!(host.storefronts_ready(), (Some(true), String::new()));
+}
+
+#[test]
+fn a_storefront_app_store_connect_does_not_list_is_refused_and_nothing_written() {
+    let host = Host::storefronts(
+        "storefronts-unlisted",
+        "storefronts_except = [\"CHM\"]\n",
+        &["USA", "CHN"],
+    );
+    let refused = |host: &Host, args: &[&str]| {
+        let (answer, code) = host.run(args);
+        assert_eq!(code, 1, "{answer}");
+        assert_eq!(answer["faults"][0]["code"], "bad_store");
+        let said = answer["error"].as_str().unwrap();
+        assert!(
+            said.contains("store/main/edition.toml") && said.contains("CHM"),
+            "{said}"
+        );
+    };
+    refused(&host, &["store", "push"]);
+    assert_eq!(host.availability_writes(), Vec::<String>::new());
+    host.edition("storefronts_except = [\"CHN\"]\n");
+    host.run(&["store", "push"]);
+    host.edition("storefronts_except = [\"CHM\"]\n");
+    refused(&host, &["store", "push"]);
+    refused(&host, &["store", "status"]);
+}
+
+#[test]
+fn an_edition_giving_both_forms_or_a_malformed_storefront_is_refused_naming_its_file() {
+    let host = Host::new("storefronts-malformed");
+    for edition in [
+        "storefronts = [\"CHN\"]\nstorefronts_except = [\"USA\"]\n",
+        "storefronts = [\"cn\"]\n",
+    ] {
+        host.edition(edition);
+        let (answer, code) = host.run(&["store", "push", "--dry-run"]);
+        assert_eq!(code, 1, "{answer}");
+        assert_eq!(answer["faults"][0]["code"], "bad_store", "{answer}");
+        assert!(
+            answer["error"]
+                .as_str()
+                .unwrap()
+                .contains("store/main/edition.toml"),
+            "{answer}"
+        );
+    }
+    assert!(host.calls().is_empty());
+}
+
+#[test]
+fn an_edition_that_says_no_storefronts_leaves_availability_unread() {
+    let host = Host::new("storefronts-unsaid");
+    host.edition("bundle_id = \"com.example.tally\"\n");
+    let (answer, code) = host.run(&["store", "push"]);
+    assert_eq!((code, changes(&answer).len()), (0, 5), "{answer}");
+    assert_eq!(host.storefronts_ready(), (None, String::new()));
+    assert!(
+        !host.calls().iter().any(|call| call.contains("vailabilit")),
         "{:?}",
         host.calls()
     );

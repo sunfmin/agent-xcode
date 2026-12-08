@@ -318,3 +318,60 @@ fn the_screenshot_test_runs_a_package_plugin_unattended() {
         "test -quiet -project Tally.xcodeproj -scheme TallyScreenshots -destination id=UDID -derivedDataPath .build/store/DerivedData -clonedSourcePackagesDirPath .build/store/packages -skipPackagePluginValidation"
     );
 }
+
+#[test]
+fn storefronts_are_a_list_of_territory_ids_in_one_of_two_forms() {
+    use storefronts::Storefronts;
+    let read = |text: &str| {
+        edition(
+            "cn",
+            &files(&[("en-US.toml", "name = \"Tally\"\n"), ("edition.toml", text)]),
+        )
+        .map(|edition| edition.storefronts)
+    };
+    let ids = |named: &[&str]| named.iter().map(|id| String::from(*id)).collect();
+    assert_eq!(read("bundle_id = \"com.example.tally\"\n"), Ok(None));
+    assert_eq!(
+        read("storefronts = [\"USA\", \"CHN\", \"USA\"]\n"),
+        Ok(Some(Storefronts::Only(ids(&["CHN", "USA"]))))
+    );
+    assert_eq!(
+        read("storefronts_except = []\n"),
+        Ok(Some(Storefronts::Except(Vec::new())))
+    );
+    for malformed in [
+        "storefronts = []",
+        "storefronts = \"CHN\"",
+        "storefronts = [\"CHN\", 1]",
+        "storefronts_except = [\"chn\"]",
+        "storefronts_except = [\"CN\"]",
+        "storefronts_except = [\"CHNA\"]",
+        "storefronts = [\"CHN\"]\nstorefronts_except = []",
+    ] {
+        let faults = read(malformed).unwrap_err();
+        assert_eq!(faults.len(), 1, "{malformed}: {faults:?}");
+        assert_eq!(faults[0].code, Refusal::BadStore);
+        assert!(
+            faults[0].message.starts_with("store/cn/edition.toml"),
+            "{malformed}: {faults:?}"
+        );
+    }
+}
+
+#[test]
+fn a_next_page_is_its_path_and_one_elsewhere_is_not_taken_for_the_end() {
+    let next = |links: Value| storefronts::next(&json!({"links": links}).to_string()).unwrap();
+    assert_eq!(
+        next(json!({"self": "https://api.appstoreconnect.apple.com/v1/territories"})),
+        None
+    );
+    assert_eq!(
+        next(json!({"next": "https://api.appstoreconnect.apple.com/v1/territories?cursor=Ag"}))
+            .as_deref(),
+        Some("/v1/territories?cursor=Ag")
+    );
+    assert_eq!(
+        next(json!({"next": "https://elsewhere/v1"})).as_deref(),
+        Some("https://elsewhere/v1")
+    );
+}

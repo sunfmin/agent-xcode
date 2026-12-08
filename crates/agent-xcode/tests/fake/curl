@@ -1,7 +1,8 @@
 #!/usr/bin/perl
 # A stand-in for `curl` as agent-xcode calls App Store Connect's API
 # (crates/agent-xcode-service/src/connect.rs): every request to
-# https://api.appstoreconnect.apple.com/v1/..., and each part of a file sent
+# https://api.appstoreconnect.apple.com/v1/... (an app's availability under
+# /v2/...), and each part of a file sent
 # where a reservation's uploadOperations say, https://upload.fake/<id>. Its
 # tests: crates/agent-xcode/tests/store.rs; its contract: truefit.toml.
 #
@@ -32,12 +33,15 @@ my %PARENT = (
 	appStoreVersionReleaseRequests   => 'appStoreVersion',
 	appStoreReviewDetails            => 'appStoreVersion',
 	ageRatingDeclarations            => 'appInfo',
+	appAvailabilities                => 'app',
+	territoryAvailabilities          => 'appAvailability',
 );
 # A to-one relationship read as a path, the type it holds: one per parent,
 # answered 404 when there is none, as App Store Connect answers.
 my %ONE = (
 	appStoreReviewDetail => 'appStoreReviewDetails',
 	ageRatingDeclaration => 'ageRatingDeclarations',
+	appAvailabilityV2    => 'appAvailabilities',
 );
 # A relationship, the type it links to.
 my %LINKS = (
@@ -47,6 +51,8 @@ my %LINKS = (
 	appStoreVersionLocalization => 'appStoreVersionLocalizations',
 	appScreenshotSet            => 'appScreenshotSets',
 	reviewSubmission            => 'reviewSubmissions',
+	appAvailability             => 'appAvailabilities',
+	territory                   => 'territories',
 );
 
 my ($method, @headers, $data, $binary, $url, $fail) = ('GET');
@@ -90,16 +96,19 @@ if (($ENV{TRUEFIT_FAULT} // '') eq 'unauthorized') {
 	answer(401, error(401, 'NOT_AUTHORIZED', 'Authentication credentials are missing or invalid.',
 		'Provide a properly configured and signed bearer token, and make sure that it has not expired.'));
 }
-my %filter;
+my (%filter, %asked);
 for (split /&/, $query // '') {
 	my ($key, $value) = split /=/, $_, 2;
 	$filter{$1} = [split /,/, $value] if $key =~ /^filter\[(.+)\]$/;
+	$asked{$key} = $value;
 }
 my @parts = grep { length } split m{/}, $path;
-shift @parts eq 'v1' or answer(404, not_found($path));
+# An app's availability is the API's second version of it; all else its first.
+my $version = ($parts[1] // '') eq 'appAvailabilities' ? 'v2' : 'v1';
+shift @parts eq $version or answer(404, not_found($path));
 
 if ($method eq 'GET' && @parts == 1) {
-	answer(200, { data => [map { resource($parts[0], $_) } listed($parts[0], undef, undef)] });
+	answer(200, paged($parts[0], listed($parts[0], undef, undef)));
 }
 if ($method eq 'GET' && @parts == 3 && $ONE{ $parts[2] }) {
 	my ($type, $id, $child) = @parts;
@@ -113,7 +122,7 @@ if ($method eq 'GET' && @parts == 3) {
 	my ($type, $id, $child) = @parts;
 	$state->{$type}{$id} or answer(404, not_found($path));
 	($PARENT{$child} // '') eq singular($type) or answer(404, not_found($path));
-	answer(200, { data => [map { resource($child, $_) } listed($child, $PARENT{$child}, $id)] });
+	answer(200, paged($child, listed($child, $PARENT{$child}, $id)));
 }
 if ($method eq 'GET' && @parts == 2) {
 	my ($type, $id) = @parts;
@@ -124,6 +133,7 @@ if ($method eq 'POST' && @parts == 1) {
 	my $type = $parts[0];
 	my $body = eval { $json->decode($data // '') }->{data}
 		or answer(400, error(400, 'PARAMETER_ERROR.INVALID', 'A parameter has an invalid value', 'the body is no JSON'));
+	available($json->decode($data)) if $type eq 'appAvailabilities';
 	my %made = %{ $body->{attributes} // {} };
 	for my $link (keys %{ $body->{relationships} // {} }) {
 		my $to = $body->{relationships}{$link}{data};
@@ -144,6 +154,7 @@ if ($method eq 'POST' && @parts == 1) {
 }
 if ($method eq 'PATCH' && @parts == 2) {
 	my ($type, $id) = @parts;
+	$type eq 'appAvailabilities' and answer(405, error(405, 'METHOD_NOT_ALLOWED', 'The request method is not valid for the resource path.', "$method $path"));
 	my $thing = $state->{$type}{$id} or answer(404, not_found($path));
 	my $body = eval { $json->decode($data // '') }->{data} // {};
 	my %set = %{ $body->{attributes} // {} };
@@ -178,12 +189,55 @@ answer(405, error(405, 'METHOD_NOT_ALLOWED', 'The request method is not valid fo
 sub listed {
 	my ($type, $link, $parent) = @_;
 	my $all = $state->{$type} // {};
-	my @ids = sort { number($a) <=> number($b) } keys %$all;
+	my @ids = sort { number($a) <=> number($b) || $a cmp $b } keys %$all;
 	@ids = grep { ($all->{$_}{$link} // '') eq $parent } @ids if defined $link;
 	for my $key (keys %filter) {
 		@ids = grep { my $v = $all->{$_}{$key}; defined $v && grep { $_ eq $v } @{ $filter{$key} } } @ids;
 	}
 	return @ids;
+}
+
+# The page of `ids` of `type` the query asks for, at most 200 (50 when it
+# gives no limit), with a link to the next one while there is one.
+sub paged {
+	my ($type, @ids) = @_;
+	my $limit = $asked{limit} // 50;
+	$limit <= 200 or answer(400, error(400, 'PARAMETER_ERROR.INVALID', 'A parameter has an invalid value', "limit $limit"));
+	my $from = $asked{cursor} // 0;
+	my $to   = $from + $limit;
+	my %links = (self => $url);
+	if ($to < @ids) {
+		my $rest = join '&', grep { !/^cursor=/ } split /&/, $query // '';
+		$links{next} = "$API$path?" . join '&', "cursor=$to", $rest || ();
+	}
+	my @page = grep { defined } @ids[$from .. ($to < @ids ? $to : @ids) - 1];
+	return { data => [map { resource($type, $_) } @page], links => \%links };
+}
+
+# Makes the availability `body` asks for, its id the app's, and answers it: it
+# takes a territory availability of every territory, each included under a
+# local id, `${...}`, and only for an app without one. No request changes an
+# availability's own attributes after.
+sub available {
+	my $body = shift;
+	my $app  = $body->{data}{relationships}{app}{data}{id};
+	my $bad  = sub { answer(409, error(409, $_[0], 'The provided entity includes a relationship with an invalid value', $_[1])) };
+	$state->{apps}{$app} or $bad->('ENTITY_ERROR.RELATIONSHIP.INVALID', "There is no apps with id $app");
+	$state->{appAvailabilities}{$app} and $bad->('ENTITY_ERROR.RELATIONSHIP.INVALID', "app $app has an appAvailability already");
+	my %included = map { $_->{id} => $_ } @{ $body->{included} // [] };
+	my %rows;
+	for my $link (@{ $body->{data}{relationships}{territoryAvailabilities}{data} }) {
+		$link->{id} =~ /^\$\{.+\}$/ && $included{ $link->{id} } or $bad->('ENTITY_ERROR.INCLUDED.INVALID_ID', "id $link->{id}");
+		my $row = $included{ $link->{id} };
+		$rows{ $row->{relationships}{territory}{data}{id} } = $row->{attributes}{available};
+	}
+	for (sort keys %{ $state->{territories} }) {
+		exists $rows{$_} or $bad->('ENTITY_ERROR.RELATIONSHIP.INVALID',
+			"The relationship 'territoryAvailabilities.territory' expects an included resource with type 'territories' and id '$_' but no matching resource was included.");
+	}
+	$state->{appAvailabilities}{$app} = { %{ $body->{data}{attributes} }, app => $app };
+	$state->{territoryAvailabilities}{"$app-$_"} = { appAvailability => $app, territory => $_, available => $rows{$_} } for keys %rows;
+	answer(201, { data => resource('appAvailabilities', $app) });
 }
 
 # A new `type` holding `made`, its id one past the last: answered as made.
@@ -214,20 +268,22 @@ sub created {
 	return "$id";
 }
 
-# The resource `type` `id` as App Store Connect answers it.
+# The resource `type` `id` as App Store Connect answers it: the territory of
+# a territory availability only when the query includes it.
 sub resource {
 	my ($type, $id) = @_;
 	my $thing = $state->{$type}{$id};
 	my (%attributes, %relationships);
 	for my $key (keys %$thing) {
 		next if $key =~ /^received/;
+		next if $key eq 'territory' && ($asked{include} // '') ne 'territory';
 		if ($LINKS{$key}) { $relationships{$key} = { data => { type => $LINKS{$key}, id => $thing->{$key} } } }
 		else { $attributes{$key} = $thing->{$key} }
 	}
 	return { type => $type, id => "$id", attributes => \%attributes, relationships => \%relationships };
 }
 
-sub singular { my $type = shift; $type =~ s/s$//; return $type }
+sub singular { my $type = shift; $type =~ s/ies$/y/ || $type =~ s/s$//; return $type }
 sub number   { my ($n) = $_[0] =~ /(\d+)/; return $n // 0 }
 
 sub error {

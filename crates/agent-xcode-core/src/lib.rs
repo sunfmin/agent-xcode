@@ -333,9 +333,9 @@ pub enum Answer {
 
 /// One field of a listing or of App Review's details that differs from
 /// what App Store Connect holds: its edition, its platform (none for what
-/// every platform shares: the name, the subtitle and the privacy policy),
-/// its language as App Store Connect names it (none for the review
-/// details), the field, what App Store Connect held (none when unset) and
+/// every platform shares: the name, the subtitle, the privacy policy and
+/// the storefronts), its language as App Store Connect names it (none for
+/// the review details and the storefronts), the field, what App Store Connect held (none when unset) and
 /// what the app's `store/` says.
 #[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
 pub struct Change {
@@ -351,9 +351,10 @@ pub struct Change {
 
 /// A material App Review needs of an edition, and whether App Store
 /// Connect holds it: its platform (none for the app info's: its name,
-/// subtitle, privacy policy URL and age rating), its language (none for
-/// what every language shares), and the material: a listing's key,
-/// `screenshots <display>`, `review details`, `age rating` or `version`.
+/// subtitle, privacy policy URL and age rating, and for the storefronts),
+/// its language (none for what every language shares), and the material: a
+/// listing's key, `screenshots <display>`, `review details`, `age rating`,
+/// `storefronts` or `version`.
 #[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
 pub struct Material {
     pub edition: String,
