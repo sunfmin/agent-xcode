@@ -359,6 +359,30 @@ fn storefronts_are_a_list_of_territory_ids_in_one_of_two_forms() {
 }
 
 #[test]
+fn a_change_names_the_storefronts_offered_on_a_tie_and_none_or_every_one_in_words() {
+    use storefronts::Storefronts;
+    let availability = json!({"data": {"id": "1"}}).to_string();
+    let held = storefronts::held(&availability).unwrap().unwrap();
+    let row = |territory: &str, available: bool| {
+        json!({
+            "id": territory,
+            "attributes": {"available": available},
+            "relationships": {"territory": {"data": {"id": territory}}},
+        })
+    };
+    for (china, was) in [(true, "CHN"), (false, "no storefront")] {
+        let page = json!({"data": [row("CHN", china), row("USA", false)]}).to_string();
+        let every = Storefronts::Except(Vec::new());
+        let difference = storefronts::differs("cn", &every, &held, &[page]).unwrap();
+        let change = difference.change.unwrap();
+        assert_eq!(
+            (change.was.as_deref(), change.now.as_str()),
+            (Some(was), "every storefront")
+        );
+    }
+}
+
+#[test]
 fn a_next_page_is_its_path_and_one_elsewhere_is_not_taken_for_the_end() {
     let next = |links: Value| storefronts::next(&json!({"links": links}).to_string()).unwrap();
     assert_eq!(
