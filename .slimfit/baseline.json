@@ -1,12 +1,12 @@
 {
   "suites": {
     "rust": {
-      "prod_lines": 13081,
-      "test_lines": 10300,
-      "tests": 291,
+      "prod_lines": 13095,
+      "test_lines": 10604,
+      "tests": 295,
       "failures": 0,
       "test_seconds": 0.027,
-      "covered_lines": 7786,
+      "covered_lines": 7921,
       "uncovered_lines": 7
     }
   },
@@ -23,10 +23,18 @@
       "reason": "The adapter under connect::upload, whose fast tests hold the order of the requests and the ids they carry: what is left reads the package, hashes it with openssl, sends through openssl and curl, and polls App Store Connect every 20 s for up to 45 min. Only a test that spawns those processes, or sleeps, reaches it."
     }
   ],
+  "kept_levels": [
+    {
+      "suite": "rust",
+      "metric": "uncovered_lines",
+      "level": 638.0,
+      "reason": "The rise came with release, store, the simulator pool, upgrade, editions and telemetry: source lines grew from 1323 to 13081 and uncovered lines from 104 to 638, a smaller share. Fast tests of the malformed plans, inventories and record, the telemetry command and gray screenshots then took it to 502. About 360 of those are in agent-xcode-service, the effect crate: mostly what it answers when xcodebuild, simctl, App Store Connect or the disk fails. The rest are short spans across the pure crates, some of them const constructors only the compiler runs; the larger ones stay uncovered tasks of their own."
+    }
+  ],
   "measured": {
     "rust": {
-      "uncovered_lines": 638,
-      "test_seconds": 31.217
+      "uncovered_lines": 502,
+      "test_seconds": 31.294
     }
   }
 }

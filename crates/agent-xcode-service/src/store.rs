@@ -995,15 +995,23 @@ mod tests {
     fn flattening_lays_each_pixel_over_white_and_drops_alpha() {
         let rgba = encoded(2, 1, png::ColorType::Rgba, &[10, 20, 30, 255, 0, 0, 0, 0]);
         assert!(store::png(&rgba).unwrap().alpha);
-        let flat = flatten(&rgba).unwrap();
-        let header = store::png(&flat).unwrap();
-        assert_eq!((header.width, header.height, header.alpha), (2, 1, false));
-        let mut reader = png::Decoder::new(std::io::Cursor::new(flat))
-            .read_info()
-            .unwrap();
-        let mut pixels = vec![0; reader.output_buffer_size().unwrap()];
-        reader.next_frame(&mut pixels).unwrap();
-        assert_eq!(pixels, [10, 20, 30, 255, 255, 255]);
+        let gray = encoded(2, 1, png::ColorType::Grayscale, &[10, 200]);
+        let gray_alpha = encoded(2, 1, png::ColorType::GrayscaleAlpha, &[10, 255, 0, 0]);
+        for (image, flattened) in [
+            (rgba, [10, 20, 30, 255, 255, 255]),
+            (gray, [10, 10, 10, 200, 200, 200]),
+            (gray_alpha, [10, 10, 10, 255, 255, 255]),
+        ] {
+            let flat = flatten(&image).unwrap();
+            let header = store::png(&flat).unwrap();
+            assert_eq!((header.width, header.height, header.alpha), (2, 1, false));
+            let mut reader = png::Decoder::new(std::io::Cursor::new(flat))
+                .read_info()
+                .unwrap();
+            let mut pixels = vec![0; reader.output_buffer_size().unwrap()];
+            reader.next_frame(&mut pixels).unwrap();
+            assert_eq!(pixels, flattened);
+        }
         assert_eq!(flatten(b"no png"), None);
     }
 }
