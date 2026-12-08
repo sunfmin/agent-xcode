@@ -1,0 +1,6 @@
+{
+  "mark": "promise",
+  "sentence": "The skeleton's test `what_new_writes_changes_only_with_the_skeleton_s_version` holds it: it hashes what `new` writes for a set of choices and fails until `VERSION` is raised and the pair it records is updated.",
+  "source": "docs/adr/0006-upgrade-brings-an-app-to-the-current-skeleton.md:8",
+  "why": "a promise of agent-xcode's own behaviour, or of the app it writes"
+}

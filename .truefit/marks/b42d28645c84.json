@@ -1,0 +1,6 @@
+{
+  "mark": "promise",
+  "sentence": "**Once per change**: the token the backend holds for the user is kept across launches, so a token handed over at every launch is registered once, and a new one replaces it.",
+  "source": "docs/adr/0015-push-registered-through-consent-for-the-signed-in-user.md:7",
+  "why": "a promise of agent-xcode's own behaviour, or of the app it writes"
+}

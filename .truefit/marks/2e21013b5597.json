@@ -1,0 +1,6 @@
+{
+  "mark": "promise",
+  "sentence": "**Reported, then finished**: every transaction (a purchase, a renewal, a refund) goes to the backend's `purchase report` as its JWS, and is finished only once the backend answered; unreachable, it stays unfinished and StoreKit hands it again.",
+  "source": "docs/adr/0012-the-backend-judges-every-purchase.md:7",
+  "why": "a promise of agent-xcode's own behaviour, or of the app it writes"
+}

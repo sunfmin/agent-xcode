@@ -1,0 +1,6 @@
+{
+  "mark": "not",
+  "sentence": "**CocoaPods or a vendored framework in the app**: CocoaPods is read-only and would be a second package manager; a vendored binary in each app is a copy per app that no checksum pins.",
+  "source": "docs/adr/0010-china-signs-in-with-a-phone-number-and-wechat.md:13",
+  "why": "a considered option and why it was not taken, not what the system does"
+}

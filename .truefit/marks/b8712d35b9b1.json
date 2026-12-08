@@ -1,0 +1,6 @@
+{
+  "mark": "promise",
+  "sentence": "**The gate**: every edition's render tests, on every platform.",
+  "source": "docs/adr/0007-editions-an-app-target-each-sharing-the-package.md:10",
+  "why": "a promise of agent-xcode's own behaviour, or of the app it writes"
+}

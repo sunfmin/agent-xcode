@@ -1,0 +1,6 @@
+{
+  "mark": "not",
+  "sentence": "**The WeChat link only in an edition with `auth-cn`**: `add support` fills a file from the capability alone, so it would write it differently from `new`; every edition has the value, nil until given.",
+  "source": "docs/adr/0014-support-through-the-signed-in-users-client.md:14",
+  "why": "a considered option and why it was not taken, not what the system does"
+}

@@ -1,0 +1,6 @@
+{
+  "mark": "not",
+  "sentence": "**GoogleSignIn only in the editions that offer Google**: an edition's providers are Swift; project.yml would need a second list of them.",
+  "source": "docs/adr/0009-accounts-through-the-backends-sessions.md:17",
+  "why": "a considered option and why it was not taken, not what the system does"
+}

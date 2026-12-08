@@ -1,0 +1,6 @@
+{
+  "mark": "promise",
+  "sentence": "**The app's gate runs alone** in its directory: `swift test` in place of `slimfit check`, and no `docfit check`. slimfit and docfit keep their configuration and baselines only at a repository's root, so the root's gate runs them once for the whole repository.",
+  "source": "docs/adr/0004-an-app-in-a-product-repository.md:6",
+  "why": "a promise of agent-xcode's own behaviour, or of the app it writes"
+}

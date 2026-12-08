@@ -1,0 +1,6 @@
+{
+  "mark": "promise",
+  "sentence": "**The record**: with a backend, `Consent(terms:record:)` takes the call of the backend's own consent command through the generated client, made only once agreed; agent-xcode writes no endpoint the backend lacks.",
+  "source": "docs/adr/0008-consent-gates-whatever-leaves-the-device.md:9",
+  "why": "a promise of agent-xcode's own behaviour, or of the app it writes"
+}

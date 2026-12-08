@@ -1,0 +1,6 @@
+{
+  "mark": "promise",
+  "sentence": "**An inventory beside the plan**: data-inventory.yaml names what the app collects in App Store Connect's own kinds and purposes; every property the plan marks personal must be in its `fields`, so the privacy answers cannot miss one.",
+  "source": "docs/adr/0013-one-tracking-plan-the-events-are-generated-from.md:7",
+  "why": "a promise of agent-xcode's own behaviour, or of the app it writes"
+}

@@ -1,0 +1,6 @@
+{
+  "mark": "not",
+  "sentence": "One iPhone 18 Pro Max on iOS 27.2, created, booted, shut down and booted again, under `factorium worker exclusive --resource host --resource ios-simulator`. A script summed every process under the device's `launchd_sim` over the 120 s after `simctl boot`, counting each process's CPU time as the most it showed, and read the 1-minute load every 0.5 s.",
+  "source": "docs/adr/0019-store-shots-devices-kept-shut-down.md:7",
+  "why": "how a measurement was made"
+}

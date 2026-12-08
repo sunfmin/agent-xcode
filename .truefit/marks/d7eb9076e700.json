@@ -1,0 +1,6 @@
+{
+  "mark": "promise",
+  "sentence": "The device's verified `currentEntitlements` are shown only until the backend answers.",
+  "source": "docs/adr/0012-the-backend-judges-every-purchase.md:7",
+  "why": "a promise of agent-xcode's own behaviour, or of the app it writes"
+}

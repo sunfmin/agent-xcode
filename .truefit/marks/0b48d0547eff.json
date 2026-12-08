@@ -1,0 +1,6 @@
+{
+  "mark": "not",
+  "sentence": "**`auth-cn` the whole app's**: every edition would link the SDK; the global edition has no WeChat.",
+  "source": "docs/adr/0010-china-signs-in-with-a-phone-number-and-wechat.md:15",
+  "why": "a considered option and why it was not taken, not what the system does"
+}

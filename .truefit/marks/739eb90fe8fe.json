@@ -1,0 +1,6 @@
+{
+  "mark": "not",
+  "sentence": "**The store view's own restore and policy buttons**: its restore never reaches the backend, and before the App Store answers it draws neither, so no render test could hold them.",
+  "source": "docs/adr/0012-the-backend-judges-every-purchase.md:16",
+  "why": "a considered option and why it was not taken, not what the system does"
+}

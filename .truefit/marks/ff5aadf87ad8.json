@@ -1,0 +1,6 @@
+{
+  "mark": "not",
+  "sentence": "**The SDK as a binary target of the runtime**: the runtime package's product `WechatOpenSDK` is Tencent's own zip (`OpenSDK<version>.zip`, its root the xcframework), pinned by URL and checksum, with the system libraries its podspec names; every app takes it from the runtime it already pins, and moving the version is one change here.",
+  "source": "docs/adr/0010-china-signs-in-with-a-phone-number-and-wechat.md:7",
+  "why": "where the SDK is packaged; SwiftPM, not agent-xcode, holds a binary target to its checksum"
+}

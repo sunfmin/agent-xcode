@@ -1,0 +1,6 @@
+{
+  "mark": "promise",
+  "sentence": "**A provider only gets a credential**: Sign in with Apple's identity token and code, Google's ID token, an anonymous device key, each handed to the backend's `auth <provider>`, which verifies it.",
+  "source": "docs/adr/0009-accounts-through-the-backends-sessions.md:7",
+  "why": "a promise of agent-xcode's own behaviour, or of the app it writes"
+}

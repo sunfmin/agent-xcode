@@ -1,0 +1,6 @@
+{
+  "mark": "not",
+  "sentence": "**The generated OpenAPI client for the sessions**: the session paths are the runtime's, the same in every backend, so the client writes them once without a document; the app's own commands stay the generated client's, sent through `account.client.send`.",
+  "source": "docs/adr/0009-accounts-through-the-backends-sessions.md:16",
+  "why": "a considered option and why it was not taken, not what the system does"
+}

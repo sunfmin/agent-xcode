@@ -1,0 +1,6 @@
+{
+  "mark": "promise",
+  "sentence": "**What one edition takes alone**: only a capability of an app target, `appstore` (its screenshot target and its listing, `store/<edition>/` with edition.toml). The package's capabilities (`store`, `l10n`, `api`) are the whole app's, since every edition shares the package; `--with store@cn` is refused (`bad_edition`).",
+  "source": "docs/adr/0007-editions-an-app-target-each-sharing-the-package.md:9",
+  "why": "a promise of agent-xcode's own behaviour, or of the app it writes"
+}

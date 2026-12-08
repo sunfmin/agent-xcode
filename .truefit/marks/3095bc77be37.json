@@ -1,0 +1,6 @@
+{
+  "mark": "promise",
+  "sentence": "The slow gate's editions sample is made `--with l10n,consent,auth,auth-cn@cn`: both editions run the phone number's render tests, the cn one with the SDK linked, and only the cn edition's iOS archive holds WeChat's classes.",
+  "source": "docs/adr/0010-china-signs-in-with-a-phone-number-and-wechat.md:19",
+  "why": "a promise of agent-xcode's own behaviour, or of the app it writes"
+}

@@ -1,0 +1,6 @@
+{
+  "mark": "not",
+  "sentence": "**A flag each module checks**: every module re-decides, and the one that forgets sends before consent; the gate at the request decides once.",
+  "source": "docs/adr/0008-consent-gates-whatever-leaves-the-device.md:14",
+  "why": "a considered option and why it was not taken, not what the system does"
+}
