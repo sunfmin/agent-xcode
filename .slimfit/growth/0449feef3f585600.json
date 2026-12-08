@@ -1,0 +1,10 @@
+{
+  "tree": "0c569b4283cdbd0aec7a7c31c80da61657b3286d+d1fba762150c532c",
+  "lines": 355,
+  "serves": "agent-xcode#148",
+  "considered": "store/review.rs and connect.rs: the parsing helpers (single, list, id, bad) and linked/object are reused; data() makes one resource without included ones, so the creation's body is built here; nothing existing reads availability or follows pages",
+  "reviewer": "codex:01a25660-24db-78f2-a6df-a2742a0875b7:default",
+  "author": "claude-code:734b96a6-2335-5177-80cb-60b0a30e5970:opus",
+  "cut": "In crates/agent-xcode-skeleton/src/store/storefronts.rs, share territory-list validation between Only and Except while keeping the nonempty Only rule, and build the create payload with serde_json::json! while reusing linked for resource references. In that file and crates/agent-xcode-service/src/store.rs, return the future-territory flag with the rows path from the first availability parse so held only has to decode the territory pages.",
+  "answer": "Shared the validation, and the availability is parsed once, its flag kept with the path of its rows. json! was tried and put back: it unwraps inside and Flux refuses it (a precondition cannot be proved), so the body is built with object and linked as the crate's others are."
+}
