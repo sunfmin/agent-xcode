@@ -3,7 +3,8 @@ use std::collections::BTreeMap;
 use agent_xcode_core::{New, Refusal};
 
 use super::{Upgraded, upgrade};
-use crate::{Document, File, MARK, Target, VERSION, hash, plan};
+use crate::template::{hash, header};
+use crate::{Document, File, MARK, Target, VERSION, plan};
 
 /// An app's files, by path.
 type Tree = BTreeMap<String, String>;
@@ -74,7 +75,7 @@ fn aged(tree: &Tree) -> Tree {
             if path.ends_with("Layout.swift") {
                 continue;
             }
-            let (_, body) = super::header(contents).unwrap();
+            let (_, body) = header(contents).unwrap();
             let lines: Vec<&str> = body.split_inclusive('\n').collect();
             let shorter: String = lines[..lines.len() - 1].concat();
             headed_by_2(path, &shorter)
@@ -213,7 +214,7 @@ fn an_edited_file_and_the_app_s_own_are_left_and_named() {
             .contains("Languages.swift is the app's own")
     );
 
-    let (_, body) = super::header(&now[languages]).unwrap();
+    let (_, body) = header(&now[languages]).unwrap();
     old.insert(String::from(languages), body);
     let findings = upgraded(&old).findings;
     assert_eq!(

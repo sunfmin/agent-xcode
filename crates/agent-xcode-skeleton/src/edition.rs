@@ -16,7 +16,8 @@
 use agent_xcode_core::{Fault, Refusal};
 
 use crate::capability::{self, OF_AN_EDITION, quoted};
-use crate::{fault, recorded_list, sections};
+use crate::template::{fill, sections};
+use crate::{fault, recorded_list};
 
 /// The longest name an edition may have.
 const MAX_EDITION: usize = 16;
@@ -58,7 +59,7 @@ impl Each {
         }
     }
 
-    /// Its values as [`crate::fill`] takes them.
+    /// Its values as [`fill`] takes them.
     pub(crate) fn filled(&self) -> Vec<(&str, &str)> {
         self.values
             .iter()
@@ -282,7 +283,7 @@ pub(crate) fn repeated(template: &str, each: &[Each], on: &impl Fn(&str) -> bool
         } else if marker.ends_with("{{/*editions}}") {
             inside = false;
             for edition in each {
-                let filled = crate::fill(&block, &edition.filled());
+                let filled = fill(&block, &edition.filled());
                 written.push_str(&sections(&filled, &|name| edition.on(name, on)));
             }
         } else if inside {

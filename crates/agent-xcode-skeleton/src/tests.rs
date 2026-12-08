@@ -1,9 +1,10 @@
 use agent_xcode_core::{Fault, New, Refusal};
 
 use super::{
-    Added, Document, File, MARK, Place, Pulled, Target, VERSION, add, hash, headed, plan, pull,
-    recorded_source, root_needs, sections, unparsable,
+    Added, Document, File, MARK, Place, Pulled, Target, VERSION, add, plan, pull, recorded_source,
+    root_needs, unparsable,
 };
+use crate::template::{hash, headed, sections};
 
 /// A request for `name` on `platforms` with `ui`, the rest as `new`'s defaults.
 fn new(name: &str, platforms: &str, ui: &str) -> New {
