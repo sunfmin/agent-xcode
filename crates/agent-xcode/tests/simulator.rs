@@ -423,6 +423,7 @@ fn a_released_device_is_reset_and_leased_again_without_a_boot() {
         format!("keychain {udid} reset"),
         format!("ui {udid} appearance light"),
         format!("pbcopy {udid}"),
+        format!("spawn {udid} launchctl kickstart -k user/"),
     ] {
         assert_eq!(host.calls(&reset).len(), 1, "{reset}: {:?}", host.calls(""));
     }
@@ -433,6 +434,21 @@ fn a_released_device_is_reset_and_leased_again_without_a_boot() {
     assert_eq!(host.calls("create").len(), 1);
     assert_eq!(host.calls("boot").len(), 1);
     host.end(&udid);
+}
+
+#[test]
+fn a_device_whose_testmanagerd_does_not_restart_is_deleted_at_its_release() {
+    let host = Host::new("unkillable");
+    let udid = host.lease();
+    fs::write(host.device(&udid).join("unkillable"), "").unwrap();
+    let (answer, code) = host.run(&["simulator", "release", &udid]);
+    assert_eq!(code, 1, "{answer}");
+    assert_eq!(answer["faults"][0]["code"], "simulator_failed");
+    let message = answer["faults"][0]["message"].as_str().unwrap();
+    assert!(message.contains("com.apple.testmanagerd"), "{answer}");
+    assert!(!host.device(&udid).exists());
+    assert!(host.drained(), "the pool still holds {}", host.pool());
+    host.remove();
 }
 
 #[test]
@@ -452,6 +468,7 @@ fn a_dead_holders_lease_is_reset_and_leased_again() {
         [format!("uninstall {udid} com.example.tally")]
     );
     assert_eq!(host.calls(&format!("privacy {udid} reset all")).len(), 1);
+    assert_eq!(host.calls(&format!("spawn {udid} launchctl")).len(), 1);
     let (status, _) = host.run(&["simulator", "status"]);
     assert_eq!(status["devices"][0]["leased_by"], std::process::id());
     host.end(&udid);

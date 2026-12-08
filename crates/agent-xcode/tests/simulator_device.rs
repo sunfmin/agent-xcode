@@ -114,6 +114,27 @@ fn held(udid: &str, data: &Path) -> (bool, u64, u64) {
     (installed, grants, certificates)
 }
 
+/// The process id of the `testmanagerd` the device `udid` runs, as its
+/// launchd lists it (`"PID" = 123;`); none when it runs none, since launchd
+/// starts it on demand and may end it.
+fn testmanagerd(udid: &str) -> Option<u32> {
+    let listed = ran(
+        "xcrun",
+        &[
+            "simctl",
+            "spawn",
+            udid,
+            "launchctl",
+            "list",
+            "com.apple.testmanagerd",
+        ],
+    );
+    String::from_utf8_lossy(&listed.stdout)
+        .lines()
+        .find_map(|line| line.trim().strip_prefix("\"PID\" = ")?.strip_suffix(';'))
+        .map(|pid| pid.parse().unwrap())
+}
+
 /// Whether this test was built from cargo-mutants' copy of the tree
 /// (`cargo-mutants-<root>-*.tmp`, `slimfit help costs`), so the binary it
 /// runs is a mutant's. A mutated pool works on the user's real pool: it
@@ -175,6 +196,8 @@ fn a_release_takes_away_the_app_the_keychain_item_and_the_grant_its_lease_left()
         (installed, grants, certificates)
     );
 
+    let served = testmanagerd(&udid);
+
     let released = agent_xcode(&["simulator", "release", &udid]);
     assert_eq!(
         released["uninstalled"],
@@ -183,5 +206,10 @@ fn a_release_takes_away_the_app_the_keychain_item_and_the_grant_its_lease_left()
     );
     // What the next lease of this device sees.
     assert_eq!(held(&udid, &data), (false, 0, 0));
+    let next = testmanagerd(&udid);
+    assert!(
+        next.is_some() && next != served,
+        "{served:?}, then {next:?}"
+    );
     fs::remove_dir_all(&dir).unwrap();
 }

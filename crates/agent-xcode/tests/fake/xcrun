@@ -4,7 +4,8 @@
 # pool: crates/agent-xcode/tests/simulator.rs. Its state is a directory,
 # $FAKE_XCRUN_STATE: devices/<udid>/{name,state,kind,apps/<bundle id>}, a
 # devices/<udid>/silent making its launchd tell nothing (getenv fails while
-# listapps answers), and `calls`, one line per call that changes a device,
+# listapps answers), a devices/<udid>/unkillable making the restart of its
+# testmanagerd fail, and `calls`, one line per call that changes a device,
 # written once the change is made: a test waits on it. A boot records
 # `began-boot <udid>` as it starts, and `overlap <udid>` when another device's
 # boot had begun and not yet ended: devices/<udid>/booting marks one booting.
@@ -112,6 +113,12 @@ uninstall)
 privacy | keychain | ui | status_bar | location | pbcopy)
 	booted "$1"
 	called "$command" "$@"
+	;;
+spawn)
+	booted "$1"
+	[ "$*" = "$1 launchctl kickstart -k user/$(id -u)/com.apple.testmanagerd" ] || { echo "xcrun simctl spawn: not here: $*" >&2; exit 2; }
+	[ ! -e "$(device "$1")/unkillable" ] || { echo "Could not kickstart service: the stand-in refuses" >&2; exit 1; }
+	called spawn "$@"
 	;;
 shutdown)
 	exists "$1"
