@@ -78,9 +78,13 @@ fn lease(
         Ok(kind) => kind,
         Err(fault) => return Answer::refused(vec![fault]),
     };
+    let likely = match (runtime, device_type) {
+        (None, None) => Some(kind.clone()),
+        _ => likely(),
+    };
     let mut said = Vec::new();
     for _ in 0..TRIES {
-        let (turn, dropped, lease, udid) = match take(&kind, holder) {
+        let (turn, dropped, lease, udid) = match take(&kind, likely.as_ref(), holder) {
             Ok(taken) => taken,
             Err(fault) => return Answer::refused(vec![fault]),
         };
@@ -96,7 +100,7 @@ fn lease(
         drop(turn);
         match ready {
             Ok(apps) => {
-                let recorded = locked(|pool| Ok(pool.leased(&udid, apps)));
+                let recorded = locked(|pool| Ok(pool.leased(&udid, command(), holder, apps)));
                 return match recorded {
                     Ok(true) => Answer::Leased { udid },
                     Ok(false) => Answer::refused(vec![failed(
@@ -123,24 +127,36 @@ fn lease(
     )])
 }
 
+/// The process at work on a device, this one: the pool leases the device to
+/// it until it hands it over or frees it ([`pool::Device::leased_by`]).
+fn command() -> u32 {
+    std::process::id()
+}
+
 /// A device of `kind` for `holder` from the pool, an idle or a stale one as
-/// [`Pool::lease`] decides, else one kept off or created: the pool's turn to
+/// [`Pool::lease`] decides, else one kept off or created, and of the others
+/// free the one [`Pool::keep_one`] keeps, `likely` its kind: the pool's turn to
 /// boot, held when it boots one, the devices dropped, to delete, the lease and
 /// its udid. A lease that has to boot a device waits for the turn first, and
 /// then looks at the pool again: one may have been released meanwhile.
 #[allow(clippy::type_complexity)]
-fn take(kind: &Kind, holder: u32) -> Result<(Option<File>, Vec<String>, Lease, String), Fault> {
+fn take(
+    kind: &Kind,
+    likely: Option<&Kind>,
+    holder: u32,
+) -> Result<(Option<File>, Vec<String>, Lease, String), Fault> {
     let mut turn = None;
     loop {
         let waited = turn.is_some();
         let taken = locked(|pool| {
-            let mut dropped = settled(pool, Some(kind));
+            let mut dropped = expired(pool);
             let before = pool.clone();
-            let lease = pool.lease(kind, holder);
+            let lease = pool.lease(kind, command());
             let udid = match &lease {
                 Lease::Ready(udid) | Lease::Reset { udid, .. } => udid.clone(),
                 Lease::Create(_) | Lease::Boot(_) if !waited => {
                     *pool = before;
+                    dropped.extend(pool.keep_one(likely));
                     return Ok(Err(dropped));
                 }
                 Lease::Boot(udid) => udid.clone(),
@@ -151,10 +167,11 @@ fn take(kind: &Kind, holder: u32) -> Result<(Option<File>, Vec<String>, Lease, S
                             .map_err(|why| {
                                 failed(why, "see that `xcrun simctl create` works here")
                             })?;
-                    pool.booting(udid.clone(), kind, holder);
+                    pool.booting(udid.clone(), kind, command());
                     udid
                 }
             };
+            dropped.extend(pool.keep_one(likely));
             Ok(Ok((dropped, lease, udid)))
         })?;
         match taken {
@@ -240,7 +257,10 @@ fn likely() -> Option<Kind> {
 /// next lease's or release's settling deletes once past.
 fn release(udid: &str, idle: u64, off: bool) -> Answer {
     let likely = likely();
-    let apps = locked(|pool| Ok((settled(pool, likely.as_ref()), pool.releasing(udid))));
+    let apps = locked(|pool| {
+        let dropped = settled(pool, likely.as_ref());
+        Ok((dropped, pool.releasing(udid, command())))
+    });
     let (dropped, apps) = match apps {
         Ok(found) => found,
         Err(fault) => return Answer::refused(vec![fault]),
@@ -270,7 +290,7 @@ fn release(udid: &str, idle: u64, off: bool) -> Answer {
             )]);
         }
     };
-    match locked(|pool| Ok(pool.release(udid, now(), idle, off, likely.as_ref()))) {
+    match locked(|pool| Ok(pool.release(udid, command(), now(), idle, off, likely.as_ref()))) {
         Ok(dropped) => delete_all(&dropped),
         Err(fault) => return Answer::refused(vec![fault]),
     }
@@ -327,14 +347,23 @@ fn settle() -> Result<Vec<String>, Fault> {
     Ok(dropped)
 }
 
-/// Settles `pool` now, with the holders that no longer run: the devices it
+/// Settles `pool` now, as [`Pool::settle`] does: [`expired`], then of the
+/// devices free the one that stays. Answers the devices to delete once the
+/// lock is let go.
+fn settled(pool: &mut Pool, likely: Option<&Kind>) -> Vec<String> {
+    let mut dropped = expired(pool);
+    dropped.extend(pool.keep_one(likely));
+    dropped
+}
+
+/// Expires `pool` now, with the holders that no longer run: the devices it
 /// dropped and those it lost ([`Pool::lost`]), to delete once the lock is let
 /// go. A lease creates its device and records it under one hold of the lock,
 /// so none is lost for being created now. When `simctl` lists no devices, the
 /// lost ones wait for the next settling.
-fn settled(pool: &mut Pool, likely: Option<&Kind>) -> Vec<String> {
+fn expired(pool: &mut Pool) -> Vec<String> {
     let lost = pool.lost(simctl::devices().unwrap_or_default());
-    let mut dropped = pool.settle(now(), &dead(&pool.holders()), likely);
+    let mut dropped = pool.expire(now(), &dead(&pool.holders()));
     for (udid, holder) in lost {
         if !dead(&[holder]).is_empty() {
             dropped.push(udid);
@@ -343,14 +372,14 @@ fn settled(pool: &mut Pool, likely: Option<&Kind>) -> Vec<String> {
     dropped
 }
 
-/// Deletes `udid`, which failed its check or its reset, and drops it from
-/// the pool.
+/// Drops `udid`, which failed its check or its reset, from the pool, and
+/// deletes it if this process still held it. One stopped between the two
+/// leaves a device the pool lost ([`Pool::lost`]).
 fn discard(udid: &str) -> Result<(), Fault> {
-    let _ = simctl::delete(udid);
-    locked(|pool| {
-        pool.remove(udid);
-        Ok(())
-    })
+    if locked(|pool| Ok(pool.remove(udid, command())))? {
+        let _ = simctl::delete(udid);
+    }
+    Ok(())
 }
 
 /// Deletes each of `udids`, which the pool no longer holds.
