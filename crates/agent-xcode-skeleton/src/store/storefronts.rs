@@ -28,19 +28,22 @@ impl Storefronts {
     /// What `table`, the `edition.toml` at `path`, says, none when it says
     /// nothing of them.
     pub(super) fn read(path: &str, table: &toml::Table) -> Result<Option<Storefronts>, Fault> {
-        match (table.get(ONLY), table.get(EXCEPT)) {
-            (None, None) => Ok(None),
-            (Some(_), Some(_)) => Err(bad(format!(
-                "{path} gives both `{ONLY}` and `{EXCEPT}`: give the storefronts the edition is offered in alone, or those it is not offered in"
+        let (key, value) = match (table.get(ONLY), table.get(EXCEPT)) {
+            (None, None) => return Ok(None),
+            (Some(only), None) => (ONLY, only),
+            (None, Some(except)) => (EXCEPT, except),
+            (Some(_), Some(_)) => {
+                return Err(bad(format!(
+                    "{path} gives both `{ONLY}` and `{EXCEPT}`: give the storefronts the edition is offered in alone, or those it is not offered in"
+                )));
+            }
+        };
+        match territories(value) {
+            Some(named) if key == EXCEPT => Ok(Some(Storefronts::Except(named))),
+            Some(named) if !named.is_empty() => Ok(Some(Storefronts::Only(named))),
+            _ => Err(bad(format!(
+                "{path}'s `{key}` is no list of storefronts: give App Store Connect's territory ids, three capital letters each, such as [\"CHN\"] for China mainland (`{ONLY}` at least one)"
             ))),
-            (Some(only), None) => match territories(only) {
-                Some(named) if !named.is_empty() => Ok(Some(Storefronts::Only(named))),
-                _ => Err(malformed(path, ONLY, ", at least one")),
-            },
-            (None, Some(except)) => match territories(except) {
-                Some(named) => Ok(Some(Storefronts::Except(named))),
-                None => Err(malformed(path, EXCEPT, "")),
-            },
         }
     }
 
@@ -130,27 +133,21 @@ fn territories(value: &toml::Value) -> Option<Vec<String>> {
     Some(named)
 }
 
-fn malformed(path: &str, key: &str, least: &str) -> Fault {
-    bad(format!(
-        "{path}'s `{key}` is no list of storefronts: give App Store Connect's territory ids{least}, three capital letters each, such as [\"CHN\"] for China mainland"
-    ))
-}
-
 /// The `edition.toml` of `edition`.
 fn file(edition: &str) -> String {
     format!("{DIR}/{edition}/{EDITION_FILE}")
 }
 
-/// An app's availability as App Store Connect holds it.
+/// An app's availability as App Store Connect holds it: the path listing
+/// its storefronts, and whether it takes in those Apple adds later.
 #[derive(Clone, Debug, PartialEq, Eq)]
-pub struct Held {
+pub struct Availability {
+    pub storefronts: String,
     later: bool,
-    rows: Vec<Row>,
 }
 
 /// A storefront of an availability: its `territoryAvailabilities`' id, its
 /// territory, and whether the app is offered there.
-#[derive(Clone, Debug, PartialEq, Eq)]
 struct Row {
     id: String,
     territory: String,
@@ -165,15 +162,16 @@ pub fn path(app: &str) -> String {
 /// The path listing every storefront there is.
 pub const TERRITORIES: &str = "/v1/territories?limit=200";
 
-/// The path listing the storefronts of the availability `answer` holds,
-/// none when the app's is not set yet (App Store Connect answers 404).
-pub fn rows_path(answer: &str) -> Result<Option<String>, Fault> {
+/// The availability `answer` holds, none when the app's is not set yet (App
+/// Store Connect answers 404).
+pub fn held(answer: &str) -> Result<Option<Availability>, Fault> {
     let held = single(answer, "reading the app's availability")?;
-    Ok(held.map(|held| {
-        format!(
+    Ok(held.map(|held| Availability {
+        storefronts: format!(
             "/v2/appAvailabilities/{}/territoryAvailabilities?include=territory&limit=200",
             id(&held)
-        )
+        ),
+        later: held["attributes"]["availableInNewTerritories"] == true,
     }))
 }
 
@@ -184,25 +182,6 @@ pub fn next(answer: &str) -> Result<Option<String>, Fault> {
     let page = parsed(Refusal::StoreFailed, answer, "reading the storefronts")?;
     let next = page["links"]["next"].as_str();
     Ok(next.map(|url| String::from(url.strip_prefix(API).unwrap_or(url))))
-}
-
-/// The availability `answer` holds, `pages` each page of its storefronts.
-pub fn held(answer: &str, pages: &[String]) -> Result<Held, Fault> {
-    let availability = single(answer, "reading the app's availability")?.unwrap_or_default();
-    let mut rows = Vec::new();
-    for page in pages {
-        for row in &list(page, "reading the app's storefronts")? {
-            rows.push(Row {
-                id: id(row),
-                territory: id(&row["relationships"]["territory"]["data"]),
-                available: row["attributes"]["available"] == true,
-            });
-        }
-    }
-    Ok(Held {
-        later: availability["attributes"]["availableInNewTerritories"] == true,
-        rows,
-    })
 }
 
 /// How App Store Connect's availability differs from what an edition's file
@@ -216,14 +195,30 @@ pub struct Difference {
     pub later: Option<Finding>,
 }
 
-/// How `held` differs from the storefronts `wanted` of `edition`. App Store
-/// Connect's API changes a storefront at a time, and has no request that
-/// changes `availableInNewTerritories` once the availability is set.
-pub fn differs(edition: &str, wanted: &Storefronts, held: &Held) -> Result<Difference, Fault> {
-    wanted.known(edition, held.rows.iter().map(|row| row.territory.as_str()))?;
+/// How `held`, `pages` listing its storefronts, differs from the storefronts
+/// `wanted` of `edition`. App Store Connect's API changes a storefront at a
+/// time, and has no request that changes `availableInNewTerritories` once
+/// the availability is set.
+pub fn differs(
+    edition: &str,
+    wanted: &Storefronts,
+    held: &Availability,
+    pages: &[String],
+) -> Result<Difference, Fault> {
+    let mut rows = Vec::new();
+    for page in pages {
+        for row in &list(page, "reading the app's storefronts")? {
+            rows.push(Row {
+                id: id(row),
+                territory: id(&row["relationships"]["territory"]["data"]),
+                available: row["attributes"]["available"] == true,
+            });
+        }
+    }
+    wanted.known(edition, rows.iter().map(|row| row.territory.as_str()))?;
     const KIND: &str = "territoryAvailabilities";
     let mut requests = Vec::new();
-    for row in &held.rows {
+    for row in &rows {
         let available = wanted.offers(&row.territory);
         if available != row.available {
             let attributes = object([("available", Value::from(available))]);
@@ -234,7 +229,7 @@ pub fn differs(edition: &str, wanted: &Storefronts, held: &Held) -> Result<Diffe
             ));
         }
     }
-    let was = Storefronts::held(&held.rows).said();
+    let was = Storefronts::held(&rows).said();
     let later = (held.later != wanted.later()).then(|| {
         let (is, not) = if held.later { ("", "not ") } else { ("not ", "") };
         Finding {

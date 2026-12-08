@@ -414,12 +414,12 @@ fn storefronts_differ(
     wanted: &Storefronts,
     app_id: &str,
 ) -> Result<Option<Difference>, Fault> {
-    let availability = client.call("GET", &storefronts::path(app_id), None)?;
-    let Some(rows) = storefronts::rows_path(&availability)? else {
+    let answer = client.call("GET", &storefronts::path(app_id), None)?;
+    let Some(held) = storefronts::held(&answer)? else {
         return Ok(None);
     };
-    let held = storefronts::held(&availability, &pages(client, rows)?)?;
-    storefronts::differs(&edition.name, wanted, &held).map(Some)
+    let listed = pages(client, held.storefronts.clone())?;
+    storefronts::differs(&edition.name, wanted, &held, &listed).map(Some)
 }
 
 /// Each page of the storefronts listed at `path`.
