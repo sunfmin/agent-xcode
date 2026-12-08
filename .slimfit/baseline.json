@@ -11,7 +11,17 @@
     }
   },
   "loosened": [],
-  "kept": [],
+  "kept": [
+    {
+      "suite": "rust",
+      "test": "agent-xcode::simulator_device::a_release_takes_away_the_app_the_keychain_item_and_the_grant_its_lease_left",
+      "kind": "slow-test",
+      "hash": "cf4df5f26496690d",
+      "seconds": 2.6630000000000003,
+      "suite_seconds": 27.037,
+      "reason": "Its time is the real device's: about 24 real xcrun simctl processes of 0.11 to 0.18s CPU each are nearly all of it (the lease, the app, grant and certificate put on the device, the release's reset, and what the device then holds). Only a real simulator shows that the reset takes them away; the pool's logic is held on a stand-in xcrun by tests/simulator.rs."
+    }
+  ],
   "measured": {
     "rust": {
       "uncovered_lines": 638,

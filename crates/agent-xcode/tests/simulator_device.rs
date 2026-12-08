@@ -45,8 +45,9 @@ fn count(db: &Path, query: &str) -> u64 {
         .unwrap()
 }
 
-/// An app for the simulator in `dir`: an executable that prints a word,
-/// signed ad hoc, as `simctl install` takes it.
+/// An app for the simulator in `dir`, signed ad hoc, as `simctl install`
+/// takes it. Nothing launches it, so its executable is an empty C `main`,
+/// which clang builds in a third of the CPU time `swiftc` takes.
 fn probe_app(dir: &Path) -> String {
     let app = dir.join("Probe.app");
     fs::create_dir_all(&app).unwrap();
@@ -67,8 +68,8 @@ fn probe_app(dir: &Path) -> String {
         ),
     )
     .unwrap();
-    let main = dir.join("main.swift");
-    fs::write(&main, "print(\"probe\")\n").unwrap();
+    let main = dir.join("main.c");
+    fs::write(&main, "int main(void) { return 0; }\n").unwrap();
     let target = format!(
         "{}-apple-ios18.0-simulator",
         std::env::consts::ARCH.replace("aarch64", "arm64")
@@ -80,7 +81,7 @@ fn probe_app(dir: &Path) -> String {
         &[
             "--sdk",
             "iphonesimulator",
-            "swiftc",
+            "clang",
             "-target",
             &target,
             &main,
