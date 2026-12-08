@@ -1,0 +1,41 @@
+{
+  "tip": "9ba6cf3287ae28f63461002a63c271dd5033344a",
+  "from": "d2cb75f32f45e18ec36dd3cfc003dbb10813a34e",
+  "pool": 119,
+  "drawn": {
+    "rust": [
+      {
+        "name": "crates/agent-xcode-service/src/store.rs:276:5: replace push -> Result<Answer, Fault> with Ok(Default::default())",
+        "outcome": "unviable"
+      },
+      {
+        "name": "crates/agent-xcode-core/src/pool.rs:202:9: replace Pool::lease -> Lease with Default::default()",
+        "outcome": "unviable"
+      },
+      {
+        "name": "crates/agent-xcode-skeleton/src/store/storefronts.rs:138:5: replace file -> String with \"xyzzy\".into()",
+        "outcome": "killed"
+      },
+      {
+        "name": "crates/agent-xcode-skeleton/src/store/ready.rs:172:5: replace storefronts -> Judged with Default::default()",
+        "outcome": "unviable"
+      },
+      {
+        "name": "crates/agent-xcode-skeleton/src/store/storefronts.rs:124:5: replace territories -> Option<Vec<String>> with Some(vec![\"xyzzy\".into()])",
+        "outcome": "killed"
+      },
+      {
+        "name": "crates/agent-xcode-core/src/pool.rs:167:9: replace Pool::expire -> Vec<String> with vec![\"xyzzy\".into()]",
+        "outcome": "killed"
+      },
+      {
+        "name": "crates/agent-xcode-skeleton/src/store/storefronts.rs:128:33: replace == with != in territories",
+        "outcome": "killed"
+      },
+      {
+        "name": "crates/agent-xcode-skeleton/src/store/storefronts.rs:214:59: replace == with != in differs",
+        "outcome": "killed"
+      }
+    ]
+  }
+}
