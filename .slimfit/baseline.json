@@ -51,6 +51,15 @@
       "function": "Signing::upload",
       "hash": "a10b7f451199f5e5",
       "reason": "Only reads the package's size, name and MD5 (openssl) and hands them to connect::upload, whose fast tests hold the order of the requests and the ids they carry; the adapter it passes, Upload, has a fast test of its own. What is left needs a Signing, whose drop rewrites the user's keychain search list, and App Store Connect's answers through curl."
+    },
+    {
+      "suite": "rust",
+      "file": "crates/agent-xcode-service/src/release.rs",
+      "start": 209,
+      "end": 220,
+      "function": "each_platform (closure)",
+      "hash": "df4112e03e393697",
+      "reason": "Uploads each exported archive to the app record its bundle identifier names: it runs only after xcodebuild archived and exported a signed package, and asks App Store Connect for the app's id through curl. connect::app_id, which reads that answer into the id or the refusal, has fast tests of its own; what is left needs a Signing (whose drop rewrites the user's keychain search list) and the real service."
     }
   ],
   "kept_levels": [
