@@ -280,6 +280,14 @@
       "commits_90d": 53,
       "commits_total": 53,
       "reason": "The pure crate agent-cli gives a tool for its vocabulary: each command as a Request, each Answer and each Refusal, with Flux checking them, and nothing else. Its churn is a command or field added, which belongs in exactly this one home; splitting it by command would spread one enum's variants over files with no behaviour to hide."
+    },
+    {
+      "suite": "rust",
+      "file": "crates/agent-xcode/src/lib.rs",
+      "prod_lines": 447,
+      "commits_90d": 55,
+      "commits_total": 55,
+      "reason": "The binary's thin edge, as agent-cli shapes it: clap's commands with their help, which is the tool's manual, mapped to a Request, handed to the service and printed as one JSON answer. Most of its lines are help text; its churn is a command or flag gaining words, which belongs here and nowhere else."
     }
   ],
   "kept_spans": [
