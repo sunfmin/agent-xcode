@@ -51,8 +51,9 @@ public struct Rendered: Sendable {
     }
 }
 
-/// When a screen counts as settled: two harvests of its words in a row are the same and `until`
-/// holds of them, within `limit`. Past the limit the test fails with the words last seen.
+/// When a screen counts as settled: its words, and where each is drawn, stay the same for 100 ms
+/// and `until` holds of them, within `limit`. Past the limit the test fails with the words last
+/// seen, and those still moving.
 ///
 /// The default limit is 5 s: in a simulator process that switched the accessibility tree on itself
 /// (a device's first run), SwiftUI's tree follows a change about 2 s after the screen draws it.
@@ -149,20 +150,29 @@ public final class Screen {
         return "the screen has: \(elements.joined(separator: " | ")); it says: \(read.elements.map(\.text).joined(separator: " | "))"
     }
 
+    /// How many reads in a row, 25 ms apart, find a settled screen as the one before did. A scroll
+    /// to a field typed into starts some 40 ms after the typing, so one such read is not enough.
+    private static let stillReads = 4
+
     /// Waits until the screen has settled again, as `Settle` says.
     public func settle(_ settle: Settle = Settle()) async {
         let clock = ContinuousClock()
         let deadline = clock.now.advanced(by: settle.limit)
-        var last: [String]?
+        var last: [Element] = []
+        var still = 0
         while true {
             await Task.yield()
             try? await Task.sleep(for: .milliseconds(25))
             surface.layout()
-            let now = words
-            if now == last, settle.until(now) { return }
+            let now = surface.read().elements
+            let words = now.map(\.text)
+            still = now == last ? still + 1 : 0
+            if still >= Self.stillReads, settle.until(words) { return }
             if clock.now >= deadline {
+                let moving = words == last.map(\.text) ? zip(now, last).filter { $0 != $1 }.map(\.0.text) : []
+                let moved = moving.isEmpty ? "" : "; still moving: \(moving.joined(separator: " | "))"
                 Issue.record(
-                    "the screen did not settle in \(settle.limit); it last said: \(now.joined(separator: " | "))",
+                    "the screen did not settle in \(settle.limit); it last said: \(words.joined(separator: " | "))\(moved)",
                     sourceLocation: sourceLocation)
                 return
             }

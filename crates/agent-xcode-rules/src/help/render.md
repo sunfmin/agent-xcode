@@ -180,7 +180,7 @@ struct Settle: Sendable {
 }
 ```
 
-When a screen counts as settled: two reads of its words in a row, 25 ms apart, are the same, and `until` holds of them, within `limit`. `Settle()` waits only for the words to stop changing; give `until` the condition the test is waiting for, so it never counts sleeps: `Settle { $0.contains("Count: 1") }`, `Settle(limit: .seconds(10)) { !$0.contains("Loading…") }`. The default limit of 5 s is what SwiftUI's tree takes to follow a change (about 2 s) on a simulator's first run; raise it only for a wait the test's own fake makes longer.
+When a screen counts as settled: its words, and where each is drawn, stay the same for 100 ms (read every 25 ms), and `until` holds of them, within `limit`. `Settle()` waits only for the words to stop changing and moving; give `until` the condition the test is waiting for, so it never counts sleeps: `Settle { $0.contains("Count: 1") }`, `Settle(limit: .seconds(10)) { !$0.contains("Loading…") }`. The default limit of 5 s is what SwiftUI's tree takes to follow a change (about 2 s) on a simulator's first run; raise it only for a wait the test's own fake makes longer.
 
 ### Screen
 
@@ -205,7 +205,7 @@ The screen while it is being rendered, handed to `render`'s `interact`: what a f
 - `perform(_:on:)` (`@discardableResult`): performs the custom accessibility action named `action` of the element named `element`, as VoiceOver's actions rotor does: an action of `accessibilityCustomActions`, which `.accessibilityAction(named:)` and a row's swipe actions make (a row's 「Delete」, 「Edit」). Answers whether one had it. Fails the test with `no custom action 「<action>」 on 「<element>」 could be performed; 「<element>」 has the actions: <action> | … (or nothing is labelled or identified 「<element>」); the screen has: …; it says: …`.
 - `increment(_:)`, `decrement(_:)` (`@discardableResult`): adjust the adjustable element named `element` (a `Stepper`, a `Slider`) one step up or down, as VoiceOver's swipe up and down do: a stepper takes its own step (its value by its increment within its bounds, then its action), as its arrow does, on both platforms (iOS reads a `UIStepper` as two buttons, not one adjustable element); any other takes `accessibilityIncrement()` on iOS, `accessibilityPerformIncrement()` on macOS. Answers whether one took it. Fails the test with `nothing labelled or identified 「<element>」 could be incremented; the screen has: …; it says: …` (`decremented`).
 - `element`, for these three, is matched exactly against an element's accessibility identifier, label, or words (on macOS a static text's words are its value, and a control's identifier is on its cell): give the control an `accessibilityIdentifier` and name it by that, as a script does.
-- `settle(_:)`: waits until the screen has settled again, as `Settle` says. Call it after each `activate` with the condition the action brings about. Fails the test with `the screen did not settle in <limit>; it last said: <word> | <word> | …`, and returns.
+- `settle(_:)`: waits until the screen has settled again, as `Settle` says. Call it after each `activate` with the condition the action brings about. Fails the test with `the screen did not settle in <limit>; it last said: <word> | <word> | …`, then `; still moving: <word> | …` when words stay and their places do not, and returns.
 
 ```swift
 let rendered = await render("counter-tapped", size: size, into: pictures, interact: { screen in
@@ -317,7 +317,7 @@ On iOS the window sits at the top left of the simulator's screen and has that de
 
 ## Settling
 
-Wait for a condition, never a count of sleeps. For example: the model's state says the async answer has arrived, the expected word is present, or two successive renders give the same words. Bound the wait and fail with what was last seen. `render` turns animations off itself, and `Settle` is how a test says what it waits for.
+Wait for a condition, never a count of sleeps. For example: the model's state says the async answer has arrived, the expected word is present, or the words stay the same, and in the same place. Bound the wait and fail with what was last seen. `render` turns animations off itself, and `Settle` is how a test says what it waits for.
 
 ## The matrix
 
@@ -346,6 +346,21 @@ Do not multiply every row by every other. Cover each row once, and add combinati
 After the run, open each PNG of the screens your change touched. In the hand-in, write one plain line per picture saying what it shows. A picture that contradicts its assertions (blank, clipped, the wrong screen) is a failure to fix, even when the test passed. A model's opinion of a picture is never the gate.
 
 The gate keeps them in lightbox when `lightbox` is on its PATH: after the render tests it runs `lightbox add --submitter "agent-xcode gate" Tests/Render/out`, the simulator's pictures there and the Mac's exported from each result bundle into `Tests/Render/out/macOS<edition>` (Off the simulator, below). Each picture is known by the repo's origin and its path, so every worktree shares one history, and a run that draws the same bytes adds no version (`unchanged`); one a test named with `shows` is grouped by its screen and state, its variants folded, by the manifest `render` wrote beside it (Shows, above). Look at them, every version and the change between two, on lightbox's browse pages, where a person reviews them; `lightbox feedback` prints what they said (`lightbox --help`). Without lightbox, or when it refuses, the gate prints one line saying so and goes on: the pictures are then only in `Tests/Render/out` and the result bundles under `.build/gate/`.
+
+### Saying what changed
+
+A screen your change altered needs a text a person reads over its picture: a trailer in the commit's last paragraph, `Screen-Change: <screen>/<state>: <what a person sees differ, and why>` (`lightbox add --help` says how it is written). The gate fails, as its last step, when a screen changed visibly and no commit describes it, printing the trailer each state needs; the pictures are in lightbox by then. Commit the trailers, with `git commit --allow-empty` when the change is committed already, and run the gate again. Nothing is asked of a new picture, or when lightbox is not there, refuses, or is too old to name such states.
+
+A screen named that you did not mean to change is a side effect to undo, or a picture that is not the same on every run: run the gate twice on one commit, and what the second run names is the latter. Make it still; do not describe it.
+
+### The same picture every run
+
+What makes a picture differ with no change to the screen, and what stills it:
+
+- **A clock** (a countdown, today's date, 「2 minutes ago」): the view or its model takes its time as a value, `now: @escaping @Sendable () -> Date = { Date() }`, and the test gives one that stands still. A `TimelineView` still ticks: read that clock in it, not its `context.date`.
+- **A scroll still under way**: typing into a field of a form longer than its window scrolls to the field, which UIKit animates though animations are off. `render` waits until nothing on screen moves (Settle, above); a runtime from before skeleton 32 waited only for the words, and drew such a form a few points off on each run. `agent-xcode upgrade` moves the runtime.
+- **An endless animation** (a spinner, a shimmer): the test draws the state before or after it, or the view takes a still form for tests.
+- **What the run makes up** (a random value, a UUID, an unordered `Set` or `Dictionary` drawn in its order) or fetches (a remote image): the test gives fixed values, and the view sorts.
 
 ## Off the simulator
 

@@ -328,6 +328,18 @@ says = "So the file only grows: a new state is a new word, a new field has a def
 source = "docs/adr/0020-one-simulator-pool-for-every-version.md:9"
 check = ["test a_lease_leaves_a_device_in_a_state_it_does_not_know_as_it_is"]
 
+[[promise]]
+name = "changed-screen-described"
+says = "**The skeleton's gate fails on a state `lightbox add` names under `undescribed`**"
+source = "docs/adr/0022-a-changed-screen-says-what-changed.md:7"
+check = ["test a_new_app_s_gate_fails_on_a_changed_screen_no_commit_describes"]
+
+[[promise]]
+name = "lightbox-optional"
+says = "**lightbox itself stays optional**"
+source = "docs/adr/0022-a-changed-screen-says-what-changed.md:8"
+check = ["test a_new_app_s_gate_fails_on_a_changed_screen_no_commit_describes"]
+
 # The simulator pool run by gates at once, its own code stepped by a seed:
 # crates/agent-xcode/examples/pool-sim.rs.
 [sim]

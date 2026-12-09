@@ -477,30 +477,28 @@ fn write_tally(root: &std::path::Path) {
     }
 }
 
-/// The gate `new` writes, every tool it runs a stub and the lease refused:
-/// it fails, and what the lease answered on its stdout is in what it prints.
+/// Runs the gate `new` writes, every tool it runs a stub: `lease` the script
+/// of every `agent-xcode` command but `doctor`, `lightbox` that program's, or
+/// none on the PATH. Answers its exit code, its stderr, and whether it built.
 #[cfg(unix)]
-#[test]
-fn a_new_app_s_gate_fails_on_a_refused_lease_and_prints_what_it_answered() {
-    let root = scratch("gate-lease");
+fn stubbed_gate(test: &str, lease: &str, lightbox: Option<&str>) -> (Option<i32>, String, bool) {
+    let root = scratch(test);
     let app = root.join("app");
     write_tally(&app);
     let bin = root.join("bin");
     std::fs::create_dir_all(&bin).unwrap();
-    let refused = r#"{"error":"the pool is refused","faults":[]}"#;
-    let agent_xcode = format!(
-        "case \"$1\" in\ndoctor) echo '{{\"findings\":[]}}' ;;\n*) echo '{refused}'; exit 1 ;;\nesac\n"
-    );
-    let built = root.join("built");
-    let xcodebuild = format!(": >'{}'\n", built.display());
-    for (program, script) in [
+    let agent_xcode =
+        format!("case \"$1\" in\ndoctor) echo '{{\"findings\":[]}}' ;;\n*) {lease} ;;\nesac\n");
+    let mut stubs = vec![
         ("xcodegen", ""),
         ("docfit", ""),
         ("truefit", ""),
         ("slimfit", ""),
-        ("xcodebuild", xcodebuild.as_str()),
+        ("xcodebuild", "mkdir -p .build/gate\n"),
         ("agent-xcode", agent_xcode.as_str()),
-    ] {
+    ];
+    stubs.extend(lightbox.map(|script| ("lightbox", script)));
+    for (program, script) in stubs {
         let path = bin.join(program);
         std::fs::write(&path, format!("#!/bin/sh\n{script}")).unwrap();
         std::fs::set_permissions(&path, std::os::unix::fs::PermissionsExt::from_mode(0o755))
@@ -510,12 +508,69 @@ fn a_new_app_s_gate_fails_on_a_refused_lease_and_prints_what_it_answered() {
         .env("PATH", format!("{}:/usr/bin:/bin", bin.display()))
         .output()
         .unwrap();
-    let built = built.exists();
+    let built = app.join(".build/gate").exists();
     std::fs::remove_dir_all(&root).unwrap();
-    let stderr = String::from_utf8(gate.stderr).unwrap();
-    assert_eq!(gate.status.code(), Some(1), "{stderr}");
+    (
+        gate.status.code(),
+        String::from_utf8(gate.stderr).unwrap(),
+        built,
+    )
+}
+
+/// The lease refused: the gate fails, and what the lease answered on its
+/// stdout is in what it prints.
+#[cfg(unix)]
+#[test]
+fn a_new_app_s_gate_fails_on_a_refused_lease_and_prints_what_it_answered() {
+    let refused = r#"{"error":"the pool is refused","faults":[]}"#;
+    let (code, stderr, built) =
+        stubbed_gate("gate-lease", &format!("echo '{refused}'; exit 1"), None);
+    assert_eq!(code, Some(1), "{stderr}");
     assert!(stderr.contains(refused), "the gate printed: {stderr:?}");
     assert!(!built, "the gate built with no simulator leased");
+}
+
+/// A screen lightbox names under `undescribed` fails the gate, which prints
+/// the trailer each one needs; an answer naming none passes in silence, and
+/// no lightbox, its refusal and an answer that is no JSON are each one line,
+/// the gate passing. What lightbox says on stderr is no part of its answer.
+#[cfg(unix)]
+#[test]
+fn a_new_app_s_gate_fails_on_a_changed_screen_no_commit_describes() {
+    let leased = "echo '{\"udid\":\"1\"}'";
+    let gate = |lightbox| {
+        let (code, stderr, _) = stubbed_gate("gate-undescribed", leased, lightbox);
+        (code, stderr)
+    };
+    let (code, stderr) = gate(Some(
+        r#"echo 'a warning' >&2; echo '{"batch":1,"images":[],"undescribed":["counter/one","Tests/Render/out/iOS/a b.png"]}'"#,
+    ));
+    assert_eq!(code, Some(1), "{stderr}");
+    for said in [
+        "\nScreen-Change: counter/one: <",
+        "\nScreen-Change: Tests/Render/out/iOS/a b.png: <",
+        "git commit --allow-empty",
+        "lightbox add --help",
+    ] {
+        assert!(stderr.contains(said), "no {said:?} in: {stderr}");
+    }
+    let described = gate(Some(r#"echo '{"batch":1,"images":[]}'"#));
+    assert_eq!(described, (Some(0), String::new()));
+    for (lightbox, said) in [
+        (None, "lightbox is not on the PATH"),
+        (
+            Some(r#"echo '{"error":"refused","faults":[]}'; exit 1"#),
+            r#"lightbox lacks them; the gate goes on: {"error":"refused""#,
+        ),
+        (Some("echo no JSON"), "could not be read"),
+    ] {
+        let (code, stderr) = gate(lightbox);
+        assert_eq!(code, Some(0), "{stderr}");
+        assert!(
+            stderr.contains(said) && stderr.lines().count() == 1,
+            "{stderr}"
+        );
+    }
 }
 
 /// An app `new` writes, its gate.sh put back one skeleton: what the gate

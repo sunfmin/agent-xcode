@@ -52,6 +52,36 @@ struct Count: View {
     }
 }
 
+#if canImport(UIKit)
+/// A form longer than its window: typing into its last field scrolls to it, which UIKit animates
+/// for 300 ms, animations off or not.
+struct LongForm: View {
+    @State private var code = ""
+
+    var body: some View {
+        ScrollView {
+            VStack(spacing: 12) {
+                Text("Form")
+                Color.clear.frame(height: 300)
+                TextField("Code", text: $code)
+                    .accessibilityIdentifier("form.code")
+                Color.clear.frame(height: 300)
+            }
+        }
+    }
+}
+#endif
+
+/// A word that never stands still.
+struct Drifting: View {
+    var body: some View {
+        TimelineView(.periodic(from: .now, by: 0.02)) { context in
+            Text("Adrift")
+                .padding(.leading, context.date.timeIntervalSince1970.truncatingRemainder(dividingBy: 1) * 100)
+        }
+    }
+}
+
 @MainActor
 @Suite(.serialized)
 struct InteractionTests {
@@ -84,6 +114,39 @@ struct InteractionTests {
 
         #expect(rendered.identifiers.contains("adder.title"), "\(rendered.identified)")
         #expect(rendered.words.filter { $0 == "Buy milk" }.count == 1, "\(rendered.words)")
+    }
+
+    #if canImport(UIKit)
+    /// A screen still scrolling to the field typed into has not settled: where it settled is where
+    /// it still is well after the scroll would have ended, so it is drawn the same on every run.
+    @Test func aFormScrollingToItsFieldHasNotSettled() async {
+        var tops: [CGFloat?] = []
+        _ = await render(
+            "scrolled", size: size, into: pictures,
+            interact: { screen in
+                @MainActor func top() -> CGFloat? { screen.surface.read().elements.first { $0.text == "Form" }?.frame.minY }
+                tops.append(top())
+                screen.type("123456", into: "form.code")
+                await screen.settle()
+                tops.append(top())
+                try? await Task.sleep(for: .seconds(1))
+                tops.append(top())
+            },
+            of: { LongForm() })
+
+        #expect(tops.count == 3 && tops[0] != tops[2], "typing scrolled nothing: \(tops)")
+        #expect(tops[1] == tops[2], "it settled while it scrolled: \(tops)")
+    }
+    #endif
+
+    /// A screen that never stands still fails the test, naming what moves.
+    @Test func whatNeverStandsStillIsNamed() async {
+        await withKnownIssue {
+            _ = await render(
+                "adrift", size: size, into: pictures, settle: Settle(limit: .milliseconds(500)), of: { Drifting() })
+        } matching: { issue in
+            issue.comments.contains { $0.rawValue.contains("did not settle") && $0.rawValue.contains("still moving: Adrift") }
+        }
     }
 
     @Test func aRowsDeleteActionRemovesIt() async {

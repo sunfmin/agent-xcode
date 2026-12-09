@@ -42,10 +42,10 @@ struct FakeWeChat: WeChatLogin {
     await phone.sendCode()
 
     #expect(fake.requests(to: "/sms/send").map(body) == [["command": "sms", "verb": "send", "phone": "+8613800000000"]])
-    #expect(phone.secondsLeft(at: clock.read()) == 60)
+    #expect(phone.secondsLeft == 60)
     #expect(phone.tooSoon == false)
     clock.advance(45)
-    #expect(phone.secondsLeft(at: clock.read()) == 15)
+    #expect(phone.secondsLeft == 15)
     clock.advance(15)
     await phone.sendCode()
     #expect(fake.requests(to: "/sms/send").count == 2)
@@ -65,7 +65,7 @@ struct FakeWeChat: WeChatLogin {
     await phone.sendCode()
 
     #expect(phone.tooSoon)
-    #expect(phone.secondsLeft(at: clock.read()) == 120)
+    #expect(phone.secondsLeft == 120)
     #expect(phone.canSend == false)
 }
 

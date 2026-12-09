@@ -31,14 +31,14 @@ public final class PhoneOTPProvider: AuthProvider {
         self.now = now
     }
 
-    /// How many whole seconds, at `date`, until another code may be asked: none once it may.
-    public func secondsLeft(at date: Date) -> Int {
+    /// How many whole seconds until another code may be asked: none once it may.
+    public var secondsLeft: Int {
         guard let resendAt else { return 0 }
-        return max(0, Int(resendAt.timeIntervalSince(date).rounded(.up)))
+        return max(0, Int(resendAt.timeIntervalSince(now()).rounded(.up)))
     }
 
     /// Whether a code may be asked now: a number typed, and no wait left.
-    public var canSend: Bool { !phone.isEmpty && secondsLeft(at: now()) == 0 }
+    public var canSend: Bool { !phone.isEmpty && secondsLeft == 0 }
 
     /// Asks the backend to text a code to `phone`, unless the wait is not over: then nothing is sent.
     public func sendCode() async {

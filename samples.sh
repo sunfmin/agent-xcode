@@ -14,7 +14,8 @@
 # (below), whose first step runs its gate drawing every language, and what
 # that run leaves (its result bundles, its package's test log, the pictures
 # lightbox's stand-in was given) is what the checks read. An app made
-# `--in-repo` is not released, so its gate is run on its own; with `gated`,
+# `--in-repo` is not released, so its gate is run on its own, and must fail at
+# its last step, on a screen no commit describes (below); with `gated`,
 # an app's own gate runs too, before its release, for the one check that
 # needs the gate's default languages: an l10n app's gate draws en and
 # zh-Hans alone.
@@ -158,16 +159,16 @@ for choice in "$@"; do
 	esac
 	# Its gate adds the render tests' pictures to lightbox (`agent-xcode help
 	# render`), here a stand-in ahead of any installed one: it records what it
-	# was given and the pictures there, and answers as lightbox does, or, for
-	# an app in a repository, refuses, which the gate must say in one line and
-	# go on past.
+	# was given and the pictures there, and answers as lightbox does: for an
+	# app in a repository, that a screen changed and no commit describes it,
+	# which must fail its gate at the end, once all else has run.
 	standin="$samples/lightbox"
 	rm -rf "$standin" && mkdir -p "$standin/bin"
 	cat >"$standin/bin/lightbox" <<'STANDIN'
 #!/bin/sh
 printf '%s\n' "$@" >"$LIGHTBOX_STANDIN/args"
 find Tests/Render/out -name '*.png' | sort >"$LIGHTBOX_STANDIN/pictures"
-[ -z "$LIGHTBOX_STANDIN_REFUSE" ] || { echo '{"error":"the stand-in refuses","faults":[]}'; exit 1; }
+[ -z "$LIGHTBOX_STANDIN_UNDESCRIBED" ] || { echo '{"batch":1,"project":"stand-in","images":[],"undescribed":["counter/one"]}'; exit 0; }
 echo '{"batch":1,"project":"stand-in","images":[]}'
 STANDIN
 	chmod +x "$standin/bin/lightbox"
@@ -179,7 +180,7 @@ STANDIN
 	# icon. What it stamps and resolves it puts back when it ends.
 	release() {
 		if ! env -u ASC_KEY_ID -u ASC_ISSUER_ID -u ASC_PRIVATE_KEY_B64 -u APPLE_DEV_TEAM -u APPLE_DEV_P12_B64 -u APPLE_DEV_P12_PASSWORD \
-			PATH="$standin/bin:$PATH" LIGHTBOX_STANDIN="$standin" LIGHTBOX_STANDIN_REFUSE="$in_repo" \
+			PATH="$standin/bin:$PATH" LIGHTBOX_STANDIN="$standin" \
 			target/debug/agent-xcode release v0.0.1 --dry-run --dir "$sample" >"$samples/release.json"; then
 			echo "gate: agent-xcode release --dry-run refused: $(cat "$samples/release.json")" >&2
 			cat "$sample/.build/release/render-all.log" >&2 2>/dev/null || true
@@ -191,9 +192,15 @@ STANDIN
 		fi
 	}
 	if [ -n "$in_repo" ] || [ -n "$gated" ]; then
-		if ! PATH="$standin/bin:$PWD/target/debug:$PATH" LIGHTBOX_STANDIN="$standin" LIGHTBOX_STANDIN_REFUSE="$in_repo" \
-			"$sample/gate.sh" 2>"$samples/gate.err"; then
+		passed=yes
+		PATH="$standin/bin:$PWD/target/debug:$PATH" LIGHTBOX_STANDIN="$standin" LIGHTBOX_STANDIN_UNDESCRIBED="$in_repo" \
+			"$sample/gate.sh" 2>"$samples/gate.err" || passed=
+		if [ -z "$in_repo" ] && [ -z "$passed" ]; then
 			cat "$samples/gate.err" >&2
+			exit 1
+		fi
+		if [ -n "$in_repo" ] && { [ -n "$passed" ] || ! tail -n 1 "$samples/gate.err" | grep -q '^Screen-Change: counter/one: <'; }; then
+			echo "gate: lightbox named counter/one under undescribed, and the sample's gate passed, or failed on something else: $(cat "$samples/gate.err")" >&2
 			exit 1
 		fi
 	else
@@ -225,10 +232,6 @@ STANDIN
 			exit 1
 		fi
 	done
-	if [ -n "$in_repo" ] && ! grep -q '^gate: lightbox add refused the render tests. pictures, so lightbox lacks them; the gate goes on: {"error":"the stand-in refuses"' "$samples/gate.err"; then
-		echo "gate: lightbox refused, and the sample's gate said no line of it: $(cat "$samples/gate.err")" >&2
-		exit 1
-	fi
 	# With l10n, made in en, zh-Hans and de, the gate run on its own drew
 	# English and Simplified Chinese alone, and no row of the longest: every
 	# language is the release's, below (`agent-xcode help l10n`).
