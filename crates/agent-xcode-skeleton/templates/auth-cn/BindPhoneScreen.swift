@@ -7,9 +7,9 @@ struct BindPhoneScreen: View {
     let account: Account
     @State private var phone: PhoneOTPProvider
 
-    init(account: Account) {
+    init(account: Account, now: @escaping @Sendable () -> Date = { Date() }) {
         self.account = account
-        _phone = State(initialValue: PhoneOTPProvider(client: account.client))
+        _phone = State(initialValue: PhoneOTPProvider(client: account.client, now: now))
     }
 
     var body: some View {

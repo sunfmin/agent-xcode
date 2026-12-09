@@ -24,6 +24,10 @@ struct InstalledWeChat: WeChatLogin {
 let typedNumber = "13800000000"
 let typedCode = "123456"
 
+/// A clock that stands still, so the wait before another code is drawn the same on every run
+/// (`agent-xcode help render`, "The same picture every run").
+let stopped: @Sendable () -> Date = { Date(timeIntervalSince1970: 1_800_000_000) }
+
 /// The number typed into `form`'s field, its code asked for, then typed, and `confirm` tapped.
 @MainActor
 func enterPhone(on screen: Screen, form: String, confirm: String, backend: FakeAuthBackend, in row: Case) async {
@@ -53,14 +57,13 @@ struct AuthCnRenderTests {
                     on: screen, form: "signIn", confirm: word(.phoneSignIn, in: row.language), backend: backend, in: row)
                 await screen.settle(Settle { _ in account.state != .signedOut })
             },
-            of: { shown(SignInScreen(account: account, methods: [.phone, .wechat, .apple], wechat: nil), in: row) })
+            of: { shown(SignInScreen(account: account, methods: [.phone, .wechat, .apple], wechat: nil, now: stopped), in: row) })
 
         #expect(account.state == .signedIn(user: "u1", provider: "phone"))
         #expect(backend.paths == ["/sms/send", "/auth/phone"])
         #expect(backend.body(of: "/auth/phone") == ["command": "auth", "verb": "phone", "phone": typedNumber, "code": typedCode])
         // The wait before another code, counted down on the button that sent it.
-        let waits = (50...60).map { word(.phoneResendIn($0), in: row.language) }
-        #expect(rendered.words.contains { waits.contains($0) }, "\(rendered.words)")
+        #expect(rendered.words.contains(word(.phoneResendIn(60), in: row.language)), "\(rendered.words)")
         #expect(
             Set(rendered.identifiers)
                 == ["signIn.title", "signIn.body", "signIn.phone", "signIn.send", "signIn.code", "signIn.confirm", "signIn.apple"],
@@ -83,7 +86,7 @@ struct AuthCnRenderTests {
                     on: screen, form: "bindPhone", confirm: word(.bindPhone, in: row.language), backend: backend, in: row)
                 await screen.settle(Settle { _ in !account.state.needsPhone })
             },
-            of: { shown(BindPhoneScreen(account: account), in: row) })
+            of: { shown(BindPhoneScreen(account: account, now: stopped), in: row) })
 
         #expect(account.state == .signedIn(user: "u1", provider: "wechat"))
         #expect(backend.paths == ["/auth/wechat", "/sms/send", "/account/phone"])

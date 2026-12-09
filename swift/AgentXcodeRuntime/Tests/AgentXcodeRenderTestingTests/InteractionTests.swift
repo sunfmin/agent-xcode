@@ -52,6 +52,24 @@ struct Count: View {
     }
 }
 
+/// A word that moves once 「Go」 is pressed, as a form scrolls to the field typed into: it waits 40
+/// ms, then moves for `seconds`. What the screen says never changes.
+struct Gliding: View {
+    let seconds: Double
+    @State private var went: Date?
+
+    var body: some View {
+        VStack(alignment: .leading) {
+            Button("Go") { went = Date() }
+            TimelineView(.periodic(from: .now, by: 0.01)) { _ in
+                let gone = went.map { min(max(Date().timeIntervalSince($0) - 0.04, 0), seconds) } ?? 0
+                Text("Glider").padding(.leading, gone * 100)
+            }
+        }
+        .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
+    }
+}
+
 @MainActor
 @Suite(.serialized)
 struct InteractionTests {
@@ -84,6 +102,37 @@ struct InteractionTests {
 
         #expect(rendered.identifiers.contains("adder.title"), "\(rendered.identified)")
         #expect(rendered.words.filter { $0 == "Buy milk" }.count == 1, "\(rendered.words)")
+    }
+
+    /// A screen whose words stay the same and still move has not settled: it is drawn where they
+    /// stop, the same on every run.
+    @Test func aScreenStillMovingHasNotSettled() async {
+        var before: CGFloat?
+        let rendered = await render(
+            "glided", size: size, into: pictures,
+            interact: { screen in
+                before = screen.surface.read().elements.first { $0.text == "Glider" }?.frame.minX
+                screen.activate("Go")
+            },
+            of: { Gliding(seconds: 0.5) })
+
+        let moved = zip(rendered.frames(of: "Glider"), [before].compactMap(\.self)).map { $0.minX - $1 }
+        #expect(moved.count == 1 && abs(moved[0] - 50) < 1, "it moves 50 points, and was drawn after \(moved)")
+    }
+
+    /// A screen that never stands still fails the test, naming what moves.
+    @Test func whatNeverStandsStillIsNamed() async {
+        await withKnownIssue {
+            _ = await render(
+                "gliding", size: size, into: pictures,
+                interact: { screen in
+                    screen.activate("Go")
+                    await screen.settle(Settle(limit: .milliseconds(500)))
+                },
+                of: { Gliding(seconds: 2) })
+        } matching: { issue in
+            issue.comments.contains { $0.rawValue.contains("did not settle") && $0.rawValue.contains("still moving: Glider") }
+        }
     }
 
     @Test func aRowsDeleteActionRemovesIt() async {

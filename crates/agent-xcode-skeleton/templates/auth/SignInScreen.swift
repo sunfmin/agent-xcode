@@ -45,11 +45,14 @@ struct SignInScreen: View {
     var wechat: (any WeChatLogin)? = appWeChat
     @State private var phone: PhoneOTPProvider
 
-    init(account: Account, methods: [SignInMethod] = appSignIn, wechat: (any WeChatLogin)? = appWeChat) {
+    init(
+        account: Account, methods: [SignInMethod] = appSignIn, wechat: (any WeChatLogin)? = appWeChat,
+        now: @escaping @Sendable () -> Date = { Date() }
+    ) {
         self.account = account
         self.methods = methods
         self.wechat = wechat
-        _phone = State(initialValue: PhoneOTPProvider(client: account.client))
+        _phone = State(initialValue: PhoneOTPProvider(client: account.client, now: now))
     }
 
 {{/auth-cn}}

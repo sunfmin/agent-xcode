@@ -118,7 +118,9 @@ xcodebuild test -quiet -project {{Name}}.xcodeproj -scheme {{Name}}{{Edition}} \
 # The render tests' pictures, kept in lightbox for a person to look at, when
 # it is on the PATH: each version of each, a new one only when its bytes
 # change (`lightbox add --help`). Neither its absence nor its refusal fails
-# the gate: each is one line, and the gate goes on (`agent-xcode help render`).
+# the gate: each is one line, and the gate goes on. A screen that changed and
+# that no commit describes does, once its picture is kept (`agent-xcode help
+# render`, "Saying what changed").
 if command -v lightbox >/dev/null 2>&1; then
 {{#macos}}
 	# On the Mac they leave the app's sandbox only through the result bundle:
@@ -149,8 +151,14 @@ if command -v lightbox >/dev/null 2>&1; then
 	fi
 {{/*editions}}
 {{/macos}}
-	if ! lightbox add --submitter "agent-xcode gate" Tests/Render/out >"$build/lightbox.json" 2>&1; then
-		echo "gate: lightbox add refused the render tests' pictures, so lightbox lacks them; the gate goes on: $(tr -d '\n' <"$build/lightbox.json")" >&2
+	if ! lightbox add --submitter "agent-xcode gate" Tests/Render/out >"$build/lightbox.json" 2>"$build/lightbox.err"; then
+		echo "gate: lightbox add refused the render tests' pictures, so lightbox lacks them; the gate goes on: $(cat "$build/lightbox.json" "$build/lightbox.err" | tr -d '\n')" >&2
+	elif ! undescribed=$(jq -r '.undescribed // [] | .[]' "$build/lightbox.json" 2>&1); then
+		echo "gate: lightbox add's answer in $build/lightbox.json could not be read, so no screen is held to its text; the gate goes on: $(printf '%s' "$undescribed" | tr -d '\n')" >&2
+	elif [ -n "$undescribed" ]; then
+		echo "gate: these screens changed and no commit says what changed; their pictures are in lightbox. Commit a trailer for each, with \`git commit --allow-empty\` when the change is committed already, and run the gate again (\`lightbox add --help\` says how a text is written; \`agent-xcode help render\` what to do when you changed none):" >&2
+		printf '%s\n' "$undescribed" | sed 's/.*/Screen-Change: &: <what a person sees differ, and why>/' >&2
+		exit 1
 	fi
 else
 	echo "gate: lightbox is not on the PATH, so the render tests' pictures are only in Tests/Render/out; the gate goes on" >&2
