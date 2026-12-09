@@ -1,0 +1,5 @@
+{
+  "mark": "not",
+  "sentence": "iMealAgent ships two editions and promises: \"The overseas app is offered in every storefront but China mainland; the China app in China mainland alone.\"",
+  "source": "docs/adr/0021-an-editions-storefronts-in-its-edition-toml.md:3"
+}

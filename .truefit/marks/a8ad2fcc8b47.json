@@ -1,0 +1,5 @@
+{
+  "mark": "promise",
+  "sentence": "**`render` draws only a screen that has stopped moving**: `Settle` holds the words' frames still, not the words alone.",
+  "source": "docs/adr/0022-a-changed-screen-says-what-changed.md:9"
+}
