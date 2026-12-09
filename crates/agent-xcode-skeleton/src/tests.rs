@@ -961,6 +961,20 @@ fn a_new_app_is_released_by_its_cut() {
     );
 }
 
+/// A new app's nightly tasks end with lightbox's, the gaps in its pictures
+/// and flows (`lightbox next --help`).
+#[test]
+fn a_new_app_s_nightly_tasks_end_with_lightbox_s() {
+    let files = made("ios", "swiftui");
+    let declared = file(&files, "factorium.toml");
+    let tasks = declared
+        .lines()
+        .find(|line| line.starts_with("tasks = "))
+        .unwrap();
+    assert!(tasks.contains(" && lightbox --version && "), "{tasks}");
+    assert!(tasks.ends_with(" && lightbox next --all\""), "{tasks}");
+}
+
 /// Each app target builds its icon, an Icon Composer file, and names it, so
 /// the archive holds the icons and `CFBundleIconName` App Store Connect
 /// refuses a build without (its 90022, 90023 and 90713).
@@ -1250,6 +1264,7 @@ fn in_repo_names_what_the_root_needs() {
         "\".slimfit/baseline.json\"",
         "\"ios-simulator\"",
         "(cd apps && truefit next --all)",
+        "agent-xcode next --all --dir apps && lightbox next --all`",
         "rolesmith use felix/ios-app-coder --into claude-code",
     ] {
         assert!(all.contains(needed), "no {needed} in {all}");

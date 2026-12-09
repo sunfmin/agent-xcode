@@ -33,9 +33,10 @@ steps = ['(eval "$(optokens env apple-dev-signing)"; agent-xcode release $FACTOR
 limit = 3600
 
 # What finds debt, not regressions: each fit files its tasks as issues here,
-# and agent-xcode its own, an older skeleton's files among them as one
-# `agent-xcode upgrade` task (`agent-xcode next --help`).
+# agent-xcode its own, an older skeleton's files among them as one
+# `agent-xcode upgrade` task (`agent-xcode next --help`), and lightbox what is
+# missing of the app's pictures and flows (`lightbox next --help`).
 [idle]
-tasks = "slimfit --version && truefit --version && docfit --version && agent-xcode --version && slimfit next --all && truefit next --all && docfit next --all && agent-xcode next --all"
+tasks = "slimfit --version && truefit --version && docfit --version && agent-xcode --version && lightbox --version && slimfit next --all && truefit next --all && docfit next --all && agent-xcode next --all && lightbox next --all"
 every = 86400
 limit = 3600
