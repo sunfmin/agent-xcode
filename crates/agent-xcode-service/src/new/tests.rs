@@ -3,7 +3,7 @@ use std::path::PathBuf;
 use agent_xcode_core::{Answer, New};
 use agent_xcode_skeleton::{Place, Target};
 
-use super::{new, on_path, place, promises, run, target};
+use super::{new, on_path, place, promises, run, target, to_mark};
 
 /// A directory of its own for one test, empty.
 fn scratch(test: &str) -> PathBuf {
@@ -164,4 +164,43 @@ fn an_app_that_cannot_be_written_writes_nothing_and_says_where_first() {
         findings[0].finding
     );
     assert!(findings[0].fix.contains("writable"), "{}", findings[0].fix);
+}
+
+#[test]
+fn each_unmarked_promise_is_a_finding_that_marks_it_by_its_hash() {
+    let dir = std::path::Path::new("Tally");
+    let findings = to_mark(
+        dir,
+        r#"{"candidates":{"unmarked":[{"hash":"ab12","source":"docs/adr/0001-sync.md:7","sentence":"Sync never loses an edit."}]}}"#,
+        "mark it",
+    );
+    assert_eq!(findings.len(), 1);
+    assert_eq!(
+        findings[0].finding,
+        "truefit finds a promise to mark at docs/adr/0001-sync.md:7: Sync never loses an edit."
+    );
+    assert!(
+        findings[0]
+            .fix
+            .starts_with("`truefit promise --mark ab12 promise` and register it"),
+        "{}",
+        findings[0].fix
+    );
+    assert!(
+        findings[0]
+            .fix
+            .ends_with("or `truefit promise --mark ab12 not`"),
+        "{}",
+        findings[0].fix
+    );
+    let none = to_mark(dir, "{}", "mark it");
+    assert_eq!(none.len(), 1);
+    assert_eq!(none[0].fix, "in Tally, mark it");
+    assert!(
+        none[0]
+            .finding
+            .starts_with("`truefit promise` in Tally answered no candidates"),
+        "{}",
+        none[0].finding
+    );
 }
