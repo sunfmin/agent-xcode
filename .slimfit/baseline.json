@@ -106,6 +106,162 @@
       "test": "agent-xcode-doctor::tests::an_app_behind_the_skeleton_is_debt_and_next_schedules_one_upgrade_beside_another_finding",
       "hash": "750d9469274100b7",
       "reason": "It reads a whole app one skeleton behind through doctor and asserts the debt, the storyboard finding beside it and the one upgrade task; the required-skeleton test calls skeleton_version with a required version, which turns the same file into a finding: the setups judge the same files two ways."
+    },
+    {
+      "suite": "rust",
+      "test": "agent-xcode-skeleton::tests::with_l10n_the_targets_build_the_catalog_and_the_views_name_its_keys",
+      "hash": "20c10300606fc9a4",
+      "reason": "It asserts the project's targets build Localizable.xcstrings and each view names its keys; the seeding test asserts only the catalog's translations. Both plan in milliseconds, so a merge pays no setup back and would hide which of the two failed."
+    },
+    {
+      "suite": "rust",
+      "test": "agent-xcode-skeleton::tests::each_choice_writes_its_own_files_and_every_placeholder_is_filled",
+      "hash": "15b839c7c4e0d2fd",
+      "reason": "It asserts, for every choice of platform and UI, its own files and no placeholder left; the in-repo test asserts what a repository's root keeps. Different requests: a merge would only join two tables."
+    },
+    {
+      "suite": "rust",
+      "test": "agent-xcode-skeleton::tests::add_appstore_writes_what_new_with_appstore_writes_and_names_the_project_by_hand",
+      "hash": "966be182f1c9f8b3",
+      "reason": "It asserts add appstore writes what new --with appstore writes and names the project.yml change made by hand; add store's test asserts store's files. Different capabilities, different requests."
+    },
+    {
+      "suite": "rust",
+      "test": "agent-xcode-skeleton::tests::with_store_writes_a_versioned_store_and_its_tests",
+      "hash": "31fdedc138451d03",
+      "reason": "It asserts the versioned store's schema, plan and tests new writes with store; the pull refusals it overlaps assert refusals of an app without api. Nothing it asserts is in that test."
+    },
+    {
+      "suite": "rust",
+      "test": "agent-xcode-skeleton::tests::a_name_is_refused_when_it_is_no_swift_type_or_shadows_an_import",
+      "hash": "89b166856c1c8c76",
+      "reason": "Its table of names asserts each refusal of a name; the bundle-id test's table asserts refusals of a prefix. Each refusal is its own input and message: one table of both would only rename them."
+    },
+    {
+      "suite": "rust",
+      "test": "agent-xcode-skeleton::tests::add_appstore_to_editions_writes_each_edition_s_listing",
+      "hash": "92eeb61534136b6e",
+      "reason": "It asserts add appstore on an app with editions writes one listing per edition; the leaves-a-file test asserts a file the app has is left and named. Different apps, different outcomes."
+    },
+    {
+      "suite": "rust",
+      "test": "agent-xcode-skeleton::tests::add_store_writes_what_new_with_store_writes",
+      "hash": "69de8b754f1f3b4d",
+      "reason": "It asserts add store writes what new --with store writes; the leaves-a-file test asserts add leaves an existing file and names it. Folding the existing file in would change what add store writes."
+    },
+    {
+      "suite": "rust",
+      "test": "agent-xcode-skeleton::tests::every_app_target_builds_its_icon",
+      "hash": "aee4c566afb48d37",
+      "reason": "It asserts the icon's files and that each app target (1, 1, 2 by platform) names Apps/Icon and AppIcon in project.yml; the each-choice test asserts no such line. Milliseconds of plan per row: a merge saves nothing."
+    },
+    {
+      "suite": "rust",
+      "test": "agent-xcode-skeleton::tests::editions_make_an_app_target_per_edition_and_platform_sharing_the_package",
+      "hash": "b1c122805a322044",
+      "reason": "It asserts the project's targets, schemes, gate and package per edition; the readme test asserts only README's scheme names. Same request, but a merge would join two unrelated documents' checks for microseconds."
+    },
+    {
+      "suite": "rust",
+      "test": "agent-xcode-skeleton::tests::in_repo_the_decision_is_numbered_after_the_repository_s_and_points_from_its_root",
+      "hash": "85b880f00b06ffe2",
+      "reason": "It asserts the in-repo ADR's number after the repository's and its pointers from the root, given a Place; the headed-files test asserts the skeleton's headers. Nothing shared."
+    },
+    {
+      "suite": "rust",
+      "test": "agent-xcode-skeleton::tests::the_decision_names_the_native_framework_of_each_platform_chosen",
+      "hash": "137c3be24853b298",
+      "reason": "It asserts the ADR names UIKit, AppKit or both for native per platform; the each-choice test checks files and placeholders, never the ADR's words."
+    },
+    {
+      "suite": "rust",
+      "test": "agent-xcode-skeleton::tests::with_l10n_seeds_a_catalog_translated_into_each_language",
+      "hash": "fc15e49adb719556",
+      "reason": "It asserts the seeded catalog's translations for each language; the purchase test it overlaps asserts the paywall's buying per platform. Different capabilities."
+    },
+    {
+      "suite": "rust",
+      "test": "agent-xcode-skeleton::tests::add_api_writes_what_new_with_api_writes_and_names_what_is_left",
+      "hash": "b971e80af2ac56fd",
+      "reason": "It asserts add api writes what new --with api writes and names what is left; the leaves-a-file test asserts an existing file is left. Different outcomes of add."
+    },
+    {
+      "suite": "rust",
+      "test": "agent-xcode-skeleton::tests::add_l10n_writes_what_new_with_l10n_writes_and_names_what_is_left",
+      "hash": "d57f52dc0674c303",
+      "reason": "It asserts add l10n writes what new --with l10n writes and names what is left; the leaves-a-file test asserts an existing file is left. Different outcomes of add."
+    },
+    {
+      "suite": "rust",
+      "test": "agent-xcode-skeleton::tests::pull_refuses_no_app_an_app_without_api_and_no_document",
+      "hash": "78bf38bc6cfe752e",
+      "reason": "It asserts pull's three refusals; the rewrite test asserts a successful pull's document and record. Refusals and success need different apps."
+    },
+    {
+      "suite": "rust",
+      "test": "agent-xcode-skeleton::tests::the_readme_names_each_edition_s_schemes",
+      "hash": "8a662c73b4e45454",
+      "reason": "It asserts README names each edition's scheme and the plain app's two; add edition's test asserts the edition's files and record. No README assertion there."
+    },
+    {
+      "suite": "rust",
+      "test": "agent-xcode-skeleton::tests::the_skeleton_s_own_files_are_headed_and_the_gate_runs",
+      "hash": "69349c617829fbde",
+      "reason": "It asserts gate.sh is executable and headed, Layout.swift headed, project.yml unmarked and the gate's schemes; the each-choice test never asserts a header or a mode."
+    },
+    {
+      "suite": "rust",
+      "test": "agent-xcode-skeleton::tests::with_api_keeps_the_document_and_generates_the_client_from_it",
+      "hash": "6fb18716071b4a5d",
+      "reason": "It asserts new --with api keeps the OpenAPI document and generates the client; the pull test asserts pull rewrites it. Different commands' outcomes."
+    },
+    {
+      "suite": "rust",
+      "test": "agent-xcode-skeleton::tests::in_repo_writes_none_of_what_the_root_keeps_and_its_gate_runs_alone",
+      "hash": "fe8d6ee87a006191",
+      "reason": "It asserts in-repo writes none of factorium/slimfit/rolesmith.toml and a gate without slimfit and docfit; the ADR-numbering test asserts only the ADR. Different files of the same plan."
+    },
+    {
+      "suite": "rust",
+      "test": "agent-xcode-skeleton::tests::a_version_is_written_with_its_minor",
+      "hash": "08e5ecd760ee0dc8",
+      "reason": "It asserts min versions 26 and 15.4 written as 26.0 and 15.4 in project.yml and Package.swift; the headed-files test uses the defaults and asserts headers."
+    },
+    {
+      "suite": "rust",
+      "test": "agent-xcode-skeleton::tests::ios_and_macos_make_one_app_target_each_and_the_ipad_none",
+      "hash": "26018011e7b5fd50",
+      "reason": "It asserts the exact list of four targets and the device family 1,2; the version test asserts only the versions."
+    },
+    {
+      "suite": "rust",
+      "test": "agent-xcode-skeleton::tests::the_runtime_is_pinned_to_the_commit",
+      "hash": "9c88c7b8ba76b86b",
+      "reason": "It asserts project.yml pins the runtime package to the commit given; the in-repo test asserts which files are written, never the revision."
+    },
+    {
+      "suite": "rust",
+      "test": "agent-xcode-skeleton::tests::a_block_repeats_once_per_edition_its_sections_as_each_chose",
+      "hash": "2adc858b478b0189",
+      "reason": "It asserts the template's per-edition block on a template of its own; the editions test asserts a whole plan's files. A template's unit test: no setup to share."
+    },
+    {
+      "suite": "rust",
+      "test": "agent-xcode-skeleton::tests::a_header_records_the_hash_of_the_rest",
+      "hash": "64792bccaabf04b6",
+      "reason": "It asserts a header's hash of the text after it, on text of its own; the runtime test asserts project.yml's revision. Nothing shared."
+    },
+    {
+      "suite": "rust",
+      "test": "agent-xcode-skeleton::tests::an_inverted_section_is_kept_while_its_choice_is_not",
+      "hash": "7edfd243dd7d6eff",
+      "reason": "It asserts the template's inverted section on a template of its own; the runtime test asserts project.yml's revision. Nothing shared."
+    },
+    {
+      "suite": "rust",
+      "test": "agent-xcode-skeleton::tests::in_repo_outside_a_git_repository_is_refused",
+      "hash": "3ea50b7e23400a86",
+      "reason": "It asserts plan refuses in_repo with no Place, in memory; the binary test asserts the process exits refused and writes nothing. The pure refusal is what the binary's rests on."
     }
   ],
   "kept_spans": [
