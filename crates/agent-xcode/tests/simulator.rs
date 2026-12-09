@@ -248,27 +248,7 @@ fn two_leases_at_once_get_two_devices_booted_one_after_the_other() {
 }
 
 #[test]
-fn a_lease_of_an_idle_device_answers_while_another_boots() {
-    let host = Host::new("idleboot");
-    let idle = host.lease();
-    let booted = host.dir.join("booted");
-    let booting = held_lease(&host, "booting", &booted, &[]);
-    until("the second device's boot to begin", || {
-        host.calls("began-boot").len() == 2
-    });
-    let (answer, code) = host.run(&["simulator", "release", &idle, "--idle", "120"]);
-    assert_eq!(code, 0, "{answer}");
-    assert_eq!(host.lease(), idle);
-    assert_eq!(host.calls("boot").len(), 1, "{:?}", host.calls(""));
-    fs::write(&booted, "").unwrap();
-    let other = leased(booting);
-    let (answer, code) = host.run(&["simulator", "release", &idle, "--idle", "1"]);
-    assert_eq!(code, 0, "{answer}");
-    host.end(&other);
-}
-
-#[test]
-fn a_lease_waiting_for_a_boot_takes_a_device_released_meanwhile() {
+fn a_lease_takes_an_idle_device_while_another_boots_or_one_released_while_it_waits() {
     let host = Host::new("meanwhile");
     let first = host.lease();
     let booted = host.dir.join("booted");
@@ -276,6 +256,12 @@ fn a_lease_waiting_for_a_boot_takes_a_device_released_meanwhile() {
     until("the second device's boot to begin", || {
         host.calls("began-boot").len() == 2
     });
+    // An idle device is leased at once, the other's boot still running.
+    let (answer, code) = host.run(&["simulator", "release", &first, "--idle", "120"]);
+    assert_eq!(code, 0, "{answer}");
+    assert_eq!(host.lease(), first);
+    assert_eq!(host.calls("boot").len(), 1, "{:?}", host.calls(""));
+    // A lease that came to wait for the boot takes one released meanwhile.
     let waiting = held_lease(&host, "waiting", &booted, &[]);
     until("the third lease to wait for the boot", || {
         host.waits("waiting")
@@ -632,18 +618,30 @@ fn a_pool_s_file_that_does_not_parse_is_refused_with_a_fix_that_fits_and_left_as
 }
 
 #[test]
-fn a_device_that_no_longer_answers_is_deleted_and_replaced() {
+fn a_device_that_no_longer_answers_or_whose_launchd_does_not_is_deleted_and_replaced() {
     let host = Host::new("broken");
-    let udid = host.lease();
-    let (answer, code) = host.run(&["simulator", "release", &udid, "--idle", "120"]);
-    assert_eq!(code, 0, "{answer}");
-    fs::write(host.device(&udid).join("state"), "Shutdown\n").unwrap();
-    let replaced = host.lease();
-    assert_ne!(replaced, udid);
-    assert!(!host.device(&udid).exists());
-    let (status, _) = host.run(&["simulator", "status"]);
-    assert_eq!(status["devices"].as_array().unwrap().len(), 1, "{status}");
-    host.end(&replaced);
+    let mut udid = host.lease();
+    // Shut down; then booted, and listing its apps, but its launchd tells
+    // nothing.
+    for (broken, file, contents) in [
+        ("no longer answers", "state", "Shutdown\n"),
+        ("launchd is silent", "silent", ""),
+    ] {
+        let (answer, code) = host.run(&["simulator", "release", &udid, "--idle", "120"]);
+        assert_eq!(code, 0, "{broken}: {answer}");
+        fs::write(host.device(&udid).join(file), contents).unwrap();
+        let replaced = host.lease();
+        assert_ne!(replaced, udid, "{broken}");
+        assert!(!host.device(&udid).exists(), "{broken}");
+        let (status, _) = host.run(&["simulator", "status"]);
+        assert_eq!(
+            status["devices"].as_array().unwrap().len(),
+            1,
+            "{broken}: {status}"
+        );
+        udid = replaced;
+    }
+    host.end(&udid);
 }
 
 #[test]
@@ -677,20 +675,6 @@ fn a_lease_with_no_ios_runtime_is_refused_with_its_fix() {
         "{answer}"
     );
     assert!(host.calls("create").is_empty());
-}
-
-#[test]
-fn a_device_whose_launchd_does_not_answer_is_deleted_and_replaced() {
-    let host = Host::new("silent");
-    let udid = host.lease();
-    let (answer, code) = host.run(&["simulator", "release", &udid, "--idle", "120"]);
-    assert_eq!(code, 0, "{answer}");
-    // Booted, and listing its apps, but its launchd tells nothing.
-    fs::write(host.device(&udid).join("silent"), "").unwrap();
-    let replaced = host.lease();
-    assert_ne!(replaced, udid);
-    assert!(!host.device(&udid).exists());
-    host.end(&replaced);
 }
 
 #[test]

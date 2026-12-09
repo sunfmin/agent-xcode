@@ -2,8 +2,8 @@
   "suites": {
     "rust": {
       "prod_lines": 13471,
-      "test_lines": 11858,
-      "tests": 309,
+      "test_lines": 11841,
+      "tests": 307,
       "failures": 0,
       "test_seconds": 0.027,
       "covered_lines": 8300,
@@ -40,6 +40,24 @@
       "seconds": 2.6630000000000003,
       "suite_seconds": 27.037,
       "reason": "Its time is the real device's: about 24 real xcrun simctl processes of 0.11 to 0.18s CPU each are nearly all of it (the lease, the app, grant and certificate put on the device, the release's reset, and what the device then holds). Only a real simulator shows that the reset takes them away; the pool's logic is held on a stand-in xcrun by tests/simulator.rs."
+    },
+    {
+      "suite": "rust",
+      "test": "agent-xcode::simulator::a_booting_lease_killed_does_not_block_the_next",
+      "hash": "e34a13f2c145de3a",
+      "reason": "It kills a lease mid-boot while its holder lives and asserts the pool deletes that device and creates another for the next lease; the idle-device test it was set against keeps every lease alive, so folding the kill in would change what that test sees of the pool."
+    },
+    {
+      "suite": "rust",
+      "test": "agent-xcode::simulator::a_lease_leaves_a_device_in_a_state_it_does_not_know_as_it_is",
+      "hash": "df351a8b026841c0",
+      "reason": "It seeds the pool with a device in a state this agent-xcode does not know and asserts it is left as it is; the two-leases test starts from an empty pool and asserts status lists exactly its two devices, which a seeded device would break."
+    },
+    {
+      "suite": "rust",
+      "test": "agent-xcode::simulator::a_boot_slower_than_its_bound_is_refused_naming_the_boot",
+      "hash": "89fec4ef71571cbd",
+      "reason": "Its stand-in's boot never ends (FAKE_XCRUN_BOOTED_WHEN unset), the failed-boot test's refuses at once (FAKE_XCRUN_BOOT_FAILS): one lease cannot run under both, and each asserts its own message and delete count."
     }
   ],
   "kept_spans": [
@@ -82,7 +100,7 @@
   "measured": {
     "rust": {
       "uncovered_lines": 420,
-      "test_seconds": 45.102
+      "test_seconds": 49.204
     }
   }
 }
