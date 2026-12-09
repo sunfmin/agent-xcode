@@ -264,6 +264,16 @@
       "reason": "It asserts plan refuses in_repo with no Place, in memory; the binary test asserts the process exits refused and writes nothing. The pure refusal is what the binary's rests on."
     }
   ],
+  "kept_files": [
+    {
+      "suite": "rust",
+      "file": "crates/agent-xcode-skeleton/src/lib.rs",
+      "prod_lines": 677,
+      "commits_90d": 48,
+      "commits_total": 48,
+      "reason": "Already deep: three entry points, plan, add and add_edition, over seventeen modules, holding only the request's validation (names, platforms, versions, bundle id) they share and the record's fields. Its churn is each capability landing; the two latest changes moved the templates and what a capability is into modules of their own, so a new capability now changes its own module and a line here."
+    }
+  ],
   "kept_spans": [
     {
       "suite": "rust",
