@@ -68,7 +68,7 @@ check = ["test a_push_creates_the_review_details_never_showing_the_password_and_
 name = "store-storefronts-held"
 says = "`push` makes the app's availability the storefronts the file says, and `status` answers them ready only when App Store Connect holds exactly that."
 source = "docs/adr/0021-an-editions-storefronts-in-its-edition-toml.md:6"
-check = ["test an_edition_of_one_storefront_or_of_every_one_but_it_pushes_what_it_says_once", "test a_storefront_that_differs_is_not_ready_and_a_push_changes_it_alone", "test storefronts_apple_adds_later_once_set_otherwise_are_a_persons_to_change"]
+check = ["test an_edition_of_one_storefront_or_of_every_one_but_it_pushes_what_it_says_once_then_what_differs_alone", "test storefronts_apple_adds_later_once_set_otherwise_are_a_persons_to_change"]
 
 [[promise]]
 name = "pool-one-idle"
