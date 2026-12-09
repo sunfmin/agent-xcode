@@ -1,0 +1,26 @@
+{
+  "tip": "617cee6685f2ad5e35285d4fc6858f6fcf87926a",
+  "from": "d934cbd06f93adef74539614b88597d6174fb427",
+  "pool": 3,
+  "drawn": {
+    "rust": [
+      {
+        "name": "crates/agent-xcode-service/src/new.rs:301:5: replace to_mark -> Vec<Finding> with vec![Default::default()]",
+        "outcome": "unviable"
+      },
+      {
+        "name": "crates/agent-xcode-service/src/new.rs:301:5: replace to_mark -> Vec<Finding> with vec![]",
+        "outcome": "killed"
+      },
+      {
+        "name": "crates/agent-xcode-service/src/new.rs:291:5: replace promises -> Vec<Finding> with vec![Default::default()]",
+        "outcome": "unviable"
+      }
+    ]
+  },
+  "failing_unmutated": {
+    "rust": [
+      "agent-xcode::binary::new_in_repo_writes_only_its_directory_and_upgrade_brings_an_old_app_back_to_it"
+    ]
+  }
+}
