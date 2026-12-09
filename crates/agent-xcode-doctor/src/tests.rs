@@ -232,119 +232,112 @@ fn a_package_outside_the_repository_is_none_of_its_own_and_no_drift() {
     }
 }
 
-#[test]
-fn a_ui_framework_imported_in_the_package_drifts_and_in_the_app_does_not() {
-    let source = "import Foundation\n@preconcurrency import struct SwiftUI.Color\n";
-    let kit = "Packages/TallyKit/Sources/TallyKit/Tint.swift";
-    assert_eq!(
-        drifts(&with(app(), kit, source)),
-        vec![drift(Rule::UiImport, kit, Some(2))]
-            .into_iter()
-            .chain([drift(Rule::UnsafeConcurrency, kit, Some(2))])
-            .collect::<Vec<_>>()
-    );
-    assert_eq!(
-        drifts(&with(app(), kit, "import Foundation\n// import UIKit\n")),
-        vec![]
-    );
-    assert_eq!(
-        drifts(&with(app(), "Apps/iOS/Tint.swift", "import UIKit\n")),
-        vec![]
-    );
-}
-
 /// Swift that breaks a rule and Swift that keeps it, each in a file of its
 /// own: every break is laid in one app and every keeping in another, so
 /// each app is read once, and each file is held to its own lines.
 #[test]
 fn swift_that_breaks_a_rule_drifts_at_its_lines_and_swift_that_keeps_it_does_not() {
     let xctest = "import XCTest\n\nfinal class OldTests: XCTestCase {}\n";
-    // Each file's path and text, and the rule and lines it drifts at.
-    type Case<'a> = (&'a str, &'a str, Rule, &'a [usize]);
-    let broken: [Case; 6] = [
+    // Each file's path and text, and the rule and line of each drift in it.
+    type Case<'a> = (&'a str, &'a str, &'a [(Rule, usize)]);
+    let broken: [Case; 7] = [
+        // A UI framework in the package, imported as `@preconcurrency`.
+        (
+            "Packages/TallyKit/Sources/TallyKit/Tint.swift",
+            "import Foundation\n@preconcurrency import struct SwiftUI.Color\n",
+            &[(Rule::UiImport, 2), (Rule::UnsafeConcurrency, 2)],
+        ),
         (
             "Packages/TallyKit/Sources/TallyKit/Box.swift",
             "import Foundation\n\nfinal class Box: @unchecked Sendable {\n    nonisolated(unsafe) static var shared = 0 // read only on the main thread\n}\n",
-            Rule::UnsafeConcurrency,
-            &[3],
+            &[(Rule::UnsafeConcurrency, 3)],
         ),
         (
             "Apps/iOS/Work.swift",
             "func work() {\n    Task.detached { await crunch() }\n    MainActor.assumeIsolated { draw() }\n}\n",
-            Rule::UnsafeConcurrency,
-            &[2, 3],
+            &[(Rule::UnsafeConcurrency, 2), (Rule::UnsafeConcurrency, 3)],
         ),
         (
             "Apps/iOS/Old.swift",
             "import SwiftUI\n\nstruct Old: View {\n    var body: some View {\n        NavigationView { Text(\"a\").foregroundColor(.red) }\n    }\n}\n",
-            Rule::CurrentSwiftui,
-            &[5],
+            &[(Rule::CurrentSwiftui, 5)],
         ),
         (
             "Packages/TallyKit/Tests/TallyKitTests/OldTests.swift",
             xctest,
-            Rule::Xctest,
-            &[1],
+            &[(Rule::Xctest, 1)],
         ),
         (
             "Apps/iOS/Screen.swift",
             "import SwiftUI\n\nstruct Screen: View {\n    @State var count = 0\n    var body: some View {\n        ForEach(items.indices, id: \\.self) { Text(\"\\($0)\") }\n        ForEach(Array(items.enumerated()), id: \\.offset) { Text($0.element) }\n    }\n}\n\nextension EnvironmentValues {\n    @Entry var now = Date()\n    @Entry var id: UUID = UUID()\n    @Entry var model: Model = Model()\n}\n",
-            Rule::SwiftuiState,
-            &[4, 6, 7, 12, 13, 14],
+            &[
+                (Rule::SwiftuiState, 4),
+                (Rule::SwiftuiState, 6),
+                (Rule::SwiftuiState, 7),
+                (Rule::SwiftuiState, 12),
+                (Rule::SwiftuiState, 13),
+                (Rule::SwiftuiState, 14),
+            ],
         ),
         (
             "Apps/iOS/UITests/Journey.swift",
             "import XCTest\n\nfinal class Journey: XCTestCase {\n    func testTabs() {\n        let app = XCUIApplication()\n        app.tabBars.buttons[\"Log\"].tap()\n        app.cells.element(boundBy: 0).tap()\n        app.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.5)).tap()\n    }\n}\n",
-            Rule::UiTestQuery,
-            &[6, 7, 8],
+            &[
+                (Rule::UiTestQuery, 6),
+                (Rule::UiTestQuery, 7),
+                (Rule::UiTestQuery, 8),
+            ],
         ),
     ];
-    let kept: [Case; 6] = [
+    let kept: [Case; 8] = [
+        // A UI framework named in a comment of the package, or imported by
+        // the app.
+        (
+            "Packages/TallyKit/Sources/TallyKit/Tint.swift",
+            "import Foundation\n// import UIKit\n",
+            &[],
+        ),
+        ("Apps/iOS/Tint.swift", "import UIKit\n", &[]),
         (
             "Packages/TallyKit/Sources/TallyKit/Box.swift",
             "import Foundation\n\n// Safe: every access holds `lock`.\nfinal class Box: @unchecked Sendable {\n    /* the lock */\n    nonisolated(unsafe) static var shared = 0\n}\n",
-            Rule::UnsafeConcurrency,
             &[],
         ),
         (
             "Apps/iOS/Work.swift",
             "func work() {\n    // Off the actor: the decode must not inherit its priority.\n    Task.detached { await crunch() }\n    MainActor.assumeIsolated { draw() } // the delegate is called on main\n    // Task.detached was here.\n}\n",
-            Rule::UnsafeConcurrency,
             &[],
         ),
         (
             "Apps/iOS/Old.swift",
             "import XCTest\n\n// NavigationView was here.\nlet shot = XCUIScreen.main.screenshot()\n",
-            Rule::CurrentSwiftui,
             &[],
         ),
-        ("Tests/UI/Journey.swift", xctest, Rule::Xctest, &[]),
+        ("Tests/UI/Journey.swift", xctest, &[]),
         // Its state is kept; its `@StateObject` is another rule's.
         (
             "Apps/iOS/Screen.swift",
             "import SwiftUI\n\nstruct Screen: View {\n    @State private var count = 0\n    @StateObject var legacy = 0 // another rule's\n    var body: some View {\n        ForEach(items) { Text($0.name) }\n        // ForEach(items.indices) is what not to write.\n    }\n}\n\nextension EnvironmentValues {\n    @Entry var spacing: CGFloat = 8\n    @Entry var tint = Color.blue\n    @Entry var model: Model? = nil\n}\n",
-            Rule::CurrentSwiftui,
-            &[5],
+            &[(Rule::CurrentSwiftui, 5)],
         ),
         (
             "Apps/iOS/UITests/Journey.swift",
             "import XCTest\n\nfinal class Journey: XCTestCase {\n    func testTabs() {\n        let app = XCUIApplication()\n        // not app.tabBars: the iPad has none\n        app.buttons[\"tab.log\"].tap()\n    }\n}\n",
-            Rule::UiTestQuery,
             &[],
         ),
     ];
-    for (which, cases) in [("broken", broken), ("kept", kept)] {
+    for (which, cases) in [("broken", &broken[..]), ("kept", &kept[..])] {
         let files = cases
             .iter()
-            .fold(app(), |files, (path, text, _, _)| with(files, path, text));
+            .fold(app(), |files, (path, text, _)| with(files, path, text));
         let mut found = drifts(&files);
-        for (path, _, rule, lines) in cases {
+        for (path, _, drifts) in cases {
             let here: Vec<_> = found.extract_if(.., |(_, file, _)| file == path).collect();
-            let expected: Vec<_> = lines
+            let expected: Vec<_> = drifts
                 .iter()
-                .map(|line| drift(rule, path, Some(*line)))
+                .map(|(rule, line)| drift(*rule, path, Some(*line)))
                 .collect();
-            assert_eq!(here, expected, "{which}: {path}, {rule:?}");
+            assert_eq!(here, expected, "{which}: {path}");
         }
         assert_eq!(found, [], "{which}: a drift in no case's file");
     }

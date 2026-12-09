@@ -917,58 +917,83 @@ fn storefront_changes(answer: &Value) -> Vec<String> {
 }
 
 #[test]
-fn an_edition_of_one_storefront_or_of_every_one_but_it_pushes_what_it_says_once() {
-    for (test, edition, now, offered, later) in [
+fn an_edition_of_one_storefront_or_of_every_one_but_it_pushes_what_it_says_once_then_what_differs_alone()
+ {
+    // The one storefront is the last of more than a page of them: every
+    // page is read.
+    let pages: Vec<String> = (b'A'..=b'J')
+        .flat_map(|a| (b'A'..=b'Z').map(move |b| format!("Z{}{}", char::from(a), char::from(b))))
+        .collect();
+    let pages: Vec<&str> = pages.iter().map(String::as_str).collect();
+    let mut except = None;
+    for (test, edition, territories, now, offered, later) in [
         (
             "storefronts-only",
-            "storefronts = [\"CHN\"]\n",
-            "CHN",
-            vec!["CHN"],
+            "storefronts = [\"ZJZ\"]\n",
+            pages.as_slice(),
+            "ZJZ",
+            vec!["ZJZ"],
             false,
         ),
         (
             "storefronts-except",
             "storefronts_except = [\"CHN\"]\n",
+            &["USA", "CHN", "FRA", "JPN"][..],
             "every storefront but CHN",
             vec!["FRA", "JPN", "USA"],
             true,
         ),
     ] {
-        let host = Host::storefronts(test, edition, &["USA", "CHN", "FRA", "JPN"]);
+        let host = Host::storefronts(test, edition, territories);
         let (ready, said) = host.storefronts_ready();
-        assert_eq!(ready, Some(false));
-        assert!(said.ends_with("| run `agent-xcode store push`"), "{said}");
+        assert_eq!(ready, Some(false), "{test}");
+        assert!(
+            said.ends_with("| run `agent-xcode store push`"),
+            "{test}: {said}"
+        );
 
         let change = format!("info - storefronts: none -> {now}");
         let (dry, code) = host.run(&["store", "push", "--dry-run"]);
-        assert_eq!((code, storefront_changes(&dry)), (0, vec![change.clone()]));
-        assert_eq!(host.availability_writes(), Vec::<String>::new());
+        assert_eq!(
+            (code, storefront_changes(&dry)),
+            (0, vec![change.clone()]),
+            "{test}"
+        );
+        assert_eq!(host.availability_writes(), Vec::<String>::new(), "{test}");
 
         let (pushed, code) = host.run(&["store", "push"]);
-        assert_eq!((code, storefront_changes(&pushed)), (0, vec![change]));
+        assert_eq!(
+            (code, storefront_changes(&pushed)),
+            (0, vec![change]),
+            "{test}"
+        );
         assert_eq!(
             host.offered(),
             (
                 offered.into_iter().map(String::from).collect(),
                 json!(later)
-            )
+            ),
+            "{test}"
         );
-        assert_eq!(host.storefronts_ready(), (Some(true), String::new()));
+        assert_eq!(
+            host.storefronts_ready(),
+            (Some(true), String::new()),
+            "{test}"
+        );
 
         let (again, code) = host.run(&["store", "push"]);
-        assert_eq!((code, changes(&again)), (0, Vec::<String>::new()));
-        assert_eq!(host.availability_writes(), ["POST /v2/appAvailabilities"]);
+        assert_eq!((code, changes(&again)), (0, Vec::<String>::new()), "{test}");
+        assert_eq!(
+            host.availability_writes(),
+            ["POST /v2/appAvailabilities"],
+            "{test}"
+        );
+        except = Some(host);
     }
-}
 
-#[test]
-fn a_storefront_that_differs_is_not_ready_and_a_push_changes_it_alone() {
-    let host = Host::storefronts(
-        "storefronts-differ",
-        "storefronts_except = [\"CHN\"]\n",
-        &["USA", "CHN", "FRA", "JPN"],
-    );
-    host.run(&["store", "push"]);
+    // A storefront that differs from the file is not ready, and a push
+    // changes it alone.
+    let host = except.unwrap();
     let mut held = host.connect();
     held["territoryAvailabilities"]["1-CHN"]["available"] = json!(true);
     held["territoryAvailabilities"]["1-FRA"]["available"] = json!(false);
@@ -1034,19 +1059,6 @@ fn storefronts_apple_adds_later_once_set_otherwise_are_a_persons_to_change() {
     let mut held = host.connect();
     held["appAvailabilities"]["1"]["availableInNewTerritories"] = json!(false);
     host.hold(&held);
-    assert_eq!(host.storefronts_ready(), (Some(true), String::new()));
-}
-
-#[test]
-fn every_page_of_storefronts_is_read() {
-    let all: Vec<String> = (b'A'..=b'J')
-        .flat_map(|a| (b'A'..=b'Z').map(move |b| format!("Z{}{}", char::from(a), char::from(b))))
-        .collect();
-    let all: Vec<&str> = all.iter().map(String::as_str).collect();
-    let host = Host::storefronts("storefronts-pages", "storefronts = [\"ZJZ\"]\n", &all);
-    let (pushed, code) = host.run(&["store", "push"]);
-    assert_eq!(code, 0, "{pushed}");
-    assert_eq!(host.offered(), (vec![String::from("ZJZ")], json!(false)));
     assert_eq!(host.storefronts_ready(), (Some(true), String::new()));
 }
 

@@ -1,8 +1,9 @@
 use std::path::PathBuf;
 
+use agent_xcode_core::{Answer, New};
 use agent_xcode_skeleton::{Place, Target};
 
-use super::{on_path, place, promises, run, target};
+use super::{new, on_path, place, promises, run, target, to_mark};
 
 /// A directory of its own for one test, empty.
 fn scratch(test: &str) -> PathBuf {
@@ -126,5 +127,80 @@ fn a_place_is_the_path_from_the_repository_s_root_even_before_it_exists() {
     assert_eq!(
         found,
         (Some(at("apps")), Some(at("apps/Tally/inner")), None)
+    );
+}
+
+#[test]
+fn an_app_that_cannot_be_written_writes_nothing_and_says_where_first() {
+    let root = scratch("unwritable");
+    let file = root.join("file");
+    std::fs::write(&file, "mine\n").unwrap();
+    let dir = file.join("Tally");
+    let answer = new(&New {
+        name: String::from("Tally"),
+        dir: Some(dir.display().to_string()),
+        platforms: String::from("ios"),
+        ui: String::from("swiftui"),
+        min_ios: String::from("18.0"),
+        min_macos: String::from("15.0"),
+        bundle_id_prefix: String::from("com.example"),
+        with: String::new(),
+        editions: String::new(),
+        languages: String::new(),
+        openapi: String::new(),
+        in_repo: false,
+        dry_run: false,
+    });
+    std::fs::remove_dir_all(&root).unwrap();
+    let Answer::New { written, findings } = answer else {
+        panic!("not a new app's answer: {answer:?}");
+    };
+    assert!(written.is_empty(), "{written:?}");
+    assert!(
+        findings[0]
+            .finding
+            .starts_with(&format!("{} could not be written: ", dir.display())),
+        "{}",
+        findings[0].finding
+    );
+    assert!(findings[0].fix.contains("writable"), "{}", findings[0].fix);
+}
+
+#[test]
+fn each_unmarked_promise_is_a_finding_that_marks_it_by_its_hash() {
+    let dir = std::path::Path::new("Tally");
+    let findings = to_mark(
+        dir,
+        r#"{"candidates":{"unmarked":[{"hash":"ab12","source":"docs/adr/0001-sync.md:7","sentence":"Sync never loses an edit."}]}}"#,
+        "mark it",
+    );
+    assert_eq!(findings.len(), 1);
+    assert_eq!(
+        findings[0].finding,
+        "truefit finds a promise to mark at docs/adr/0001-sync.md:7: Sync never loses an edit."
+    );
+    assert!(
+        findings[0]
+            .fix
+            .starts_with("`truefit promise --mark ab12 promise` and register it"),
+        "{}",
+        findings[0].fix
+    );
+    assert!(
+        findings[0]
+            .fix
+            .ends_with("or `truefit promise --mark ab12 not`"),
+        "{}",
+        findings[0].fix
+    );
+    let none = to_mark(dir, "{}", "mark it");
+    assert_eq!(none.len(), 1);
+    assert_eq!(none[0].fix, "in Tally, mark it");
+    assert!(
+        none[0]
+            .finding
+            .starts_with("`truefit promise` in Tally answered no candidates"),
+        "{}",
+        none[0].finding
     );
 }

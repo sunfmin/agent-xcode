@@ -137,49 +137,6 @@ fn scratch(test: &str) -> std::path::PathBuf {
 }
 
 #[test]
-fn new_with_dry_run_writes_nothing_and_answers_what_it_would() {
-    let root = scratch("new-dry-run");
-    let dir = root.join("Tally");
-    let dir_arg = dir.to_str().unwrap();
-    let (answer, code) = run(binary(&[
-        "new",
-        "Tally",
-        "--dir",
-        dir_arg,
-        "--platforms",
-        "ios,macos",
-        "--ui",
-        "native",
-        "--dry-run",
-    ]));
-    let exists = dir.exists();
-    std::fs::remove_dir_all(&root).unwrap();
-    assert_eq!(code, 0, "{answer}");
-    assert!(!exists, "--dry-run wrote {dir_arg}");
-    let written: Vec<&str> = answer["written"]
-        .as_array()
-        .unwrap()
-        .iter()
-        .map(|path| path.as_str().unwrap())
-        .collect();
-    for path in [
-        "project.yml",
-        "gate.sh",
-        "Packages/TallyKit/Package.swift",
-        "Apps/iOS/CounterViewController.swift",
-        "Apps/macOS/AppDelegate.swift",
-        "Tests/Render/macOS/CounterScreenRenderTests.swift",
-    ] {
-        let path = format!("{dir_arg}/{path}");
-        assert!(
-            written.contains(&path.as_str()),
-            "{path} not in {written:?}"
-        );
-    }
-    assert!(answer["findings"].is_array(), "{answer}");
-}
-
-#[test]
 fn new_refuses_every_fault_at_once_writes_nothing_and_exits_1() {
     let root = scratch("new-refused");
     std::fs::write(root.join("kept"), "mine\n").unwrap();
@@ -1208,43 +1165,6 @@ fn repository(test: &str) -> std::path::PathBuf {
 }
 
 #[test]
-fn new_in_repo_writes_only_into_its_directory_and_names_what_the_root_needs() {
-    let root = repository("new-in-repo");
-    let apps = root.join("apps");
-    let (answer, code) = run(binary(&[
-        "new",
-        "Tally",
-        "--dir",
-        apps.to_str().unwrap(),
-        "--in-repo",
-    ]));
-    let status = git(&root, &["status", "--porcelain", "--untracked-files=all"]);
-    let has = |path: &str| apps.join(path).exists();
-    let found = [
-        has("project.yml"),
-        has("gate.sh"),
-        has(".git"),
-        has("factorium.toml"),
-        has("slimfit.toml"),
-        has("rolesmith.toml"),
-    ];
-    let record = std::fs::read_to_string(apps.join("agent-xcode.toml")).unwrap_or_default();
-    std::fs::remove_dir_all(&root).unwrap();
-    assert_eq!(code, 0, "{answer}");
-    assert_eq!(found, [true, true, false, false, false, false], "{answer}");
-    assert!(record.contains("\nin_repo = true\n"), "{record}");
-    // Every change is under apps/, and staged.
-    for line in status.lines() {
-        assert!(line.starts_with("A  apps/"), "{line} in {status}");
-    }
-    let findings = answer["findings"].to_string();
-    for needed in ["./apps/gate.sh", "docfit init", "felix/ios-app-coder"] {
-        assert!(findings.contains(needed), "no {needed} in {findings}");
-    }
-    assert!(!findings.contains("failed in"), "{findings}");
-}
-
-#[test]
 fn new_in_repo_outside_a_git_repository_is_refused_and_writes_nothing() {
     let root = scratch("new-in-repo-outside");
     let apps = root.join("apps");
@@ -1325,8 +1245,70 @@ fn undeclared(findings: &serde_json::Value) -> bool {
 }
 
 #[cfg(unix)]
+/// What `new --dry-run` of `dir` answered, with no program on the `PATH`:
+/// it writes nothing, answers each file it would, and names each program
+/// its setup or gate runs, once.
+fn dry_run_on_no_path(answer: &serde_json::Value, code: i32, dir: &std::path::Path) {
+    let dir_arg = dir.to_str().unwrap();
+    assert_eq!(code, 0, "{answer}");
+    assert!(!dir.exists(), "--dry-run wrote {dir_arg}");
+    let written: Vec<&str> = answer["written"]
+        .as_array()
+        .unwrap()
+        .iter()
+        .map(|path| path.as_str().unwrap())
+        .collect();
+    for path in [
+        "project.yml",
+        "gate.sh",
+        "Packages/TallyKit/Package.swift",
+        "Apps/iOS/CounterViewController.swift",
+        "Apps/macOS/AppDelegate.swift",
+        "Tests/Render/macOS/CounterScreenRenderTests.swift",
+    ] {
+        let path = format!("{dir_arg}/{path}");
+        assert!(
+            written.contains(&path.as_str()),
+            "{path} not in {written:?}"
+        );
+    }
+    let missing: Vec<(&str, &str)> = answer["findings"]
+        .as_array()
+        .unwrap()
+        .iter()
+        .filter_map(|finding| {
+            let named = finding["finding"].as_str().unwrap();
+            let program =
+                named.strip_suffix("` is not on the PATH: the app's setup or its gate runs it")?;
+            Some((
+                program.trim_start_matches('`'),
+                finding["fix"].as_str().unwrap(),
+            ))
+        })
+        .collect();
+    let programs: Vec<&str> = missing.iter().map(|(program, _)| *program).collect();
+    assert_eq!(
+        programs,
+        [
+            "git",
+            "rolesmith",
+            "docfit",
+            "slimfit",
+            "xcodegen",
+            "xcodebuild",
+            "truefit"
+        ],
+        "{answer}"
+    );
+    assert!(
+        missing.contains(&("xcodegen", "install XcodeGen: `brew install xcodegen`")),
+        "{missing:?}"
+    );
+}
+
 #[test]
-fn new_and_doctor_name_a_resource_the_gate_holds_that_the_hosts_factorium_declares_not() {
+fn new_and_doctor_name_a_resource_the_gate_holds_that_the_hosts_factorium_declares_not_and_a_dry_run_writes_nothing()
+ {
     let declared = r#"{"ios-simulator": {"slots": 1}}"#;
     let mut found = Vec::new();
     for (case, answer) in [
@@ -1343,13 +1325,16 @@ fn new_and_doctor_name_a_resource_the_gate_holds_that_the_hosts_factorium_declar
             "--dir",
             dir.to_str().unwrap(),
             "--platforms",
-            "ios",
+            "ios,macos",
             "--ui",
             "native",
             "--dry-run",
         ]);
         new.env("PATH", &bin);
-        let (new, _) = run(new);
+        let (new, code) = run(new);
+        if case == "none" {
+            dry_run_on_no_path(&new, code, &dir);
+        }
         let app = root.join("app");
         std::fs::create_dir_all(&app).unwrap();
         std::fs::write(
@@ -1383,59 +1368,6 @@ fn new_and_doctor_name_a_resource_the_gate_holds_that_the_hosts_factorium_declar
             ("empty", true, true),
             ("declared", false, false)
         ]
-    );
-}
-
-#[test]
-fn new_names_each_program_its_setup_or_gate_runs_that_is_on_no_path_once() {
-    let root = scratch("missing-programs");
-    let bin = host(&root, None);
-    let dir = root.join("Tally");
-    let mut new = binary(&[
-        "new",
-        "Tally",
-        "--dir",
-        dir.to_str().unwrap(),
-        "--platforms",
-        "ios",
-        "--ui",
-        "native",
-        "--dry-run",
-    ]);
-    new.env("PATH", &bin);
-    let (new, _) = run(new);
-    std::fs::remove_dir_all(&root).unwrap();
-    let missing: Vec<(&str, &str)> = new["findings"]
-        .as_array()
-        .unwrap()
-        .iter()
-        .filter_map(|finding| {
-            let named = finding["finding"].as_str().unwrap();
-            let program =
-                named.strip_suffix("` is not on the PATH: the app's setup or its gate runs it")?;
-            Some((
-                program.trim_start_matches('`'),
-                finding["fix"].as_str().unwrap(),
-            ))
-        })
-        .collect();
-    let programs: Vec<&str> = missing.iter().map(|(program, _)| *program).collect();
-    assert_eq!(
-        programs,
-        [
-            "git",
-            "rolesmith",
-            "docfit",
-            "slimfit",
-            "xcodegen",
-            "xcodebuild",
-            "truefit"
-        ],
-        "{new}"
-    );
-    assert!(
-        missing.contains(&("xcodegen", "install XcodeGen: `brew install xcodegen`")),
-        "{missing:?}"
     );
 }
 
@@ -1475,12 +1407,38 @@ fn a_gate_holding_only_the_host_nothing_or_no_toml_is_no_resource_finding() {
 /// subdirectory: `--dry-run` writes nothing, the run writes back what `new`
 /// wrote and stages it, and a second run writes nothing.
 #[test]
-fn upgrade_brings_an_old_app_back_to_what_new_writes() {
+fn new_in_repo_writes_only_its_directory_and_upgrade_brings_an_old_app_back_to_it() {
     let root = repository("upgrade");
     let apps = root.join("apps");
     let apps_arg = apps.to_str().unwrap();
     let (made, code) = run(binary(&["new", "Tally", "--dir", apps_arg, "--in-repo"]));
     assert_eq!(code, 0, "{made}");
+    // New in a repository writes only into its directory, staged, and names
+    // what the root needs.
+    let has = |path: &str| apps.join(path).exists();
+    assert_eq!(
+        [
+            has("project.yml"),
+            has("gate.sh"),
+            has(".git"),
+            has("factorium.toml"),
+            has("slimfit.toml"),
+            has("rolesmith.toml"),
+        ],
+        [true, true, false, false, false, false],
+        "{made}"
+    );
+    let record = std::fs::read_to_string(apps.join("agent-xcode.toml")).unwrap_or_default();
+    assert!(record.contains("\nin_repo = true\n"), "{record}");
+    let status = git(&root, &["status", "--porcelain", "--untracked-files=all"]);
+    for line in status.lines() {
+        assert!(line.starts_with("A  apps/"), "{line} in {status}");
+    }
+    let findings = made["findings"].to_string();
+    for needed in ["./apps/gate.sh", "docfit init", "felix/ios-app-coder"] {
+        assert!(findings.contains(needed), "no {needed} in {findings}");
+    }
+    assert!(!findings.contains("failed in"), "{findings}");
     git(&root, &["commit", "--quiet", "-m", "new"]);
     let made_at = git(&root, &["rev-parse", "HEAD"]).trim().to_owned();
     let skeleton = format!("skeleton = {}\n", agent_xcode_skeleton::VERSION);

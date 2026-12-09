@@ -1,0 +1,5 @@
+{
+  "mark": "promise",
+  "sentence": "**Two forms**: `storefronts`, these alone, or `storefronts_except`, every one but these, those Apple adds later included.",
+  "source": "docs/adr/0021-an-editions-storefronts-in-its-edition-toml.md:5"
+}

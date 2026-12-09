@@ -1,0 +1,5 @@
+{
+  "mark": "not",
+  "sentence": "**A second `POST /v2/appAvailabilities` over a set availability**: undocumented, and it could only be tried on a live app's sale.",
+  "source": "docs/adr/0021-an-editions-storefronts-in-its-edition-toml.md:12"
+}

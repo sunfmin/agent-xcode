@@ -289,11 +289,16 @@ pub(crate) fn run(dir: &Path, program: &str, args: &[&str], fix: &str) -> Result
 /// the finding that it did not run.
 fn promises(dir: &Path) -> Vec<Finding> {
     let fix = "install truefit (`brew install sunfmin/tap/truefit`), then run `truefit promise` and mark each candidate it lists";
-    let stdout = match run(dir, "truefit", &["promise"], fix) {
-        Ok(stdout) => stdout,
-        Err(finding) => return vec![finding],
-    };
-    let answer: serde_json::Value = serde_json::from_str(&stdout).unwrap_or_default();
+    match run(dir, "truefit", &["promise"], fix) {
+        Ok(stdout) => to_mark(dir, &stdout, fix),
+        Err(finding) => vec![finding],
+    }
+}
+
+/// Each candidate `stdout`, the answer of `truefit promise` in `dir`, lists
+/// unmarked, or the finding that it lists none.
+fn to_mark(dir: &Path, stdout: &str, fix: &str) -> Vec<Finding> {
+    let answer: serde_json::Value = serde_json::from_str(stdout).unwrap_or_default();
     let Some(unmarked) = answer["candidates"]["unmarked"].as_array() else {
         return vec![Finding {
             finding: format!(

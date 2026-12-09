@@ -1082,4 +1082,38 @@ mod tests {
         }
         assert_eq!(flatten(b"no png"), None);
     }
+
+    #[test]
+    fn a_screenshot_is_written_without_alpha_or_refused_naming_why() {
+        let root =
+            std::env::temp_dir().join(format!("agent-xcode-service-opaque-{}", std::process::id()));
+        let _ = fs::remove_dir_all(&root);
+        fs::create_dir_all(&root).unwrap();
+        let raw = root.join("raw.png");
+        let png = root.join("en-US/home.png");
+        fs::write(
+            &raw,
+            encoded(1280, 800, png::ColorType::Rgba, &vec![0; 1280 * 800 * 4]),
+        )
+        .unwrap();
+        let laid = opaque(&raw, &png, Display::Desktop);
+        let header = fs::read(&png).ok().and_then(|bytes| store::png(&bytes));
+        fs::write(root.join("file"), "mine\n").unwrap();
+        let unwritable = opaque(&raw, &root.join("file/home.png"), Display::Desktop);
+        fs::write(&raw, "no png").unwrap();
+        let unreadable = opaque(&raw, &png, Display::Desktop);
+        fs::remove_dir_all(&root).unwrap();
+        assert_eq!(laid, Ok(()));
+        let header = header.unwrap();
+        assert_eq!(
+            (header.width, header.height, header.alpha),
+            (1280, 800, false)
+        );
+        let message = |fault: Result<(), Fault>| fault.unwrap_err().message;
+        assert!(
+            message(unwritable).contains(" could not be written to "),
+            "unwritable"
+        );
+        assert!(message(unreadable).ends_with(" is no PNG this can read"));
+    }
 }
