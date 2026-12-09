@@ -2,8 +2,8 @@
   "suites": {
     "rust": {
       "prod_lines": 13471,
-      "test_lines": 11797,
-      "tests": 304,
+      "test_lines": 11788,
+      "tests": 303,
       "failures": 0,
       "test_seconds": 0.027,
       "covered_lines": 8300,
@@ -94,6 +94,18 @@
       "test": "agent-xcode::binary::a_new_app_s_gate_fails_on_a_refused_lease_and_prints_what_it_answered",
       "hash": "0a3da4d8b19f3938",
       "reason": "It builds a new app and runs its gate with a lease stub that refuses, asserting the gate stops and prints the answer; the in-repo test runs only new. Nothing it asserts is about where new writes."
+    },
+    {
+      "suite": "rust",
+      "test": "agent-xcode-doctor::tests::models_with_no_migration_plan_drift_at_the_first_model",
+      "hash": "77e96736afc0440b",
+      "reason": "Its apps lack StoreMigrationPlan.swift (or hold only a commented plan) and it asserts the one drift falls on the first versioned schema; the unlisted-model test's apps keep their plan and add a model, so laying both in one app would put a second drift on SwiftdataVersion and change what each asserts."
+    },
+    {
+      "suite": "rust",
+      "test": "agent-xcode-doctor::tests::an_app_behind_the_skeleton_is_debt_and_next_schedules_one_upgrade_beside_another_finding",
+      "hash": "750d9469274100b7",
+      "reason": "It reads a whole app one skeleton behind through doctor and asserts the debt, the storyboard finding beside it and the one upgrade task; the required-skeleton test calls skeleton_version with a required version, which turns the same file into a finding: the setups judge the same files two ways."
     }
   ],
   "kept_spans": [
@@ -136,7 +148,7 @@
   "measured": {
     "rust": {
       "uncovered_lines": 420,
-      "test_seconds": 44.689
+      "test_seconds": 43.886
     }
   }
 }
