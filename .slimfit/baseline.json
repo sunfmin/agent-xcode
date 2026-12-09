@@ -299,6 +299,12 @@
       "metric": "uncovered_lines",
       "level": 638.0,
       "reason": "The rise came with release, store, the simulator pool, upgrade, editions and telemetry: source lines grew from 1323 to 13081 and uncovered lines from 104 to 638, a smaller share. Fast tests of the malformed plans, inventories and record, the telemetry command and gray screenshots then took it to 502. About 360 of those are in agent-xcode-service, the effect crate: mostly what it answers when xcodebuild, simctl, App Store Connect or the disk fails. The rest are short spans across the pure crates, some of them const constructors only the compiler runs; the larger ones stay uncovered tasks of their own."
+    },
+    {
+      "suite": "rust",
+      "metric": "test_seconds",
+      "level": 44.689,
+      "reason": "The rise from 0.28s (the skeleton's first landings, 2026-12-04) is 129 landings of features that run the real binary: the simulator pool (leases, boots, reaping, against a stand-in simctl), store push/shots/status/submit against an App Store Connect stand-in, and new/add/upgrade/doctor end to end, 3,400 lines of tests in crates/agent-xcode/tests. The cheap cuts are taken: the redundant store, simulator, binary and doctor tests are merged (measured 49.2s to 43.9s); the slowest left are each a real process or a pool's whole lifecycle."
     }
   ],
   "measured": {
