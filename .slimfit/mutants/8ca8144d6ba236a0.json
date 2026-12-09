@@ -1,0 +1,7 @@
+{
+  "tree": "e70b5a978920686e031a4315f2f3a0feb9d139b6+d1fba762150c532c",
+  "picker": "codex:01a258c9-6bb9-70e1-b534-45561b76ef14:default",
+  "author": "claude-code:f1109799-6e50-5024-8eb5-1ff1440800e6:opus",
+  "none": "The in-repo test already requires the new Lightbox command in the findings, so replacing the entire findings list cannot expose a coverage gap.",
+  "added_lines": 2
+}

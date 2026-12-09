@@ -1,0 +1,17 @@
+{
+  "tip": "e70b5a978920686e031a4315f2f3a0feb9d139b6",
+  "from": "1dc49ff051f968553cbd280bdb02932c4e1c3874",
+  "pool": 2,
+  "drawn": {
+    "rust": [
+      {
+        "name": "crates/agent-xcode-skeleton/src/root.rs:14:5: replace needs -> Vec<Finding> with vec![Default::default()]",
+        "outcome": "unviable"
+      },
+      {
+        "name": "crates/agent-xcode-skeleton/src/root.rs:14:5: replace needs -> Vec<Finding> with vec![]",
+        "outcome": "killed"
+      }
+    ]
+  }
+}
