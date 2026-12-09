@@ -347,6 +347,10 @@ After the run, open each PNG of the screens your change touched. In the hand-in,
 
 The gate keeps them in lightbox when `lightbox` is on its PATH: after the render tests it runs `lightbox add --submitter "agent-xcode gate" Tests/Render/out`, the simulator's pictures there and the Mac's exported from each result bundle into `Tests/Render/out/macOS<edition>` (Off the simulator, below). Each picture is known by the repo's origin and its path, so every worktree shares one history, and a run that draws the same bytes adds no version (`unchanged`); one a test named with `shows` is grouped by its screen and state, its variants folded, by the manifest `render` wrote beside it (Shows, above). Look at them, every version and the change between two, on lightbox's browse pages, where a person reviews them; `lightbox feedback` prints what they said (`lightbox --help`). Without lightbox, or when it refuses, the gate prints one line saying so and goes on: the pictures are then only in `Tests/Render/out` and the result bundles under `.build/gate/`.
 
+### The app's flows
+
+Declare the app's flows as `lightbox help flows` says. A new app's `[idle]` runs `lightbox next --all`, which answers what is missing of its pictures and flows as nightly tasks (`lightbox next --help`).
+
 ### Saying what changed
 
 A screen your change altered needs a text a person reads over its picture: a trailer in the commit's last paragraph, `Screen-Change: <screen>/<state>: <what a person sees differ, and why>` (`lightbox add --help` says how it is written). The gate fails, as its last step, when a screen changed visibly and no commit describes it, printing the trailer each state needs; the pictures are in lightbox by then. Commit the trailers, with `git commit --allow-empty` when the change is committed already, and run the gate again. Nothing is asked of a new picture, or when lightbox is not there, refuses, or is too old to name such states.

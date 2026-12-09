@@ -48,7 +48,7 @@ pub fn needs(new: &New, place: &str) -> Vec<Finding> {
                 "factorium gates the repository by the root's factorium.toml, the one it has",
             ),
             format!(
-                "in the root's factorium.toml, have `[gate]` run the root's `./gate.sh`, its `regenerated` list `\".slimfit/baseline.json\"` and `\".docfit/baseline.json\"`{simulator} and `[idle]`'s `tasks` run `slimfit next --all && docfit next --all && (cd {place} && truefit next --all) && agent-xcode next --all --dir {place}`; a release, a `[cut]` running `agent-xcode release` in {place}, is the root's to add when it ships"
+                "in the root's factorium.toml, have `[gate]` run the root's `./gate.sh`, its `regenerated` list `\".slimfit/baseline.json\"` and `\".docfit/baseline.json\"`{simulator} and `[idle]`'s `tasks` run `slimfit next --all && docfit next --all && (cd {place} && truefit next --all) && agent-xcode next --all --dir {place} && lightbox next --all`; a release, a `[cut]` running `agent-xcode release` in {place}, is the root's to add when it ships"
             ),
         ),
         finding(
