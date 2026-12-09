@@ -60,6 +60,15 @@
       "function": "each_platform (closure)",
       "hash": "df4112e03e393697",
       "reason": "Uploads each exported archive to the app record its bundle identifier names: it runs only after xcodebuild archived and exported a signed package, and asks App Store Connect for the app's id through curl. connect::app_id, which reads that answer into the id or the refusal, has fast tests of its own; what is left needs a Signing (whose drop rewrites the user's keychain search list) and the real service."
+    },
+    {
+      "suite": "rust",
+      "file": "crates/agent-xcode-skeleton/src/store/review.rs",
+      "start": 79,
+      "end": 90,
+      "function": "Detail::new",
+      "hash": "c4227a9d22a934d2",
+      "reason": "Detail::new and Detail::contact are const fns that only the Detail consts call: the compiler evaluates them, so no run records their lines. What they decide, each detail's key, attribute, kind and source, is asserted by review's tests reading and writing every attribute (store/review/tests.rs); a test calling them at run time would only repeat their fields."
     }
   ],
   "kept_levels": [
