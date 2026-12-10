@@ -262,6 +262,12 @@
       "test": "agent-xcode-skeleton::tests::in_repo_outside_a_git_repository_is_refused",
       "hash": "3ea50b7e23400a86",
       "reason": "It asserts plan refuses in_repo with no Place, in memory; the binary test asserts the process exits refused and writes nothing. The pure refusal is what the binary's rests on."
+    },
+    {
+      "suite": "rust",
+      "test": "agent-xcode::binary::a_new_app_s_gate_fails_on_a_changed_screen_no_commit_describes",
+      "hash": "d56835402ebf4b03",
+      "reason": "It checks the gate on lightbox's answers (undescribed screens fail it with each Screen-Change trailer; none described, no lightbox, its refusal and no JSON each pass with one line); the refused-lease test asserts only that a refused lease fails the gate before building. No assertion maps, and each stubbed_gate call makes an app of its own, so a merge pays no setup once."
     }
   ],
   "kept_files": [
