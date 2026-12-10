@@ -387,6 +387,14 @@
       "commits_90d": 55,
       "commits_total": 55,
       "reason": "The binary's thin edge, as agent-cli shapes it: clap's commands with their help, which is the tool's manual, mapped to a Request, handed to the service and printed as one JSON answer. Most of its lines are help text; its churn is a command or flag gaining words, which belongs here and nowhere else."
+    },
+    {
+      "suite": "rust",
+      "file": "crates/agent-xcode-service/src/store.rs",
+      "prod_lines": 943,
+      "commits_90d": 13,
+      "commits_total": 13,
+      "reason": "Deep enough: the effect half of `agent-xcode store`, one public fn store() behind which push, status, submit, publish and shots read the app's store/ and call App Store Connect. What differs, what is sent and how answers read are the skeleton's store module (and its storefronts, review and ready submodules), each with fast tests; this file only sequences reads and requests. Its churn is new store materials (storefronts, review details, screenshots) landing at their one home; splitting it per action would add pass-throughs sharing Client, app_id and editions."
     }
   ],
   "kept_spans": [
