@@ -1,0 +1,7 @@
+{
+  "tree": "d8a2b85f940fa69509b47083950c59085e8f9d74+d1fba762150c532c",
+  "picker": "codex:01a26147-e3b3-7393-8d6b-e74b013ea676:default",
+  "author": "claude-code:14eb80e2-8268-55e1-96dd-6c7cf3cba626:opus",
+  "none": "Slimfit lists no candidates because the behavioral changes are in shell scripts and the Rust source change only bumps the skeleton version.",
+  "added_lines": 1
+}
