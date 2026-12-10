@@ -326,6 +326,15 @@
       "function": "screenshots (closure)",
       "hash": "15248e85755e1566",
       "reason": "Refuses a screenshot push (not a dry run) whose locale has no App Store Connect listing to file the set under. It is reached only inside store::push, after Client::call has asked App Store Connect, through openssl and curl, for the version's localizations and screenshot sets; push has no seam a fast test can enter without those processes. The binary's store tests reach push only through the spawned real binary on the curl stand-in, the slow path the repo already pays for."
+    },
+    {
+      "suite": "rust",
+      "file": "crates/agent-xcode-service/src/connect.rs",
+      "start": 179,
+      "end": 186,
+      "function": "Client::send (closure)",
+      "hash": "dd041f35e1d7586b",
+      "reason": "The refusal when curl fails to send a part of an upload to the URL App Store Connect's reservation gave: it is reached only by running curl against that upload host and it failing. Client has no seam below curl; connect::upload, which orders the parts and reads their answers, has fast tests of its own, so what is left is the real program's exit."
     }
   ],
   "kept_levels": [
