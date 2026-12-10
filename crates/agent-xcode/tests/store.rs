@@ -1025,18 +1025,10 @@ fn an_edition_of_one_storefront_or_of_every_one_but_it_pushes_what_it_says_once_
         ]
     );
     assert_eq!(host.storefronts_ready(), (Some(true), String::new()));
-}
 
-#[test]
-fn storefronts_apple_adds_later_once_set_otherwise_are_a_persons_to_change() {
-    let host = Host::storefronts(
-        "storefronts-later",
-        "storefronts_except = [\"CHN\"]\n",
-        &["USA", "CHN", "FRA"],
-    );
-    host.run(&["store", "push"]);
+    // Once set, the storefronts Apple adds later stay offered when the
+    // edition then names its storefronts: those are a person's to change.
     host.edition("storefronts = [\"CHN\"]\n");
-
     let (ready, said) = host.storefronts_ready();
     assert_eq!(ready, Some(false));
     assert!(
