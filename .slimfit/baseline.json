@@ -2,7 +2,7 @@
   "suites": {
     "rust": {
       "prod_lines": 13471,
-      "test_lines": 11837,
+      "test_lines": 11849,
       "tests": 301,
       "failures": 0,
       "test_seconds": 0.027,
@@ -265,12 +265,6 @@
     },
     {
       "suite": "rust",
-      "test": "agent-xcode::binary::a_new_app_s_gate_fails_on_a_changed_screen_no_commit_describes",
-      "hash": "d56835402ebf4b03",
-      "reason": "It checks the gate on lightbox's answers (undescribed screens fail it with each Screen-Change trailer; none described, no lightbox, its refusal and no JSON each pass with one line); the refused-lease test asserts only that a refused lease fails the gate before building. No assertion maps, and each stubbed_gate call makes an app of its own, so a merge pays no setup once."
-    },
-    {
-      "suite": "rust",
       "test": "agent-xcode-skeleton::upgrade::tests::a_run_killed_midway_is_finished_by_the_next",
       "hash": "072a35653419390a",
       "reason": "It upgrades a run cut short after each of its writes and asserts the next run ends where one run does; the CHOICES test asserts only uninterrupted runs, on an app (ios,macos with api) none of its rows makes."
@@ -495,7 +489,7 @@
   "measured": {
     "rust": {
       "uncovered_lines": 409,
-      "test_seconds": 51.347
+      "test_seconds": 41.793
     }
   }
 }
