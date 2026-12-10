@@ -344,6 +344,15 @@
       "function": "Upload::wait",
       "hash": "fc2f78e531f6fed3",
       "reason": "Upload::wait is the effect adapter of connect::Connect's wait: it polls App Store Connect through curl every POLL (a real sleep) until the build is processed or PROCESSING passes. What each answer means (done, failed, waiting) is connect's read functions, tested fast; what is left is the loop's real sleeps and real requests, which only the real service exercises."
+    },
+    {
+      "suite": "rust",
+      "file": "crates/agent-xcode-service/src/store.rs",
+      "start": 316,
+      "end": 323,
+      "function": "push (closure)",
+      "hash": "9763cb1e2d7c8457",
+      "reason": "The finding that an edition's name, subtitle or privacy policy URL cannot be pushed while every app info is live or in review: it is reached only inside store::push after Client::call has read the app infos from App Store Connect through openssl and curl, and push has no seam a fast test can enter without those processes. store::editable_info, which decides that no info is editable, has fast tests in the skeleton."
     }
   ],
   "kept_levels": [
