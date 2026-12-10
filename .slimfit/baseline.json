@@ -395,6 +395,14 @@
       "commits_90d": 13,
       "commits_total": 13,
       "reason": "Deep enough: the effect half of `agent-xcode store`, one public fn store() behind which push, status, submit, publish and shots read the app's store/ and call App Store Connect. What differs, what is sent and how answers read are the skeleton's store module (and its storefronts, review and ready submodules), each with fast tests; this file only sequences reads and requests. Its churn is new store materials (storefronts, review details, screenshots) landing at their one home; splitting it per action would add pass-throughs sharing Client, app_id and editions."
+    },
+    {
+      "suite": "rust",
+      "file": "crates/agent-xcode-doctor/src/lib.rs",
+      "prod_lines": 579,
+      "commits_90d": 20,
+      "commits_total": 20,
+      "reason": "Deep enough: the crate's whole interface is File, Judged, reads, doctor and tasks, used by the effect crate alone; behind them about twenty rules, already split by kind into committed, dependency, gate, privacy, project, settings, stored, telemetry and written. lib.rs holds the Repo reading, the shared line helpers and the rules too small for a module of their own; its churn is rules being added, each where it belongs."
     }
   ],
   "kept_spans": [
