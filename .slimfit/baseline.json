@@ -335,6 +335,15 @@
       "function": "Client::send (closure)",
       "hash": "dd041f35e1d7586b",
       "reason": "The refusal when curl fails to send a part of an upload to the URL App Store Connect's reservation gave: it is reached only by running curl against that upload host and it failing. Client has no seam below curl; connect::upload, which orders the parts and reads their answers, has fast tests of its own, so what is left is the real program's exit."
+    },
+    {
+      "suite": "rust",
+      "file": "crates/agent-xcode-service/src/release.rs",
+      "start": 391,
+      "end": 400,
+      "function": "Upload::wait",
+      "hash": "fc2f78e531f6fed3",
+      "reason": "Upload::wait is the effect adapter of connect::Connect's wait: it polls App Store Connect through curl every POLL (a real sleep) until the build is processed or PROCESSING passes. What each answer means (done, failed, waiting) is connect's read functions, tested fast; what is left is the loop's real sleeps and real requests, which only the real service exercises."
     }
   ],
   "kept_levels": [
