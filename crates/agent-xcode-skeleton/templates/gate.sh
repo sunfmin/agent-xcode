@@ -158,6 +158,12 @@ if command -v lightbox >/dev/null 2>&1; then
 	elif [ -n "$undescribed" ]; then
 		echo "gate: these screens changed and no commit says what changed; their pictures are in lightbox. Commit a trailer for each, with \`git commit --allow-empty\` when the change is committed already, and run the gate again (\`lightbox add --help\` says how a text is written; \`agent-xcode help render\` what to do when you changed none):" >&2
 		printf '%s\n' "$undescribed" | sed 's/.*/Screen-Change: &: <what a person sees differ, and why>/' >&2
+		# A lightbox too old to answer `misplaced` leaves it out: nothing more.
+		misplaced=$(jq -r '.misplaced // [] | .[] | "commit \(.commit): Screen-Change: \(.of): \(.text)"' "$build/lightbox.json" 2>/dev/null || true)
+		if [ -n "$misplaced" ]; then
+			echo "gate: these commits hold a Screen-Change line git does not read as a trailer: it must be in the message's last paragraph, with no blank line before the other trailers (Co-Authored-By). Move each into the last paragraph of a commit of its own (\`git commit --allow-empty\`):" >&2
+			printf '%s\n' "$misplaced" >&2
+		fi
 		exit 1
 	fi
 else
