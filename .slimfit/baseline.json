@@ -317,6 +317,15 @@
       "function": "Detail::new",
       "hash": "c4227a9d22a934d2",
       "reason": "Detail::new and Detail::contact are const fns that only the Detail consts call: the compiler evaluates them, so no run records their lines. What they decide, each detail's key, attribute, kind and source, is asserted by review's tests reading and writing every attribute (store/review/tests.rs); a test calling them at run time would only repeat their fields."
+    },
+    {
+      "suite": "rust",
+      "file": "crates/agent-xcode-service/src/store.rs",
+      "start": 524,
+      "end": 533,
+      "function": "screenshots (closure)",
+      "hash": "15248e85755e1566",
+      "reason": "Refuses a screenshot push (not a dry run) whose locale has no App Store Connect listing to file the set under. It is reached only inside store::push, after Client::call has asked App Store Connect, through openssl and curl, for the version's localizations and screenshot sets; push has no seam a fast test can enter without those processes. The binary's store tests reach push only through the spawned real binary on the curl stand-in, the slow path the repo already pays for."
     }
   ],
   "kept_levels": [
