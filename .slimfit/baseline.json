@@ -2,11 +2,11 @@
   "suites": {
     "rust": {
       "prod_lines": 13471,
-      "test_lines": 11788,
-      "tests": 303,
+      "test_lines": 11837,
+      "tests": 301,
       "failures": 0,
       "test_seconds": 0.027,
-      "covered_lines": 8300,
+      "covered_lines": 8311,
       "uncovered_lines": 7
     }
   },
@@ -262,6 +262,105 @@
       "test": "agent-xcode-skeleton::tests::in_repo_outside_a_git_repository_is_refused",
       "hash": "3ea50b7e23400a86",
       "reason": "It asserts plan refuses in_repo with no Place, in memory; the binary test asserts the process exits refused and writes nothing. The pure refusal is what the binary's rests on."
+    },
+    {
+      "suite": "rust",
+      "test": "agent-xcode::binary::a_new_app_s_gate_fails_on_a_changed_screen_no_commit_describes",
+      "hash": "d56835402ebf4b03",
+      "reason": "It checks the gate on lightbox's answers (undescribed screens fail it with each Screen-Change trailer; none described, no lightbox, its refusal and no JSON each pass with one line); the refused-lease test asserts only that a refused lease fails the gate before building. No assertion maps, and each stubbed_gate call makes an app of its own, so a merge pays no setup once."
+    },
+    {
+      "suite": "rust",
+      "test": "agent-xcode-skeleton::upgrade::tests::a_run_killed_midway_is_finished_by_the_next",
+      "hash": "072a35653419390a",
+      "reason": "It upgrades a run cut short after each of its writes and asserts the next run ends where one run does; the CHOICES test asserts only uninterrupted runs, on an app (ios,macos with api) none of its rows makes."
+    },
+    {
+      "suite": "rust",
+      "test": "agent-xcode-skeleton::upgrade::tests::a_superseded_seed_left_as_written_is_rewritten_and_one_changed_is_left",
+      "hash": "e68e0a0bbe91ea81",
+      "reason": "It asserts a seed skeleton 24 wrote is rewritten whole when left as written and left when changed, from an app at skeleton 24; the edited-file test ages an l10n app to skeleton 2 and asserts edited and own files are named, so neither assertion maps and the setups conflict."
+    },
+    {
+      "suite": "rust",
+      "test": "agent-xcode-skeleton::upgrade::tests::an_edited_file_and_the_app_s_own_are_left_and_named",
+      "hash": "f4202ac3de18077b",
+      "reason": "It asserts a file edited under its header and an own file are left and named, and an own file as written is neither; the pin test replaces project.yml of an api app to assert the pin findings, so no assertion maps and the two mutate the app apart."
+    },
+    {
+      "suite": "rust",
+      "test": "agent-xcode-skeleton::auth::tests::add_auth_cn_writes_what_new_writes_and_names_what_auth_wrote",
+      "hash": "e0a4db14cb657a0d",
+      "reason": "It adds auth-cn to an app made with auth and asserts the China files, nothing kept and its four by-hand findings; add_auth adds auth to an l10n app and asserts auth's files and findings: no assertion maps, and the apps they add to differ."
+    },
+    {
+      "suite": "rust",
+      "test": "agent-xcode-skeleton::auth::tests::with_auth_cn_of_one_edition_only_it_links_wechat_and_requires_a_phone",
+      "hash": "50ff389a0bbd023a",
+      "reason": "It asserts auth-cn of the cn edition alone: WeChat and a required phone only in cn's targets, plists and entitlements; the doctor test over its lines asserts drifts of an untranslated purpose string and an overseas SDK, none of these files."
+    },
+    {
+      "suite": "rust",
+      "test": "agent-xcode-skeleton::auth::tests::add_auth_writes_what_new_writes_and_names_the_project_and_the_entries",
+      "hash": "33a5e90e6cb01513",
+      "reason": "It asserts add auth's files equal new's, its by-hand findings and the refusals without l10n or with native; add_consent's test asserts consent's files and catalog findings: no assertion maps, and each adds another capability."
+    },
+    {
+      "suite": "rust",
+      "test": "agent-xcode-skeleton::auth::tests::with_auth_the_entry_signs_in_and_the_package_keeps_the_session",
+      "hash": "b82cbb5c628ec23f",
+      "reason": "It asserts every file, entry, render test, project setting and catalog key auth writes, and none without it, on an app with l10n,auth; the consent test makes l10n,consent,auth and asserts only the order of consent and sign-in, so its setup changes what this one checks."
+    },
+    {
+      "suite": "rust",
+      "test": "agent-xcode-skeleton::auth::tests::an_app_of_one_edition_takes_auth_cn_whole",
+      "hash": "aed0707bee08663b",
+      "reason": "It asserts an app of one edition takes auth-cn whole, WeChatProvider and its Universal Link in Apps/Shared, on iOS alone; add_auth_cn asserts what add writes on iOS and macOS: no assertion maps, and folding it would move it to another app."
+    },
+    {
+      "suite": "rust",
+      "test": "agent-xcode-skeleton::auth::tests::with_consent_the_user_agrees_before_signing_in",
+      "hash": "bff1a26cfb5c4046",
+      "reason": "It asserts consent comes before sign-in in the entries and the Mac's settings hold both; the push test asserts device registration, none of these lines."
+    },
+    {
+      "suite": "rust",
+      "test": "agent-xcode-skeleton::auth::tests::each_edition_has_its_own_ways_to_sign_in",
+      "hash": "e8cf51a5d5cf29ad",
+      "reason": "It asserts each edition's own AppAuth, Info.plist and GoogleSignIn link; the purchase test asserts the paywall's terms and each edition's product group, none of these."
+    },
+    {
+      "suite": "rust",
+      "test": "agent-xcode-skeleton::compliance::tests::add_compliance_writes_what_new_writes_and_names_what_is_left",
+      "hash": "538bc44f43c30ae9",
+      "reason": "It asserts add compliance writes new's files but the declarations, names three by-hand fixes, and that its record then regenerates the declarations; the declarations test asserts how a changed inventory changes them: no assertion maps."
+    },
+    {
+      "suite": "rust",
+      "test": "agent-xcode-skeleton::compliance::tests::with_compliance_the_privacy_settings_reach_a_page_made_from_the_declarations",
+      "hash": "bce984610c1049e7",
+      "reason": "It asserts what new writes with compliance (the files, the settings reaching the page, render tests, catalog) and none of it without; the add test asserts what add writes: they check two commands, and a merge would hide which of them failed."
+    },
+    {
+      "suite": "rust",
+      "test": "agent-xcode-skeleton::compliance::tests::one_edition_takes_the_page_alone",
+      "hash": "099efbd7a1f69fba",
+      "reason": "It asserts one edition alone takes the page; the doctor test over its lines asserts drifts of an untranslated purpose string and an overseas SDK, none of these."
+    },
+    {
+      "suite": "rust",
+      "test": "agent-xcode-skeleton::compliance::tests::the_declarations_follow_the_two_inventories",
+      "hash": "c89d440cb98fd38b",
+      "reason": "It asserts the declarations follow a changed SDK inventory and data inventory, on an app of no editions; the blanks test makes an app of two editions to assert faults and named editions: no assertion maps, and the setups differ."
+    },
+    {
+      "suite": "rust",
+      "test": "agent-xcode::store::an_edition_of_one_storefront_or_of_every_one_but_it_pushes_what_it_says_once_then_what_differs_alone",
+      "kind": "slow-test",
+      "hash": "221e6620c572e2a1",
+      "seconds": 4.003,
+      "suite_seconds": 40.837,
+      "reason": "Its time is real processes: about 15 runs of the real binary (store status, push --dry-run, push), each request in them signed by a real openssl and answered by the perl App Store Connect stand-in (measured 19-26ms a request, startup most of it), and the first case holds 260 storefronts because App Store Connect pages at 200, so every page read is what it checks. The cheap cut is taken: the Apple-adds-later test was folded into it, its host and push paid once. Fewer runs would drop a status, idempotence or drift assertion."
     }
   ],
   "kept_files": [
@@ -288,6 +387,30 @@
       "commits_90d": 55,
       "commits_total": 55,
       "reason": "The binary's thin edge, as agent-cli shapes it: clap's commands with their help, which is the tool's manual, mapped to a Request, handed to the service and printed as one JSON answer. Most of its lines are help text; its churn is a command or flag gaining words, which belongs here and nowhere else."
+    },
+    {
+      "suite": "rust",
+      "file": "crates/agent-xcode-service/src/store.rs",
+      "prod_lines": 943,
+      "commits_90d": 13,
+      "commits_total": 13,
+      "reason": "Deep enough: the effect half of `agent-xcode store`, one public fn store() behind which push, status, submit, publish and shots read the app's store/ and call App Store Connect. What differs, what is sent and how answers read are the skeleton's store module (and its storefronts, review and ready submodules), each with fast tests; this file only sequences reads and requests. Its churn is new store materials (storefronts, review details, screenshots) landing at their one home; splitting it per action would add pass-throughs sharing Client, app_id and editions."
+    },
+    {
+      "suite": "rust",
+      "file": "crates/agent-xcode-doctor/src/lib.rs",
+      "prod_lines": 579,
+      "commits_90d": 20,
+      "commits_total": 20,
+      "reason": "Deep enough: the crate's whole interface is File, Judged, reads, doctor and tasks, used by the effect crate alone; behind them about twenty rules, already split by kind into committed, dependency, gate, privacy, project, settings, stored, telemetry and written. lib.rs holds the Repo reading, the shared line helpers and the rules too small for a module of their own; its churn is rules being added, each where it belongs."
+    },
+    {
+      "suite": "rust",
+      "file": "crates/agent-xcode-skeleton/src/l10n.rs",
+      "prod_lines": 955,
+      "commits_90d": 11,
+      "commits_total": 11,
+      "reason": "Deep enough: about 800 of its lines are data, the catalog's 72 keys and their words in 10 languages (KEYS, LANGUAGES), the one home of the skeleton's words; its code is languages, catalog, keys_of and listed. Its churn is screens gaining words and their translations, which belong in these tables and nowhere else."
     }
   ],
   "kept_spans": [
@@ -317,6 +440,42 @@
       "function": "Detail::new",
       "hash": "c4227a9d22a934d2",
       "reason": "Detail::new and Detail::contact are const fns that only the Detail consts call: the compiler evaluates them, so no run records their lines. What they decide, each detail's key, attribute, kind and source, is asserted by review's tests reading and writing every attribute (store/review/tests.rs); a test calling them at run time would only repeat their fields."
+    },
+    {
+      "suite": "rust",
+      "file": "crates/agent-xcode-service/src/store.rs",
+      "start": 524,
+      "end": 533,
+      "function": "screenshots (closure)",
+      "hash": "15248e85755e1566",
+      "reason": "Refuses a screenshot push (not a dry run) whose locale has no App Store Connect listing to file the set under. It is reached only inside store::push, after Client::call has asked App Store Connect, through openssl and curl, for the version's localizations and screenshot sets; push has no seam a fast test can enter without those processes. The binary's store tests reach push only through the spawned real binary on the curl stand-in, the slow path the repo already pays for."
+    },
+    {
+      "suite": "rust",
+      "file": "crates/agent-xcode-service/src/connect.rs",
+      "start": 179,
+      "end": 186,
+      "function": "Client::send (closure)",
+      "hash": "dd041f35e1d7586b",
+      "reason": "The refusal when curl fails to send a part of an upload to the URL App Store Connect's reservation gave: it is reached only by running curl against that upload host and it failing. Client has no seam below curl; connect::upload, which orders the parts and reads their answers, has fast tests of its own, so what is left is the real program's exit."
+    },
+    {
+      "suite": "rust",
+      "file": "crates/agent-xcode-service/src/release.rs",
+      "start": 391,
+      "end": 400,
+      "function": "Upload::wait",
+      "hash": "fc2f78e531f6fed3",
+      "reason": "Upload::wait is the effect adapter of connect::Connect's wait: it polls App Store Connect through curl every POLL (a real sleep) until the build is processed or PROCESSING passes. What each answer means (done, failed, waiting) is connect's read functions, tested fast; what is left is the loop's real sleeps and real requests, which only the real service exercises."
+    },
+    {
+      "suite": "rust",
+      "file": "crates/agent-xcode-service/src/store.rs",
+      "start": 316,
+      "end": 323,
+      "function": "push (closure)",
+      "hash": "9763cb1e2d7c8457",
+      "reason": "The finding that an edition's name, subtitle or privacy policy URL cannot be pushed while every app info is live or in review: it is reached only inside store::push after Client::call has read the app infos from App Store Connect through openssl and curl, and push has no seam a fast test can enter without those processes. store::editable_info, which decides that no info is editable, has fast tests in the skeleton."
     }
   ],
   "kept_levels": [
@@ -335,8 +494,8 @@
   ],
   "measured": {
     "rust": {
-      "uncovered_lines": 420,
-      "test_seconds": 43.623
+      "uncovered_lines": 409,
+      "test_seconds": 40.837
     }
   }
 }

@@ -145,13 +145,39 @@ const CHOICES: [(&str, &str, &str, bool); 16] = [
     ("ios,macos", "swiftui", "l10n,auth,support|global,cn", false),
 ];
 
-/// An app skeleton 2 made, upgraded, is file for file what `new` writes now,
-/// for each UI, platform and capability, in a repository of its own and in a
-/// subdirectory of one; run again, it writes nothing.
+/// The skeleton's version and the hash of what `new` writes for each of
+/// [`CHOICES`] at it: `upgrade` reads a file as the skeleton's by the version
+/// its record holds, so what `new` writes changes only with the version
+/// (docs/adr/0006-upgrade-brings-an-app-to-the-current-skeleton.md).
+const WRITTEN_AT: (u32, &str) = (33, "dfb6c41fc43c4d5a");
+
+/// What `new` writes for each of [`CHOICES`] changes only with the
+/// skeleton's version, [`WRITTEN_AT`]. An app skeleton 2 made, upgraded, is
+/// file for file what `new` writes now, for each UI, platform and
+/// capability, in a repository of its own and in a subdirectory of one; run
+/// again, it writes nothing.
 #[test]
 fn an_old_app_upgraded_is_what_new_writes_now() {
-    for (platforms, ui, with, in_repo) in CHOICES {
-        let now = made(platforms, ui, with, in_repo);
+    let made: Vec<_> = CHOICES
+        .into_iter()
+        .map(|(platforms, ui, with, in_repo)| {
+            (
+                (platforms, ui, with, in_repo),
+                made(platforms, ui, with, in_repo),
+            )
+        })
+        .collect();
+    let mut all = String::new();
+    for (path, contents) in made.iter().flat_map(|(_, now)| now) {
+        all.push_str(&format!("{path}\0{contents}\0"));
+    }
+    let at = (VERSION, format!("{:016x}", hash(&all)));
+    assert_eq!(
+        (at.0, at.1.as_str()),
+        WRITTEN_AT,
+        "what `new` writes changed at skeleton {VERSION}: raise SKELETON in agent-xcode-core's lib.rs by one, then set WRITTEN_AT to the pair this test answers then"
+    );
+    for ((platforms, ui, with, in_repo), now) in made {
         let old = aged(&now);
         assert_ne!(old, now);
         let Upgraded { files, findings } = upgraded(&old);
@@ -323,26 +349,4 @@ fn skeleton_25_s_counter_render_test_left_as_written_is_rewritten() {
     let taken = upgraded(&old);
     assert_eq!(taken.findings, vec![]);
     assert_eq!(written(&old, &taken.files), now);
-}
-
-/// The skeleton's version and the hash of what `new` writes for each of
-/// [`CHOICES`] at it: `upgrade` reads a file as the skeleton's by the version
-/// its record holds, so what `new` writes changes only with the version
-/// (docs/adr/0006-upgrade-brings-an-app-to-the-current-skeleton.md).
-const WRITTEN_AT: (u32, &str) = (33, "dfb6c41fc43c4d5a");
-
-#[test]
-fn what_new_writes_changes_only_with_the_skeleton_s_version() {
-    let mut all = String::new();
-    for (platforms, ui, with, in_repo) in CHOICES {
-        for (path, contents) in made(platforms, ui, with, in_repo) {
-            all.push_str(&format!("{path}\0{contents}\0"));
-        }
-    }
-    let now = (VERSION, format!("{:016x}", hash(&all)));
-    assert_eq!(
-        (now.0, now.1.as_str()),
-        WRITTEN_AT,
-        "what `new` writes changed at skeleton {VERSION}: raise SKELETON in agent-xcode-core's lib.rs by one, then set WRITTEN_AT to the pair this test answers then"
-    );
 }

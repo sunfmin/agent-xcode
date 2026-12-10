@@ -338,9 +338,10 @@ fn a_broken_sdk_inventory_names_each_fault() {
 
 /// A value of blanks is no value: its fault names what the key holds. An
 /// SDK only some editions link names them, each one of the app's, and the
-/// declarations carry them.
+/// declarations carry them. An inventory of another shape is refused at its
+/// place, each key naming what it holds.
 #[test]
-fn blanks_are_missing_and_named_editions_are_declared() {
+fn blanks_and_another_shape_are_refused_at_their_place_and_named_editions_are_declared() {
     let with = made("ios", WITH, "global,cn").unwrap();
     let record = file(&with, "agent-xcode.toml");
     let sdk = |developer: &str| {
@@ -362,14 +363,6 @@ fn blanks_are_missing_and_named_editions_are_declared() {
         "{}",
         made.contents
     );
-}
-
-/// An inventory of another shape is refused at its place, each key naming
-/// what it holds.
-#[test]
-fn an_sdk_inventory_of_another_shape_is_refused_at_its_place() {
-    let with = made("ios", WITH, "global,cn").unwrap();
-    let record = file(&with, "agent-xcode.toml");
     let refused = |sdks: &str| declared(record, Some(sdks), None).unwrap_err();
     assert_eq!(
         refused("- Maps\n"),
