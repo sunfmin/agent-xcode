@@ -281,6 +281,8 @@ enum Command {
     ///
     /// It answers `{"screens": [{"name": "…", "file": "…", "png": "…", "identifiers": ["…"]}]}`, sorted by name: `name` as `render` was given it (one per row of a test's matrix), `file` the test's file and `png` the picture's, each a path in the repository when it is in it, and `identifiers` each identifier on screen once, in the order the harness walked them, empty when the screen sets none.
     ///
+    /// On disk, `<name>.json` is `{"screen": "…", "file": "…", "elements": [{"identifier": "…", "label": "…"}]}`, `identifier` and `label` each absent when the element has none. Every runtime from commit `75b3c93` (first released in v0.1.5) writes it whole, `file` included; one pinned before it writes only the PNG. An app's pin is the `revision:` under `AgentXcodeRuntime` in its `project.yml` (and, made `--with api`, in `Packages/<Name>Kit/Package.swift`); `git -C <agent-xcode's clone> merge-base --is-ancestor 75b3c93 <revision>` exits 0 for a pin that writes it, and `agent-xcode upgrade` moves one that does not.
+    ///
     /// It refuses, exiting 1: a `--dir` that is no directory (`no_repository`), and one holding no `<name>.json` beside a `<name>.png` (`not_rendered`), whose fix says what to run first.
     #[command(next_help_heading = "Run by the agent", verbatim_doc_comment)]
     Inventory {
