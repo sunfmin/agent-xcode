@@ -113,3 +113,72 @@ fn replace(dir: &Path, file: &File, command: &str) -> std::io::Result<()> {
     put(dir, &beside)?;
     fs::rename(dir.join(&beside.path), dir.join(&file.path))
 }
+
+#[cfg(test)]
+mod tests {
+    use agent_xcode_core::{Add, Answer};
+
+    use super::add;
+
+    /// What `add <capability> [name] --dry-run` answers on the app at `dir`:
+    /// the files it would write and its findings, as `finding` then `fix`.
+    fn dry_run(dir: &std::path::Path, capability: &str, name: &str) -> (Vec<String>, Vec<String>) {
+        let answer = add(&Add {
+            capability: String::from(capability),
+            name: String::from(name),
+            languages: String::from("en"),
+            openapi: String::new(),
+            dir: Some(dir.display().to_string()),
+            dry_run: true,
+        });
+        let Answer::New { written, findings } = answer else {
+            panic!("add {capability} {name} answered no files: {answer:?}");
+        };
+        let findings = findings
+            .into_iter()
+            .map(|found| format!("{} | {}", found.finding, found.fix))
+            .collect();
+        (written, findings)
+    }
+
+    /// A file of a capability or an edition the app has already is left as
+    /// it is, and named with how to take by hand what it lacks: `new
+    /// --with` for a capability, `new --editions` for an edition.
+    #[test]
+    fn a_file_the_app_has_already_is_left_and_named_with_what_new_writes() {
+        for (capability, name, new) in [
+            ("l10n", "", "--with l10n"),
+            ("edition", "cn", "--editions cn"),
+        ] {
+            let dir = std::env::temp_dir().join(format!(
+                "agent-xcode-service-add-{capability}-{}",
+                std::process::id()
+            ));
+            let _ = std::fs::remove_dir_all(&dir);
+            std::fs::create_dir_all(&dir).unwrap();
+            std::fs::write(
+                dir.join("agent-xcode.toml"),
+                "name = \"Tally\"\nplatforms = [\"ios\"]\nui = \"swiftui\"\nskeleton = 3\n",
+            )
+            .unwrap();
+            let (written, _) = dry_run(&dir, capability, name);
+            let own = written
+                .iter()
+                .find(|path| !path.ends_with("agent-xcode.toml"))
+                .unwrap_or_else(|| panic!("add {capability} writes no file of its own"));
+            let own = std::path::PathBuf::from(own);
+            std::fs::create_dir_all(own.parent().unwrap()).unwrap();
+            std::fs::write(&own, "the app's own\n").unwrap();
+            let (rewritten, findings) = dry_run(&dir, capability, name);
+            std::fs::remove_dir_all(&dir).unwrap();
+            let own = own.display().to_string();
+            assert!(!rewritten.contains(&own), "{capability}: {rewritten:?}");
+            assert!(
+                findings.contains(&format!(
+                    "{own} is the app's own, so `add {capability}` left it as it is | compare it with what `agent-xcode new {new}` writes there, and take what it lacks by hand"
+                )),
+                "{capability}: {findings:#?}"
+            );
+        }
+    }
+}
