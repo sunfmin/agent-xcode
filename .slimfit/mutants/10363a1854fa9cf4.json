@@ -1,0 +1,48 @@
+{
+  "tree": "2d2c589989acda88899cf88978832a0e41fe67cb+d1fba762150c532c",
+  "picker": "codex:01a260d0-4e18-77b0-8f9c-20ecb3897016:default",
+  "author": "claude-code:a66eaeeb-6514-5a5d-9fea-5c2f3afe40d2:opus",
+  "picks": {
+    "rust": [
+      {
+        "name": "crates/agent-xcode-skeleton/src/store/storefronts.rs:223:22: replace != with == in differs",
+        "why": "The merged case changes both the named storefronts and the future-offering policy, so the readiness result could stay false even if the policy comparison is inverted.",
+        "outcome": "killed",
+        "first_outcome": "killed"
+      },
+      {
+        "name": "crates/agent-xcode-skeleton/src/store/storefronts.rs:42:28: replace match guard key == EXCEPT with true in Storefronts::read",
+        "why": "The merged test uses recognized storefront keys, so it may miss an unrecognized key being treated as an exclusion list.",
+        "outcome": "killed",
+        "first_outcome": "killed"
+      },
+      {
+        "name": "crates/agent-xcode-skeleton/src/compliance.rs:221:5: replace package -> Option<String> with None",
+        "why": "The merged inventory cases check shape errors, blank fields, and named editions, which could all behave as expected while an SDK package reference goes missing.",
+        "outcome": "killed",
+        "first_outcome": "killed"
+      },
+      {
+        "name": "crates/agent-xcode-skeleton/src/auth.rs:50:5: replace china_needs -> Vec<Fault> with vec![]",
+        "why": "The upgrade matrix hashes successful scaffolds, so removing China auth prerequisite errors could leave both the hash and the upgrade comparisons unchanged.",
+        "outcome": "killed",
+        "first_outcome": "killed"
+      },
+      {
+        "name": "crates/agent-xcode-skeleton/src/edition.rs:138:9: replace && with || in is_edition",
+        "why": "The new add test uses the valid edition name `cn`, leaving room for the weaker check to accept a name that meets only one requirement.",
+        "outcome": "killed",
+        "first_outcome": "killed"
+      }
+    ]
+  },
+  "removed_tests": {
+    "rust": [
+      "crates/agent-xcode-skeleton/src/compliance/tests.rs:343: blanks_are_missing_and_named_editions_are_declared",
+      "crates/agent-xcode-skeleton/src/compliance/tests.rs:370: an_sdk_inventory_of_another_shape_is_refused_at_its_place",
+      "crates/agent-xcode-skeleton/src/upgrade/tests.rs:335: what_new_writes_changes_only_with_the_skeleton_s_version",
+      "crates/agent-xcode/tests/store.rs:1031: storefronts_apple_adds_later_once_set_otherwise_are_a_persons_to_change"
+    ]
+  },
+  "added_lines": 0
+}
