@@ -2,8 +2,8 @@
   "suites": {
     "rust": {
       "prod_lines": 13471,
-      "test_lines": 11842,
-      "tests": 302,
+      "test_lines": 11837,
+      "tests": 301,
       "failures": 0,
       "test_seconds": 0.027,
       "covered_lines": 8311,
@@ -328,6 +328,30 @@
       "test": "agent-xcode-skeleton::auth::tests::each_edition_has_its_own_ways_to_sign_in",
       "hash": "e8cf51a5d5cf29ad",
       "reason": "It asserts each edition's own AppAuth, Info.plist and GoogleSignIn link; the purchase test asserts the paywall's terms and each edition's product group, none of these."
+    },
+    {
+      "suite": "rust",
+      "test": "agent-xcode-skeleton::compliance::tests::add_compliance_writes_what_new_writes_and_names_what_is_left",
+      "hash": "538bc44f43c30ae9",
+      "reason": "It asserts add compliance writes new's files but the declarations, names three by-hand fixes, and that its record then regenerates the declarations; the declarations test asserts how a changed inventory changes them: no assertion maps."
+    },
+    {
+      "suite": "rust",
+      "test": "agent-xcode-skeleton::compliance::tests::with_compliance_the_privacy_settings_reach_a_page_made_from_the_declarations",
+      "hash": "bce984610c1049e7",
+      "reason": "It asserts what new writes with compliance (the files, the settings reaching the page, render tests, catalog) and none of it without; the add test asserts what add writes: they check two commands, and a merge would hide which of them failed."
+    },
+    {
+      "suite": "rust",
+      "test": "agent-xcode-skeleton::compliance::tests::one_edition_takes_the_page_alone",
+      "hash": "099efbd7a1f69fba",
+      "reason": "It asserts one edition alone takes the page; the doctor test over its lines asserts drifts of an untranslated purpose string and an overseas SDK, none of these."
+    },
+    {
+      "suite": "rust",
+      "test": "agent-xcode-skeleton::compliance::tests::the_declarations_follow_the_two_inventories",
+      "hash": "c89d440cb98fd38b",
+      "reason": "It asserts the declarations follow a changed SDK inventory and data inventory, on an app of no editions; the blanks test makes an app of two editions to assert faults and named editions: no assertion maps, and the setups differ."
     }
   ],
   "kept_files": [
@@ -438,7 +462,7 @@
   "measured": {
     "rust": {
       "uncovered_lines": 409,
-      "test_seconds": 44.303
+      "test_seconds": 40.837
     }
   }
 }
