@@ -403,6 +403,14 @@
       "commits_90d": 20,
       "commits_total": 20,
       "reason": "Deep enough: the crate's whole interface is File, Judged, reads, doctor and tasks, used by the effect crate alone; behind them about twenty rules, already split by kind into committed, dependency, gate, privacy, project, settings, stored, telemetry and written. lib.rs holds the Repo reading, the shared line helpers and the rules too small for a module of their own; its churn is rules being added, each where it belongs."
+    },
+    {
+      "suite": "rust",
+      "file": "crates/agent-xcode-skeleton/src/l10n.rs",
+      "prod_lines": 955,
+      "commits_90d": 11,
+      "commits_total": 11,
+      "reason": "Deep enough: about 800 of its lines are data, the catalog's 72 keys and their words in 10 languages (KEYS, LANGUAGES), the one home of the skeleton's words; its code is languages, catalog, keys_of and listed. Its churn is screens gaining words and their translations, which belong in these tables and nowhere else."
     }
   ],
   "kept_spans": [
