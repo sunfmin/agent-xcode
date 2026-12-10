@@ -27,7 +27,7 @@ pub const VERSION: &str = match option_env!("AGENT_XCODE_RELEASE") {
 /// The skeleton's version, recorded in each new app's `agent-xcode.toml`
 /// and in the header of each file that is the skeleton's: raised whenever a
 /// template changes what a new app gets.
-pub const SKELETON: u32 = 33;
+pub const SKELETON: u32 = 34;
 
 /// The oldest skeleton an app may be at and still pass `doctor`: a file of
 /// a skeleton from this one up to [`SKELETON`] is debt, answered on stderr

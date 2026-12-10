@@ -488,7 +488,8 @@ fn a_new_app_s_gate_fails_on_a_refused_lease_and_prints_what_it_answered() {
 }
 
 /// A screen lightbox names under `undescribed` fails the gate, which prints
-/// the trailer each one needs; an answer naming none passes in silence, and
+/// the trailer each one needs, and each `Screen-Change` line it names under
+/// `misplaced` with its commit; an answer naming none passes in silence, and
 /// no lightbox, its refusal and an answer that is no JSON are each one line,
 /// the gate passing. What lightbox says on stderr is no part of its answer.
 #[cfg(unix)]
@@ -508,6 +509,18 @@ fn a_new_app_s_gate_fails_on_a_changed_screen_no_commit_describes() {
         "\nScreen-Change: Tests/Render/out/iOS/a b.png: <",
         "git commit --allow-empty",
         "lightbox add --help",
+    ] {
+        assert!(stderr.contains(said), "no {said:?} in: {stderr}");
+    }
+    assert!(!stderr.contains("last paragraph"), "{stderr}");
+    let (code, stderr) = gate(Some(
+        r#"echo '{"batch":1,"images":[],"undescribed":["counter/one"],"misplaced":[{"commit":"e687b8b","of":"counter/one","text":"the count is bold"}]}'"#,
+    ));
+    assert_eq!(code, Some(1), "{stderr}");
+    for said in [
+        "\nScreen-Change: counter/one: <",
+        "\ncommit e687b8b: Screen-Change: counter/one: the count is bold\n",
+        "last paragraph",
     ] {
         assert!(stderr.contains(said), "no {said:?} in: {stderr}");
     }
