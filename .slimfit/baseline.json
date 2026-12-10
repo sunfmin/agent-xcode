@@ -352,6 +352,15 @@
       "test": "agent-xcode-skeleton::compliance::tests::the_declarations_follow_the_two_inventories",
       "hash": "c89d440cb98fd38b",
       "reason": "It asserts the declarations follow a changed SDK inventory and data inventory, on an app of no editions; the blanks test makes an app of two editions to assert faults and named editions: no assertion maps, and the setups differ."
+    },
+    {
+      "suite": "rust",
+      "test": "agent-xcode::store::an_edition_of_one_storefront_or_of_every_one_but_it_pushes_what_it_says_once_then_what_differs_alone",
+      "kind": "slow-test",
+      "hash": "221e6620c572e2a1",
+      "seconds": 4.003,
+      "suite_seconds": 40.837,
+      "reason": "Its time is real processes: about 15 runs of the real binary (store status, push --dry-run, push), each request in them signed by a real openssl and answered by the perl App Store Connect stand-in (measured 19-26ms a request, startup most of it), and the first case holds 260 storefronts because App Store Connect pages at 200, so every page read is what it checks. The cheap cut is taken: the Apple-adds-later test was folded into it, its host and push paid once. Fewer runs would drop a status, idempotence or drift assertion."
     }
   ],
   "kept_files": [
