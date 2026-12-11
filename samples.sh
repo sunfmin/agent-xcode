@@ -50,6 +50,27 @@ AGENT_XCODE_COMMIT=$commit cargo build --quiet -p agent-xcode
 [ -e "$samples/agent-xcode" ] || ln -s "$PWD" "$samples/agent-xcode"
 
 pinned='^    url: https://github.com/sunfmin/agent-xcode$'
+# What the package's tests said when slimfit last ran them red (its log is in
+# the sample, which the caller removes when it ends): each failing test with
+# its message, then the end of the run, so the gate's own log names them.
+kit_failed() {
+	log="$sample/.slimfit/out/kit/test.log"
+	if [ -f "$log" ] && grep -q '✘\|: error:\| failed' "$log"; then
+		echo "gate: the package's tests failed as slimfit ran them ($log):" >&2
+		grep '✘\|: error:\| failed' "$log" | head -n 40 >&2
+		echo "gate: the end of $log:" >&2
+		tail -n 20 "$log" >&2
+	fi
+}
+# `slimfit init` in the sample, which measures the package's tests into its
+# baseline: red, it names what failed.
+slimfit_init() {
+	if ! (cd "$sample" && slimfit init >"$samples/slimfit.json"); then
+		kit_failed
+		echo "gate: slimfit init in $sample failed: $(cat "$samples/slimfit.json")" >&2
+		exit 1
+	fi
+}
 for choice in "$@"; do
 	gated=
 	case " $choice " in *" gated "*) gated=gated choice=${choice% gated} ;; esac
@@ -145,7 +166,7 @@ for choice in "$@"; do
 		# The app's side: its package's tests call the served backend and
 		# read its answer and a refusal (swift/ApiSample).
 		cp swift/ApiSample/BackendTests.swift "$kit/Tests/SampleKitTests/"
-		(cd "$sample" && slimfit init >"$samples/slimfit.json")
+		slimfit_init
 		git -C "$sample" add --all
 	fi
 	# With support, its package's tests send the support backend at
@@ -153,7 +174,7 @@ for choice in "$@"; do
 	# operator's reply (swift/SupportSample).
 	case $with in *support*)
 		cp swift/SupportSample/SupportBackendTests.swift "$sample/Packages/SampleKit/Tests/SampleKitTests/"
-		(cd "$sample" && slimfit init >"$samples/slimfit.json")
+		slimfit_init
 		git -C "$sample" add --all
 		;;
 	esac
@@ -184,6 +205,7 @@ STANDIN
 			target/debug/agent-xcode release v0.0.1 --dry-run --dir "$sample" >"$samples/release.json"; then
 			echo "gate: agent-xcode release --dry-run refused: $(cat "$samples/release.json")" >&2
 			cat "$sample/.build/release/render-all.log" >&2 2>/dev/null || true
+			kit_failed
 			exit 1
 		fi
 		if ! grep -q '"ran":\["render-all","generate","archive-' "$samples/release.json"; then
@@ -197,6 +219,7 @@ STANDIN
 			"$sample/gate.sh" 2>"$samples/gate.err" || passed=
 		if [ -z "$in_repo" ] && [ -z "$passed" ]; then
 			cat "$samples/gate.err" >&2
+			kit_failed
 			exit 1
 		fi
 		if [ -n "$in_repo" ] && { [ -n "$passed" ] || ! tail -n 1 "$samples/gate.err" | grep -q '^Screen-Change: counter/one: <'; }; then
