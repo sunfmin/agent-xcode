@@ -581,20 +581,6 @@ fn a_malformed_store_is_refused_naming_each_file() {
 }
 
 #[test]
-fn status_answers_each_platforms_newest_version_and_its_state() {
-    let host = Host::new("status");
-    let (answer, code) = host.run(&["store", "status"]);
-    assert_eq!(code, 0, "{answer}");
-    assert_eq!(
-        answer["versions"],
-        json!([
-            {"edition": "main", "platform": "IOS", "version": "1.0", "state": "PREPARE_FOR_SUBMISSION"},
-            {"edition": "main", "platform": "MAC_OS", "version": "0.9", "state": "READY_FOR_DISTRIBUTION"}
-        ])
-    );
-}
-
-#[test]
 fn only_the_owner_submits_for_review_and_never_a_factorium_worker() {
     let host = Host::new("submit");
     let (answer, code) = host.run(&["store", "submit"]);
@@ -767,6 +753,14 @@ fn status_answers_each_material_ready_or_not_with_a_fix_for_each_not_ready() {
 
     let (answer, code) = host.run(&["store", "status"]);
     assert_eq!(code, 0, "{answer}");
+    assert_eq!(
+        answer["versions"],
+        json!([
+            {"edition": "main", "platform": "IOS", "version": "1.0", "state": "PREPARE_FOR_SUBMISSION"},
+            {"edition": "main", "platform": "MAC_OS", "version": "0.9", "state": "READY_FOR_DISTRIBUTION"}
+        ]),
+        "each platform's newest version and its state"
+    );
     let materials: Vec<String> = answer["materials"]
         .as_array()
         .unwrap_or_else(|| panic!("no materials: {answer}"))

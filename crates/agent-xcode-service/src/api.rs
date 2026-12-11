@@ -235,6 +235,27 @@ mod tests {
         assert_eq!(super::first_error("\n"), "it said nothing");
     }
 
+    /// `swift build` that cannot start, here in a directory that is not
+    /// there, is the finding that it could not run, its fix to install Xcode.
+    #[test]
+    fn a_build_that_cannot_start_names_where_and_asks_for_xcode() {
+        let dir =
+            std::env::temp_dir().join(format!("agent-xcode-service-no-dir-{}", std::process::id()));
+        let found = super::build(&dir, "Packages/Backend").unwrap();
+        assert!(
+            found.finding.starts_with(&format!(
+                "`swift build` could not run in {}: ",
+                dir.display()
+            )),
+            "{}",
+            found.finding
+        );
+        assert_eq!(
+            found.fix,
+            "install Xcode 27 or newer, then `xcode-select --switch /Applications/Xcode.app`"
+        );
+    }
+
     /// `fetch` refuses a document lacking either half of what makes it an
     /// OpenAPI 3 document, the other half there.
     #[test]

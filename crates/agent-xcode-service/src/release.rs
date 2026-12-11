@@ -565,4 +565,33 @@ mod tests {
         let unread = format!("{} could not be read: ", package.display());
         assert!(sent.message.starts_with(&unread), "{sent:?}");
     }
+
+    /// A wait begun [`PROCESSING`] ago asks nothing more: the build is
+    /// refused as an upload that failed, saying where it waited, and its fix
+    /// is to release again under a new build number.
+    #[test]
+    fn a_wait_past_processing_is_an_upload_failed_that_asks_for_a_new_build() {
+        let client = Client::open("KEY", "ISSUER", "bm8ga2V5", Refusal::UploadFailed).unwrap();
+        let package = client.key().with_file_name("Tally.pkg");
+        let upload = Upload {
+            client: &client,
+            package: &package,
+            waiting: OnceCell::from(Instant::now().checked_sub(PROCESSING).unwrap()),
+        };
+
+        let waited = upload
+            .wait("/v1/buildUploads/U", |answer| {
+                panic!("nothing was asked, yet it answered {answer}")
+            })
+            .unwrap_err();
+        assert_eq!(waited.code, Refusal::UploadFailed);
+        assert_eq!(
+            waited.message,
+            "App Store Connect was still  at /v1/buildUploads/U after 45 minutes"
+        );
+        assert_eq!(
+            waited.fix,
+            "run `release` again: it stamps a new build number"
+        );
+    }
 }

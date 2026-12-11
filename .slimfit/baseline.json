@@ -2,11 +2,11 @@
   "suites": {
     "rust": {
       "prod_lines": 13471,
-      "test_lines": 11849,
-      "tests": 301,
+      "test_lines": 11906,
+      "tests": 302,
       "failures": 0,
       "test_seconds": 0.027,
-      "covered_lines": 8311,
+      "covered_lines": 8334,
       "uncovered_lines": 7
     }
   },
@@ -355,6 +355,84 @@
       "seconds": 4.003,
       "suite_seconds": 40.837,
       "reason": "Its time is real processes: about 15 runs of the real binary (store status, push --dry-run, push), each request in them signed by a real openssl and answered by the perl App Store Connect stand-in (measured 19-26ms a request, startup most of it), and the first case holds 260 storefronts because App Store Connect pages at 200, so every page read is what it checks. The cheap cut is taken: the Apple-adds-later test was folded into it, its host and push paid once. Fewer runs would drop a status, idempotence or drift assertion."
+    },
+    {
+      "suite": "rust",
+      "test": "agent-xcode::binary::a_new_app_s_gate_fails_on_a_changed_screen_no_commit_describes",
+      "hash": "ce2e8b1786529499",
+      "reason": "Its assertions (Screen-Change trailers printed, misplaced commits named, silence when described, one line when lightbox is absent, refused or unreadable) map to none in a_new_app_s_gate_fails_on_a_refused_lease_and_prints_what_it_answered, which checks only the refused lease; each case runs its own stubbed gate, so a merge pays no setup once and would only hide which behaviour failed."
+    },
+    {
+      "suite": "rust",
+      "test": "agent-xcode-skeleton::push::tests::with_support_a_notification_opens_the_inbox_and_feedback_asks",
+      "hash": "9761fdf4e43d4f46",
+      "reason": "Its inbox and feedback assertions are push-with-support's; the doctor test it runs under asserts no generated push file: each asserts the template text its own feature writes, which the other test, made with other choices, asserts none of."
+    },
+    {
+      "suite": "rust",
+      "test": "agent-xcode-skeleton::push::tests::add_push_writes_what_new_writes_and_names_the_entitlements_and_the_entries",
+      "hash": "1f124861ec9f21f4",
+      "reason": "It checks what add push writes and names by hand; the l10n add test asserts l10n's files: each asserts the template text its own feature writes, which the other test, made with other choices, asserts none of, and each is ~20ms."
+    },
+    {
+      "suite": "rust",
+      "test": "agent-xcode-skeleton::push::tests::with_push_the_device_registers_once_agreed_and_signs_out_unregistered",
+      "hash": "a0a3dd3517f7a947",
+      "reason": "Its assertions (PushServer commands, consent gate, entitlement, APS settings, entry adaptors, sign-out, nothing without push) map to none of with_support_a_notification_opens_the_inbox_and_feedback_asks, which made other choices; a merge would hide which behaviour failed."
+    },
+    {
+      "suite": "rust",
+      "test": "agent-xcode-skeleton::push::tests::each_edition_s_entitlements_have_push",
+      "hash": "9e8a39f403fc9262",
+      "reason": "It checks each edition's entitlements have push; the doctor test asserts no entitlement: each asserts the template text its own feature writes, which the other test, made with other choices, asserts none of."
+    },
+    {
+      "suite": "rust",
+      "test": "agent-xcode-skeleton::support::tests::add_support_writes_what_new_writes_and_names_the_account_and_the_entries",
+      "hash": "88bf942fcd2928b8",
+      "reason": "It checks what add support writes and names by hand; the auth add test asserts auth's files: each asserts the template text its own feature writes, which the other test, made with other choices, asserts none of."
+    },
+    {
+      "suite": "rust",
+      "test": "agent-xcode-skeleton::support::tests::with_support_the_account_reaches_the_feedback_form_and_the_inbox",
+      "hash": "aba9f6c7af8831a5",
+      "reason": "Its assertions (support client, feedback and inbox screens, account links, catalog keys, nothing without support) map to none of the push test with support, which asserts only the inbox route and push ask; merging two features' tests would hide which failed."
+    },
+    {
+      "suite": "rust",
+      "test": "agent-xcode-skeleton::support::tests::each_edition_has_its_own_way_to_reach_support",
+      "hash": "2133ddcf033eadf7",
+      "reason": "It checks each edition's AppSupport.swift; the doctor test asserts none: each asserts the template text its own feature writes, which the other test, made with other choices, asserts none of."
+    },
+    {
+      "suite": "rust",
+      "test": "agent-xcode-skeleton::support::tests::with_telemetry_the_feedback_form_offers_the_log",
+      "hash": "65621c8dc31e3951",
+      "reason": "It checks the feedback form offers the telemetry log; the telemetry endpoint test asserts the endpoint only: each asserts the template text its own feature writes, which the other test, made with other choices, asserts none of."
+    },
+    {
+      "suite": "rust",
+      "test": "agent-xcode-skeleton::purchase::tests::add_purchase_writes_what_new_writes_and_names_the_project_and_the_entries",
+      "hash": "3d6fae6620f39b0c",
+      "reason": "It checks what add purchase writes and names by hand; the auth add test asserts auth's files: each asserts the template text its own feature writes, which the other test, made with other choices, asserts none of."
+    },
+    {
+      "suite": "rust",
+      "test": "agent-xcode-skeleton::purchase::tests::with_purchase_the_backend_judges_each_transaction_and_the_account_reaches_the_paywall",
+      "hash": "a38f8aab787d2ac5",
+      "reason": "Its assertions are what new --with purchase writes (StoreKit client, paywall, account link, catalog); add_purchase checks only that add writes the same files and names what is left: one is new's behaviour, the other add's, and a merge would hide which failed."
+    },
+    {
+      "suite": "rust",
+      "test": "agent-xcode-skeleton::purchase::tests::the_paywall_links_the_consented_terms_and_each_edition_has_its_group",
+      "hash": "b3b2f07aeaf6de49",
+      "reason": "It checks the paywall's consented terms and each edition's subscription group; the doctor test asserts none: each asserts the template text its own feature writes, which the other test, made with other choices, asserts none of."
+    },
+    {
+      "suite": "rust",
+      "test": "agent-xcode-skeleton::purchase::tests::a_mac_app_draws_the_paywall_but_buys_only_in_the_ios_tests",
+      "hash": "4c08c1e7913ddd1e",
+      "reason": "It checks a macOS app has the paywall but no StoreKit tests; the consent test asserts consent's files: each asserts the template text its own feature writes, which the other test, made with other choices, asserts none of."
     }
   ],
   "kept_files": [
@@ -405,6 +483,30 @@
       "commits_90d": 11,
       "commits_total": 11,
       "reason": "Deep enough: about 800 of its lines are data, the catalog's 72 keys and their words in 10 languages (KEYS, LANGUAGES), the one home of the skeleton's words; its code is languages, catalog, keys_of and listed. Its churn is screens gaining words and their translations, which belong in these tables and nowhere else."
+    },
+    {
+      "suite": "rust",
+      "file": "crates/agent-xcode-skeleton/src/telemetry.rs",
+      "prod_lines": 738,
+      "commits_90d": 9,
+      "commits_total": 9,
+      "reason": "Deep already: four entry points (tracked_events, regenerate, collected, events_path) over the whole tracking plan and data inventory reading, their validation with every fault named, and the Swift it generates; its helpers are private, and the churn is new event kinds and checks added behind the same interface."
+    },
+    {
+      "suite": "rust",
+      "file": "crates/agent-xcode-skeleton/src/store.rs",
+      "prod_lines": 656,
+      "commits_90d": 10,
+      "commits_total": 10,
+      "reason": "The pure half of App Store Connect for the store commands: each request path, body and answer parser the service's effects call, tested fast without the network. Folding these into fewer, wider functions would move App Store Connect's shapes into the effect layer, where only the real service tests them; the churn is new materials added one function each."
+    },
+    {
+      "suite": "rust",
+      "file": "crates/agent-xcode-service/src/release.rs",
+      "prod_lines": 439,
+      "commits_90d": 14,
+      "commits_total": 14,
+      "reason": "One public function, release, over signing in a temporary keychain, archiving, exporting, uploading and waiting for processing, with its cleanup on drop; what it decides from App Store Connect's answers lives in the skeleton's connect, tested fast. The churn is steps of that one flow."
     }
   ],
   "kept_spans": [
@@ -455,21 +557,30 @@
     },
     {
       "suite": "rust",
-      "file": "crates/agent-xcode-service/src/release.rs",
-      "start": 391,
-      "end": 400,
-      "function": "Upload::wait",
-      "hash": "fc2f78e531f6fed3",
-      "reason": "Upload::wait is the effect adapter of connect::Connect's wait: it polls App Store Connect through curl every POLL (a real sleep) until the build is processed or PROCESSING passes. What each answer means (done, failed, waiting) is connect's read functions, tested fast; what is left is the loop's real sleeps and real requests, which only the real service exercises."
-    },
-    {
-      "suite": "rust",
       "file": "crates/agent-xcode-service/src/store.rs",
       "start": 316,
       "end": 323,
       "function": "push (closure)",
       "hash": "9763cb1e2d7c8457",
       "reason": "The finding that an edition's name, subtitle or privacy policy URL cannot be pushed while every app info is live or in review: it is reached only inside store::push after Client::call has read the app infos from App Store Connect through openssl and curl, and push has no seam a fast test can enter without those processes. store::editable_info, which decides that no info is editable, has fast tests in the skeleton."
+    },
+    {
+      "suite": "rust",
+      "file": "crates/agent-xcode-skeleton/src/store.rs",
+      "start": 111,
+      "end": 118,
+      "function": "Field::new",
+      "hash": "586dd90c109bec30",
+      "reason": "Field::new is a const fn evaluated only at compile time for the Field constants; no runtime call exists for coverage to record, and the constants' values are asserted by the store tests that use them"
+    },
+    {
+      "suite": "rust",
+      "file": "crates/agent-xcode-service/src/store.rs",
+      "start": 885,
+      "end": 895,
+      "function": "shots (closure)",
+      "hash": "b804b911943bcce5",
+      "reason": "The Shot recorded for each screenshot is reached only after take() ran the app's screenshot test on a leased iOS simulator and opaque() converted its PNG; no seam lets a fast test enter past the simulator. store::shot and store::displays, which decide the path and displays, have fast tests in the skeleton."
     }
   ],
   "kept_levels": [
@@ -488,8 +599,8 @@
   ],
   "measured": {
     "rust": {
-      "uncovered_lines": 409,
-      "test_seconds": 41.793
+      "uncovered_lines": 386,
+      "test_seconds": 51.138
     }
   }
 }
