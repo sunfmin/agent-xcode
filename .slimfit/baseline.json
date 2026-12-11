@@ -483,6 +483,30 @@
       "commits_90d": 11,
       "commits_total": 11,
       "reason": "Deep enough: about 800 of its lines are data, the catalog's 72 keys and their words in 10 languages (KEYS, LANGUAGES), the one home of the skeleton's words; its code is languages, catalog, keys_of and listed. Its churn is screens gaining words and their translations, which belong in these tables and nowhere else."
+    },
+    {
+      "suite": "rust",
+      "file": "crates/agent-xcode-skeleton/src/telemetry.rs",
+      "prod_lines": 738,
+      "commits_90d": 9,
+      "commits_total": 9,
+      "reason": "Deep already: four entry points (tracked_events, regenerate, collected, events_path) over the whole tracking plan and data inventory reading, their validation with every fault named, and the Swift it generates; its helpers are private, and the churn is new event kinds and checks added behind the same interface."
+    },
+    {
+      "suite": "rust",
+      "file": "crates/agent-xcode-skeleton/src/store.rs",
+      "prod_lines": 656,
+      "commits_90d": 10,
+      "commits_total": 10,
+      "reason": "The pure half of App Store Connect for the store commands: each request path, body and answer parser the service's effects call, tested fast without the network. Folding these into fewer, wider functions would move App Store Connect's shapes into the effect layer, where only the real service tests them; the churn is new materials added one function each."
+    },
+    {
+      "suite": "rust",
+      "file": "crates/agent-xcode-service/src/release.rs",
+      "prod_lines": 439,
+      "commits_90d": 14,
+      "commits_total": 14,
+      "reason": "One public function, release, over signing in a temporary keychain, archiving, exporting, uploading and waiting for processing, with its cleanup on drop; what it decides from App Store Connect's answers lives in the skeleton's connect, tested fast. The churn is steps of that one flow."
     }
   ],
   "kept_spans": [
