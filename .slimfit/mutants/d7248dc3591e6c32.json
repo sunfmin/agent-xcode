@@ -1,0 +1,27 @@
+{
+  "tree": "8ddc41f42468d7c90ed4052d1d99bb2d7783b663+d1fba762150c532c",
+  "picker": "codex:01a26618-1eb9-7e81-a167-08d965b9bb9b:default",
+  "author": "claude-code:1181d585-2cb7-5bb9-a8e6-2e7b3e8ca8ae:opus",
+  "picks": {
+    "rust": [
+      {
+        "name": "crates/agent-xcode-service/src/store.rs:671:13: delete field locale from struct Place expression in version_materials",
+        "why": "The merged status test checks version rows and material readiness, so it may miss a version finding that loses its locale.",
+        "outcome": "killed",
+        "first_outcome": "killed"
+      },
+      {
+        "name": "crates/agent-xcode-skeleton/src/store.rs:242:67: replace > with >= in edition",
+        "why": "Valid and overlong fixture values can both behave as expected while text exactly at the character limit is incorrectly refused.",
+        "outcome": "killed",
+        "first_outcome": "killed"
+      }
+    ]
+  },
+  "removed_tests": {
+    "rust": [
+      "crates/agent-xcode/tests/store.rs:584: status_answers_each_platforms_newest_version_and_its_state"
+    ]
+  },
+  "added_lines": 0
+}
