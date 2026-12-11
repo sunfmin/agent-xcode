@@ -28,8 +28,9 @@ slow_limit = 2200
 # is in factorium's queue, not inside its limit.
 resources = ["ios-simulator"]
 # Records a command rewrites whole: on a merge conflict take either side and
-# run it again.
-regenerated = [".slimfit/baseline.json", ".docfit/baseline.json"]
+# run it again. truefit's two are rewritten by slow.sh (`truefit model`,
+# `truefit sim`), as `truefit --help` says under "Its files".
+regenerated = [".slimfit/baseline.json", ".docfit/baseline.json", ".truefit/models/*.json", ".truefit/sim.reached.json"]
 
 # A release, as `agent-cli help release` says: Linux and Windows built here
 # and put on the tap's release, the universal macOS build, then the tap's
