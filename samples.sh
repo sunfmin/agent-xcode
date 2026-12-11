@@ -31,8 +31,8 @@
 # memory; `--with api` reads `<dir>/openapi.json` and its package's tests call
 # the backend at SAMPLE_BACKEND, both made by the caller (gate.sh). An app
 # `--with support`: its package's tests send feedback to the backend at
-# SUPPORT_BACKEND, as SUPPORT_SESSION's user, and answer it as
-# SUPPORT_OPERATOR, all made by the caller (slow.sh).
+# SUPPORT_BACKEND, as a user SUPPORT_OPERATOR signs in, and answer it as
+# SUPPORT_OPERATOR, both made by the caller (slow.sh).
 #
 # It runs on the caller's toolchain (RUSTUP_TOOLCHAIN, as gate.sh sets it).
 set -euo pipefail
