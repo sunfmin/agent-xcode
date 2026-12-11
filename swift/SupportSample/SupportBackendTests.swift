@@ -14,11 +14,18 @@ private func given(_ name: String) throws -> String {
     try #require(ProcessInfo.processInfo.environment[name], "\(name) is unset: agent-xcode's slow gate sets it")
 }
 
-/// The app's client of the served backend, signed in as the session the backend issued.
-private func client() throws -> AuthClient {
-    let session = try JSONDecoder().decode(AuthSession.self, from: Data(try given("SUPPORT_SESSION").utf8))
-    let backend = try #require(URL(string: try given("SUPPORT_BACKEND")))
-    return AuthClient(backend: backend, store: MemoryTokenStore(session))
+/// The session the backend issued, kept as the app keeps it: a client that refreshes it saves the
+/// new pair here. The slow gate issues it at its start, so by this test its access token may be
+/// past its 15 minutes and the first call refreshes it, which uses up the refresh token the
+/// environment holds: every client after shares this store, never that token again
+/// (`refresh_reused` would end the session).
+private func signedIn() throws -> MemoryTokenStore {
+    MemoryTokenStore(try JSONDecoder().decode(AuthSession.self, from: Data(try given("SUPPORT_SESSION").utf8)))
+}
+
+/// The app's client of the served backend, signed in as the session `store` holds.
+private func client(_ store: MemoryTokenStore) throws -> AuthClient {
+    AuthClient(backend: try #require(URL(string: try given("SUPPORT_BACKEND"))), store: store)
 }
 
 /// The operator's `support reply` to `ticket`: its plan, then the plan confirmed.
@@ -43,7 +50,8 @@ private func reply(to ticket: Int64, _ text: String) async throws {
 
 @MainActor
 @Test func feedbackOpensATicketItsConfirmedReplyReachesTheInboxAndAReadHolds() async throws {
-    let app = try client()
+    let session = try signedIn()
+    let app = try client(session)
     let form = FeedbackForm(log: { ["launched", "counted twice"] })
     form.text = "It counts twice."
     form.screenshots = [Data([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a]), Data([0xff, 0xd8, 0xff, 0xe0])]
@@ -66,6 +74,7 @@ private func reply(to ticket: Int64, _ text: String) async throws {
     #expect(inbox.failure == nil)
     #expect(inbox.messages.first { $0.id == replied.id }?.read == true)
     running.cancel()
-    // Read again from the backend, by a client of its own: the mark held there.
-    #expect(try await client().inbox().first { $0.id == replied.id }?.read == true)
+    // Read again from the backend, by a client of its own on the session the app keeps: the mark
+    // held there.
+    #expect(try await client(session).inbox().first { $0.id == replied.id }?.read == true)
 }
