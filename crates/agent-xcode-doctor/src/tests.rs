@@ -1549,6 +1549,29 @@ fn an_untranslated_purpose_string_and_an_overseas_sdk_kept_in_the_country_drift(
         ]
     );
 
+    // A `[residency]` with no inventory to say which SDKs an edition links
+    // drifts at `[residency]`, its fix to take `compliance`.
+    let uninventoried = without(
+        residing(r#""cn""#, r#""GoogleSignIn""#),
+        "sdk-inventory.yaml",
+    );
+    let line = line_with(&text(&uninventoried, "agent-xcode.toml"), "[residency]");
+    assert_eq!(
+        of(Rule::OverseasSdk, &uninventoried),
+        [place("agent-xcode.toml", line)]
+    );
+    let judged = doctor(&uninventoried);
+    let found = judged
+        .findings
+        .iter()
+        .find(|one| one.rule == Rule::OverseasSdk)
+        .unwrap();
+    assert!(found.finding.contains("no sdk-inventory.yaml"), "{found:?}");
+    assert!(
+        found.fix.contains("agent-xcode add compliance"),
+        "{found:?}"
+    );
+
     // An app of one language has nothing to translate it into.
     let one = made("ios", "swiftui", "l10n,consent,auth");
     let info = "Apps/Shared/Info.plist";
