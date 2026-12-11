@@ -35,18 +35,18 @@ backend_pid=
 trap '[ -z "$backend_pid" ] || kill "$backend_pid" 2>/dev/null; rm -rf "$samples"' EXIT
 
 # The support sample's backend: an agent-cli tool made `--with support`,
-# served on loopback against a store of its own, with a user's session its
-# `login` issued and an operator's credential of the role `support`, which
-# the sample's package tests use (swift/SupportSample, `agent-xcode help
-# support`).
+# served on loopback against a store of its own, with an operator's
+# credential of the role `admin`, which the sample's package tests use to
+# sign their user in through its `login`, a session of each test process's
+# own (a refresh token is traded once), and to reply (swift/SupportSample,
+# `agent-xcode help support`).
 backend="$samples/support-backend"
 agent-cli new demo --dir "$backend" --with support --no-release >"$samples/support-backend.json"
 (cd "$backend" && cargo build --quiet -p demo --features serve)
 DEMO_DB="$samples/support.db"
 DEMO_SESSION_KEYS="k1=$(openssl rand -base64 32)"
 export DEMO_DB DEMO_SESSION_KEYS
-SUPPORT_SESSION=$("$backend/target/debug/demo" login --user sample)
-SUPPORT_OPERATOR=$("$backend/target/debug/demo" operator issue --operator gate --role support | sed -n 's/.*"token":"\([^"]*\)".*/\1/p')
+SUPPORT_OPERATOR=$("$backend/target/debug/demo" operator issue --operator gate --role admin | sed -n 's/.*"token":"\([^"]*\)".*/\1/p')
 "$backend/target/debug/demo" serve --listen 127.0.0.1:0 >"$samples/support-serving.json" &
 backend_pid=$!
 for _ in $(seq 50); do
@@ -58,7 +58,7 @@ if [ -z "$SUPPORT_BACKEND" ] || [ -z "$SUPPORT_OPERATOR" ]; then
 	echo "slow: the support backend printed no {\"serving\": …} within 5s, or issued no operator's credential: $(cat "$samples/support-serving.json")" >&2
 	exit 1
 fi
-export SUPPORT_BACKEND SUPPORT_SESSION SUPPORT_OPERATOR
+export SUPPORT_BACKEND SUPPORT_OPERATOR
 
 # The appstore sample runs last: its `store shots` leases a Pro Max and then
 # an iPad, and a lease that creates a device deletes the idle one of another
