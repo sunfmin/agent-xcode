@@ -2,11 +2,11 @@
   "suites": {
     "rust": {
       "prod_lines": 13471,
-      "test_lines": 11849,
-      "tests": 301,
+      "test_lines": 11906,
+      "tests": 302,
       "failures": 0,
       "test_seconds": 0.027,
-      "covered_lines": 8311,
+      "covered_lines": 8334,
       "uncovered_lines": 7
     }
   },
@@ -557,15 +557,6 @@
     },
     {
       "suite": "rust",
-      "file": "crates/agent-xcode-service/src/release.rs",
-      "start": 391,
-      "end": 400,
-      "function": "Upload::wait",
-      "hash": "fc2f78e531f6fed3",
-      "reason": "Upload::wait is the effect adapter of connect::Connect's wait: it polls App Store Connect through curl every POLL (a real sleep) until the build is processed or PROCESSING passes. What each answer means (done, failed, waiting) is connect's read functions, tested fast; what is left is the loop's real sleeps and real requests, which only the real service exercises."
-    },
-    {
-      "suite": "rust",
       "file": "crates/agent-xcode-service/src/store.rs",
       "start": 316,
       "end": 323,
@@ -608,8 +599,8 @@
   ],
   "measured": {
     "rust": {
-      "uncovered_lines": 409,
-      "test_seconds": 41.793
+      "uncovered_lines": 386,
+      "test_seconds": 51.138
     }
   }
 }
