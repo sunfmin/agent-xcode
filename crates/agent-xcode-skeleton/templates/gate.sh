@@ -57,6 +57,15 @@ build=.build/gate
 # its time limit instead of holding the simulator and every gate queued
 # behind it.
 limits="-test-timeouts-enabled YES -default-test-execution-time-allowance 300 -maximum-test-execution-time-allowance 300"
+# A run that fails prints what each failing test recorded, from its result
+# bundle: `-quiet` names the tests alone, and the bundle may be gone by the
+# time anyone reads the log.
+failed() { # <result bundle>
+	xcrun xcresulttool get test-results tests --path "$1" 2>/dev/null |
+		jq -r '.. | objects | select(.nodeType? == "Test Case" and .result? == "Failed") | .name as $test |
+			.. | objects | select(.nodeType? == "Failure Message") | "gate: \($test) failed: \(.name)"' >&2 || true
+	exit 1
+}
 {{#l10n}}
 # The languages the render tests draw: English and Simplified Chinese unless
 # RENDER_LANGUAGES says `all` or names them, comma-separated; xcodebuild hands
@@ -79,7 +88,8 @@ xcodebuild test -quiet -project {{Name}}.xcodeproj -scheme {{Name}}{{Edition}}Ma
 	-skipPackagePluginValidation \
 {{/api}}
 	-derivedDataPath "$build/macos" -clonedSourcePackagesDirPath "$build/packages" \
-	-resultBundlePath "$build/macos{{Edition}}.xcresult" CODE_SIGNING_ALLOWED=NO
+	-resultBundlePath "$build/macos{{Edition}}.xcresult" CODE_SIGNING_ALLOWED=NO ||
+	failed "$build/macos{{Edition}}.xcresult"
 {{/*editions}}
 {{/macos}}
 {{#ios}}
@@ -111,7 +121,8 @@ xcodebuild test -quiet -project {{Name}}.xcodeproj -scheme {{Name}}{{Edition}} \
 	-skipPackagePluginValidation \
 {{/api}}
 	-derivedDataPath "$build/ios" -clonedSourcePackagesDirPath "$build/packages" \
-	-resultBundlePath "$build/ios{{Edition}}.xcresult" CODE_SIGNING_ALLOWED=NO
+	-resultBundlePath "$build/ios{{Edition}}.xcresult" CODE_SIGNING_ALLOWED=NO ||
+	failed "$build/ios{{Edition}}.xcresult"
 {{/*editions}}
 {{/ios}}
 

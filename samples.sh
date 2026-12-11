@@ -262,7 +262,7 @@ STANDIN
 		for title in ${titles:-unnamed}; do
 			[ "$title" != unnamed ] || title=
 			bundle="$sample/.build/gate/ios$title.xcresult"
-			for test in aPurchaseTiedToTheUserIsReportedToTheBackend restoringHandsABackendThatNeverSawThePurchaseWhatTheDeviceHolds aRefundTakesTheEntitlementAway; do
+			for test in aPurchaseTiedToTheUserIsReportedToTheBackend aPurchaseReportedSlowerThanTwentySecondsStillEntitles restoringHandsABackendThatNeverSawThePurchaseWhatTheDeviceHolds aRefundTakesTheEntitlementAway; do
 				if ! xcrun xcresulttool get test-results tests --compact --path "$bundle" | grep -q "\"name\":\"$test()\",[^}]*\"result\":\"Passed\""; then
 					echo "gate: the purchase sample's iOS gate did not pass the StoreKit test $test: see $bundle" >&2
 					exit 1

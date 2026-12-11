@@ -1,4 +1,5 @@
 import Foundation
+import Observation
 import StoreKit
 import StoreKitTest
 import Synchronization
@@ -53,22 +54,49 @@ final class SignedTransactionServer: EntitlementServer {
     }
 }
 
+/// Whether a listener got a purchase yet.
+final class Delivered: Sendable {
+    private let state = Mutex(false)
+
+    var yet: Bool { state.withLock { $0 } }
+
+    func mark() { state.withLock { $0 = true } }
+}
+
+/// A backend slower than any budget the tests once held to: it answers each report only after
+/// `delay`.
+struct SlowServer: EntitlementServer {
+    let server = SignedTransactionServer()
+    let delay: Duration
+
+    func report(_ jws: String) async throws -> [Entitlement] {
+        try await Task.sleep(for: delay)
+        return try await server.report(jws)
+    }
+
+    func entitlements() async throws -> [Entitlement] { try await server.entitlements() }
+}
+
 /// StoreKit 2 against the StoreKit configuration Tests/StoreKit/{{Name}}.storekit, on a
 /// simulator with no account and no dialog: a purchase reported, restored, and refunded
 /// (`agent-xcode help purchases`). Each is bought by the session, as a store view, Ask to Buy or
 /// another device buys, and reaches the app through `Transaction.updates`: StoreKit's in-app
 /// purchase waits, the first time a test process calls it, on a sheet no test can answer. A test
-/// that still waits fails within a minute rather than holding the simulator.
+/// that still waits fails within three minutes rather than holding the simulator.
 @MainActor
-@Suite(.serialized, .timeLimit(.minutes(1)))
+@Suite(.serialized, .timeLimit(.minutes(3)))
 struct PurchaseStoreKitTests {
     let session: SKTestSession
 
-    init() throws {
+    /// Whether this test process's StoreKit has delivered a purchase to a listener yet.
+    private static var delivering = false
+
+    init() async throws {
         session = try SKTestSession(configurationFileNamed: "{{Name}}")
         session.resetToDefaultState()
         session.disableDialogs = true
         session.askToBuyEnabled = false
+        try await Self.untilDelivering(session)
         session.clearTransactions()
     }
 
@@ -77,31 +105,46 @@ struct PurchaseStoreKitTests {
         let entitlements = EntitlementStore(client: StoreKitPurchaseClient())
         let running = Task { await entitlements.start(server: server, user: "u1") }
         defer { running.cancel() }
-        try await until { entitlements.confirmed }
+        try await until("confirmed by the backend") { entitlements.confirmed }
 
         let token = try #require(entitlements.appAccountToken)
         try await session.buyProduct(identifier: "pro.monthly", options: [.appAccountToken(token)])
-        try await until { entitlements.isEntitled }
+        try await until("entitled") { entitlements.isEntitled }
 
         #expect(entitlements.products == ["pro.monthly"])
         #expect(entitlements.confirmed)
         #expect(server.reported.map(\.appAccountToken) == [token.uuidString.lowercased()])
     }
 
+    /// The tests wait on the store, not on a clock: a report slower than the twenty seconds they
+    /// once allowed still entitles.
+    @Test func aPurchaseReportedSlowerThanTwentySecondsStillEntitles() async throws {
+        let server = SlowServer(delay: .seconds(21))
+        let entitlements = EntitlementStore(client: StoreKitPurchaseClient())
+        let running = Task { await entitlements.start(server: server, user: "u1") }
+        defer { running.cancel() }
+        try await until("confirmed by the backend") { entitlements.confirmed }
+
+        try await session.buyProduct(identifier: "pro.monthly", options: [])
+        try await until("entitled") { entitlements.isEntitled }
+
+        #expect(server.server.reported.count == 1)
+    }
+
     @Test func restoringHandsABackendThatNeverSawThePurchaseWhatTheDeviceHolds() async throws {
         // Bought, reported and finished by the app on another device, whose backend this one's is not.
         let bought = EntitlementStore(client: StoreKitPurchaseClient())
         let buying = Task { await bought.start(server: SignedTransactionServer(), user: "u1") }
-        try await until { bought.confirmed }
+        try await until("confirmed by the backend") { bought.confirmed }
         try await session.buyProduct(identifier: "pro.monthly", options: [])
-        try await until { bought.isEntitled }
+        try await until("entitled") { bought.isEntitled }
         buying.cancel()
 
         let server = SignedTransactionServer()
         let entitlements = EntitlementStore(client: StoreKitPurchaseClient())
         let running = Task { await entitlements.start(server: server, user: "u1") }
         defer { running.cancel() }
-        try await until { entitlements.confirmed }
+        try await until("confirmed by the backend") { entitlements.confirmed }
 
         await entitlements.restore()
 
@@ -113,17 +156,57 @@ struct PurchaseStoreKitTests {
         let entitlements = EntitlementStore(client: StoreKitPurchaseClient())
         let running = Task { await entitlements.start(server: SignedTransactionServer(), user: "u1") }
         defer { running.cancel() }
-        try await until { entitlements.confirmed }
+        try await until("confirmed by the backend") { entitlements.confirmed }
         let bought = try await session.buyProduct(identifier: "pro.monthly", options: [])
-        try await until { entitlements.isEntitled }
+        try await until("entitled") { entitlements.isEntitled }
 
         try session.refundTransaction(identifier: UInt(bought.id))
-        try await until { entitlements.isEntitled == false }
+        try await until("no longer entitled") { entitlements.isEntitled == false }
     }
 
-    /// Waits, up to twenty seconds, until `condition` holds; past them, fails.
-    private func until(_ condition: () -> Bool, sourceLocation: SourceLocation = #_sourceLocation) async throws {
-        for _ in 0..<400 where !condition() { try await Task.sleep(for: .milliseconds(50)) }
-        #expect(condition(), "not within 20 s", sourceLocation: sourceLocation)
+    /// Waits until StoreKit delivers this process's purchases to the listeners it starts. The first
+    /// listener of a test process misses a purchase made soon after it starts: the transaction stays
+    /// unfinished, for the next launch, and no test's listener would get it. So, once per process,
+    /// it buys until a listener gets a purchase, one every five seconds; each test clears them after.
+    private static func untilDelivering(_ session: SKTestSession) async throws {
+        guard !delivering else { return }
+        let delivered = Delivered()
+        let listening = Task {
+            for await update in Transaction.updates {
+                if case .verified(let transaction) = update { await transaction.finish() }
+                delivered.mark()
+            }
+        }
+        defer { listening.cancel() }
+        for _ in 0..<12 where !delivered.yet {
+            // A missed purchase stays unfinished, and StoreKit refuses another of its subscription.
+            session.clearTransactions()
+            try await session.buyProduct(identifier: "pro.monthly", options: [])
+            for _ in 0..<100 where !delivered.yet { try await Task.sleep(for: .milliseconds(50)) }
+        }
+        delivering = delivered.yet
+        #expect(delivering, "StoreKit delivered none of 12 purchases to a listener")
+    }
+
+    /// Waits until `condition` holds, waking each time the store it reads changes rather than on
+    /// a clock: a loaded host makes StoreKit slow, not wrong. The bound is only a guard against a
+    /// wait that never ends, past which the test fails saying what it waited for.
+    private func until(
+        _ what: String, _ condition: () -> Bool, sourceLocation: SourceLocation = #_sourceLocation
+    ) async throws {
+        let guardTime = ContinuousClock.now + .seconds(90)
+        while !condition() {
+            guard ContinuousClock.now < guardTime else {
+                Issue.record("never \(what) within 90 s", sourceLocation: sourceLocation)
+                return
+            }
+            // Mutations are on the main actor, as this suite is: none comes between the check
+            // above and the tracking below, so no change is missed.
+            let (changes, change) = AsyncStream.makeStream(of: Void.self, bufferingPolicy: .bufferingNewest(1))
+            withObservationTracking { _ = condition() } onChange: { change.yield() }
+            let guarding = Task { try? await Task.sleep(until: guardTime); change.finish() }
+            for await _ in changes { break }
+            guarding.cancel()
+        }
     }
 }
