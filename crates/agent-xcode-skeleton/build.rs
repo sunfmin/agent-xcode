@@ -16,7 +16,10 @@ fn commit() -> String {
     if let Ok(commit) = std::env::var("AGENT_XCODE_COMMIT") {
         return commit;
     }
-    let root = Path::new(env!("CARGO_MANIFEST_DIR")).join("../..");
+    // Read when the script runs: cargo reuses a compiled build script in a
+    // tree moved with its target/, where a path fixed by `env!` is gone.
+    let dir = std::env::var_os("CARGO_MANIFEST_DIR").expect("cargo sets CARGO_MANIFEST_DIR");
+    let root = Path::new(&dir).join("../..");
     let git = |args: &[&str]| {
         Command::new("git")
             .arg("-C")
