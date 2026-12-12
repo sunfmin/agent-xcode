@@ -602,6 +602,15 @@
       "function": "take (closure)",
       "hash": "689c2b3ae7ebf7cb",
       "reason": "The no_simulator refusal when simctl names no device type for the display: built only from what xcrun simctl list devicetypes answers, inside take(), which runs only after store shots generated the project with xcodegen; no seam lets a fast test reach it without spawning xcrun. store::displays and Display::device, which name the device asked for, have fast tests in the skeleton."
+    },
+    {
+      "suite": "rust",
+      "file": "crates/agent-xcode-service/src/release.rs",
+      "start": 322,
+      "end": 326,
+      "function": "Signing::export (closure)",
+      "hash": "18a52c202389c0cb",
+      "reason": "The refusal when ExportOptions.plist cannot be written into the signing's key directory: export is a method of Signing, which exists only once security has made the temporary keychain and whose drop rewrites the user's keychain search list, so no fast test can hold one. release::export_options, the plist's contents, has fast tests in the skeleton."
     }
   ],
   "kept_levels": [
