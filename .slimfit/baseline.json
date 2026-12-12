@@ -451,6 +451,30 @@
       "test": "agent-xcode-skeleton::telemetry::tests::each_edition_has_its_endpoint",
       "hash": "ff26ff1751a1d27b",
       "reason": "It asserts each edition's AppTelemetry.swift names its own endpoint and edition and no shared one is written; the upgrade test pins a hash of everything new writes, which says that something changed, not that each edition has its endpoint"
+    },
+    {
+      "suite": "rust",
+      "test": "agent-xcode-skeleton::consent::tests::add_consent_writes_what_new_writes_and_names_the_catalog_and_the_entries",
+      "hash": "5ba82f1f63d3f73a",
+      "reason": "It asserts add consent's files equal new's, the withdraw key left by hand and its refusals; add_auth asserts the same of auth's files and refusals, none of consent's"
+    },
+    {
+      "suite": "rust",
+      "test": "agent-xcode-skeleton::consent::tests::with_consent_the_entry_asks_first_and_the_package_gates_what_is_sent",
+      "hash": "287e4d06716bde2c",
+      "reason": "It asserts consent's files, the gate's API, its host tests, the entries, the render tests, the catalog's keys in each language and their absence without consent; the auth test asserts only the order of consent and sign-in in the entries"
+    },
+    {
+      "suite": "rust",
+      "test": "agent-xcode-skeleton::consent::tests::each_edition_has_its_own_terms",
+      "hash": "9516d83ed56caad0",
+      "reason": "It asserts each edition's AppTerms.swift and no shared one; the paywall test asserts AppPurchase.swift reads appTerms, not where the terms are written"
+    },
+    {
+      "suite": "rust",
+      "test": "agent-xcode-skeleton::consent::tests::consent_without_l10n_with_the_native_ui_or_of_one_edition_is_refused",
+      "hash": "de162633552596fa",
+      "reason": "It asserts consent's refusals (BadConsent twice, its fix, the native UI named, BadEdition); the auth test asserts auth's refusals with BadAuth, another code and fix"
     }
   ],
   "kept_files": [
