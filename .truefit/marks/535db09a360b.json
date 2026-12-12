@@ -1,0 +1,5 @@
+{
+  "mark": "not",
+  "sentence": "It runs no real program, no model and no seed; those stay `truefit next --all`'s, in `[idle]`. It lists the tests, never runs them: the gate's `slimfit check` does.",
+  "source": "docs/adr/0023-an-apps-gate-runs-truefit-check.md:7"
+}

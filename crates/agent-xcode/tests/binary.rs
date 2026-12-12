@@ -436,9 +436,22 @@ fn write_tally(root: &std::path::Path) {
 
 /// Runs the gate `new` writes, every tool it runs a stub: `lease` the script
 /// of every `agent-xcode` command but `doctor`, `lightbox` that program's, or
-/// none on the PATH. Answers its exit code, its stderr, and whether it built.
+/// none on the PATH, and truefit the first with `check`, 0.1.44. Answers its
+/// exit code, its stderr, and whether it built.
 #[cfg(unix)]
 fn stubbed_gate(test: &str, lease: &str, lightbox: Option<&str>) -> (Option<i32>, String, bool) {
+    stubbed_gate_with(test, lease, lightbox, "truefit 0.1.44")
+}
+
+/// The same, truefit answering `--version` with `truefit`, and failing
+/// whatever else it is asked.
+#[cfg(unix)]
+fn stubbed_gate_with(
+    test: &str,
+    lease: &str,
+    lightbox: Option<&str>,
+    truefit: &str,
+) -> (Option<i32>, String, bool) {
     let root = scratch(test);
     let app = root.join("app");
     write_tally(&app);
@@ -446,10 +459,13 @@ fn stubbed_gate(test: &str, lease: &str, lightbox: Option<&str>) -> (Option<i32>
     std::fs::create_dir_all(&bin).unwrap();
     let agent_xcode =
         format!("case \"$1\" in\ndoctor) echo '{{\"findings\":[]}}' ;;\n*) {lease} ;;\nesac\n");
+    let truefit_stub = format!(
+        "[ \"$1\" = --version ] && {{ echo '{truefit}'; exit 0; }}\n[ \"$1\" = check ] || {{ echo \"truefit $1 is no gate's step\" >&2; exit 2; }}\n"
+    );
     let mut stubs = vec![
         ("xcodegen", ""),
         ("docfit", ""),
-        ("truefit", ""),
+        ("truefit", truefit_stub.as_str()),
         ("slimfit", ""),
         ("xcodebuild", "mkdir -p .build/gate\n"),
         ("agent-xcode", agent_xcode.as_str()),
@@ -472,6 +488,40 @@ fn stubbed_gate(test: &str, lease: &str, lightbox: Option<&str>) -> (Option<i32>
         String::from_utf8(gate.stderr).unwrap(),
         built,
     )
+}
+
+/// A truefit too old to have `check`, or none, stops the gate before it
+/// builds, naming the upgrade; a newer one, a build that is no release among
+/// them, runs `truefit check` and nothing else of truefit's.
+#[cfg(unix)]
+#[test]
+fn a_new_app_s_gate_stops_on_a_truefit_without_check_naming_the_upgrade() {
+    let leased = "echo '{\"udid\":\"1\"}'";
+    for (truefit, said) in [
+        ("truefit 0.1.43", "has truefit 0.1.43"),
+        ("truefit 0.1.9", "has truefit 0.1.9"),
+        ("", "has no truefit"),
+    ] {
+        let (code, stderr, built) = stubbed_gate_with("gate-old-truefit", leased, None, truefit);
+        assert_eq!(code, Some(1), "{truefit}: {stderr}");
+        for part in [
+            said,
+            "needs truefit 0.1.44 or newer",
+            "`brew upgrade sunfmin/tap/truefit`",
+        ] {
+            assert!(stderr.contains(part), "{truefit}: no {part:?} in {stderr}");
+        }
+        assert!(!built, "{truefit}: the gate built");
+    }
+    for truefit in [
+        "truefit 0.1.44",
+        "truefit 0.2.0",
+        "truefit 0.1.45+3.gabc123.dirty",
+    ] {
+        let (code, stderr, built) = stubbed_gate_with("gate-new-truefit", leased, None, truefit);
+        assert_eq!(code, Some(0), "{truefit}: {stderr}");
+        assert!(built, "{truefit}");
+    }
 }
 
 /// The lease refused: the gate fails, and what the lease answered on its

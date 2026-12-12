@@ -149,7 +149,7 @@ const CHOICES: [(&str, &str, &str, bool); 16] = [
 /// [`CHOICES`] at it: `upgrade` reads a file as the skeleton's by the version
 /// its record holds, so what `new` writes changes only with the version
 /// (docs/adr/0006-upgrade-brings-an-app-to-the-current-skeleton.md).
-const WRITTEN_AT: (u32, &str) = (35, "e4417e231803ad3f");
+const WRITTEN_AT: (u32, &str) = (36, "788b50684fb40848");
 
 /// What `new` writes for each of [`CHOICES`] changes only with the
 /// skeleton's version, [`WRITTEN_AT`]. An app skeleton 2 made, upgraded, is
@@ -349,4 +349,34 @@ fn skeleton_25_s_counter_render_test_left_as_written_is_rewritten() {
     let taken = upgraded(&old);
     assert_eq!(taken.findings, vec![]);
     assert_eq!(written(&old, &taken.files), now);
+}
+
+/// Skeleton 35's truefit.toml, which piped the test listing into `sed` so a
+/// listing that failed read as tests missing, left as written, is rewritten
+/// whole as this skeleton writes it, in an app of its own and in one made
+/// `--in-repo`; one the app changed is left, and upgraded again nothing more
+/// is written.
+#[test]
+fn skeleton_35_s_truefit_toml_left_as_written_is_rewritten_and_one_changed_is_left() {
+    for in_repo in [false, true] {
+        let now = made("ios", "swiftui", "", in_repo);
+        let at_35 = include_str!("skeleton-35/truefit.toml").replace("{{Name}}", "Tally");
+        assert!(at_35.contains("| sed"), "{at_35}");
+        let mut old = now.clone();
+        old.insert(String::from("truefit.toml"), at_35.clone());
+        let record =
+            old["agent-xcode.toml"].replace(&format!("skeleton = {VERSION}\n"), "skeleton = 35\n");
+        old.insert(String::from("agent-xcode.toml"), record);
+
+        let taken = upgraded(&old);
+        assert_eq!(taken.findings, vec![]);
+        let after = written(&old, &taken.files);
+        assert_eq!(after, now, "in_repo {in_repo}");
+        assert_eq!(upgraded(&after), Upgraded::default());
+
+        let changed = format!("{at_35}\n[[promise]]\nname = \"the app's own\"\n");
+        old.insert(String::from("truefit.toml"), changed.clone());
+        let left = upgraded(&old);
+        assert_eq!(written(&old, &left.files)["truefit.toml"], changed);
+    }
 }

@@ -50,6 +50,9 @@ const RECORD: &str = "agent-xcode.toml";
 /// The gate, the definition of "may land".
 const GATE: &str = "gate.sh";
 
+/// What truefit holds of the app, and how it lists the app's tests.
+const TRUEFIT: &str = "truefit.toml";
+
 /// Directories of code the repository did not write, or builds made: no
 /// rule reads a file under one.
 const VENDORED: [&str; 8] = [
@@ -78,6 +81,7 @@ pub fn reads(path: &str) -> bool {
         || path.ends_with(".xcstrings")
         || path.ends_with(".strings")
         || path == RECORD
+        || path == TRUEFIT
         || path == agent_xcode_skeleton::TRACKING_PLAN
         || path == agent_xcode_skeleton::DATA_INVENTORY
         || path == agent_xcode_skeleton::SDK_INVENTORY
@@ -147,6 +151,7 @@ pub fn doctor(files: &[File]) -> Judged {
     drifts.extend(below);
     let remotes = dependency::remotes(&repo, &projects);
     drifts.extend(gate::snapshot_record(&gate, &remotes));
+    drifts.extend(gate::truefit_check(&repo, &gate));
     let record = record(&repo);
     let table = record.as_ref().cloned().unwrap_or_default();
     drifts.extend(dependency::third_party(&repo, &remotes, &table));

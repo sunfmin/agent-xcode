@@ -104,8 +104,9 @@ pub fn upgrade(
 /// support, which spoke no backend's contract, and its tests and screens
 /// (without and with `push`); and skeleton 25's render tests of the
 /// counter, which named lightbox no screen, for each UI, language, edition
-/// and capability that wrote them otherwise.
-const SUPERSEDED: [u64; 23] = [
+/// and capability that wrote them otherwise; and skeleton 35's truefit.toml,
+/// whose test listing, piped into `sed`, failed unseen.
+const SUPERSEDED: [u64; 24] = [
     0x00a6_dc30_ccfb_8c2e, // Support/SupportServer.swift
     0x7151_77c5_52dd_0027, // Support/FeedbackForm.swift
     0x307c_ac9f_e931_fdc7, // Support/Inbox.swift
@@ -129,6 +130,7 @@ const SUPERSEDED: [u64; 23] = [
     0xd731_453c_aa4f_63a9, // Tests/Render/macOS/CounterScreenRenderTests.swift
     0xf9fe_b154_c0cb_10fc, // Tests/Render/macOS/CounterScreenRenderTests.swift
     0xfb6e_4e5a_da83_2107, // Tests/Render/macOS/CounterScreenRenderTests.swift
+    0x0f67_7df6_d2f6_a352, // truefit.toml
 ];
 
 /// Whether `held`, a seed of the app named `name`, is one an older skeleton

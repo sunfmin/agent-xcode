@@ -1221,7 +1221,10 @@ fn in_repo_writes_none_of_what_the_root_keeps_and_its_gate_runs_alone() {
     for root in ["\nslimfit check\n", "\ndocfit check\n"] {
         assert!(!gate.contains(root), "{root} is the root gate's: {gate}");
     }
-    assert!(gate.contains("\ntruefit contract\n") && gate.contains("-scheme Tally "));
+    assert!(gate.contains("\ntruefit check\n") && gate.contains("-scheme Tally "));
+    assert!(!gate.contains("truefit contract") && !gate.contains("truefit promise"));
+    let listing = "tests = \"swift test list --package-path Packages/TallyKit\"\n";
+    assert!(file(&files, "truefit.toml").contains(listing));
     assert!(!file(&files, "README.md").contains("[cut]"));
     let marked: Vec<&str> = files
         .iter()

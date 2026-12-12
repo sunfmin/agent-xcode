@@ -1,0 +1,5 @@
+{
+  "mark": "promise",
+  "sentence": "**The skeleton's gate runs `truefit check`** in place of `truefit contract`: every stand-in under truefit's default places or `[contract] standins` held to its contract, and every promise of `docs/adr` to its test, in one run.",
+  "source": "docs/adr/0023-an-apps-gate-runs-truefit-check.md:7"
+}
