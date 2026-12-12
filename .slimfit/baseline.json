@@ -663,6 +663,14 @@
       "commits_90d": 14,
       "commits_total": 14,
       "reason": "One public function, release, over signing in a temporary keychain, archiving, exporting, uploading and waiting for processing, with its cleanup on drop; what it decides from App Store Connect's answers lives in the skeleton's connect, tested fast. The churn is steps of that one flow."
+    },
+    {
+      "suite": "rust",
+      "file": "crates/agent-xcode-service/src/simulator.rs",
+      "prod_lines": 387,
+      "commits_90d": 11,
+      "commits_total": 11,
+      "reason": "Deep enough: one public fn, simulator(), over lease, release, status and reap; every decision of which device to lease, keep, reset or drop is agent_xcode_core::pool's, pure and tested fast, and this file only reads the pool's file under its lock, the clock and which holders run, and acts through simctl. Its churn is the pool's behaviour landing (booting one at a time, devices kept off, leases to the command), each a change of pool's decisions with this file's effects beside it."
     }
   ],
   "kept_spans": [
