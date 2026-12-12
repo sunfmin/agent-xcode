@@ -41,10 +41,10 @@ packaging/release.sh check >/dev/null
 # it points at there (`docfit check --help`).
 docfit check
 
-# Each stand-in truefit.toml declares answers its cases (`truefit --help`,
-# "truefit contract"); with none declared yet, the first one declared is
-# held here.
-truefit contract
+# Every tie truefit judges without the real system (`truefit check --help`):
+# each stand-in found is declared and answers its cases, and each promise
+# names a test the suite lists; a listing that fails is its fault (exit 2).
+truefit check
 
 # The tests, the real binary's among them, run by slimfit in place of
 # `cargo nextest run`: it holds the change to its baseline (`slimfit help

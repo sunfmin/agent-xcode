@@ -7,8 +7,11 @@ sources = ["docs/adr/*.md"]
 # nextest prints `<binary> <test>`; truefit matches a name after `::`. Then
 # the Swift tests an app's capabilities bring, listed from their templates:
 # they run in the gates of the sample apps (slow.sh); and the runtime
-# package's, which this gate runs.
+# package's, which this gate runs. A listing that fails (a workspace that
+# does not build) fails the whole, so truefit names it rather than reading
+# its tests as missing.
 tests = """
+set -e -o pipefail
 cargo nextest list --workspace --message-format oneline | sed 's/ /::/'
 grep -rhA1 '@Test' crates/agent-xcode-skeleton/templates | sed -n 's/.*func \\([A-Za-z0-9]*\\)(.*/\\1/p'
 grep -rhA1 '@Test' swift/AgentXcodeRuntime/Tests | sed -n 's/.*func \\([A-Za-z0-9]*\\)(.*/\\1/p'
@@ -541,3 +544,82 @@ name = "a-token-it-does-not-take"
 fault = "unauthorized"
 dir = "crates/agent-xcode/tests/fake/asc"
 args = ["--globoff", "--silent", "--show-error", "--request", "GET", "--header", "Authorization: Bearer invalid", "https://api.appstoreconnect.apple.com/v1/apps/1/appInfos"]
+
+# The iOS simulators `agent-xcode simulator` pools, as it drives them through
+# `xcrun simctl` (crates/agent-xcode-service/src/simctl.rs): a case for each
+# command line it runs and each answer it tells apart, both sides run through
+# tests/fake/simctl-shape, which makes the device a case needs (shut down,
+# booted, or gone again) and prints only what agent-xcode reads. A real run
+# makes and boots simulators of its own, named truefit-contract, and deletes
+# them: on a factorium host, hold the ios-simulator resource
+# (`factorium worker exclusive --resource ios-simulator -- truefit contract
+# --real xcrun`). The stand-in's other states (no runtime, a launchd that does
+# not answer, a testmanagerd that will not restart) are of a host and a device
+# no real run can be made to show, so no case holds them.
+
+[[standin]]
+name = "xcrun"
+run = ["crates/agent-xcode/tests/fake/simctl-shape", "crates/agent-xcode/tests/fake/xcrun"]
+real = ["crates/agent-xcode/tests/fake/simctl-shape", "xcrun"]
+needs = "Xcode with an iOS simulator runtime, and room to boot a simulator of its own"
+ready = ["sh", "-c", "xcrun simctl list -j runtimes available | grep -q 'SimRuntime.iOS-'"]
+version = ["xcodebuild", "-version"]
+fault_env = "FAKE_XCRUN_BOOT_FAILS"
+faults = ["boot-fails"]
+
+[[standin.case]]
+name = "runtimes"
+args = ["list", "-j", "runtimes", "available"]
+
+[[standin.case]]
+name = "device-types"
+args = ["list", "-j", "devicetypes"]
+
+[[standin.case]]
+name = "devices-list-one-made"
+args = ["--make", "shut", "list", "-j", "devices"]
+
+[[standin.case]]
+name = "create"
+args = ["create", "truefit-contract", "{iphone}", "{ios}"]
+
+[[standin.case]]
+name = "boot"
+args = ["--make", "shut", "bootstatus", "{udid}", "-b"]
+
+[[standin.case]]
+name = "a-boot-refused"
+fault = "boot-fails"
+args = ["--make", "gone", "bootstatus", "{udid}", "-b"]
+
+[[standin.case]]
+name = "a-booted-device-answers"
+args = ["--make", "booted", "getenv", "{udid}", "HOME"]
+
+[[standin.case]]
+name = "a-device-shut-down-does-not-answer"
+args = ["--make", "shut", "getenv", "{udid}", "HOME"]
+
+[[standin.case]]
+name = "apps"
+args = ["--make", "booted", "listapps", "{udid}"]
+
+[[standin.case]]
+name = "uninstall-an-app-not-there"
+args = ["--make", "booted", "uninstall", "{udid}", "com.example.truefit.notinstalled"]
+
+[[standin.case]]
+name = "reset"
+args = ["--make", "booted", "privacy", "{udid}", "reset", "all", ";", "keychain", "{udid}", "reset", ";", "ui", "{udid}", "appearance", "light", ";", "ui", "{udid}", "content_size", "large", ";", "ui", "{udid}", "increase_contrast", "disabled", ";", "status_bar", "{udid}", "clear", ";", "location", "{udid}", "clear", ";", "pbcopy", "{udid}", ";", "spawn", "{udid}", "launchctl", "kickstart", "-k", "user/{uid}/com.apple.testmanagerd"]
+
+[[standin.case]]
+name = "shutdown"
+args = ["--make", "booted", "shutdown", "{udid}"]
+
+[[standin.case]]
+name = "delete"
+args = ["--make", "shut", "delete", "{udid}"]
+
+[[standin.case]]
+name = "a-device-not-there"
+args = ["--make", "gone", "getenv", "{udid}", "HOME", ";", "shutdown", "{udid}", ";", "delete", "{udid}"]
