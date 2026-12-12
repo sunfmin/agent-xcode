@@ -304,31 +304,23 @@ pub(crate) fn snapshot_record(gate: &Gate, remotes: &Remotes) -> Vec<Drift> {
 /// `[promises] tests` in truefit.toml that pipes the suite's listing into
 /// another command, whose exit, not the listing's, truefit then reads.
 pub(crate) fn truefit_check(repo: &Repo, gate: &Gate) -> Vec<Drift> {
-    let (Ok(run), Ok(pipe), Ok(key)) = (
+    let (Ok(run), Ok(pipe)) = (
         Regex::new(r"(^|[\s;&|(/])truefit\s+check\b"),
         Regex::new(r"(^|[^|])\|([^|]|$)"),
-        Regex::new(r"^\s*tests\s*="),
     ) else {
         return Vec::new();
     };
     let mut drifts = Vec::new();
-    let runs = gate
-        .lines
-        .iter()
-        .any(|(_, _, line)| !said(line) && run.is_match(line));
-    if repo.has(GATE) && !runs {
-        drifts.push(at(
-            Rule::TruefitCheck,
-            GATE,
-            None,
-            format!(
-                "no line of gate.sh or the scripts it runs ({}) runs `truefit check`, so no gate holds a stand-in without a contract or a promise without its test",
-                gate.scripts.join(", ")
-            ),
-            String::from(
-                "run `truefit check` in gate.sh in place of `truefit contract` and `truefit promise`, as `agent-xcode new` writes it (`truefit check --help`); an app at an older skeleton takes it with `agent-xcode upgrade`",
-            ),
-        ));
+    if repo.has(GATE)
+        && !gate
+            .lines
+            .iter()
+            .any(|(_, _, line)| !said(line) && run.is_match(line))
+    {
+        drifts.push(at(Rule::TruefitCheck, GATE, None, format!(
+            "no line of gate.sh or the scripts it runs ({}) runs `truefit check`, so no gate holds a stand-in without a contract or a promise without its test",
+            gate.scripts.join(", ")
+        ), String::from("run `truefit check` in gate.sh in place of `truefit contract` and `truefit promise`, as `agent-xcode new` writes it (`truefit check --help`); an app at an older skeleton takes it with `agent-xcode upgrade`")));
     }
     let text = repo.text(TRUEFIT).unwrap_or_default();
     let listing = toml::from_str::<toml::Table>(text)
@@ -336,19 +328,14 @@ pub(crate) fn truefit_check(repo: &Repo, gate: &Gate) -> Vec<Drift> {
         .and_then(|table| Some(String::from(table.get("promises")?.get("tests")?.as_str()?)))
         .filter(|listing| pipe.is_match(listing) && !listing.contains("pipefail"));
     if let Some(listing) = listing {
-        drifts.push(at(
-            Rule::TruefitCheck,
-            TRUEFIT,
-            numbered(text)
-                .find(|(_, line)| key.is_match(line))
-                .map(|(number, _)| number),
-            format!(
-                "`[promises] tests` pipes the suite's listing into another command (`{listing}`), so a listing that fails reads as tests missing, not as the fault it is"
-            ),
-            String::from(
-                "run the listing alone, `tests = \"swift test list --package-path Packages/<Name>Kit\"`, and name each promise's test as it lists it, `test <test>()`: truefit matches a name after `.` or `/`",
-            ),
-        ));
+        let line = numbered(text).find(|(_, line)| {
+            line.trim_start()
+                .strip_prefix("tests")
+                .is_some_and(|rest| rest.trim_start().starts_with('='))
+        });
+        drifts.push(at(Rule::TruefitCheck, TRUEFIT, line.map(|(number, _)| number), format!(
+            "`[promises] tests` pipes the suite's listing into another command (`{listing}`), so a listing that fails reads as tests missing, not as the fault it is"
+        ), String::from("run the listing alone, `tests = \"swift test list --package-path Packages/<Name>Kit\"`, and name each promise's test as it lists it, `test <test>()`: truefit matches a name after `.` or `/`")));
     }
     drifts
 }
