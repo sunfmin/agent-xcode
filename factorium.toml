@@ -22,8 +22,9 @@ slow = "./slow.sh"
 # once, in its release dry run, but the one `gated` (samples.sh): 3565s
 # (2026-12-13, gate.sh 1233s, slow.sh 2332s, at factorium's load 156% at its
 # start, 226% at its end). On 2026-12-07 the two took 393s and 695s (load
-# 239% to 75%), and the 2200 set then was past by a rerun at load 168% to
-# 183% (agent-xcode#196). Time them again when either changes, and set it so.
+# 239% to 75%), and the 2200 set then was past by the promotions of 2026-12-12
+# and 13 at load 168% to 240%. Time them again when either changes, and set
+# it so.
 slow_limit = 7200
 # swift/test.sh and each app's gate run iOS tests on a simulator, a device
 # the host shares: the gate, fast or slow, holds the host resource

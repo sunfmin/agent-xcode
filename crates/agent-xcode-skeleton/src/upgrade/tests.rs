@@ -149,7 +149,7 @@ const CHOICES: [(&str, &str, &str, bool); 16] = [
 /// [`CHOICES`] at it: `upgrade` reads a file as the skeleton's by the version
 /// its record holds, so what `new` writes changes only with the version
 /// (docs/adr/0006-upgrade-brings-an-app-to-the-current-skeleton.md).
-const WRITTEN_AT: (u32, &str) = (36, "788b50684fb40848");
+const WRITTEN_AT: (u32, &str) = (37, "e9479fe6c4275819");
 
 /// What `new` writes for each of [`CHOICES`] changes only with the
 /// skeleton's version, [`WRITTEN_AT`]. An app skeleton 2 made, upgraded, is
