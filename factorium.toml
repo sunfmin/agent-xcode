@@ -17,11 +17,14 @@ fast_limit = 800
 # the pool (slow.sh).
 slow = "./slow.sh"
 # A promotion runs gate.sh then slow.sh within this one limit, so it is about
-# twice the two together: gate.sh's cold time above, and slow.sh's 695s
-# (2026-12-07, through `factorium worker exclusive --resource ios-simulator`,
-# load 239% to 75%), each app's gate run once, in its release dry run, but the
-# one `gated` (samples.sh).
-slow_limit = 2200
+# twice the two together, each timed from no target/ or swift/.build through
+# `factorium worker exclusive --resource ios-simulator`, each app's gate run
+# once, in its release dry run, but the one `gated` (samples.sh): 3565s
+# (2026-12-13, gate.sh 1233s, slow.sh 2332s, at factorium's load 156% at its
+# start, 226% at its end). On 2026-12-07 the two took 393s and 695s (load
+# 239% to 75%), and the 2200 set then was past by a rerun at load 168% to
+# 183% (agent-xcode#196). Time them again when either changes, and set it so.
+slow_limit = 7200
 # swift/test.sh and each app's gate run iOS tests on a simulator, a device
 # the host shares: the gate, fast or slow, holds the host resource
 # ios-simulator (declared in the host's settings) while it runs, so its wait
