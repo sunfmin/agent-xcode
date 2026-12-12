@@ -350,7 +350,7 @@ fn every_pattern_of_the_scan_compiles() {
 
 #[test]
 fn a_gate_that_runs_no_xcodebuild_test_drifts_and_one_through_a_script_does_not() {
-    let plain = "#!/bin/sh\nset -eu\n# xcodebuild test, someday\nswift test\n";
+    let plain = "#!/bin/sh\nset -eu\n# xcodebuild test, someday\nswift test\ntruefit check\n";
     assert_eq!(
         drifts(&with(app(), "gate.sh", plain)),
         vec![drift(Rule::RenderGate, "gate.sh", None)]
@@ -359,7 +359,7 @@ fn a_gate_that_runs_no_xcodebuild_test_drifts_and_one_through_a_script_does_not(
         drifts(&without(app(), "gate.sh")),
         vec![drift(Rule::RenderGate, "gate.sh", None)]
     );
-    let gate = "#!/bin/sh\nset -eu\nscripts/screens.sh\n";
+    let gate = "#!/bin/sh\nset -eu\nscripts/screens.sh\ntruefit check\n";
     let script = "#!/bin/sh\ncd \"$(dirname \"$0\")/..\"\n\"$(dirname \"$0\")/run.sh\"\n";
     let run = "timeout 300 xcodebuild \\\n  -scheme Tally -derivedDataPath .build/d -clonedSourcePackagesDirPath .build/p \\\n  test\n";
     let through = with(with(app(), "gate.sh", gate), "scripts/screens.sh", script);
@@ -1071,8 +1071,10 @@ fn a_rule_a_newer_skeleton_brought_is_debt_in_an_app_at_an_older_one_and_fails_o
 #[test]
 fn each_rule_is_brought_by_the_skeleton_its_help_says() {
     use agent_help::Table;
-    use agent_xcode_core::{PRIVACY_SKELETON, REQUIRED_SKELETON, SUPPORT_SKELETON};
-    let mut brought = [0, 0];
+    use agent_xcode_core::{
+        PRIVACY_SKELETON, REQUIRED_SKELETON, SUPPORT_SKELETON, TRUEFIT_SKELETON,
+    };
+    let mut brought = [0, 0, 0];
     for entry in Rule::ENTRIES {
         let rule: Rule = serde_json::from_value(serde_json::json!(entry.name)).unwrap();
         let held = if entry
@@ -1087,12 +1089,22 @@ fn each_rule_is_brought_by_the_skeleton_its_help_says() {
         {
             brought[1] += 1;
             SUPPORT_SKELETON
+        } else if entry
+            .markdown
+            .contains("Brought by skeleton {const:TRUEFIT_SKELETON}.")
+        {
+            brought[2] += 1;
+            TRUEFIT_SKELETON
         } else {
             REQUIRED_SKELETON
         };
         assert_eq!(rule.since(), held, "{}", entry.name);
     }
-    assert_eq!(brought, [6, 1], "the privacy rules, and support_contract");
+    assert_eq!(
+        brought,
+        [6, 1, 1],
+        "the privacy rules, support_contract and truefit_check"
+    );
 }
 
 #[test]
@@ -1641,5 +1653,73 @@ fn a_client_sending_support_feedback_as_json_is_the_older_contract_and_debt_befo
     assert!(
         judged.debt[0].fix.contains("`agent-xcode upgrade`"),
         "{judged:?}"
+    );
+}
+
+#[test]
+fn a_gate_that_runs_no_truefit_check_drifts_and_one_that_says_it_in_a_comment_still_does() {
+    let gate = text(&app(), "gate.sh");
+    assert!(gate.contains("\ntruefit check\n"), "{gate}");
+    for older in [
+        gate.replace("\ntruefit check\n", "\ntruefit contract\n"),
+        gate.replace("\ntruefit check\n", "\n# truefit check\n"),
+        gate.replace("\ntruefit check\n", "\necho truefit check\n"),
+    ] {
+        assert_eq!(
+            drifts(&with(app(), "gate.sh", &older)),
+            vec![drift(Rule::TruefitCheck, "gate.sh", None)]
+        );
+    }
+    let script = "#!/bin/sh\nset -eu\n./target/debug/truefit check\n";
+    let delegated = gate.replace("\ntruefit check\n", "\n./scripts/fits.sh\n");
+    let delegated = with(app(), "gate.sh", &delegated);
+    assert_eq!(drifts(&with(delegated, "scripts/fits.sh", script)), vec![]);
+}
+
+#[test]
+fn a_test_listing_piped_into_another_command_drifts_and_one_alone_does_not() {
+    let toml = text(&app(), "truefit.toml");
+    let alone = "tests = \"swift test list --package-path Packages/TallyKit\"\n";
+    assert!(toml.contains(alone), "{toml}");
+    let piped = toml.replace(
+        alone,
+        "tests = \"swift test list --package-path Packages/TallyKit 2>/dev/null | sed 's|/|::|'\"\n",
+    );
+    assert_eq!(
+        drifts(&with(app(), "truefit.toml", &piped)),
+        vec![drift(
+            Rule::TruefitCheck,
+            "truefit.toml",
+            line_with(&piped, "tests = ")
+        )]
+    );
+    let failing = toml.replace(
+        alone,
+        "tests = \"set -o pipefail; swift test list --package-path Packages/TallyKit | sort\"\n",
+    );
+    assert_eq!(drifts(&with(app(), "truefit.toml", &failing)), vec![]);
+    let either = toml.replace(
+        alone,
+        "tests = \"swift test list --package-path Packages/TallyKit || exit 1\"\n",
+    );
+    assert_eq!(drifts(&with(app(), "truefit.toml", &either)), vec![]);
+
+    let app = with(app(), "truefit.toml", &piped);
+    let record = text(&app, "agent-xcode.toml");
+    let made_at = format!("skeleton = {}\n", agent_xcode_core::SKELETON);
+    let behind = record.replace(&made_at, "skeleton = 35\n");
+    let judged = doctor(&with(app, "agent-xcode.toml", &behind));
+    assert_eq!(
+        judged.findings,
+        vec![],
+        "an app at skeleton 35 fails nothing"
+    );
+    assert_eq!(
+        places(&judged.debt),
+        [drift(
+            Rule::TruefitCheck,
+            "truefit.toml",
+            line_with(&piped, "tests = ")
+        )]
     );
 }

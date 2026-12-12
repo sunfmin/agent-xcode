@@ -363,6 +363,18 @@ says = "**lightbox itself stays optional**"
 source = "docs/adr/0022-a-changed-screen-says-what-changed.md:8"
 check = ["test a_new_app_s_gate_fails_on_a_changed_screen_no_commit_describes"]
 
+[[promise]]
+name = "app-gate-runs-truefit-check"
+says = "**The skeleton's gate runs `truefit check`** in place of `truefit contract`"
+source = "docs/adr/0023-an-apps-gate-runs-truefit-check.md:7"
+check = ["test in_repo_writes_none_of_what_the_root_keeps_and_its_gate_runs_alone", "test a_gate_that_runs_no_truefit_check_drifts_and_one_that_says_it_in_a_comment_still_does"]
+
+[[promise]]
+name = "old-truefit-stops-the-gate"
+says = "**An older truefit stops the gate, naming the upgrade**"
+source = "docs/adr/0023-an-apps-gate-runs-truefit-check.md:8"
+check = ["test a_new_app_s_gate_stops_on_a_truefit_without_check_naming_the_upgrade"]
+
 # The simulator pool run by gates at once, its own code stepped by a seed:
 # crates/agent-xcode/examples/pool-sim.rs.
 [sim]

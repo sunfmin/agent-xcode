@@ -1,0 +1,5 @@
+{
+  "mark": "promise",
+  "sentence": "**An older truefit stops the gate, naming the upgrade**: the gate reads `truefit --version` and fails below the first version with `check`, never falling back to `contract`.",
+  "source": "docs/adr/0023-an-apps-gate-runs-truefit-check.md:8"
+}

@@ -1,0 +1,5 @@
+{
+  "mark": "not",
+  "sentence": "Skeleton 35's gate ran `truefit contract`, which judges only the stand-ins `truefit.toml` already declares: an undeclared stand-in, and a promise of `docs/adr` with no test, passed every gate.",
+  "source": "docs/adr/0023-an-apps-gate-runs-truefit-check.md:3"
+}

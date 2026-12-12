@@ -1,12 +1,13 @@
 # ./gate.sh off the host: on macOS, the only platform the fits ship for,
 # each fit gate.sh runs installed from Homebrew's sunfmin/tap at TAP_REV, the
-# one place their versions move.
+# one place their versions move. The app samples' gates need truefit 0.1.44
+# or newer (`truefit check`), and stop naming the upgrade on an older one.
 name: gate
 on:
   push:
   pull_request:
 env:
-  TAP_REV: "9bc653794bab05543732b9a20117fd4de87b43f6"
+  TAP_REV: "0e90d7325f7fa684388e773a43738a5a548e59cb"
   HOMEBREW_NO_AUTO_UPDATE: "1"
   HOMEBREW_NO_INSTALL_FROM_API: "1"
 jobs:

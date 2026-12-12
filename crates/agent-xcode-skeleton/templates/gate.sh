@@ -30,9 +30,21 @@ fi
 docfit check
 {{/in_repo}}
 
-# Each promise of the decisions in docs/adr, tied to the test that keeps it
-# (`truefit --help`).
-truefit contract
+# Every tie truefit judges without the real system, in one run (`truefit
+# check --help`): each stand-in of a program the app drives answers the cases
+# of its contract, and each promise of the decisions in docs/adr is tied to
+# the test that keeps it (truefit.toml says where a stand-in goes). Real
+# runs, models and seeds are `truefit next --all`'s, in factorium.toml's
+# [idle], never the gate's. A truefit older than `truefit_needed` has no
+# `check`: the gate stops, naming the upgrade, rather than check less.
+truefit_needed=0.1.44
+truefit_version=$(truefit --version 2>/dev/null | sed -n 's/^truefit \([0-9]*\.[0-9]*\.[0-9]*\).*/\1/p') || true
+oldest=$(printf '%s\n%s\n' "$truefit_needed" "${truefit_version:-0.0.0}" | sort -t. -k1,1n -k2,2n -k3,3n | sed -n 1p)
+if [ -z "$truefit_version" ] || [ "$oldest" != "$truefit_needed" ]; then
+	echo "gate: the gate runs \`truefit check\`, which needs truefit $truefit_needed or newer, and this PATH has ${truefit_version:+truefit }${truefit_version:-no truefit}: \`brew upgrade sunfmin/tap/truefit\` (\`brew install sunfmin/tap/truefit\` where it is missing), then run the gate again" >&2
+	exit 1
+fi
+truefit check
 
 {{^in_repo}}
 # The package's tests on the host, `swift test` run by slimfit in its place:

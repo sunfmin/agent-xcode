@@ -27,7 +27,7 @@ pub const VERSION: &str = match option_env!("AGENT_XCODE_RELEASE") {
 /// The skeleton's version, recorded in each new app's `agent-xcode.toml`
 /// and in the header of each file that is the skeleton's: raised whenever a
 /// template changes what a new app gets.
-pub const SKELETON: u32 = 35;
+pub const SKELETON: u32 = 36;
 
 /// The oldest skeleton an app may be at and still pass `doctor`: a file of
 /// a skeleton from this one up to [`SKELETON`] is debt, answered on stderr
@@ -54,6 +54,12 @@ const _: () = assert!(PRIVACY_SKELETON <= SKELETON);
 pub const SUPPORT_SKELETON: u32 = 25;
 
 const _: () = assert!(SUPPORT_SKELETON <= SKELETON);
+
+/// The skeleton whose gate runs `truefit check` (`truefit_check`): what
+/// [`Rule::since`] answers for it.
+pub const TRUEFIT_SKELETON: u32 = 36;
+
+const _: () = assert!(TRUEFIT_SKELETON <= SKELETON);
 
 /// The header's words, before the version and the hash: a file headed by
 /// them is the skeleton's while the rest of it hashes as recorded.
@@ -541,6 +547,8 @@ pub enum Rule {
     SupportContract,
     /// The app depends on swift-snapshot-testing and its gate does not set `SNAPSHOT_TESTING_RECORD=never` ([render](help:render)).
     SnapshotRecord,
+    /// No line of the gate (`gate.sh` or a script it runs, not a comment or an `echo`) runs `truefit check`, so no gate holds a stand-in without a contract or a promise without its test; or `truefit.toml`'s `[promises] tests` pipes the suite's listing into another command, so a listing that fails reads as tests missing ([build-and-test](help:build-and-test)). Brought by skeleton {const:TRUEFIT_SKELETON}.
+    TruefitCheck,
     /// A package from outside the repository that is neither Apple's nor agent-xcode's runtime has no `[[dependency]]` in `agent-xcode.toml` with its `name`, `why` and `license` ([beliefs](help:beliefs)).
     ThirdParty,
     /// A `[[departure]]` of `agent-xcode.toml` names no rule of this table, or its `adr` is no file of the repository: it declares nothing.
@@ -704,6 +712,7 @@ impl Rule {
             | Rule::OverseasSdk
             | Rule::TrackingDescription => PRIVACY_SKELETON,
             Rule::SupportContract => SUPPORT_SKELETON,
+            Rule::TruefitCheck => TRUEFIT_SKELETON,
             _ => REQUIRED_SKELETON,
         }
     }

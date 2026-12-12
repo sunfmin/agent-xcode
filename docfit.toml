@@ -35,3 +35,4 @@ ignore = [
 "docs/adr/0020-one-simulator-pool-for-every-version.md" = "adr"
 "docs/adr/0021-an-editions-storefronts-in-its-edition-toml.md" = "adr"
 "docs/adr/0022-a-changed-screen-says-what-changed.md" = "adr"
+"docs/adr/0023-an-apps-gate-runs-truefit-check.md" = "adr"
