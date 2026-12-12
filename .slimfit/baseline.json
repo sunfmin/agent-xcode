@@ -427,6 +427,30 @@
       "test": "agent-xcode-skeleton::purchase::tests::a_mac_app_draws_the_paywall_but_buys_only_in_the_ios_tests",
       "hash": "4c08c1e7913ddd1e",
       "reason": "It checks a macOS app has the paywall but no StoreKit tests; the consent test asserts consent's files: each asserts the template text its own feature writes, which the other test, made with other choices, asserts none of."
+    },
+    {
+      "suite": "rust",
+      "test": "agent-xcode-skeleton::telemetry::tests::add_telemetry_writes_what_new_writes_and_names_the_entries",
+      "hash": "e9253fa969435e6f",
+      "reason": "It asserts what add telemetry writes (each file equal to new's, the entries left by hand naming only Swift the templates hold, an app without consent refused); the support test asserts one line of AccountScreen.swift and nothing of add"
+    },
+    {
+      "suite": "rust",
+      "test": "agent-xcode-skeleton::telemetry::tests::with_telemetry_the_plan_generates_the_events_each_entry_tracks",
+      "hash": "8e4ca7a32c61d994",
+      "reason": "It asserts new's telemetry files, the generated events' header and appOpened, each entry's consent and tracking, and that without telemetry none is written; add_telemetry asserts only that add's files equal new's, so a template wrong in both passes it; folding them would mix new's and add's failures in one test"
+    },
+    {
+      "suite": "rust",
+      "test": "agent-xcode-skeleton::telemetry::tests::regenerate_writes_the_events_of_the_plan_or_refuses",
+      "hash": "c648fc86f85559af",
+      "reason": "It asserts regenerate's one file and its events, and each refusal code (no plan, a bad plan, no telemetry, no app); the support test asserts one line of AccountScreen.swift and runs no regenerate"
+    },
+    {
+      "suite": "rust",
+      "test": "agent-xcode-skeleton::telemetry::tests::each_edition_has_its_endpoint",
+      "hash": "ff26ff1751a1d27b",
+      "reason": "It asserts each edition's AppTelemetry.swift names its own endpoint and edition and no shared one is written; the upgrade test pins a hash of everything new writes, which says that something changed, not that each edition has its endpoint"
     }
   ],
   "kept_files": [
