@@ -571,6 +571,24 @@
       "test": "agent-xcode-skeleton::store::tests::the_screenshot_test_runs_a_package_plugin_unattended",
       "hash": "2ded9c32a7aa078b",
       "reason": "Asserts xcodebuild's whole argument list, -skipPackagePluginValidation among it; the binary shots test asserts only the scheme and destination"
+    },
+    {
+      "suite": "rust",
+      "test": "agent-xcode-skeleton::store::review::tests::a_review_file_is_an_editions_and_no_language",
+      "hash": "0652c1ed00f2f832",
+      "reason": "Asserts store::edition takes review.toml as the edition's review, not a listing; the binary test only sees a refusal of an unset variable, through a spawned binary"
+    },
+    {
+      "suite": "rust",
+      "test": "agent-xcode-skeleton::store::review::tests::notes_of_exactly_the_limit_are_taken",
+      "hash": "a4d4e8ab07f4608a",
+      "reason": "The bound: notes of exactly 4000 characters are taken; the no-account test's notes are short, so an off-by-one limit passes it"
+    },
+    {
+      "suite": "rust",
+      "test": "agent-xcode-skeleton::store::review::tests::an_account_variable_unset_is_refused_naming_it",
+      "hash": "7c36052855a57ff0",
+      "reason": "Asserts the refusal names only the unset variable, never the set one, at the pure call; the binary test asserts the code and the unset name, not that the set one is left out"
     }
   ],
   "kept_files": [
