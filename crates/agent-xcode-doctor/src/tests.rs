@@ -6,7 +6,7 @@
 use agent_xcode_core::{Drift, New, Rule};
 use agent_xcode_skeleton::{Target, plan};
 
-use crate::{File, Judged, doctor};
+use crate::{File, Judged, doctor, reads};
 
 /// The repository `agent-xcode new Tally --platforms <platforms> --ui <ui>
 /// --with <with>`
@@ -107,6 +107,18 @@ fn with(mut files: Vec<File>, path: &str, text: &str) -> Vec<File> {
 fn without(mut files: Vec<File>, path: &str) -> Vec<File> {
     files.retain(|file| file.path != path);
     files
+}
+
+/// `files` as the effect crate hands them in: the text of only the files
+/// [`reads`] names.
+fn as_read(files: Vec<File>) -> Vec<File> {
+    files
+        .into_iter()
+        .map(|file| File {
+            text: file.text.filter(|_| reads(&file.path)),
+            ..file
+        })
+        .collect()
 }
 
 /// The text of the file at `path` in `files`.
@@ -1686,7 +1698,7 @@ fn a_test_listing_piped_into_another_command_drifts_and_one_alone_does_not() {
         "tests = \"swift test list --package-path Packages/TallyKit 2>/dev/null | sed 's|/|::|'\"\n",
     );
     assert_eq!(
-        drifts(&with(app(), "truefit.toml", &piped)),
+        drifts(&as_read(with(app(), "truefit.toml", &piped))),
         vec![drift(
             Rule::TruefitCheck,
             "truefit.toml",

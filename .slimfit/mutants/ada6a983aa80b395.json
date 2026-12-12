@@ -1,0 +1,28 @@
+{
+  "tree": "474e7d4f82f84e1c6cc4e1819e75374488c6939c+d1fba762150c532c",
+  "picker": "codex:01a26a5f-a6d3-7402-a513-9cc2db9c9623:default",
+  "author": "claude-code:c10ab35e-629c-526c-b525-43786339cf34:opus",
+  "picks": {
+    "rust": [
+      {
+        "name": "crates/agent-xcode-doctor/src/lib.rs:84:9: replace || with && in reads",
+        "why": "The doctor unit test supplies truefit.toml directly, so it can pass even if the CLI excludes that file during discovery.",
+        "outcome": "killed",
+        "first_outcome": "survived"
+      },
+      {
+        "name": "crates/agent-xcode-service/src/simctl.rs:133:5: replace devices -> Result<Vec<(String, String)>, String> with Ok(vec![])",
+        "why": "Readiness now reads the simulator listing independently, so lease tests can still pass unless they verify discovery of an existing device by name and UDID.",
+        "outcome": "killed",
+        "first_outcome": "killed"
+      },
+      {
+        "name": "crates/agent-xcode-service/src/simctl.rs:193:5: replace answers -> Result<(), String> with Ok(())",
+        "why": "Successful boot and stand-in checks can pass while the service silently accepts a device whose listing says Shutdown or whose launchd fails to answer.",
+        "outcome": "killed",
+        "first_outcome": "killed"
+      }
+    ]
+  },
+  "added_lines": 66
+}

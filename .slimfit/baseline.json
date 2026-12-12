@@ -1,12 +1,12 @@
 {
   "suites": {
     "rust": {
-      "prod_lines": 13472,
-      "test_lines": 11916,
-      "tests": 303,
+      "prod_lines": 13534,
+      "test_lines": 12219,
+      "tests": 307,
       "failures": 0,
       "test_seconds": 0.027,
-      "covered_lines": 8334,
+      "covered_lines": 8381,
       "uncovered_lines": 7
     }
   },
@@ -214,12 +214,6 @@
       "test": "agent-xcode-skeleton::tests::with_api_keeps_the_document_and_generates_the_client_from_it",
       "hash": "6fb18716071b4a5d",
       "reason": "It asserts new --with api keeps the OpenAPI document and generates the client; the pull test asserts pull rewrites it. Different commands' outcomes."
-    },
-    {
-      "suite": "rust",
-      "test": "agent-xcode-skeleton::tests::in_repo_writes_none_of_what_the_root_keeps_and_its_gate_runs_alone",
-      "hash": "fe8d6ee87a006191",
-      "reason": "It asserts in-repo writes none of factorium/slimfit/rolesmith.toml and a gate without slimfit and docfit; the ADR-numbering test asserts only the ADR. Different files of the same plan."
     },
     {
       "suite": "rust",
@@ -599,8 +593,8 @@
   ],
   "measured": {
     "rust": {
-      "uncovered_lines": 386,
-      "test_seconds": 44.425
+      "uncovered_lines": 388,
+      "test_seconds": 47.972
     }
   }
 }
