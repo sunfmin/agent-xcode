@@ -1116,4 +1116,37 @@ mod tests {
         );
         assert!(message(unreadable).ends_with(" is no PNG this can read"));
     }
+
+    #[test]
+    fn shots_without_the_scenes_file_are_refused_naming_it() {
+        let root =
+            std::env::temp_dir().join(format!("agent-xcode-service-scenes-{}", std::process::id()));
+        let _ = fs::remove_dir_all(&root);
+        fs::create_dir_all(root.join("store/main")).unwrap();
+        fs::write(
+            root.join("agent-xcode.toml"),
+            "name = \"Tally\"\nplatforms = [\"ios\"]\n",
+        )
+        .unwrap();
+        fs::write(root.join("store/main/en-US.toml"), "name = \"Tally\"\n").unwrap();
+        let answer = store(&Store {
+            action: StoreAction::Shots,
+            dir: Some(root.display().to_string()),
+            edition: None,
+        });
+        fs::remove_dir_all(&root).unwrap();
+        let Answer::Refused { faults, .. } = answer else {
+            panic!("{answer:?}")
+        };
+        assert_eq!(faults.len(), 1, "{faults:?}");
+        assert_eq!(faults[0].code, Refusal::BadStore);
+        assert!(
+            faults[0].message.starts_with(&format!(
+                "{} is missing: give it `scenes = [",
+                root.join("store/screenshots.toml").display()
+            )),
+            "{}",
+            faults[0].message
+        );
+    }
 }
