@@ -1,0 +1,7 @@
+{
+  "tree": "6bfb7442294745749f7bdca5c1ff8a1789136647+d1fba762150c532c",
+  "picker": "codex:01a267b2-2ded-7da1-9a9c-21fb87f38435:default",
+  "author": "claude-code:ae565262-e9ed-5252-98e4-3b0ad2e02c04:opus",
+  "none": "The build script now reads CARGO_MANIFEST_DIR at runtime, and slimfit lists no candidates for the change.",
+  "added_lines": 2
+}
