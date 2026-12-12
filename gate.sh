@@ -44,6 +44,14 @@ docfit check
 # Every tie truefit judges without the real system (`truefit check --help`):
 # each stand-in found is declared and answers its cases, and each promise
 # names a test the suite lists; a listing that fails is its fault (exit 2).
+# A truefit older than 0.1.44, the first with `check`, is refused here naming
+# the upgrade, as agent-cli's skeleton 23 gate refuses it.
+truefit_said=$(truefit --version 2>&1) || truefit_said="no truefit: $truefit_said"
+truefit_has=$(printf '%s\n' "$truefit_said" | sed -n 's/^truefit \([0-9]*\.[0-9]*\.[0-9]*\).*/\1/p')
+if [ "$(printf '%s\n' 0.1.44 "$truefit_has" | sort -t. -k1,1n -k2,2n -k3,3n | sed -n 1p)" != 0.1.44 ]; then
+	echo "gate: \`truefit check\` needs truefit 0.1.44 or newer, and this is: $truefit_said. Upgrade it: brew upgrade sunfmin/tap/truefit (or brew install sunfmin/tap/truefit)" >&2
+	exit 1
+fi
 truefit check
 
 # The tests, the real binary's among them, run by slimfit in place of

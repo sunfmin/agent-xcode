@@ -1,4 +1,7 @@
-# What truefit holds here: each promise a decision makes, tied to the test
+# What truefit holds here, all of it judged by `truefit check` in gate.sh
+# (`truefit check --help`).
+#
+# Each promise a decision makes, tied to the test
 # that keeps it (`truefit --help`, "truefit promise"). A decision lives in an
 # ADR, docs/adr/<number>-<title>.md. CLAUDE.md is not a source: it tells the
 # tool's agents what to do, and promises nothing of the tool.
