@@ -27,26 +27,6 @@ fn env(name: &str) -> Option<String> {
 }
 
 #[test]
-fn a_review_gives_its_details_and_names_the_accounts_variables() {
-    let review = parsed(FULL).unwrap();
-    assert_eq!(review.values.len(), 5);
-    assert_eq!(
-        review.values[0],
-        (Detail::CONTACT_FIRST_NAME, String::from("Ada"))
-    );
-    assert_eq!(
-        review.account,
-        Some(Account {
-            name_env: String::from("REVIEW_NAME"),
-            password_env: String::from("REVIEW_PASSWORD"),
-        })
-    );
-    let wanted = wanted(&review, env).unwrap();
-    assert!(wanted.contains(&(Detail::ACCOUNT_REQUIRED, String::from("true"))));
-    assert!(wanted.contains(&(Detail::ACCOUNT_PASSWORD, String::from("s3cret"))));
-}
-
-#[test]
 fn without_an_account_no_sign_in_is_required() {
     let review = parsed("notes = \"No sign-in.\"\n").unwrap();
     assert_eq!(review.account, None);

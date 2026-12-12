@@ -2,11 +2,11 @@
   "suites": {
     "rust": {
       "prod_lines": 13534,
-      "test_lines": 12219,
+      "test_lines": 12232,
       "tests": 307,
       "failures": 0,
       "test_seconds": 0.027,
-      "covered_lines": 8381,
+      "covered_lines": 8388,
       "uncovered_lines": 7
     }
   },
@@ -427,6 +427,168 @@
       "test": "agent-xcode-skeleton::purchase::tests::a_mac_app_draws_the_paywall_but_buys_only_in_the_ios_tests",
       "hash": "4c08c1e7913ddd1e",
       "reason": "It checks a macOS app has the paywall but no StoreKit tests; the consent test asserts consent's files: each asserts the template text its own feature writes, which the other test, made with other choices, asserts none of."
+    },
+    {
+      "suite": "rust",
+      "test": "agent-xcode-skeleton::telemetry::tests::add_telemetry_writes_what_new_writes_and_names_the_entries",
+      "hash": "e9253fa969435e6f",
+      "reason": "It asserts what add telemetry writes (each file equal to new's, the entries left by hand naming only Swift the templates hold, an app without consent refused); the support test asserts one line of AccountScreen.swift and nothing of add"
+    },
+    {
+      "suite": "rust",
+      "test": "agent-xcode-skeleton::telemetry::tests::with_telemetry_the_plan_generates_the_events_each_entry_tracks",
+      "hash": "8e4ca7a32c61d994",
+      "reason": "It asserts new's telemetry files, the generated events' header and appOpened, each entry's consent and tracking, and that without telemetry none is written; add_telemetry asserts only that add's files equal new's, so a template wrong in both passes it; folding them would mix new's and add's failures in one test"
+    },
+    {
+      "suite": "rust",
+      "test": "agent-xcode-skeleton::telemetry::tests::regenerate_writes_the_events_of_the_plan_or_refuses",
+      "hash": "c648fc86f85559af",
+      "reason": "It asserts regenerate's one file and its events, and each refusal code (no plan, a bad plan, no telemetry, no app); the support test asserts one line of AccountScreen.swift and runs no regenerate"
+    },
+    {
+      "suite": "rust",
+      "test": "agent-xcode-skeleton::telemetry::tests::each_edition_has_its_endpoint",
+      "hash": "ff26ff1751a1d27b",
+      "reason": "It asserts each edition's AppTelemetry.swift names its own endpoint and edition and no shared one is written; the upgrade test pins a hash of everything new writes, which says that something changed, not that each edition has its endpoint"
+    },
+    {
+      "suite": "rust",
+      "test": "agent-xcode-skeleton::consent::tests::add_consent_writes_what_new_writes_and_names_the_catalog_and_the_entries",
+      "hash": "5ba82f1f63d3f73a",
+      "reason": "It asserts add consent's files equal new's, the withdraw key left by hand and its refusals; add_auth asserts the same of auth's files and refusals, none of consent's"
+    },
+    {
+      "suite": "rust",
+      "test": "agent-xcode-skeleton::consent::tests::with_consent_the_entry_asks_first_and_the_package_gates_what_is_sent",
+      "hash": "287e4d06716bde2c",
+      "reason": "It asserts consent's files, the gate's API, its host tests, the entries, the render tests, the catalog's keys in each language and their absence without consent; the auth test asserts only the order of consent and sign-in in the entries"
+    },
+    {
+      "suite": "rust",
+      "test": "agent-xcode-skeleton::consent::tests::each_edition_has_its_own_terms",
+      "hash": "9516d83ed56caad0",
+      "reason": "It asserts each edition's AppTerms.swift and no shared one; the paywall test asserts AppPurchase.swift reads appTerms, not where the terms are written"
+    },
+    {
+      "suite": "rust",
+      "test": "agent-xcode-skeleton::consent::tests::consent_without_l10n_with_the_native_ui_or_of_one_edition_is_refused",
+      "hash": "de162633552596fa",
+      "reason": "It asserts consent's refusals (BadConsent twice, its fix, the native UI named, BadEdition); the auth test asserts auth's refusals with BadAuth, another code and fix"
+    },
+    {
+      "suite": "rust",
+      "test": "agent-xcode-core::pool::tests::a_device_a_command_works_on_stays_its_own_when_the_holder_dies",
+      "hash": "287b01db5913f3e6",
+      "reason": "The pure pool's decisions step by step: releasing to the command, settle keeping it, the next lease creating, the command's release, holders; the binary test spawns agent-xcode on the stand-in xcrun and asserts only the effect seen through it; a deleted lost device"
+    },
+    {
+      "suite": "rust",
+      "test": "agent-xcode-core::pool::tests::a_device_booting_for_a_dead_holder_is_dropped",
+      "hash": "a059b966572597ed",
+      "reason": "Asserts a booting device stays while its holder lives and drops once it is dead, at the pool; the binary test spawns agent-xcode on the stand-in xcrun and asserts only the effect seen through it; the killed lease's device deleted, not that a live holder's stays"
+    },
+    {
+      "suite": "rust",
+      "test": "agent-xcode-core::pool::tests::a_device_released_off_is_kept_shut_down_and_booted_again_by_a_lease_of_its_kind",
+      "hash": "5c3eeb0f89de59c1",
+      "reason": "Asserts the Off state, which device each lease boots or creates and which is dropped, by udid; the binary test spawns agent-xcode on the stand-in xcrun and asserts only the effect seen through it; the device shut down and booted again"
+    },
+    {
+      "suite": "rust",
+      "test": "agent-xcode-core::pool::tests::of_the_devices_dead_holders_leave_one_stays",
+      "hash": "7e700ae8298c2c2a",
+      "reason": "Asserts settle drops Max and Pad and keeps the likely Phone; the binary test spawns agent-xcode on the stand-in xcrun and asserts only the effect seen through it; a device of a lease kept when its gate dies, not which one of several stays"
+    },
+    {
+      "suite": "rust",
+      "test": "agent-xcode-core::pool::tests::creating_a_device_drops_the_free_ones_of_other_kinds_and_no_leased_one",
+      "hash": "e84ef8e7766459c8",
+      "reason": "Asserts a booting device is never dropped when another kind is created; the released-off test has no booting device"
+    },
+    {
+      "suite": "rust",
+      "test": "agent-xcode-core::pool::tests::of_three_devices_of_the_likely_kind_released_one_stays",
+      "hash": "0f0d1534a56b71b2",
+      "reason": "Asserts each release drops the previously freed device of the likely kind, in order; the creating test asserts other kinds dropped on a create"
+    },
+    {
+      "suite": "rust",
+      "test": "agent-xcode-core::pool::tests::of_three_types_released_in_any_order_only_the_likely_one_stays",
+      "hash": "27a5b9c26e3425c3",
+      "reason": "Asserts the likely kind stays whatever order the three types are released in, one free at each step; the binary test spawns agent-xcode on the stand-in xcrun and asserts only the effect seen through it; one lost device deleted"
+    },
+    {
+      "suite": "rust",
+      "test": "agent-xcode-core::pool::tests::only_a_device_the_pool_named_and_does_not_hold_is_lost",
+      "hash": "3393e4c6ebadcea1",
+      "reason": "Asserts which listed names count as lost (the holder's pid parsed, others' names ignored); the binary test spawns agent-xcode on the stand-in xcrun and asserts only the effect seen through it; one lost device deleted, none of the names that must not be"
+    },
+    {
+      "suite": "rust",
+      "test": "agent-xcode-core::pool::tests::only_a_leased_device_is_released",
+      "hash": "da1e9742ad912827",
+      "reason": "Asserts releasing a device not held, or one already released, answers None; the two-leases test asserts only the release of a held one"
+    },
+    {
+      "suite": "rust",
+      "test": "agent-xcode-core::pool::tests::with_none_of_the_likely_kind_the_last_one_freed_stays",
+      "hash": "05273ebc19a485c8",
+      "reason": "Asserts the last freed stays when no free device is of the likely kind; the likely-kind test always has one"
+    },
+    {
+      "suite": "rust",
+      "test": "agent-xcode-core::pool::tests::two_leases_at_once_create_two_devices_and_a_released_one_is_leased_again",
+      "hash": "cd1c6c61579cb6e4",
+      "reason": "Asserts two leases at once each create, a released one is leased Ready, and another runtime creates; the binary test spawns agent-xcode on the stand-in xcrun and asserts only the effect seen through it; the lease taking an idle device while another boots"
+    },
+    {
+      "suite": "rust",
+      "test": "agent-xcode-core::pool::tests::a_dead_holders_lease_is_reset_then_leased_again",
+      "hash": "37d60530136669c2",
+      "reason": "Asserts the dead holder's lease turns Stale, holders empties and the next lease is a Reset naming its apps; the binary test spawns agent-xcode on the stand-in xcrun and asserts only the effect seen through it; a device of a lease kept when its gate dies"
+    },
+    {
+      "suite": "rust",
+      "test": "agent-xcode-skeleton::store::tests::a_change_names_the_storefronts_offered_on_a_tie_and_none_or_every_one_in_words",
+      "hash": "557ad00e60e74619",
+      "reason": "Asserts the change's was and now words for every storefront, offered on a tie or none; the binary test pushes other storefront sets through a spawned binary and curl stand-in"
+    },
+    {
+      "suite": "rust",
+      "test": "agent-xcode-skeleton::store::tests::a_next_page_is_its_path_and_one_elsewhere_is_not_taken_for_the_end",
+      "hash": "5bb11bb5f49a3546",
+      "reason": "Asserts a next link is its path and one on another host is kept whole; the binary refusal test reads no next page"
+    },
+    {
+      "suite": "rust",
+      "test": "agent-xcode-skeleton::store::tests::only_what_differs_is_written_and_a_missing_language_is_created",
+      "hash": "3ec107d2c1185bbc",
+      "reason": "Asserts the held values, each write's fields, the changes and each request's method, path and body; the binary test asserts App Store Connect ends holding the listing, not which requests made it"
+    },
+    {
+      "suite": "rust",
+      "test": "agent-xcode-skeleton::store::tests::the_screenshot_test_runs_a_package_plugin_unattended",
+      "hash": "2ded9c32a7aa078b",
+      "reason": "Asserts xcodebuild's whole argument list, -skipPackagePluginValidation among it; the binary shots test asserts only the scheme and destination"
+    },
+    {
+      "suite": "rust",
+      "test": "agent-xcode-skeleton::store::review::tests::a_review_file_is_an_editions_and_no_language",
+      "hash": "0652c1ed00f2f832",
+      "reason": "Asserts store::edition takes review.toml as the edition's review, not a listing; the binary test only sees a refusal of an unset variable, through a spawned binary"
+    },
+    {
+      "suite": "rust",
+      "test": "agent-xcode-skeleton::store::review::tests::notes_of_exactly_the_limit_are_taken",
+      "hash": "a4d4e8ab07f4608a",
+      "reason": "The bound: notes of exactly 4000 characters are taken; the no-account test's notes are short, so an off-by-one limit passes it"
+    },
+    {
+      "suite": "rust",
+      "test": "agent-xcode-skeleton::store::review::tests::an_account_variable_unset_is_refused_naming_it",
+      "hash": "7c36052855a57ff0",
+      "reason": "Asserts the refusal names only the unset variable, never the set one, at the pure call; the binary test asserts the code and the unset name, not that the set one is left out"
     }
   ],
   "kept_files": [
@@ -501,6 +663,30 @@
       "commits_90d": 14,
       "commits_total": 14,
       "reason": "One public function, release, over signing in a temporary keychain, archiving, exporting, uploading and waiting for processing, with its cleanup on drop; what it decides from App Store Connect's answers lives in the skeleton's connect, tested fast. The churn is steps of that one flow."
+    },
+    {
+      "suite": "rust",
+      "file": "crates/agent-xcode-service/src/simulator.rs",
+      "prod_lines": 387,
+      "commits_90d": 11,
+      "commits_total": 11,
+      "reason": "Deep enough: one public fn, simulator(), over lease, release, status and reap; every decision of which device to lease, keep, reset or drop is agent_xcode_core::pool's, pure and tested fast, and this file only reads the pool's file under its lock, the clock and which holders run, and acts through simctl. Its churn is the pool's behaviour landing (booting one at a time, devices kept off, leases to the command), each a change of pool's decisions with this file's effects beside it."
+    },
+    {
+      "suite": "rust",
+      "file": "crates/agent-xcode-service/src/new.rs",
+      "prod_lines": 271,
+      "commits_90d": 13,
+      "commits_total": 13,
+      "reason": "Deep enough: one public fn, new(), that places the app, asks the skeleton's plan what to write, writes it beside its place and moves it whole, then runs the setup programs, each failure a finding with its manual step; what is written is the skeleton's, tested fast. put and run are shared with add.rs, their one home. Its churn is new options (--in-repo, --with api, gate resources) landing as steps of that one flow."
+    },
+    {
+      "suite": "rust",
+      "file": "crates/agent-xcode-skeleton/src/connect.rs",
+      "prod_lines": 386,
+      "commits_90d": 9,
+      "commits_total": 9,
+      "reason": "Deep enough: the pure half of App Store Connect for release, its token signing input and signature, lookups, bodies, answers read into ids or refusals, and upload(), which orders the whole build upload behind the small Connect trait and is tested fast without the network. Its helpers are private or crate-shared with store; the churn is the upload sequence moved here from the effect crate so fast tests hold it."
     }
   ],
   "kept_spans": [
@@ -575,6 +761,42 @@
       "function": "shots (closure)",
       "hash": "b804b911943bcce5",
       "reason": "The Shot recorded for each screenshot is reached only after take() ran the app's screenshot test on a leased iOS simulator and opaque() converted its PNG; no seam lets a fast test enter past the simulator. store::shot and store::displays, which decide the path and displays, have fast tests in the skeleton."
+    },
+    {
+      "suite": "rust",
+      "file": "crates/agent-xcode-service/src/simulator.rs",
+      "start": 466,
+      "end": 471,
+      "function": "unwritable",
+      "hash": "0db1bdaa68795c4e",
+      "reason": "The fault of the pool's lock or file failing to be made, locked or written under the user's cache directory: reached only when the real directory XDG_CACHE_HOME (or ~/Library/Caches) names cannot be written. simulator() reads that directory from the process's environment and has no seam for it, so a test can choose it only by spawning the binary (as tests/simulator.rs does) or by setting the environment of the whole test process, which races every other test of the crate."
+    },
+    {
+      "suite": "rust",
+      "file": "crates/agent-xcode-service/src/store.rs",
+      "start": 306,
+      "end": 311,
+      "function": "push (closure)",
+      "hash": "878423eb64a4160d",
+      "reason": "Whether an edition gives any field of the app info level (name, subtitle, privacy policy URL), deciding the finding beside it (316-323, kept too): reached only inside store::push after Client::call has read the app infos from App Store Connect through openssl and curl, and push has no seam a fast test can enter without those processes. The listing's fields and levels it reads are asserted by the skeleton's store tests."
+    },
+    {
+      "suite": "rust",
+      "file": "crates/agent-xcode-service/src/store.rs",
+      "start": 909,
+      "end": 914,
+      "function": "take (closure)",
+      "hash": "689c2b3ae7ebf7cb",
+      "reason": "The no_simulator refusal when simctl names no device type for the display: built only from what xcrun simctl list devicetypes answers, inside take(), which runs only after store shots generated the project with xcodegen; no seam lets a fast test reach it without spawning xcrun. store::displays and Display::device, which name the device asked for, have fast tests in the skeleton."
+    },
+    {
+      "suite": "rust",
+      "file": "crates/agent-xcode-service/src/release.rs",
+      "start": 322,
+      "end": 326,
+      "function": "Signing::export (closure)",
+      "hash": "18a52c202389c0cb",
+      "reason": "The refusal when ExportOptions.plist cannot be written into the signing's key directory: export is a method of Signing, which exists only once security has made the temporary keychain and whose drop rewrites the user's keychain search list, so no fast test can hold one. release::export_options, the plist's contents, has fast tests in the skeleton."
     }
   ],
   "kept_levels": [
@@ -593,8 +815,8 @@
   ],
   "measured": {
     "rust": {
-      "uncovered_lines": 388,
-      "test_seconds": 47.972
+      "uncovered_lines": 381,
+      "test_seconds": 59.9
     }
   }
 }
