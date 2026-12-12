@@ -575,6 +575,15 @@
       "function": "shots (closure)",
       "hash": "b804b911943bcce5",
       "reason": "The Shot recorded for each screenshot is reached only after take() ran the app's screenshot test on a leased iOS simulator and opaque() converted its PNG; no seam lets a fast test enter past the simulator. store::shot and store::displays, which decide the path and displays, have fast tests in the skeleton."
+    },
+    {
+      "suite": "rust",
+      "file": "crates/agent-xcode-service/src/simulator.rs",
+      "start": 466,
+      "end": 471,
+      "function": "unwritable",
+      "hash": "0db1bdaa68795c4e",
+      "reason": "The fault of the pool's lock or file failing to be made, locked or written under the user's cache directory: reached only when the real directory XDG_CACHE_HOME (or ~/Library/Caches) names cannot be written. simulator() reads that directory from the process's environment and has no seam for it, so a test can choose it only by spawning the binary (as tests/simulator.rs does) or by setting the environment of the whole test process, which races every other test of the crate."
     }
   ],
   "kept_levels": [
