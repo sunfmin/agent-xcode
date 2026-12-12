@@ -584,6 +584,15 @@
       "function": "unwritable",
       "hash": "0db1bdaa68795c4e",
       "reason": "The fault of the pool's lock or file failing to be made, locked or written under the user's cache directory: reached only when the real directory XDG_CACHE_HOME (or ~/Library/Caches) names cannot be written. simulator() reads that directory from the process's environment and has no seam for it, so a test can choose it only by spawning the binary (as tests/simulator.rs does) or by setting the environment of the whole test process, which races every other test of the crate."
+    },
+    {
+      "suite": "rust",
+      "file": "crates/agent-xcode-service/src/store.rs",
+      "start": 306,
+      "end": 311,
+      "function": "push (closure)",
+      "hash": "878423eb64a4160d",
+      "reason": "Whether an edition gives any field of the app info level (name, subtitle, privacy policy URL), deciding the finding beside it (316-323, kept too): reached only inside store::push after Client::call has read the app infos from App Store Connect through openssl and curl, and push has no seam a fast test can enter without those processes. The listing's fields and levels it reads are asserted by the skeleton's store tests."
     }
   ],
   "kept_levels": [
