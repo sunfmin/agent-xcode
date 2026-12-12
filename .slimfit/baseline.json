@@ -679,6 +679,14 @@
       "commits_90d": 13,
       "commits_total": 13,
       "reason": "Deep enough: one public fn, new(), that places the app, asks the skeleton's plan what to write, writes it beside its place and moves it whole, then runs the setup programs, each failure a finding with its manual step; what is written is the skeleton's, tested fast. put and run are shared with add.rs, their one home. Its churn is new options (--in-repo, --with api, gate resources) landing as steps of that one flow."
+    },
+    {
+      "suite": "rust",
+      "file": "crates/agent-xcode-skeleton/src/connect.rs",
+      "prod_lines": 386,
+      "commits_90d": 9,
+      "commits_total": 9,
+      "reason": "Deep enough: the pure half of App Store Connect for release, its token signing input and signature, lookups, bodies, answers read into ids or refusals, and upload(), which orders the whole build upload behind the small Connect trait and is tested fast without the network. Its helpers are private or crate-shared with store; the churn is the upload sequence moved here from the effect crate so fast tests hold it."
     }
   ],
   "kept_spans": [
