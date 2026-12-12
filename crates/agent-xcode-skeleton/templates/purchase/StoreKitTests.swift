@@ -63,6 +63,53 @@ final class Delivered: Sendable {
     func mark() { state.withLock { $0 = true } }
 }
 
+/// Each transaction StoreKit delivered to the app through `Transaction.updates`, and each the
+/// app finished, refunded or not: the steps a refund takes, for a test to wait on each by itself.
+@MainActor
+@Observable
+final class SeenTransactions {
+    private(set) var delivered: [Bool] = []
+    private(set) var finished: [Bool] = []
+
+    func deliver(revoked: Bool) { delivered.append(revoked) }
+
+    func finish(revoked: Bool) { finished.append(revoked) }
+}
+
+/// StoreKit 2, as the app has it, telling `seen` what reached the app and what it finished.
+struct SeenPurchaseClient: PurchaseClient {
+    let client = StoreKitPurchaseClient()
+    let seen: SeenTransactions
+
+    func updates() -> AsyncStream<PurchasedTransaction> {
+        let (client, seen) = (client, seen)
+        return AsyncStream { continuation in
+            let task = Task {
+                for await update in client.updates() {
+                    await seen.deliver(revoked: update.revoked)
+                    continuation.yield(PurchasedTransaction(
+                        productID: update.productID, jws: update.jws, verified: update.verified,
+                        revoked: update.revoked,
+                        finish: {
+                            await update.finish()
+                            await seen.finish(revoked: update.revoked)
+                        }))
+                }
+                continuation.finish()
+            }
+            continuation.onTermination = { _ in task.cancel() }
+        }
+    }
+
+    func purchase(_ productID: String, appAccountToken: UUID) async throws -> PurchaseOutcome {
+        try await client.purchase(productID, appAccountToken: appAccountToken)
+    }
+
+    func restore() async throws { try await client.restore() }
+
+    func currentEntitlements() async -> [PurchasedTransaction] { await client.currentEntitlements() }
+}
+
 /// A backend slower than any budget the tests once held to: it answers each report only after
 /// `delay`.
 struct SlowServer: EntitlementServer {
@@ -152,16 +199,24 @@ struct PurchaseStoreKitTests {
         #expect(server.reported.count == 1)
     }
 
+    /// The app handles one transaction at a time, reporting then finishing it, so a refund made
+    /// while the purchase is still being finished waits behind it: the test refunds only once the
+    /// app finished the purchase, then waits on each step the refund takes, so a red run names
+    /// the one StoreKit never took.
     @Test func aRefundTakesTheEntitlementAway() async throws {
-        let entitlements = EntitlementStore(client: StoreKitPurchaseClient())
+        let seen = SeenTransactions()
+        let entitlements = EntitlementStore(client: SeenPurchaseClient(seen: seen))
         let running = Task { await entitlements.start(server: SignedTransactionServer(), user: "u1") }
         defer { running.cancel() }
         try await until("confirmed by the backend") { entitlements.confirmed }
         let bought = try await session.buyProduct(identifier: "pro.monthly", options: [])
         try await until("entitled") { entitlements.isEntitled }
+        try await until("the purchase finished by the app") { seen.finished.contains(false) }
 
         try session.refundTransaction(identifier: UInt(bought.id))
+        try await until("the refund delivered through Transaction.updates") { seen.delivered.contains(true) }
         try await until("no longer entitled") { entitlements.isEntitled == false }
+        try await until("the refund finished by the app") { seen.finished.contains(true) }
     }
 
     /// Waits until StoreKit delivers this process's purchases to the listeners it starts. The first
@@ -190,14 +245,17 @@ struct PurchaseStoreKitTests {
 
     /// Waits until `condition` holds, waking each time the store it reads changes rather than on
     /// a clock: a loaded host makes StoreKit slow, not wrong. The bound is only a guard against a
-    /// wait that never ends, past which the test fails saying what it waited for.
+    /// wait that never ends, past which the test fails saying what it waited for: 170 s, just
+    /// inside the suite's three minutes, where each step it waits on takes milliseconds (a
+    /// refund reached the app in 10 ms on the gate's host), so no load reaches it but a step
+    /// StoreKit never takes. A 90 s bound was reached once, on a promotion of 2026-12-12.
     private func until(
         _ what: String, _ condition: () -> Bool, sourceLocation: SourceLocation = #_sourceLocation
     ) async throws {
-        let guardTime = ContinuousClock.now + .seconds(90)
+        let guardTime = ContinuousClock.now + .seconds(170)
         while !condition() {
             guard ContinuousClock.now < guardTime else {
-                Issue.record("never \(what) within 90 s", sourceLocation: sourceLocation)
+                Issue.record("never \(what) within 170 s", sourceLocation: sourceLocation)
                 return
             }
             // Mutations are on the main actor, as this suite is: none comes between the check
