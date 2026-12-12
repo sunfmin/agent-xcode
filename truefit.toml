@@ -580,6 +580,10 @@ name = "devices-list-one-made"
 args = ["--make", "shut", "list", "-j", "devices"]
 
 [[standin.case]]
+name = "devices-list-one-booted"
+args = ["--make", "booted", "list", "-j", "devices"]
+
+[[standin.case]]
 name = "create"
 args = ["create", "truefit-contract", "{iphone}", "{ios}"]
 
@@ -596,9 +600,11 @@ args = ["--make", "gone", "bootstatus", "{udid}", "-b"]
 name = "a-booted-device-answers"
 args = ["--make", "booted", "getenv", "{udid}", "HOME"]
 
+# A device shut down still tells its HOME (only the listing tells it is
+# not booted), and lists no apps.
 [[standin.case]]
-name = "a-device-shut-down-does-not-answer"
-args = ["--make", "shut", "getenv", "{udid}", "HOME"]
+name = "a-device-shut-down-tells-its-home-but-lists-no-apps"
+args = ["--make", "shut", "getenv", "{udid}", "HOME", ";", "listapps", "{udid}"]
 
 [[standin.case]]
 name = "apps"

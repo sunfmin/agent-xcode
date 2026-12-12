@@ -13,7 +13,8 @@
 # taken as the file beside this one, and a bare name is looked up on PATH.
 # It prints, for each command line, only what agent-xcode reads of its
 # answer (simctl.rs): whether it succeeded and, when it failed, whether it
-# said why on stderr; of a listing, what agent-xcode picks from it; of
+# said why on stderr; of a listing, what agent-xcode picks from it (of the
+# devices, the made one's state); of
 # `create` whether it answered a udid; of `listapps` whether plutil reads it
 # as a property list holding Safari.
 use strict;
@@ -134,7 +135,9 @@ for my $line (@lines) {
 		my @devices = map { @{ $_ // [] } } values %{ ($list // {})->{devices} // {} };
 		print '  JSON: ', ($list ? 'yes' : 'no'), "\n";
 		if (defined $with{udid}) {
-			print '  the device made, by its udid and name: ', ((grep { ($_->{udid} // '') eq $with{udid} && ($_->{name} // '') eq 'truefit-contract' } @devices) ? 'yes' : 'no'), "\n";
+			my ($it) = grep { ($_->{udid} // '') eq $with{udid} && ($_->{name} // '') eq 'truefit-contract' } @devices;
+			print '  the device made, by its udid and name: ', ($it ? 'yes' : 'no'), "\n";
+			print '  its state: ', ($it && defined $it->{state} ? $it->{state} : 'none'), "\n";
 		}
 	} elsif ($args[0] eq 'create') {
 		(my $udid = $out) =~ s/\s+//g;

@@ -1,0 +1,29 @@
+{
+  "by": "truefit 0.1.48",
+  "cases": {
+    "a-boot-refused": "agree",
+    "a-booted-device-answers": "agree",
+    "a-device-not-there": "agree",
+    "a-device-shut-down-tells-its-home-but-lists-no-apps": "agree",
+    "apps": "agree",
+    "boot": "agree",
+    "create": "agree",
+    "delete": "agree",
+    "device-types": "agree",
+    "devices-list-one-booted": "agree",
+    "devices-list-one-made": "agree",
+    "reset": "agree",
+    "runtimes": "agree",
+    "shutdown": "agree",
+    "uninstall-an-app-not-there": "agree"
+  },
+  "date": "2026-12-12",
+  "digest": "e78ba49fd14f9126752207c7d2d4472f47d9a19f30dbcf849dd6185daca45696",
+  "inputs": {
+    "crates/agent-xcode/tests/fake/simctl-shape": "a4a0c20eb76673fe6c00fe98013e7d3f0f8e05f103ae02037a635605678d1f8f",
+    "crates/agent-xcode/tests/fake/xcrun": "23cd6b0b5cfacb3fdf810621c339a450e3259d4ca03891d39a39d29f18c50131",
+    "truefit.toml [[standin]]": "1a506b35588a44ccee294f2413866e5c38604c913d7b3208670a691f86beafe0"
+  },
+  "target": null,
+  "version": "Xcode 27.2"
+}
