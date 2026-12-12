@@ -1,0 +1,153 @@
+#!/usr/bin/perl
+# The wrapper truefit.toml's contract of tests/fake/xcrun runs both sides
+# through: `simctl-shape <xcrun> [--make shut|booted|gone] <simctl args>…`.
+# With --make it first makes a device of its own, named truefit-contract, of
+# the first iPhone type and the newest plain iOS runtime the program lists (as
+# crates/agent-xcode-service/src/simctl.rs picks them): left shut down,
+# booted, or deleted again; `{udid}` in the arguments is its udid, and it is
+# deleted at the end. `{iphone}` and `{ios}` are that type and runtime, `{uid}`
+# is `id -u`. A `;` separates one simctl command line from the next. Each runs
+# with no stdin, as agent-xcode runs it. The stand-in's state is a directory of
+# the case's own (FAKE_XCRUN_STATE), which the real xcrun ignores; truefit
+# runs each case in a fresh directory, so a relative path to the stand-in is
+# taken as the file beside this one, and a bare name is looked up on PATH.
+# It prints, for each command line, only what agent-xcode reads of its
+# answer (simctl.rs): whether it succeeded and, when it failed, whether it
+# said why on stderr; of a listing, what agent-xcode picks from it; of
+# `create` whether it answered a udid; of `listapps` whether plutil reads it
+# as a property list holding Safari.
+use strict;
+use warnings;
+use Cwd;
+use FindBin;
+use IPC::Open3;
+use JSON::PP;
+use Symbol 'gensym';
+
+$ARGV[0] =~ s{^[^/].*/}{$FindBin::Bin/};
+my $xcrun = shift @ARGV;
+$ENV{FAKE_XCRUN_STATE} = getcwd() . '/xcrun-state';
+
+my $make;
+if (@ARGV && $ARGV[0] eq '--make') {
+	shift @ARGV;
+	$make = shift @ARGV;
+}
+
+# Runs `xcrun simctl <args>`: exit code, stdout, stderr.
+sub simctl {
+	my @args = @_;
+	my $err = gensym;
+	open my $null, '<', '/dev/null' or die $!;
+	my $pid = open3('<&' . fileno($null), my $out, $err, $xcrun, 'simctl', @args);
+	local $/;
+	my $stdout = <$out> // '';
+	my $stderr = <$err> // '';
+	waitpid $pid, 0;
+	return ($? >> 8, $stdout, $stderr);
+}
+
+sub listed {
+	my ($code, $out) = simctl('list', '-j', @_);
+	return $code == 0 ? eval { decode_json($out) } : undef;
+}
+
+sub plain_ios { $_[0] =~ /^com\.apple\.CoreSimulator\.SimRuntime\.iOS-[0-9-]+$/ }
+
+sub newest_ios {
+	my $list = listed('runtimes', 'available') or return;
+	my @plain = grep { plain_ios($_) } map { $_->{identifier} // '' } @{ $list->{runtimes} // [] };
+	return $plain[-1];
+}
+
+sub first_iphone {
+	my $list = listed('devicetypes') or return;
+	my ($kind) = grep { ($_->{name} // '') =~ /^iPhone/ } @{ $list->{devicetypes} // [] };
+	return $kind && $kind->{identifier};
+}
+
+my %with = (iphone => first_iphone() // '', ios => newest_ios() // '');
+chomp($with{uid} = `/usr/bin/id -u`);
+
+my $made;
+END {
+	if (defined $made) {
+		my $code = $?;
+		simctl('shutdown', $made);
+		simctl('delete', $made);
+		$? = $code;
+	}
+}
+if (defined $make) {
+	die "simctl-shape: --make shut, booted or gone, not $make\n" unless $make =~ /^(shut|booted|gone)$/;
+	my ($code, $out, $err) = simctl('create', 'truefit-contract', $with{iphone}, $with{ios});
+	die "simctl-shape: could not make a device: $err" if $code;
+	($made = $out) =~ s/\s+//g;
+	$with{udid} = $made;
+	if ($make eq 'booted') {
+		($code, $out, $err) = simctl('bootstatus', $made, '-b');
+		die "simctl-shape: could not boot $made: $err" if $code;
+	} elsif ($make eq 'gone') {
+		($code, $out, $err) = simctl('delete', $made);
+		die "simctl-shape: could not delete $made: $err" if $code;
+		undef $made;
+	}
+}
+
+my @lines = ([]);
+for (@ARGV) {
+	if ($_ eq ';') { push @lines, []; next }
+	(my $arg = $_) =~ s/\{(\w+)\}/exists $with{$1} ? $with{$1} : "{$1}"/ge;
+	push @{ $lines[-1] }, $arg;
+}
+
+for my $line (@lines) {
+	my @args = @$line;
+	my ($code, $out, $err) = simctl(@args);
+	# What runs is named by the case's own words, as `{udid}`, `{iphone}`,
+	# `{ios}` and `{uid}`, not by what this host gave for them.
+	my $said = "@args";
+	for my $key (grep { length $with{$_} } sort keys %with) {
+		$said =~ s{\b\Q$with{$key}\E\b}{{$key}}g;
+	}
+	if ($code) {
+		print "$said: failed, ", ($err =~ /\S/ ? 'saying why' : 'saying nothing'), "\n";
+		next;
+	}
+	print "$said: ok\n";
+	my $what = "@args[0..($#args < 2 ? $#args : 2)]";
+	if ($what eq 'list -j runtimes') {
+		my $list = eval { decode_json($out) };
+		my @ids = map { $_->{identifier} // '' } @{ ($list // {})->{runtimes} // [] };
+		print '  JSON: ', ($list ? 'yes' : 'no'), "\n";
+		print '  a plain iOS runtime: ', ((grep { plain_ios($_) } @ids) ? 'yes' : 'no'), "\n";
+	} elsif ($what eq 'list -j devicetypes') {
+		my $list = eval { decode_json($out) };
+		my @types = @{ ($list // {})->{devicetypes} // [] };
+		print '  JSON: ', ($list ? 'yes' : 'no'), "\n";
+		print '  each with a name and an identifier: ', ((@types && !grep { !defined $_->{name} || !defined $_->{identifier} } @types) ? 'yes' : 'no'), "\n";
+		for my $named ('iPhone', 'iPad Pro') {
+			print "  a type named $named: ", ((grep { ($_->{name} // '') =~ /\Q$named\E/ } @types) ? 'yes' : 'no'), "\n";
+		}
+	} elsif ($what eq 'list -j devices') {
+		my $list = eval { decode_json($out) };
+		my @devices = map { @{ $_ // [] } } values %{ ($list // {})->{devices} // {} };
+		print '  JSON: ', ($list ? 'yes' : 'no'), "\n";
+		if (defined $with{udid}) {
+			print '  the device made, by its udid and name: ', ((grep { ($_->{udid} // '') eq $with{udid} && ($_->{name} // '') eq 'truefit-contract' } @devices) ? 'yes' : 'no'), "\n";
+		}
+	} elsif ($args[0] eq 'create') {
+		(my $udid = $out) =~ s/\s+//g;
+		print '  a udid: ', (length $udid ? 'yes' : 'no'), "\n";
+		simctl('delete', $udid) if length $udid;
+	} elsif ($args[0] eq 'listapps') {
+		my $pid = open3(my $in, my $json, undef, '/usr/bin/plutil', '-convert', 'json', '-o', '-', '-');
+		print $in $out;
+		close $in;
+		local $/;
+		my $apps = eval { decode_json(<$json> // '') };
+		waitpid $pid, 0;
+		print '  a property list: ', (ref $apps eq 'HASH' ? 'yes' : 'no'), "\n";
+		print '  Safari among its apps: ', ((ref $apps eq 'HASH' && exists $apps->{'com.apple.mobilesafari'}) ? 'yes' : 'no'), "\n";
+	}
+}
