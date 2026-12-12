@@ -1,0 +1,29 @@
+{
+  "tip": "366df5d29a6813fb5ea8f18ed10454817fe1bef5",
+  "from": "38dabaefe446736fa8f8459d33f572b5a0d982eb",
+  "pool": 23,
+  "drawn": {
+    "rust": [
+      {
+        "name": "crates/agent-xcode-doctor/src/lib.rs:84:17: replace == with != in reads",
+        "outcome": "killed"
+      },
+      {
+        "name": "crates/agent-xcode-doctor/src/gate.rs:329:50: replace && with || in truefit_check",
+        "outcome": "killed"
+      },
+      {
+        "name": "crates/agent-xcode-service/src/simctl.rs:133:5: replace devices -> Result<Vec<(String, String)>, String> with Ok(vec![(\"xyzzy\".into(), \"xyzzy\".into())])",
+        "outcome": "killed"
+      },
+      {
+        "name": "crates/agent-xcode-service/src/simctl.rs:133:5: replace devices -> Result<Vec<(String, String)>, String> with Ok(vec![(\"xyzzy\".into(), String::new())])",
+        "outcome": "killed"
+      },
+      {
+        "name": "crates/agent-xcode-service/src/simctl.rs:196:48: replace == with != in answers",
+        "outcome": "killed"
+      }
+    ]
+  }
+}
