@@ -53,7 +53,8 @@ list)
 		for listed in "$state"/devices/*; do
 			# One deleted meanwhile is not listed.
 			name=$(cat "$listed/name" 2>/dev/null) || continue
-			printf '%s{"udid":"%s","name":"%s"}' "$comma" "${listed##*/}" "$name"
+			now=$(cat "$listed/state" 2>/dev/null) || continue
+			printf '%s{"udid":"%s","name":"%s","state":"%s"}' "$comma" "${listed##*/}" "$name" "$now"
 			comma=,
 		done
 		printf ']}}\n'
@@ -93,7 +94,9 @@ bootstatus)
 	called boot "$1"
 	;;
 getenv)
-	booted "$1"
+	# The real one answers a device shut down too (truefit.toml, the contract
+	# of this stand-in): only `list -j devices` tells its state.
+	exists "$1"
 	[ ! -e "$(device "$1")/silent" ] || { echo "launchd did not answer: $1" >&2; exit 1; }
 	echo "$(device "$1")/data"
 	;;

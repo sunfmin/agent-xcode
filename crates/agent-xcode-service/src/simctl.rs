@@ -114,15 +114,24 @@ pub(crate) fn knows(identifier: &str) -> Result<bool, String> {
     Ok(named(&runtimes, "runtimes") || named(&types, "devicetypes"))
 }
 
-/// Every device `simctl` lists, of any runtime and in any state: its udid
-/// and its name.
-pub(crate) fn devices() -> Result<Vec<(String, String)>, String> {
+/// Every device `simctl` lists, of any runtime and in any state, as it
+/// lists it.
+fn listed_devices() -> Result<Vec<serde_json::Value>, String> {
     let listed = listed(&["devices"])?;
     let runtimes = listed["devices"].as_object().cloned().unwrap_or_default();
     Ok(runtimes
         .values()
         .filter_map(|devices| devices.as_array())
         .flatten()
+        .cloned()
+        .collect())
+}
+
+/// Every device `simctl` lists, of any runtime and in any state: its udid
+/// and its name.
+pub(crate) fn devices() -> Result<Vec<(String, String)>, String> {
+    Ok(listed_devices()?
+        .iter()
         .filter_map(|device| {
             let udid = device["udid"].as_str()?;
             Some((String::from(udid), String::from(device["name"].as_str()?)))
@@ -176,8 +185,20 @@ pub(crate) fn boot(udid: &str, within: u64) -> Result<(), String> {
     }
 }
 
-/// Whether `udid` is booted and answers: its launchd tells its `HOME`.
+/// Whether `udid` is booted and answers: `simctl` lists it `Booted`, and
+/// its launchd tells its `HOME`. Only the listing tells the state: `getenv`
+/// answers a device shut down too (truefit.toml, the contract of
+/// tests/fake/xcrun).
 pub(crate) fn answers(udid: &str) -> Result<(), String> {
+    let devices = listed_devices()?;
+    let listed = devices
+        .iter()
+        .find(|device| device["udid"].as_str() == Some(udid));
+    match listed.map(|device| device["state"].as_str().unwrap_or("of no state")) {
+        None => return Err(format!("`xcrun simctl list -j devices` lists no {udid}")),
+        Some("Booted") => {}
+        Some(state) => return Err(format!("{udid} is {state}, not booted")),
+    }
     simctl(&["getenv", udid, "HOME"]).map(drop)
 }
 
