@@ -1,0 +1,5 @@
+{
+  "mark": "not",
+  "sentence": "Measured (2026-12-12, load 10): `truefit check` in a new app, under 1 s; `swift test list` of an app made with every capability, cold, 37 s, so `tests_limit` is 300.",
+  "source": "docs/adr/0023-an-apps-gate-runs-truefit-check.md:22"
+}
