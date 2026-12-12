@@ -671,6 +671,14 @@
       "commits_90d": 11,
       "commits_total": 11,
       "reason": "Deep enough: one public fn, simulator(), over lease, release, status and reap; every decision of which device to lease, keep, reset or drop is agent_xcode_core::pool's, pure and tested fast, and this file only reads the pool's file under its lock, the clock and which holders run, and acts through simctl. Its churn is the pool's behaviour landing (booting one at a time, devices kept off, leases to the command), each a change of pool's decisions with this file's effects beside it."
+    },
+    {
+      "suite": "rust",
+      "file": "crates/agent-xcode-service/src/new.rs",
+      "prod_lines": 271,
+      "commits_90d": 13,
+      "commits_total": 13,
+      "reason": "Deep enough: one public fn, new(), that places the app, asks the skeleton's plan what to write, writes it beside its place and moves it whole, then runs the setup programs, each failure a finding with its manual step; what is written is the skeleton's, tested fast. put and run are shared with add.rs, their one home. Its churn is new options (--in-repo, --with api, gate resources) landing as steps of that one flow."
     }
   ],
   "kept_spans": [
