@@ -10,11 +10,12 @@ fast = "./gate.sh"
 # run once. On a built target it took 308s (2026-12-07, load 82% to 239%). The
 # slowest green gate of the 41 landings from 2026-12-06 to 2026-12-08 took 516s
 # (load 147% to 123%), which the limit covers too. It has grown since: the
-# landings of agent-xcode#191 to #193 (2026-12-12) were green in 721s (load
-# 82% to 64%), 809s (83% to 68%) and 552s (194% to 161%), and agent-xcode#194's
-# was cut at 800s twice, at 86% to 211% and 136% to 186%, both in the api
-# app's package tests. Twice the slowest green, 809s. Time it again when it
-# changes, and set it so.
+# three landings of 2026-12-12 (truefit check in the app skeleton and in the
+# repo gate, the simulator booted check) were green in 721s (load 82% to
+# 64%), 809s (83% to 68%) and 552s (194% to 161%), and the gate of the branch
+# that bumped agent-cli to v0.1.85 was cut at 800s twice, at 86% to 211% and
+# 136% to 186%, both in the api app's package tests. Twice the slowest green,
+# 809s. Time it again when it changes, and set it so.
 fast_limit = 1600
 # What gate.sh lacks, run at promotion: the pool's simulation and model, and
 # the other six apps `agent-xcode new` makes, each leasing a simulator from
