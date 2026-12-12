@@ -547,6 +547,30 @@
       "test": "agent-xcode-core::pool::tests::a_dead_holders_lease_is_reset_then_leased_again",
       "hash": "37d60530136669c2",
       "reason": "Asserts the dead holder's lease turns Stale, holders empties and the next lease is a Reset naming its apps; the binary test spawns agent-xcode on the stand-in xcrun and asserts only the effect seen through it; a device of a lease kept when its gate dies"
+    },
+    {
+      "suite": "rust",
+      "test": "agent-xcode-skeleton::store::tests::a_change_names_the_storefronts_offered_on_a_tie_and_none_or_every_one_in_words",
+      "hash": "557ad00e60e74619",
+      "reason": "Asserts the change's was and now words for every storefront, offered on a tie or none; the binary test pushes other storefront sets through a spawned binary and curl stand-in"
+    },
+    {
+      "suite": "rust",
+      "test": "agent-xcode-skeleton::store::tests::a_next_page_is_its_path_and_one_elsewhere_is_not_taken_for_the_end",
+      "hash": "5bb11bb5f49a3546",
+      "reason": "Asserts a next link is its path and one on another host is kept whole; the binary refusal test reads no next page"
+    },
+    {
+      "suite": "rust",
+      "test": "agent-xcode-skeleton::store::tests::only_what_differs_is_written_and_a_missing_language_is_created",
+      "hash": "3ec107d2c1185bbc",
+      "reason": "Asserts the held values, each write's fields, the changes and each request's method, path and body; the binary test asserts App Store Connect ends holding the listing, not which requests made it"
+    },
+    {
+      "suite": "rust",
+      "test": "agent-xcode-skeleton::store::tests::the_screenshot_test_runs_a_package_plugin_unattended",
+      "hash": "2ded9c32a7aa078b",
+      "reason": "Asserts xcodebuild's whole argument list, -skipPackagePluginValidation among it; the binary shots test asserts only the scheme and destination"
     }
   ],
   "kept_files": [
