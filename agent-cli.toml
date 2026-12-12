@@ -1,7 +1,7 @@
 # What this tool chose at `agent-cli new`, and the skeleton it was made from:
 # `agent-cli help capabilities`.
 name = "agent-xcode"
-skeleton = 22
+skeleton = 23
 with = []
 release = true
 
@@ -9,3 +9,15 @@ release = true
 [[departure]]
 rule = "refinement"
 adr = "docs/adr/0002-no-refinement-until-agent-xcode-decides.md"
+
+# Skeleton 23's truefit step, taken in this tool's own words: gate.sh runs
+# `truefit check` behind its version guard, with comments of its own; and
+# truefit.toml lists its tests under `set -e -o pipefail` and names its
+# stand-in's directory in `[contract] standins`.
+[[taken]]
+file = "gate.sh"
+skeleton = 23
+
+[[taken]]
+file = "truefit.toml"
+skeleton = 23
