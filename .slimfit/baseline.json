@@ -779,6 +779,15 @@
       "function": "Signing::export (closure)",
       "hash": "18a52c202389c0cb",
       "reason": "The refusal when ExportOptions.plist cannot be written into the signing's key directory: export is a method of Signing, which exists only once security has made the temporary keychain and whose drop rewrites the user's keychain search list, so no fast test can hold one. release::export_options, the plist's contents, has fast tests in the skeleton."
+    },
+    {
+      "suite": "rust",
+      "file": "crates/agent-xcode-service/src/simulator.rs",
+      "start": 106,
+      "end": 110,
+      "function": "lease (closure)",
+      "hash": "5e75465443df1113",
+      "reason": "Reached only after simctl booted a real device and the pool lost it meanwhile: a race of the real host; the decision itself, pool.leased answering false, is agent-xcode-core's and tested there"
     }
   ],
   "kept_levels": [
