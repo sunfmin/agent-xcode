@@ -577,6 +577,12 @@
       "test": "agent-xcode::binary::a_new_app_s_gate_stops_on_a_truefit_without_check_naming_the_upgrade",
       "hash": "9465e09c983e335a",
       "reason": "Its assertions are on the generated gate.sh's truefit version check (refusal text, upgrade named, no build; newer versions pass and build), none of which the lease test asserts; the shared lines are only the Rust stub harness, as coverage cannot see the shell script. Folding it in would stop the gate before the lease the other checks"
+    },
+    {
+      "suite": "rust",
+      "test": "agent-xcode-skeleton::tests::a_bundle_id_prefix_is_refused_when_any_part_is_not_a_name",
+      "hash": "975b40696a6b60d0",
+      "reason": "Asserts BadBundleIdPrefix on refused plans; the version test asserts the min iOS/macOS written into project.yml and Package.swift of a made plan: no assertion maps, and the overlap is only plan's body run on different asks"
     }
   ],
   "kept_files": [
