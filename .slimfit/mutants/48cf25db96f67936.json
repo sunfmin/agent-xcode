@@ -1,0 +1,13 @@
+{
+  "tree": "b7871f6b1f2ca0f4ff3c4b0e67401f5d3bbb42aa+d1fba762150c532c",
+  "picker": "codex:01a2711d-8271-7673-b29b-8fdf5be8383a:default",
+  "author": "claude-code:3d24d8ac-b218-5ba7-9fed-8df5fdb56cb7:opus",
+  "none": "The merged tests keep both original assertions on the same fixture, the ADR assertions are retained, and neither new test has a listed candidate.",
+  "removed_tests": {
+    "rust": [
+      "crates/agent-xcode-skeleton/src/tests.rs:230: the_runtime_is_pinned_to_the_commit",
+      "crates/agent-xcode-skeleton/src/tests.rs:991: a_new_app_s_nightly_tasks_end_with_lightbox_s"
+    ]
+  },
+  "added_lines": 0
+}
