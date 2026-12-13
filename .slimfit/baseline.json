@@ -589,6 +589,24 @@
       "test": "agent-xcode-skeleton::upgrade::tests::skeleton_35_s_truefit_toml_left_as_written_is_rewritten_and_one_changed_is_left",
       "hash": "a4da7f6706567185",
       "reason": "Asserts skeleton 35's truefit.toml is rewritten whole (in and out of a repo) and an edited one left; the other asserts edited and own files are findings. Setups differ (a skeleton-35 record vs an aged tree with edits) and no assertion maps"
+    },
+    {
+      "suite": "rust",
+      "test": "agent-xcode-skeleton::store::ready::tests::a_field_the_file_gives_and_app_store_connect_lacks_is_not_ready",
+      "hash": "d7ba99ae3f7ab476",
+      "reason": "Asserts the finding and fix for a field App Store Connect holds none of; the binary storefronts test asserts storefront readiness through store status, not listing fields"
+    },
+    {
+      "suite": "rust",
+      "test": "agent-xcode-skeleton::store::ready::tests::a_listing_field_is_ready_when_held_as_the_file_says",
+      "hash": "d03f46c341f99300",
+      "reason": "Asserts each listing field's readiness and the findings' texts and fixes; the binary storefronts test asserts storefronts, not listing fields"
+    },
+    {
+      "suite": "rust",
+      "test": "agent-xcode-skeleton::store::ready::tests::a_subtitle_is_optional_and_a_name_is_not",
+      "hash": "b8f9cf32ff1d3ac8",
+      "reason": "Info level with no platform and an empty listing: name required, subtitle optional; the version-level test's listing and held values would change what this checks"
     }
   ],
   "kept_files": [
