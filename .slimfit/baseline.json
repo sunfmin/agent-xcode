@@ -719,6 +719,14 @@
       "commits_90d": 5,
       "commits_total": 5,
       "reason": "Deep enough: one home of the privacy rules, each a function of the repo answering its drifts, as every doctor module does (gate, telemetry, dependency); the plist and Package.resolved reading stays private. Folding the six into one entry would break the doctor's one-function-per-rule shape for no caller's gain"
+    },
+    {
+      "suite": "rust",
+      "file": "crates/agent-xcode-skeleton/src/edition.rs",
+      "prod_lines": 227,
+      "commits_90d": 12,
+      "commits_total": 12,
+      "reason": "Deep enough: the one home of what an edition is (names, the record's editions, each edition's bundle id and the templates' repeat); its churn is features using editions, each landing where it belongs"
     }
   ],
   "kept_spans": [
