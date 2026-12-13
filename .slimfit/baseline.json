@@ -797,6 +797,15 @@
       "function": "shots (closure)",
       "hash": "24724c095b5efc6d",
       "reason": "Runs only after a real xcodegen generate of the app: a fast test cannot reach it without spawning the host program"
+    },
+    {
+      "suite": "rust",
+      "file": "crates/agent-xcode-service/src/store.rs",
+      "start": 918,
+      "end": 922,
+      "function": "take (closure)",
+      "hash": "ce5ee4d96a8de861",
+      "reason": "Runs only on what a real xcrun simctl list devicetypes answers: a fast test cannot reach it without spawning the host program"
     }
   ],
   "kept_levels": [
