@@ -15,7 +15,8 @@
 extern crate flux_alloc;
 extern crate flux_core;
 
-use agent_xcode_core::{Drift, MARK, REQUIRED_SKELETON, Rule, SKELETON, Task};
+use agent_xcode_core::{Drift, REQUIRED_SKELETON, Rule, SKELETON, Task};
+use agent_xcode_skeleton::{Header, edited_fix, header_of};
 use regex::Regex;
 use yaml_rust2::{Yaml, YamlLoader};
 
@@ -358,48 +359,60 @@ fn at(rule: Rule, file: &str, line: Option<usize>, finding: String, fix: String)
     }
 }
 
-/// `skeleton_version`: each file headed as the skeleton's whose version is
-/// below the skeleton this agent-xcode writes, at its header's line: those
-/// below `required` first, the findings, then the rest, the debt.
+/// `skeleton_version`: each file headed as the skeleton's, in either
+/// header's words, whose version is below the skeleton this agent-xcode
+/// writes, at its header's line: those below `required` first, the
+/// findings, then the rest, the debt. One edited under its header, which
+/// `upgrade` leaves, says so and gives the two ways out.
 fn skeleton_version(repo: &Repo, required: u32) -> (Vec<Drift>, Vec<Drift>) {
     let mut below = Vec::new();
     let mut debt = Vec::new();
     for (path, text) in repo.read(|path| !vendored(path)) {
-        // The header is a script's second line at most, after its `#!`.
-        for (number, line) in numbered(text).take(2) {
-            if let Some((_, after)) = line.split_once(MARK)
-                && let Ok(version) = after
-                    .chars()
-                    .take_while(char::is_ascii_digit)
-                    .collect::<String>()
-                    .parse::<u32>()
-                && version < SKELETON
-            {
-                let required_now = version < required;
-                let gained = if required_now {
-                    format!(
-                        "skeleton {required}'s change, which an app must take at once, among them"
-                    )
-                } else {
-                    String::from("debt to schedule, failing no gate")
-                };
-                let drift = at(
-                    Rule::SkeletonVersion,
-                    path,
-                    Some(number),
-                    format!(
-                        "{path} is skeleton {version}'s, and this agent-xcode writes skeleton {SKELETON}: it lacks what the skeleton gained since, {gained}"
-                    ),
-                    format!(
-                        "run `agent-xcode upgrade` in the app's directory: it writes {path} as skeleton {SKELETON} writes it, unless the app edited it under its header, which it names"
-                    ),
-                );
-                if required_now {
-                    below.push(drift);
-                } else {
-                    debt.push(drift);
-                }
-            }
+        let Some(Header {
+            line,
+            skeleton: version,
+            holds,
+        }) = header_of(text)
+        else {
+            continue;
+        };
+        if version >= SKELETON {
+            continue;
+        }
+        let required_now = version < required;
+        let gained = if required_now {
+            format!("skeleton {required}'s change, which an app must take at once, among them")
+        } else {
+            String::from("debt to schedule, failing no gate")
+        };
+        let (edited, fix) = if holds {
+            (
+                String::new(),
+                format!(
+                    "run `agent-xcode upgrade` in the app's directory: it writes {path} as skeleton {SKELETON} writes it"
+                ),
+            )
+        } else {
+            (
+                String::from(
+                    ", and was edited under its header, so `agent-xcode upgrade` leaves it",
+                ),
+                edited_fix(path),
+            )
+        };
+        let drift = at(
+            Rule::SkeletonVersion,
+            path,
+            Some(line),
+            format!(
+                "{path} is skeleton {version}'s{edited}, and this agent-xcode writes skeleton {SKELETON}: it lacks what the skeleton gained since, {gained}"
+            ),
+            fix,
+        );
+        if required_now {
+            below.push(drift);
+        } else {
+            debt.push(drift);
         }
     }
     (below, debt)

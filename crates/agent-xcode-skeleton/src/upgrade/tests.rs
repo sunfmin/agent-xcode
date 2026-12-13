@@ -1,6 +1,6 @@
 use std::collections::BTreeMap;
 
-use agent_xcode_core::{New, Refusal};
+use agent_xcode_core::{New, OLD_MARK, Refusal};
 
 use super::{Upgraded, upgrade};
 use crate::template::{hash, header};
@@ -58,7 +58,7 @@ fn made(platforms: &str, ui: &str, with: &str, in_repo: bool) -> Tree {
 /// what skeleton 2 wrote, so its hash is the header's.
 fn headed_by_2(path: &str, body: &str) -> String {
     let comment = if path.ends_with(".swift") { "//" } else { "#" };
-    let header = format!("{comment} {MARK}2, {:016x}\n", hash(body));
+    let header = format!("{comment} {OLD_MARK}2, {:016x}\n", hash(body));
     match body.split_once('\n') {
         Some((shebang, rest)) if shebang.starts_with("#!") => format!("{shebang}\n{header}{rest}"),
         _ => format!("{header}{body}"),
@@ -75,7 +75,7 @@ fn aged(tree: &Tree) -> Tree {
             if path.ends_with("Layout.swift") {
                 continue;
             }
-            let (_, body) = header(contents).unwrap();
+            let (_, _, _, body) = header(contents).unwrap();
             let lines: Vec<&str> = body.split_inclusive('\n').collect();
             let shorter: String = lines[..lines.len() - 1].concat();
             headed_by_2(path, &shorter)
@@ -149,7 +149,7 @@ const CHOICES: [(&str, &str, &str, bool); 16] = [
 /// [`CHOICES`] at it: `upgrade` reads a file as the skeleton's by the version
 /// its record holds, so what `new` writes changes only with the version
 /// (docs/adr/0006-upgrade-brings-an-app-to-the-current-skeleton.md).
-const WRITTEN_AT: (u32, &str) = (37, "e9479fe6c4275819");
+const WRITTEN_AT: (u32, &str) = (38, "d8a04403eacd5617");
 
 /// What `new` writes for each of [`CHOICES`] changes only with the
 /// skeleton's version, [`WRITTEN_AT`]. An app skeleton 2 made, upgraded, is
@@ -234,13 +234,19 @@ fn an_edited_file_and_the_app_s_own_are_left_and_named() {
             .finding
             .contains("Tally/gate.sh was edited under its header")
     );
+    for way in [
+        "delete its header line",
+        "delete Tally/gate.sh and run `agent-xcode upgrade`",
+    ] {
+        assert!(findings[0].fix.contains(way), "{way}: {}", findings[0].fix);
+    }
     assert!(
         findings[1]
             .finding
             .contains("Languages.swift is the app's own")
     );
 
-    let (_, body) = header(&now[languages]).unwrap();
+    let (_, _, _, body) = header(&now[languages]).unwrap();
     old.insert(String::from(languages), body);
     let findings = upgraded(&old).findings;
     assert_eq!(

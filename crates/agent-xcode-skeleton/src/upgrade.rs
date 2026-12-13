@@ -63,12 +63,12 @@ pub fn upgrade(
             None => upgraded.files.push(file),
             Some(held) if held == file.contents => {}
             Some(held) => match header(&held) {
-                Some((recorded, body)) if recorded == hash(&body) => upgraded.files.push(file),
+                Some((_, _, recorded, body)) if recorded == hash(&body) => upgraded.files.push(file),
                 Some(_) => upgraded.findings.push(Finding {
-                    finding: format!("{} was edited under its header, which says it is the skeleton's, so `upgrade` left it as it is", at(&file.path)),
-                    fix: format!("move what the app changed in it into a file of its own, then delete it and run `agent-xcode upgrade` again, which writes skeleton {VERSION}'s whole; or delete its header line to keep it as the app's own"),
+                    finding: format!("{} was edited under its header, so `upgrade` left it as it is: the rest of it no longer hashes as the header records", at(&file.path)),
+                    fix: edited_fix(&at(&file.path)),
                 }),
-                None if header(&file.contents).is_some_and(|(_, body)| body == held) => {}
+                None if header(&file.contents).is_some_and(|(_, _, _, body)| body == held) => {}
                 None => upgraded.findings.push(Finding {
                     finding: format!("{} is the app's own (it has no header), so `upgrade` left it as it is", at(&file.path)),
                     fix: format!("to take skeleton {VERSION}'s, move it aside and run `agent-xcode upgrade` again, which writes the file it lacks whole, then carry over from the one moved aside what the app needs"),
@@ -94,6 +94,15 @@ pub fn upgrade(
         });
     }
     Ok(upgraded)
+}
+
+/// The fix of a file at `path` edited under its header, as `upgrade` and
+/// `doctor` give it: the two ways out.
+#[must_use]
+pub fn edited_fix(path: &str) -> String {
+    format!(
+        "to keep the edits, delete its header line: the file is the app's own from then on, and `upgrade` never writes it; or, to take skeleton {VERSION}'s back, move what the app changed into a file of its own, delete {path} and run `agent-xcode upgrade`, which writes it whole"
+    )
 }
 
 /// Each seed an older skeleton wrote that a newer one writes otherwise, as

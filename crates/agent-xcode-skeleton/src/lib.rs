@@ -44,7 +44,8 @@ pub use telemetry::{
     Collected, HEADER as TELEMETRY_HEADER, INVENTORY as DATA_INVENTORY, PLAN as TRACKING_PLAN,
     collected, regenerate, tracked_events,
 };
-pub use upgrade::{Upgraded, upgrade};
+pub use template::{Header, header_of};
+pub use upgrade::{Upgraded, edited_fix, upgrade};
 
 /// The skeleton's version: its home is `agent_xcode_core::SKELETON`, which
 /// doctor reads too.
