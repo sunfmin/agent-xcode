@@ -1,0 +1,16 @@
+{
+  "tree": "9cf0531f67ff86d0dab14675e1e70fc43a7048b4+d1fba762150c532c",
+  "picker": "codex:01a26f79-760a-7fd3-8bd4-8676c39db38f:default",
+  "author": "claude-code:2a1ad4a3-c557-551a-a4fa-2bb4b76b21c8:opus",
+  "picks": {
+    "rust": [
+      {
+        "name": "crates/agent-xcode-doctor/src/lib.rs:382:36: replace < with <= in skeleton_version",
+        "why": "The shown test uses skeleton 37, so it would miss a file at the exact required minimum being reported as a finding instead of debt.",
+        "outcome": "killed",
+        "first_outcome": "killed"
+      }
+    ]
+  },
+  "added_lines": 92
+}

@@ -1,12 +1,12 @@
 {
   "suites": {
     "rust": {
-      "prod_lines": 13534,
-      "test_lines": 12232,
-      "tests": 307,
+      "prod_lines": 13575,
+      "test_lines": 12310,
+      "tests": 308,
       "failures": 0,
       "test_seconds": 0.027,
-      "covered_lines": 8388,
+      "covered_lines": 8410,
       "uncovered_lines": 7
     }
   },
@@ -205,12 +205,6 @@
     },
     {
       "suite": "rust",
-      "test": "agent-xcode-skeleton::tests::the_skeleton_s_own_files_are_headed_and_the_gate_runs",
-      "hash": "69349c617829fbde",
-      "reason": "It asserts gate.sh is executable and headed, Layout.swift headed, project.yml unmarked and the gate's schemes; the each-choice test never asserts a header or a mode."
-    },
-    {
-      "suite": "rust",
       "test": "agent-xcode-skeleton::tests::with_api_keeps_the_document_and_generates_the_client_from_it",
       "hash": "6fb18716071b4a5d",
       "reason": "It asserts new --with api keeps the OpenAPI document and generates the client; the pull test asserts pull rewrites it. Different commands' outcomes."
@@ -241,12 +235,6 @@
     },
     {
       "suite": "rust",
-      "test": "agent-xcode-skeleton::tests::a_header_records_the_hash_of_the_rest",
-      "hash": "64792bccaabf04b6",
-      "reason": "It asserts a header's hash of the text after it, on text of its own; the runtime test asserts project.yml's revision. Nothing shared."
-    },
-    {
-      "suite": "rust",
       "test": "agent-xcode-skeleton::tests::an_inverted_section_is_kept_while_its_choice_is_not",
       "hash": "7edfd243dd7d6eff",
       "reason": "It asserts the template's inverted section on a template of its own; the runtime test asserts project.yml's revision. Nothing shared."
@@ -268,12 +256,6 @@
       "test": "agent-xcode-skeleton::upgrade::tests::a_superseded_seed_left_as_written_is_rewritten_and_one_changed_is_left",
       "hash": "e68e0a0bbe91ea81",
       "reason": "It asserts a seed skeleton 24 wrote is rewritten whole when left as written and left when changed, from an app at skeleton 24; the edited-file test ages an l10n app to skeleton 2 and asserts edited and own files are named, so neither assertion maps and the setups conflict."
-    },
-    {
-      "suite": "rust",
-      "test": "agent-xcode-skeleton::upgrade::tests::an_edited_file_and_the_app_s_own_are_left_and_named",
-      "hash": "f4202ac3de18077b",
-      "reason": "It asserts a file edited under its header and an own file are left and named, and an own file as written is neither; the pin test replaces project.yml of an api app to assert the pin findings, so no assertion maps and the two mutate the app apart."
     },
     {
       "suite": "rust",
@@ -816,7 +798,7 @@
   "measured": {
     "rust": {
       "uncovered_lines": 381,
-      "test_seconds": 40.804
+      "test_seconds": 47.186
     }
   }
 }
