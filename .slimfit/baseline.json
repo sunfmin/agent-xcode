@@ -711,6 +711,14 @@
       "commits_90d": 9,
       "commits_total": 9,
       "reason": "Deep enough: the pure half of App Store Connect for release, its token signing input and signature, lookups, bodies, answers read into ids or refusals, and upload(), which orders the whole build upload behind the small Connect trait and is tested fast without the network. Its helpers are private or crate-shared with store; the churn is the upload sequence moved here from the effect crate so fast tests hold it."
+    },
+    {
+      "suite": "rust",
+      "file": "crates/agent-xcode-doctor/src/privacy.rs",
+      "prod_lines": 599,
+      "commits_90d": 5,
+      "commits_total": 5,
+      "reason": "Deep enough: one home of the privacy rules, each a function of the repo answering its drifts, as every doctor module does (gate, telemetry, dependency); the plist and Package.resolved reading stays private. Folding the six into one entry would break the doctor's one-function-per-rule shape for no caller's gain"
     }
   ],
   "kept_spans": [
