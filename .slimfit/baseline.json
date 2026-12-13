@@ -583,6 +583,12 @@
       "test": "agent-xcode-skeleton::tests::a_bundle_id_prefix_is_refused_when_any_part_is_not_a_name",
       "hash": "975b40696a6b60d0",
       "reason": "Asserts BadBundleIdPrefix on refused plans; the version test asserts the min iOS/macOS written into project.yml and Package.swift of a made plan: no assertion maps, and the overlap is only plan's body run on different asks"
+    },
+    {
+      "suite": "rust",
+      "test": "agent-xcode-skeleton::upgrade::tests::skeleton_35_s_truefit_toml_left_as_written_is_rewritten_and_one_changed_is_left",
+      "hash": "a4da7f6706567185",
+      "reason": "Asserts skeleton 35's truefit.toml is rewritten whole (in and out of a repo) and an edited one left; the other asserts edited and own files are findings. Setups differ (a skeleton-35 record vs an aged tree with edits) and no assertion maps"
     }
   ],
   "kept_files": [
