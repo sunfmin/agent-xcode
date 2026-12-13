@@ -12,7 +12,7 @@
 //! [`edition`]'s, and a file whose path names `{{edition}}` is written once
 //! for each edition its needs hold in.
 
-use agent_xcode_core::{MARK, SKELETON as VERSION};
+use agent_xcode_core::{MARK, OLD_MARK, SKELETON as VERSION, TELLS};
 
 use crate::{File, edition};
 
@@ -883,7 +883,7 @@ fn marker(line: &str, on: &impl Fn(&str) -> bool) -> Line {
 /// first.
 pub(crate) fn headed(path: &str, body: &str) -> String {
     let comment = if path.ends_with(".swift") { "//" } else { "#" };
-    let header = format!("{comment} {MARK}{VERSION}, {:016x}\n", hash(body));
+    let header = format!("{comment} {MARK}{VERSION}, {:016x}: {TELLS}\n", hash(body));
     match body.split_once('\n') {
         Some((shebang, rest)) if shebang.starts_with("#!") => {
             format!("{shebang}\n{header}{rest}")
@@ -892,20 +892,49 @@ pub(crate) fn headed(path: &str, body: &str) -> String {
     }
 }
 
-/// The hash a file's header records, and what it heads: none when it has no
-/// header, its first line or, after a script's `#!` line, its second.
-pub(crate) fn header(text: &str) -> Option<(u64, String)> {
+/// A file's header, in either words ([`MARK`]'s or [`OLD_MARK`]'s).
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct Header {
+    /// Its line, 1 or, after a script's `#!` line, 2.
+    pub line: usize,
+    /// The skeleton it names.
+    pub skeleton: u32,
+    /// Whether the rest of the file still hashes as it records: the file
+    /// is the skeleton's, not edited under it.
+    pub holds: bool,
+}
+
+/// The header of `text`, none when it has none.
+#[must_use]
+pub fn header_of(text: &str) -> Option<Header> {
+    let (line, skeleton, recorded, body) = header(text)?;
+    Some(Header {
+        line,
+        skeleton,
+        holds: recorded == hash(&body),
+    })
+}
+
+/// What a file's header records, and what it heads: none when it has no
+/// header, its first line or, after a script's `#!` line, its second; its
+/// line, the skeleton it names, the hash it records and the rest.
+pub(crate) fn header(text: &str) -> Option<(usize, u32, u64, String)> {
     let (first, rest) = text.split_once('\n')?;
-    let (line, body) = if first.starts_with("#!") {
+    let (number, line, body) = if first.starts_with("#!") {
         let (line, rest) = rest.split_once('\n')?;
-        (line, format!("{first}\n{rest}"))
+        (2, line, format!("{first}\n{rest}"))
     } else {
-        (first, String::from(rest))
+        (1, first, String::from(rest))
     };
-    let (_, recorded) = line.split_once(MARK)?;
-    let (_, hex) = recorded.split_once(", ")?;
+    let words = line.trim_start_matches(['/', '#']).trim_start();
+    let recorded = match words.strip_prefix(MARK) {
+        Some(recorded) => recorded.split_once(": ")?.0,
+        None => words.strip_prefix(OLD_MARK)?,
+    };
+    let (skeleton, hex) = recorded.split_once(", ")?;
+    let skeleton = skeleton.parse().ok()?;
     let recorded = u64::from_str_radix(hex.trim(), 16).ok()?;
-    Some((recorded, body))
+    Some((number, skeleton, recorded, body))
 }
 
 /// FNV-1a, 64 bits, of `body`: stable across builds and platforms.

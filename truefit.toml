@@ -378,6 +378,12 @@ says = "**An older truefit stops the gate, naming the upgrade**"
 source = "docs/adr/0023-an-apps-gate-runs-truefit-check.md:8"
 check = ["test a_new_app_s_gate_stops_on_a_truefit_without_check_naming_the_upgrade"]
 
+[[promise]]
+name = "header-tells-the-truth"
+says = "So the header says when `upgrade` rewrites the file and that deleting the line keeps the edits"
+source = "docs/adr/0006-upgrade-brings-an-app-to-the-current-skeleton.md:12"
+check = ["test the_skeleton_s_own_files_are_headed_and_the_gate_runs", "test an_edited_file_and_the_app_s_own_are_left_and_named", "test a_file_edited_under_the_old_header_is_named_with_both_ways_out"]
+
 # The simulator pool run by gates at once, its own code stepped by a seed:
 # crates/agent-xcode/examples/pool-sim.rs.
 [sim]
