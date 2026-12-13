@@ -727,6 +727,14 @@
       "commits_90d": 12,
       "commits_total": 12,
       "reason": "Deep enough: the one home of what an edition is (names, the record's editions, each edition's bundle id and the templates' repeat); its churn is features using editions, each landing where it belongs"
+    },
+    {
+      "suite": "rust",
+      "file": "crates/agent-xcode-service/src/simctl.rs",
+      "prod_lines": 228,
+      "commits_90d": 10,
+      "commits_total": 10,
+      "reason": "The thin effect adapter over xcrun simctl: each function one verb, hiding its JSON and its errors; churn is new verbs the pool needs. Merging it into simulator.rs would mix the pool's decisions with the host program's"
     }
   ],
   "kept_spans": [
