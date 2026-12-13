@@ -788,6 +788,15 @@
       "function": "lease (closure)",
       "hash": "5e75465443df1113",
       "reason": "Reached only after simctl booted a real device and the pool lost it meanwhile: a race of the real host; the decision itself, pool.leased answering false, is agent-xcode-core's and tested there"
+    },
+    {
+      "suite": "rust",
+      "file": "crates/agent-xcode-service/src/store.rs",
+      "start": 872,
+      "end": 876,
+      "function": "shots (closure)",
+      "hash": "24724c095b5efc6d",
+      "reason": "Runs only after a real xcodegen generate of the app: a fast test cannot reach it without spawning the host program"
     }
   ],
   "kept_levels": [
