@@ -2,11 +2,11 @@
   "suites": {
     "rust": {
       "prod_lines": 13575,
-      "test_lines": 12310,
-      "tests": 308,
+      "test_lines": 12350,
+      "tests": 309,
       "failures": 0,
       "test_seconds": 0.027,
-      "covered_lines": 8410,
+      "covered_lines": 8420,
       "uncovered_lines": 7
     }
   },
@@ -163,12 +163,6 @@
     },
     {
       "suite": "rust",
-      "test": "agent-xcode-skeleton::tests::in_repo_the_decision_is_numbered_after_the_repository_s_and_points_from_its_root",
-      "hash": "85b880f00b06ffe2",
-      "reason": "It asserts the in-repo ADR's number after the repository's and its pointers from the root, given a Place; the headed-files test asserts the skeleton's headers. Nothing shared."
-    },
-    {
-      "suite": "rust",
       "test": "agent-xcode-skeleton::tests::the_decision_names_the_native_framework_of_each_platform_chosen",
       "hash": "137c3be24853b298",
       "reason": "It asserts the ADR names UIKit, AppKit or both for native per platform; the each-choice test checks files and placeholders, never the ADR's words."
@@ -220,12 +214,6 @@
       "test": "agent-xcode-skeleton::tests::ios_and_macos_make_one_app_target_each_and_the_ipad_none",
       "hash": "26018011e7b5fd50",
       "reason": "It asserts the exact list of four targets and the device family 1,2; the version test asserts only the versions."
-    },
-    {
-      "suite": "rust",
-      "test": "agent-xcode-skeleton::tests::the_runtime_is_pinned_to_the_commit",
-      "hash": "9c88c7b8ba76b86b",
-      "reason": "It asserts project.yml pins the runtime package to the commit given; the in-repo test asserts which files are written, never the revision."
     },
     {
       "suite": "rust",
@@ -571,6 +559,48 @@
       "test": "agent-xcode-skeleton::store::review::tests::an_account_variable_unset_is_refused_naming_it",
       "hash": "7c36052855a57ff0",
       "reason": "Asserts the refusal names only the unset variable, never the set one, at the pure call; the binary test asserts the code and the unset name, not that the set one is left out"
+    },
+    {
+      "suite": "rust",
+      "test": "agent-xcode::binary::a_new_app_s_gate_stops_on_a_truefit_without_check_naming_the_upgrade",
+      "hash": "9465e09c983e335a",
+      "reason": "Its assertions are on the generated gate.sh's truefit version check (refusal text, upgrade named, no build; newer versions pass and build), none of which the lease test asserts; the shared lines are only the Rust stub harness, as coverage cannot see the shell script. Folding it in would stop the gate before the lease the other checks"
+    },
+    {
+      "suite": "rust",
+      "test": "agent-xcode-skeleton::tests::a_bundle_id_prefix_is_refused_when_any_part_is_not_a_name",
+      "hash": "975b40696a6b60d0",
+      "reason": "Asserts BadBundleIdPrefix on refused plans; the version test asserts the min iOS/macOS written into project.yml and Package.swift of a made plan: no assertion maps, and the overlap is only plan's body run on different asks"
+    },
+    {
+      "suite": "rust",
+      "test": "agent-xcode-skeleton::upgrade::tests::skeleton_35_s_truefit_toml_left_as_written_is_rewritten_and_one_changed_is_left",
+      "hash": "a4da7f6706567185",
+      "reason": "Asserts skeleton 35's truefit.toml is rewritten whole (in and out of a repo) and an edited one left; the other asserts edited and own files are findings. Setups differ (a skeleton-35 record vs an aged tree with edits) and no assertion maps"
+    },
+    {
+      "suite": "rust",
+      "test": "agent-xcode-skeleton::store::ready::tests::a_field_the_file_gives_and_app_store_connect_lacks_is_not_ready",
+      "hash": "d7ba99ae3f7ab476",
+      "reason": "Asserts the finding and fix for a field App Store Connect holds none of; the binary storefronts test asserts storefront readiness through store status, not listing fields"
+    },
+    {
+      "suite": "rust",
+      "test": "agent-xcode-skeleton::store::ready::tests::a_listing_field_is_ready_when_held_as_the_file_says",
+      "hash": "d03f46c341f99300",
+      "reason": "Asserts each listing field's readiness and the findings' texts and fixes; the binary storefronts test asserts storefronts, not listing fields"
+    },
+    {
+      "suite": "rust",
+      "test": "agent-xcode-skeleton::store::ready::tests::a_subtitle_is_optional_and_a_name_is_not",
+      "hash": "b8f9cf32ff1d3ac8",
+      "reason": "Info level with no platform and an empty listing: name required, subtitle optional; the version-level test's listing and held values would change what this checks"
+    },
+    {
+      "suite": "rust",
+      "test": "agent-xcode-skeleton::compliance::tests::a_broken_sdk_inventory_names_each_fault",
+      "hash": "199078b252f139a5",
+      "reason": "Its faults are read against an app of no editions (the editions fault says which has none); the other's app has global,cn and declares editions: the setups conflict, and no assertion maps"
     }
   ],
   "kept_files": [
@@ -669,6 +699,30 @@
       "commits_90d": 9,
       "commits_total": 9,
       "reason": "Deep enough: the pure half of App Store Connect for release, its token signing input and signature, lookups, bodies, answers read into ids or refusals, and upload(), which orders the whole build upload behind the small Connect trait and is tested fast without the network. Its helpers are private or crate-shared with store; the churn is the upload sequence moved here from the effect crate so fast tests hold it."
+    },
+    {
+      "suite": "rust",
+      "file": "crates/agent-xcode-doctor/src/privacy.rs",
+      "prod_lines": 599,
+      "commits_90d": 5,
+      "commits_total": 5,
+      "reason": "Deep enough: one home of the privacy rules, each a function of the repo answering its drifts, as every doctor module does (gate, telemetry, dependency); the plist and Package.resolved reading stays private. Folding the six into one entry would break the doctor's one-function-per-rule shape for no caller's gain"
+    },
+    {
+      "suite": "rust",
+      "file": "crates/agent-xcode-skeleton/src/edition.rs",
+      "prod_lines": 227,
+      "commits_90d": 12,
+      "commits_total": 12,
+      "reason": "Deep enough: the one home of what an edition is (names, the record's editions, each edition's bundle id and the templates' repeat); its churn is features using editions, each landing where it belongs"
+    },
+    {
+      "suite": "rust",
+      "file": "crates/agent-xcode-service/src/simctl.rs",
+      "prod_lines": 228,
+      "commits_90d": 10,
+      "commits_total": 10,
+      "reason": "The thin effect adapter over xcrun simctl: each function one verb, hiding its JSON and its errors; churn is new verbs the pool needs. Merging it into simulator.rs would mix the pool's decisions with the host program's"
     }
   ],
   "kept_spans": [
@@ -779,6 +833,33 @@
       "function": "Signing::export (closure)",
       "hash": "18a52c202389c0cb",
       "reason": "The refusal when ExportOptions.plist cannot be written into the signing's key directory: export is a method of Signing, which exists only once security has made the temporary keychain and whose drop rewrites the user's keychain search list, so no fast test can hold one. release::export_options, the plist's contents, has fast tests in the skeleton."
+    },
+    {
+      "suite": "rust",
+      "file": "crates/agent-xcode-service/src/simulator.rs",
+      "start": 106,
+      "end": 110,
+      "function": "lease (closure)",
+      "hash": "5e75465443df1113",
+      "reason": "Reached only after simctl booted a real device and the pool lost it meanwhile: a race of the real host; the decision itself, pool.leased answering false, is agent-xcode-core's and tested there"
+    },
+    {
+      "suite": "rust",
+      "file": "crates/agent-xcode-service/src/store.rs",
+      "start": 872,
+      "end": 876,
+      "function": "shots (closure)",
+      "hash": "24724c095b5efc6d",
+      "reason": "Runs only after a real xcodegen generate of the app: a fast test cannot reach it without spawning the host program"
+    },
+    {
+      "suite": "rust",
+      "file": "crates/agent-xcode-service/src/store.rs",
+      "start": 918,
+      "end": 922,
+      "function": "take (closure)",
+      "hash": "ce5ee4d96a8de861",
+      "reason": "Runs only on what a real xcrun simctl list devicetypes answers: a fast test cannot reach it without spawning the host program"
     }
   ],
   "kept_levels": [
@@ -797,8 +878,8 @@
   ],
   "measured": {
     "rust": {
-      "uncovered_lines": 381,
-      "test_seconds": 47.186
+      "uncovered_lines": 371,
+      "test_seconds": 41.057
     }
   }
 }

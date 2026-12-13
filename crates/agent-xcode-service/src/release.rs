@@ -566,6 +566,39 @@ mod tests {
         assert!(sent.message.starts_with(&unread), "{sent:?}");
     }
 
+    /// The package an export wrote is the one file of its platform's
+    /// extension beside Xcode's other output, whatever it is named; an
+    /// export of none is a failed build naming its log.
+    #[test]
+    fn the_exported_package_is_the_one_file_of_its_platforms_extension() {
+        let dir = std::env::temp_dir().join(format!(
+            "agent-xcode-service-exported-{}",
+            std::process::id()
+        ));
+        let archive = Archive {
+            platform: release::Platform::Ios,
+            scheme: String::from("Tally"),
+            bundle_id: String::from("com.example.tally"),
+            archive: String::from("Tally.xcarchive"),
+            export: String::from("export-Tally"),
+        };
+        let export = dir.join(&archive.export);
+        fs::create_dir_all(&export).unwrap();
+        for name in ["DistributionSummary.plist", "Tally.pkg", "Tally 2.ipa"] {
+            fs::write(export.join(name), "").unwrap();
+        }
+        assert_eq!(
+            exported_package(&dir, &archive).unwrap(),
+            "export-Tally/Tally 2.ipa"
+        );
+
+        fs::remove_file(export.join("Tally 2.ipa")).unwrap();
+        let none = exported_package(&dir, &archive).unwrap_err();
+        assert_eq!(none.code, Refusal::BuildFailed);
+        assert_eq!(none.message, "the export of Tally wrote no .ipa");
+        fs::remove_dir_all(&dir).unwrap();
+    }
+
     /// A wait begun [`PROCESSING`] ago asks nothing more: the build is
     /// refused as an upload that failed, saying where it waited, and its fix
     /// is to release again under a new build number.

@@ -226,13 +226,23 @@ fn each_choice_writes_its_own_files_and_every_placeholder_is_filled() {
     }
 }
 
+/// A new app pins the runtime to the commit, and its nightly tasks end with
+/// lightbox's, the gaps in its pictures and flows (`lightbox next --help`).
 #[test]
-fn the_runtime_is_pinned_to_the_commit() {
-    let project = file(&made("ios", "swiftui"), "project.yml").to_owned();
+fn the_runtime_is_pinned_to_the_commit_and_the_nightly_tasks_end_with_lightbox_s() {
+    let files = made("ios", "swiftui");
+    let project = file(&files, "project.yml");
     assert!(
         project.contains("    url: https://github.com/sunfmin/agent-xcode\n    revision: abc123\n"),
         "{project}"
     );
+    let declared = file(&files, "factorium.toml");
+    let tasks = declared
+        .lines()
+        .find(|line| line.starts_with("tasks = "))
+        .unwrap();
+    assert!(tasks.contains(" && lightbox --version && "), "{tasks}");
+    assert!(tasks.ends_with(" && lightbox next --all\""), "{tasks}");
 }
 
 #[test]
@@ -985,20 +995,6 @@ fn a_new_app_is_released_by_its_cut() {
     );
 }
 
-/// A new app's nightly tasks end with lightbox's, the gaps in its pictures
-/// and flows (`lightbox next --help`).
-#[test]
-fn a_new_app_s_nightly_tasks_end_with_lightbox_s() {
-    let files = made("ios", "swiftui");
-    let declared = file(&files, "factorium.toml");
-    let tasks = declared
-        .lines()
-        .find(|line| line.starts_with("tasks = "))
-        .unwrap();
-    assert!(tasks.contains(" && lightbox --version && "), "{tasks}");
-    assert!(tasks.ends_with(" && lightbox next --all\""), "{tasks}");
-}
-
 /// Each app target builds its icon, an Icon Composer file, and names it, so
 /// the archive holds the icons and `CFBundleIconName` App Store Connect
 /// refuses a build without (its 90022, 90023 and 90713).
@@ -1178,19 +1174,6 @@ fn in_repo_the_decision_is_numbered_after_the_repository_s_and_points_from_its_r
     ] {
         assert!(adr.contains(pointer), "no {pointer}: {adr}");
     }
-    let place = Place {
-        path: String::from("apps"),
-        adrs: Vec::new(),
-    };
-    let files = plan(&asked, "apps", Target::Missing, "c", None, Some(&place)).unwrap();
-    let adr = file(&files, "docs/adr/0001-built-by-agent-xcode-rules.md");
-    assert!(adr.contains("`apps/project.yml`"), "{adr}");
-
-    let alone = made("ios", "swiftui");
-    let adr = file(&alone, "docs/adr/0001-built-by-agent-xcode-rules.md");
-    for pointer in ["`project.yml`", "`agent-xcode.toml`", "`./gate.sh`"] {
-        assert!(adr.contains(pointer), "no {pointer}: {adr}");
-    }
 }
 
 /// With editions, the README names each edition's schemes, never the app's
@@ -1256,11 +1239,19 @@ fn in_repo_writes_none_of_what_the_root_keeps_and_its_gate_runs_alone() {
         .map(|file| file.path.as_str())
         .collect();
     assert!(marked.is_empty(), "markers left in {marked:?}");
+    // A repository of no ADRs: the decision is its first, pointing from the
+    // root.
+    let adr = file(&files, "docs/adr/0001-built-by-agent-xcode-rules.md");
+    assert!(adr.contains("`apps/project.yml`"), "{adr}");
 
     let alone = made("ios", "swiftui");
     assert!(!file(&alone, "agent-xcode.toml").contains("in_repo"));
     assert!(file(&alone, "gate.sh").contains("\nslimfit check\n"));
     assert!(alone.iter().any(|file| file.path == "factorium.toml"));
+    let adr = file(&alone, "docs/adr/0001-built-by-agent-xcode-rules.md");
+    for pointer in ["`project.yml`", "`agent-xcode.toml`", "`./gate.sh`"] {
+        assert!(adr.contains(pointer), "no {pointer}: {adr}");
+    }
 }
 
 #[test]
