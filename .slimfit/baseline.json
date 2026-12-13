@@ -571,6 +571,12 @@
       "test": "agent-xcode-skeleton::store::review::tests::an_account_variable_unset_is_refused_naming_it",
       "hash": "7c36052855a57ff0",
       "reason": "Asserts the refusal names only the unset variable, never the set one, at the pure call; the binary test asserts the code and the unset name, not that the set one is left out"
+    },
+    {
+      "suite": "rust",
+      "test": "agent-xcode::binary::a_new_app_s_gate_stops_on_a_truefit_without_check_naming_the_upgrade",
+      "hash": "9465e09c983e335a",
+      "reason": "Its assertions are on the generated gate.sh's truefit version check (refusal text, upgrade named, no build; newer versions pass and build), none of which the lease test asserts; the shared lines are only the Rust stub harness, as coverage cannot see the shell script. Folding it in would stop the gate before the lease the other checks"
     }
   ],
   "kept_files": [
