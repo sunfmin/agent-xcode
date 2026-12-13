@@ -229,6 +229,28 @@ fn a_refusal_is_a_store_failed_quoting_app_store_connect() {
     );
 }
 
+#[test]
+fn a_directory_whose_record_names_no_app_is_not_an_app() {
+    for record in [None, Some("platforms = [\"ios\"]\n")] {
+        let fault = app("/work/tally", record, None).unwrap_err();
+        assert_eq!(fault.code, Refusal::NotAnApp, "{record:?}");
+        assert_eq!(
+            fault.message,
+            "/work/tally holds no agent-xcode.toml naming an app"
+        );
+    }
+    let named = app(
+        "/work/tally",
+        Some("name = \"Tally\"\nplatforms = [\"ios\"]\n"),
+        None,
+    )
+    .unwrap();
+    assert_eq!(
+        (named.name.as_str(), named.platforms),
+        ("Tally", vec!["IOS"])
+    );
+}
+
 /// A PNG's first 33 bytes: its signature and its header chunk.
 fn header(width: u32, height: u32, color: u8) -> Vec<u8> {
     let mut bytes = vec![0x89, b'P', b'N', b'G', 0x0d, 0x0a, 0x1a, 0x0a, 0, 0, 0, 13];
