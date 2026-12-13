@@ -607,6 +607,12 @@
       "test": "agent-xcode-skeleton::store::ready::tests::a_subtitle_is_optional_and_a_name_is_not",
       "hash": "b8f9cf32ff1d3ac8",
       "reason": "Info level with no platform and an empty listing: name required, subtitle optional; the version-level test's listing and held values would change what this checks"
+    },
+    {
+      "suite": "rust",
+      "test": "agent-xcode-skeleton::compliance::tests::a_broken_sdk_inventory_names_each_fault",
+      "hash": "199078b252f139a5",
+      "reason": "Its faults are read against an app of no editions (the editions fault says which has none); the other's app has global,cn and declares editions: the setups conflict, and no assertion maps"
     }
   ],
   "kept_files": [
