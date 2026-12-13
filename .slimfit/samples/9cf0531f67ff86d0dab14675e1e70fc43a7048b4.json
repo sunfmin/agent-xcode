@@ -1,0 +1,42 @@
+{
+  "tip": "9cf0531f67ff86d0dab14675e1e70fc43a7048b4",
+  "from": "40adc2b367370f28500f4ba86df6b8086d4d703a",
+  "pool": 39,
+  "drawn": {
+    "rust": [
+      {
+        "name": "crates/agent-xcode-skeleton/src/upgrade.rs:66:58: replace == with != in upgrade",
+        "outcome": "killed"
+      },
+      {
+        "name": "crates/agent-xcode-skeleton/src/upgrade.rs:35:5: replace upgrade -> Result<Upgraded, Vec<Fault>> with Ok(Default::default())",
+        "outcome": "killed"
+      },
+      {
+        "name": "crates/agent-xcode-skeleton/src/template.rs:922:5: replace header -> Option<(usize, u32, u64, String)> with Some((1, 0, 0, String::new()))",
+        "outcome": "killed"
+      },
+      {
+        "name": "crates/agent-xcode-doctor/src/lib.rs:368:5: replace skeleton_version -> (Vec<Drift>, Vec<Drift>) with (vec![Default::default()], vec![Default::default()])",
+        "outcome": "unviable"
+      },
+      {
+        "name": "crates/agent-xcode-skeleton/src/template.rs:922:5: replace header -> Option<(usize, u32, u64, String)> with Some((1, 0, 0, \"xyzzy\".into()))",
+        "outcome": "killed"
+      },
+      {
+        "name": "crates/agent-xcode-doctor/src/lib.rs:368:5: replace skeleton_version -> (Vec<Drift>, Vec<Drift>) with (vec![], vec![Default::default()])",
+        "outcome": "unviable"
+      },
+      {
+        "name": "crates/agent-xcode-skeleton/src/template.rs:922:5: replace header -> Option<(usize, u32, u64, String)> with Some((0, 1, 0, String::new()))",
+        "outcome": "killed"
+      }
+    ]
+  },
+  "failing_unmutated": {
+    "rust": [
+      "agent-xcode::binary::new_in_repo_writes_only_its_directory_and_upgrade_brings_an_old_app_back_to_it"
+    ]
+  }
+}
