@@ -92,7 +92,12 @@ trap '[ -z "$backend_pid" ] || kill "$backend_pid" 2>/dev/null; rm -rf "$samples
 # `help openapi` the document the app's client is generated from
 # (`agent-xcode help backend`).
 backend="$samples/backend"
-agent-cli new backend --dir "$backend" --with serve --no-release >"$samples/backend.json"
+# A refused `new` answers why on stdout, kept in the file: print it.
+agent-cli new backend --desc "Serves the api sample app its findings on loopback" --when "Use when the gate's api sample app needs its backend" \
+	--dir "$backend" --with serve --no-release >"$samples/backend.json" || {
+	echo "gate: agent-cli new backend refused: $(cat "$samples/backend.json")" >&2
+	exit 1
+}
 (cd "$backend" && cargo build --quiet -p backend --features serve)
 "$backend/target/debug/backend" help openapi >"$samples/openapi.json"
 "$backend/target/debug/backend" serve --listen 127.0.0.1:0 >"$samples/serving.json" &

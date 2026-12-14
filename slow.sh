@@ -41,7 +41,12 @@ trap '[ -z "$backend_pid" ] || kill "$backend_pid" 2>/dev/null; rm -rf "$samples
 # own (a refresh token is traded once), and to reply (swift/SupportSample,
 # `agent-xcode help support`).
 backend="$samples/support-backend"
-agent-cli new demo --dir "$backend" --with support --no-release >"$samples/support-backend.json"
+# A refused `new` answers why on stdout, kept in the file: print it.
+agent-cli new demo --desc "Takes the support sample app's feedback on loopback" --when "Use when the slow gate's support sample app needs its backend" \
+	--dir "$backend" --with support --no-release >"$samples/support-backend.json" || {
+	echo "slow: agent-cli new demo refused: $(cat "$samples/support-backend.json")" >&2
+	exit 1
+}
 (cd "$backend" && cargo build --quiet -p demo --features serve)
 DEMO_DB="$samples/support.db"
 DEMO_SESSION_KEYS="k1=$(openssl rand -base64 32)"
