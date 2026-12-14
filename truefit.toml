@@ -35,7 +35,7 @@ check = ["test ios_and_macos_make_one_app_target_each_and_the_ipad_none"]
 [[promise]]
 name = "pool-release-resets"
 says = "It never sees what an earlier run left either, because a release resets the device before any other lease takes it, and a dead holder's device is reset before it is leased again."
-source = "docs/adr/0003-a-pool-of-booted-simulators.md:12"
+source = "docs/adr/0003-a-pool-of-booted-simulators.md:13"
 check = ["test a_release_takes_away_the_app_the_keychain_item_and_the_grant_its_lease_left", "test a_dead_holders_lease_is_reset_and_leased_again"]
 why = "No order of leases breaks it: each change of the pool runs alone under its file lock, and a device being reset stays leased to its releaser (or to the lease reclaiming it) until the reset is done, so no lease can take it in between."
 why_forever = true
