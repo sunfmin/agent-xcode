@@ -1,6 +1,6 @@
 [package]
 name = "agent-xcode"
-description = "The agent-xcode binary: parses a command into a Request, carries it to handle, prints its Answer"
+description = "Builds, tests and render-checks Apple-platform apps through a gate agents run"
 version.workspace = true
 edition.workspace = true
 publish.workspace = true

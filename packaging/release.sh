@@ -1,5 +1,8 @@
 #!/bin/sh
-# agent-cli skeleton 24, c3a6ad7df3985eac: agent-cli upgrade rewrites this file while the hash matches the rest of it; delete this line to keep your edits.
+# Made from agent-cli's skeleton 24, and the tool's own since it checks the
+# desc and marks the formula an agent tool, as the owner decided on
+# 2026-12-14 for every formula of the tap, before the skeleton does:
+# `agent-cli upgrade` no longer writes it.
 # One version of a tool for five platforms, released as `agent-cli help
 # release` says: the tool agent-cli.toml names, whose binary is the crate
 # crates/<name>. agent-cli releases itself with this file, and `agent-cli new`
@@ -18,8 +21,17 @@
 #                             before it lands. Of the cut's tools it needs only
 #                             zig and cargo-xwin, and refuses as doctor does when
 #                             this Mac lacks one; the gate of a tool `agent-cli
-#                             new` made with a release runs it
-#   release.sh doctor         what this Mac lacks to build every platform, each
+#                             new` made with a release runs it; refused first,
+#                             as build is, when the desc is (desc)
+#   release.sh desc [<text>]  exit 0 if <text>, by default Cargo.toml's
+#                             description of crates/<name>, may be the desc
+#                             Homebrew and Scoop show; else 1, naming the rule
+#                             it breaks: empty, over 80 characters (Homebrew's
+#                             cap), starting with the tool's name, saying
+#                             `binary` or `parses a command`, or ending with
+#                             a period. build, and so cut, refuses such a desc
+#                             before it builds anything
+#   release.sh doctor        what this Mac lacks to build every platform, each
 #                             with the line that installs it; installs nothing
 #   release.sh build <vX.Y.Z> <outdir>
 #                             the tap's contract (its .github/workflows/README.md):
@@ -36,7 +48,11 @@
 #                             <name>-vX.Y.Z, downloaded. On a Mac with what
 #                             `doctor` asks for, it also builds Linux and
 #                             Windows into <outdir>/dist, each checked, with the
-#                             Scoop manifest. Signs nothing, needs no secret
+#                             Scoop manifest. The formula's first line in its
+#                             class is `# audience: agent` when the repo holds
+#                             skills/<name>/SKILL.md, the tool's agent skill,
+#                             and is not there otherwise. Signs nothing, needs
+#                             no secret
 #   release.sh cut <vX.Y.Z>   Linux and Windows built, checked and put on the
 #                             tap's release <name>-vX.Y.Z, published if it
 #                             was there as a draft, each archive downloaded
@@ -97,6 +113,15 @@ PLATFORMS="linux-arm64 linux-x86_64 windows-x86_64"
 # The one sentence each installer shows: the binary crate's; and the
 # licence, the workspace's, none when it names none.
 DESC=$(sed -n 's/^description = "\(.*\)"$/\1/p' "crates/$NAME/Cargo.toml")
+# A tool made for agents carries its skill (skills/<name>/SKILL.md), and its
+# formula says so in a line of its own, which lists of agent tools read.
+# AUDIENCE ends the class's line: the marker on a line of its own, or nothing.
+if [ -f "skills/$NAME/SKILL.md" ]; then
+    AUDIENCE='
+  # audience: agent'
+else
+    AUDIENCE=
+fi
 LICENSE=$(sed -n 's/^license = "\(.*\)"$/\1/p' Cargo.toml | head -n1)
 # What every platform builds and check checks: the all-in-one build (`agent-cli
 # help release`), the binary crate with every feature, local, serve and remote
@@ -108,8 +133,33 @@ ALL_IN_ONE="-p $NAME --all-features"
 if grep -Eq '^with = \[.*"serve"' agent-cli.toml; then SERVE=yes; else SERVE=; fi
 
 usage() {
-    echo "usage: release.sh check | doctor | build <vX.Y.Z> <outdir> | cut <vX.Y.Z> | serves <file> | signed <file>" >&2
+    echo "usage: release.sh check | desc [<text>] | doctor | build <vX.Y.Z> <outdir> | cut <vX.Y.Z> | serves <file> | signed <file>" >&2
     exit 2
+}
+
+# desc_refused <text>: nothing when <text> may be the desc; else the rule it
+# breaks, and a fault. One sentence of what the tool does for whoever runs it,
+# in English: what Homebrew lists, so not its name, nor how it is built.
+desc_refused() {
+    case "$1" in
+    '') echo "is empty: say what $NAME does" ;;
+    "$NAME"*) echo "starts with the tool's name, which Homebrew shows beside it already" ;;
+    *binary* | *"parses a command"*) echo "says how the tool is built ('binary', 'parses a command'), not what it does" ;;
+    *.) echo "ends with a period" ;;
+    *)
+        # wc counts bytes; a desc is ASCII English, so bytes are characters.
+        [ "$(printf '%s' "$1" | wc -c)" -le 80 ] && return 1
+        echo "is over 80 characters, Homebrew's cap"
+        ;;
+    esac
+}
+
+# desc_check <text>: fails, naming the rule, unless <text> may be the desc.
+desc_check() {
+    if why=$(desc_refused "$1"); then
+        echo "release: the desc \"$1\" $why (crates/$NAME/Cargo.toml's description)" >&2
+        exit 1
+    fi
 }
 
 # check_tag <tag>: a version tag vX.Y.Z, or usage.
@@ -353,7 +403,7 @@ url_sha() {
 # installer cannot install, is a depends_on or a caveats added here.
 formula() {
     cat <<FORMULA
-class $CLASS < Formula
+class $CLASS < Formula$AUDIENCE
   desc "$DESC"
   homepage "$REPO"
   version "$version"
@@ -406,6 +456,7 @@ MANIFEST
 # formula. Linux's archives come from <outdir>/dist, built here when this Mac
 # can, else from the tap's release (on the tap's runner, which has no zig).
 build() {
+    desc_check "$DESC"
     version=$1
     base=https://github.com/$TAP/releases/download/$NAME-v$version
     universal "$version" "$2"
@@ -581,8 +632,16 @@ end_cut() {
 case "${1:-}" in
 check)
     [ $# -eq 1 ] || usage
+    desc_check "$DESC"
     check
     echo "release: $NAME compiles for $PLATFORMS on $TOOLCHAIN"
+    exit 0
+    ;;
+desc)
+    [ $# -le 2 ] || usage
+    text=${2-$DESC}
+    desc_check "$text"
+    echo "release: the desc \"$text\" may be $NAME's"
     exit 0
     ;;
 doctor)
