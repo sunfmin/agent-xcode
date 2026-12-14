@@ -90,10 +90,10 @@ trap '[ -z "$backend_pid" ] || kill "$backend_pid" 2>/dev/null; rm -rf "$samples
 
 # Its backend: an agent-cli tool made `--with serve`, served on loopback, its
 # `help openapi` the document the app's client is generated from
-# (`agent-xcode help backend`).
+# (`agent-xcode help backend`). What agent-cli answers is printed when it
+# refuses: the trap removes the file it went to.
 backend="$samples/backend"
-# A refused `new` answers why on stdout, kept in the file: print it.
-agent-cli new backend --desc "Serves the api sample app its findings on loopback" --when "Use when the gate's api sample app needs its backend" \
+agent-cli new backend --desc "Serves a sample app's counter over HTTP" --when "Use when a sample app needs its backend" \
 	--dir "$backend" --with serve --no-release >"$samples/backend.json" || {
 	echo "gate: agent-cli new backend refused: $(cat "$samples/backend.json")" >&2
 	exit 1
