@@ -1,6 +1,10 @@
 //! The real binary: what it prints on stdout and how it exits.
 
+mod scratch;
+
 use std::process::Command;
+
+use scratch::Scratch;
 
 /// The binary cargo built for these tests.
 const BINARY: &str = env!("CARGO_BIN_EXE_agent-xcode");
@@ -116,7 +120,8 @@ fn the_formula_says_when_an_agent_reaches_for_the_tool() {
         "{formula}"
     );
     assert_eq!(formula.matches("# agent-when:").count(), 1, "{formula}");
-    let rb = scratch("formula").join("agent-xcode.rb");
+    let checked = Scratch::new("formula");
+    let rb = checked.join("agent-xcode.rb");
     std::fs::write(&rb, &formula).unwrap();
     let ruby = Command::new("ruby").arg("-c").arg(&rb).output().unwrap();
     assert!(
@@ -125,7 +130,7 @@ fn the_formula_says_when_an_agent_reaches_for_the_tool() {
         String::from_utf8_lossy(&ruby.stderr)
     );
 
-    let copy = scratch("formula-refused");
+    let copy = Scratch::new("formula-refused");
     for file in [
         "packaging/release.sh",
         "agent-cli.toml",
@@ -157,8 +162,7 @@ fn the_formula_says_when_an_agent_reaches_for_the_tool() {
 /// that record any call, it leaves the directory as it was and calls none.
 #[test]
 fn doctor_writes_nothing_and_files_no_issues() {
-    let root = std::env::temp_dir().join(format!("agent-xcode-doctor-{}", std::process::id()));
-    let _ = std::fs::remove_dir_all(&root);
+    let root = Scratch::new("doctor");
     let app = root.join("app");
     let bin = root.join("bin");
     std::fs::create_dir_all(&app).unwrap();
@@ -190,24 +194,15 @@ fn doctor_writes_nothing_and_files_no_issues() {
     let after = listing(&app);
     let project = std::fs::read_to_string(app.join("project.yml")).unwrap();
     let calls = std::fs::read_to_string(&called).unwrap_or_default();
-    std::fs::remove_dir_all(&root).unwrap();
     assert_eq!(code, 0);
     assert_eq!(before, after, "doctor changed the app's directory");
     assert_eq!(project, "name: App\n", "doctor changed project.yml");
     assert_eq!(calls, "", "doctor called {calls}");
 }
 
-/// A directory of its own for one test, empty.
-fn scratch(test: &str) -> std::path::PathBuf {
-    let root = std::env::temp_dir().join(format!("agent-xcode-{test}-{}", std::process::id()));
-    let _ = std::fs::remove_dir_all(&root);
-    std::fs::create_dir_all(&root).unwrap();
-    root
-}
-
 #[test]
 fn new_refuses_every_fault_at_once_writes_nothing_and_exits_1() {
-    let root = scratch("new-refused");
+    let root = Scratch::new("new-refused");
     std::fs::write(root.join("kept"), "mine\n").unwrap();
     let dir_arg = root.to_str().unwrap();
     let (answer, code) = run(binary(&[
@@ -225,7 +220,6 @@ fn new_refuses_every_fault_at_once_writes_nothing_and_exits_1() {
         .map(|entry| entry.unwrap().file_name())
         .collect();
     names.sort();
-    std::fs::remove_dir_all(&root).unwrap();
     assert_eq!(code, 1, "{answer}");
     let codes: Vec<&str> = answer["faults"]
         .as_array()
@@ -269,7 +263,7 @@ fn the_skills_front_matter_parses_as_yaml() {
 /// again, it writes nothing more.
 #[test]
 fn add_store_writes_the_store_once() {
-    let root = scratch("add-store");
+    let root = Scratch::new("add-store");
     let app = root.join("Tally");
     let app_arg = app.to_str().unwrap();
     std::fs::create_dir_all(&app).unwrap();
@@ -293,7 +287,6 @@ fn add_store_writes_the_store_once() {
         .output()
         .unwrap();
     let staged = String::from_utf8(staged.stdout).unwrap();
-    std::fs::remove_dir_all(&root).unwrap();
     assert_eq!(
         (code, &first["findings"]),
         (0, &serde_json::json!([])),
@@ -311,10 +304,9 @@ fn add_store_writes_the_store_once() {
 
 #[test]
 fn add_refuses_a_directory_with_no_app_and_exits_1() {
-    let root = scratch("add-refused");
+    let root = Scratch::new("add-refused");
     let (answer, code) = run(binary(&["add", "store", "--dir", root.to_str().unwrap()]));
     let left = std::fs::read_dir(&root).unwrap().count();
-    std::fs::remove_dir_all(&root).unwrap();
     assert_eq!(code, 1, "{answer}");
     assert_eq!(answer["faults"][0]["code"], "not_an_app", "{answer}");
     assert_eq!(left, 0, "add wrote into a directory with no app");
@@ -324,7 +316,7 @@ fn add_refuses_a_directory_with_no_app_and_exits_1() {
 /// nothing is written.
 #[test]
 fn add_refuses_a_name_for_a_capability_and_exits_2() {
-    let (root, app) = app("add-named", "");
+    let (_root, app) = app("add-named", "");
     let (answer, code) = run(binary(&[
         "add",
         "store",
@@ -333,7 +325,6 @@ fn add_refuses_a_name_for_a_capability_and_exits_2() {
         app.to_str().unwrap(),
     ]));
     let store = app.join("Packages").exists();
-    std::fs::remove_dir_all(&root).unwrap();
     assert_eq!(code, 2, "{answer}");
     assert_eq!(answer["faults"][0]["code"], "usage", "{answer}");
     assert!(
@@ -351,7 +342,7 @@ fn add_refuses_a_name_for_a_capability_and_exits_2() {
 /// hand in the app's own files.
 #[test]
 fn add_l10n_writes_the_catalog_and_names_what_is_left() {
-    let root = scratch("add-l10n");
+    let root = Scratch::new("add-l10n");
     let app = root.join("Tally");
     let app_arg = app.to_str().unwrap();
     std::fs::create_dir_all(&app).unwrap();
@@ -382,7 +373,6 @@ fn add_l10n_writes_the_catalog_and_names_what_is_left() {
         "--languages",
         "en",
     ]));
-    std::fs::remove_dir_all(&root).unwrap();
     assert_eq!(code, 0, "{answer}");
     assert_eq!(answer["written"].as_array().unwrap().len(), 4, "{answer}");
     assert_eq!(answer["findings"].as_array().unwrap().len(), 2, "{answer}");
@@ -402,7 +392,7 @@ fn add_l10n_writes_the_catalog_and_names_what_is_left() {
 /// its rule, its file, and its line only where one line is it.
 #[test]
 fn doctor_answers_each_drift_of_the_repository_at_dir() {
-    let root = scratch("doctor-dir");
+    let root = Scratch::new("doctor-dir");
     std::fs::create_dir_all(root.join("App")).unwrap();
     std::fs::write(root.join("App/project.yml"), "name: App\ntargets: {}\n").unwrap();
     std::fs::write(
@@ -412,7 +402,6 @@ fn doctor_answers_each_drift_of_the_repository_at_dir() {
     .unwrap();
     let dir = root.to_str().unwrap();
     let answer = run(binary(&["doctor", "--dir", dir]));
-    std::fs::remove_dir_all(&root).unwrap();
     let found: Vec<_> = answer.0["findings"]
         .as_array()
         .unwrap()
@@ -447,7 +436,7 @@ fn doctor_answers_each_drift_of_the_repository_at_dir() {
 #[test]
 fn doctor_reads_the_execute_bits_of_a_file_git_does_not_track() {
     use std::os::unix::fs::PermissionsExt;
-    let root = scratch("doctor-executable");
+    let root = Scratch::new("doctor-executable");
     std::fs::write(root.join("gate.sh"), "#!/bin/sh\n").unwrap();
     let dir = root.to_str().unwrap();
     let gate_drifts = |mode: u32| {
@@ -461,7 +450,6 @@ fn doctor_reads_the_execute_bits_of_a_file_git_does_not_track() {
             .any(|drift| drift["rule"] == "gate_executable" && drift["file"] == "gate.sh")
     };
     let (plain, runnable) = (gate_drifts(0o644), gate_drifts(0o755));
-    std::fs::remove_dir_all(&root).unwrap();
     assert_eq!((plain, runnable), (true, false));
 }
 
@@ -521,7 +509,7 @@ fn stubbed_gate_with(
     lightbox: Option<&str>,
     truefit: &str,
 ) -> (Option<i32>, String, bool) {
-    let root = scratch(test);
+    let root = Scratch::new(test);
     let app = root.join("app");
     write_tally(&app);
     let bin = root.join("bin");
@@ -551,7 +539,6 @@ fn stubbed_gate_with(
         .output()
         .unwrap();
     let built = app.join(".build/gate").exists();
-    std::fs::remove_dir_all(&root).unwrap();
     (
         gate.status.code(),
         String::from_utf8(gate.stderr).unwrap(),
@@ -669,7 +656,7 @@ fn a_new_app_s_gate_fails_on_a_changed_screen_no_commit_describes() {
 #[test]
 fn an_app_one_skeleton_behind_passes_doctor_with_its_debt_on_stderr_and_next_lists_the_upgrade() {
     use agent_xcode_core::{MARK, SKELETON};
-    let root = scratch("doctor-debt");
+    let root = Scratch::new("doctor-debt");
     write_tally(&root);
     let dir = root.to_str().unwrap();
     let next_of = |args: &[&str]| {
@@ -693,7 +680,6 @@ fn an_app_one_skeleton_behind_passes_doctor_with_its_debt_on_stderr_and_next_lis
         .unwrap();
     let (next, code) = next_of(&["next", "--all", "--dir", dir]);
     let (first, _) = next_of(&["next", "--dir", dir]);
-    std::fs::remove_dir_all(&root).unwrap();
     let (refused, refused_code) = next_of(&["next", "--dir", "/no/such/repository"]);
     assert_eq!(first["task"], next["tasks"][0], "{first}");
     assert_eq!(
@@ -763,7 +749,7 @@ fn doctor_refuses_a_dir_that_is_no_directory() {
 /// once; a JSON with no PNG beside it, or one of another shape, is no screen.
 #[test]
 fn inventory_answers_each_screen_the_render_tests_wrote() {
-    let root = scratch("inventory");
+    let root = Scratch::new("inventory");
     let out = root.join("Tests/Render/out/iOS");
     std::fs::create_dir_all(&out).unwrap();
     // The test compiled by another path to the repository, through a link,
@@ -805,7 +791,6 @@ fn inventory_answers_each_screen_the_render_tests_wrote() {
     std::fs::write(out.join("other.png"), "").unwrap();
     std::fs::write(out.join("other.json"), r#"{"name": "other"}"#).unwrap();
     let (answer, code) = run(binary(&["inventory", "--dir", root.to_str().unwrap()]));
-    std::fs::remove_dir_all(&root).unwrap();
     std::fs::remove_file(&link).unwrap();
     let screen = |name: &str| {
         serde_json::json!({
@@ -828,13 +813,12 @@ fn inventory_answers_each_screen_the_render_tests_wrote() {
 /// `<name>.json`: `inventory` refuses, its fix naming what to do first.
 #[test]
 fn inventory_refuses_a_repository_no_render_test_wrote_into() {
-    let root = scratch("inventory-none");
+    let root = Scratch::new("inventory-none");
     std::fs::write(root.join("project.yml"), "name: App\n").unwrap();
     let inventory = || run(binary(&["inventory", "--dir", root.to_str().unwrap()]));
     let unrendered = inventory();
     std::fs::write(root.join("counter.png"), "").unwrap();
     let older = inventory();
-    std::fs::remove_dir_all(&root).unwrap();
     for ((answer, code), fix) in [(unrendered, "./gate.sh"), (older, "revision")] {
         let fault = &answer["faults"][0];
         assert_eq!((fault["code"].as_str(), code), (Some("not_rendered"), 1));
@@ -849,8 +833,8 @@ const DOCUMENT: &str =
 
 /// An app `new` made, as its record has it, in a git repository of its own
 /// under a scratch directory named for `test`: the root, and the app.
-fn app(test: &str, with: &str) -> (std::path::PathBuf, std::path::PathBuf) {
-    let root = scratch(test);
+fn app(test: &str, with: &str) -> (Scratch, std::path::PathBuf) {
+    let root = Scratch::new(test);
     let app = root.join("Tally");
     std::fs::create_dir_all(&app).unwrap();
     let record = format!(
@@ -871,7 +855,7 @@ fn app(test: &str, with: &str) -> (std::path::PathBuf, std::path::PathBuf) {
 /// and a place it cannot write is a finding.
 #[test]
 fn telemetry_writes_and_stages_the_plan_s_events_or_says_what_stopped_it() {
-    let (root, app) = app("telemetry", "\"l10n\", \"consent\", \"telemetry\"");
+    let (_root, app) = app("telemetry", "\"l10n\", \"consent\", \"telemetry\"");
     let telemetry = || run(binary(&["telemetry", "--dir", app.to_str().unwrap()]));
     let plan = app.join("tracking-plan.yaml");
     std::fs::write(&plan, "events:\n  app_closed:\n    description: Closed.\n").unwrap();
@@ -888,7 +872,6 @@ fn telemetry_writes_and_stages_the_plan_s_events_or_says_what_stopped_it() {
     std::fs::remove_file(&at).unwrap();
     std::fs::create_dir(&at).unwrap();
     let (unwritten, _) = telemetry();
-    std::fs::remove_dir_all(&root).unwrap();
     assert_eq!(
         (made_code, made),
         (0, serde_json::json!({ "written": [at], "findings": [] }))
@@ -936,14 +919,13 @@ fn served_once(body: &'static str) -> String {
 /// records where it came from, and names what is left to do by hand.
 #[test]
 fn add_api_fetches_the_document_and_records_where_it_came_from() {
-    let (root, app) = app("add-api", "");
+    let (_root, app) = app("add-api", "");
     let url = served_once(DOCUMENT);
     let app_arg = app.to_str().unwrap();
     let (answer, code) = run(binary(&["add", "api", "--dir", app_arg, "--openapi", &url]));
     let kept = std::fs::read_to_string(app.join("Packages/TallyKit/Sources/TallyKit/openapi.json"))
         .unwrap_or_default();
     let recorded = std::fs::read_to_string(app.join("agent-xcode.toml")).unwrap();
-    std::fs::remove_dir_all(&root).unwrap();
     assert_eq!(code, 0, "{answer}");
     assert_eq!(answer["written"].as_array().unwrap().len(), 4, "{answer}");
     assert_eq!(answer["findings"].as_array().unwrap().len(), 2, "{answer}");
@@ -985,7 +967,6 @@ fn api_refuses_no_app_no_api_and_no_document() {
     ]));
     let (unnamed, _) = run(binary(&["api", "--dir", app_arg]));
     let left = std::fs::read_to_string(app.join("agent-xcode.toml")).unwrap();
-    std::fs::remove_dir_all(&root).unwrap();
     assert_eq!(
         (no_app_code, &no_app["faults"][0]["code"]),
         (1, &"not_an_app".into()),
@@ -1037,7 +1018,6 @@ fn api_fetches_the_document_again_and_names_a_build_that_fails() {
         .output()
         .unwrap();
     let staged = String::from_utf8(staged.stdout).unwrap();
-    std::fs::remove_dir_all(&root).unwrap();
     assert_eq!(code, 0, "{answer}");
     assert_eq!(kept, DOCUMENT);
     assert!(recorded.contains("\nversion = \"0.2.0\"\n"), "{recorded}");
@@ -1055,7 +1035,7 @@ fn api_fetches_the_document_again_and_names_a_build_that_fails() {
 }
 
 /// What `release` reads and stamps: an app's record and its `project.yml`.
-fn releasable(test: &str) -> (std::path::PathBuf, std::path::PathBuf) {
+fn releasable(test: &str) -> (Scratch, std::path::PathBuf) {
     let (root, app) = app(test, "");
     let project = "settings:\n  base:\n    MARKETING_VERSION: \"0.1.0\"\n    CURRENT_PROJECT_VERSION: \"1\"\ntargets:\n  Tally:\n    settings:\n      base:\n        PRODUCT_BUNDLE_IDENTIFIER: com.example.tally\n";
     std::fs::write(app.join("project.yml"), project).unwrap();
@@ -1066,7 +1046,7 @@ fn releasable(test: &str) -> (std::path::PathBuf, std::path::PathBuf) {
 /// and touches nothing: no stamp, no build.
 #[test]
 fn release_refuses_without_credentials_naming_each_and_stamps_nothing() {
-    let (root, app) = releasable("release-credentials");
+    let (_root, app) = releasable("release-credentials");
     let mut command = binary(&["release", "v1.2.3", "--dir", app.to_str().unwrap()]);
     for name in [
         "ASC_KEY_ID",
@@ -1082,7 +1062,6 @@ fn release_refuses_without_credentials_naming_each_and_stamps_nothing() {
     let (answer, code) = run(command);
     let project = std::fs::read_to_string(app.join("project.yml")).unwrap();
     let built = app.join(".build").exists();
-    std::fs::remove_dir_all(&root).unwrap();
     assert_eq!(code, 1, "{answer}");
     assert_eq!(answer["faults"][0]["code"], "no_credentials", "{answer}");
     let message = answer["error"].as_str().unwrap();
@@ -1164,7 +1143,6 @@ fn a_dry_run_without_credentials_archives_each_scheme_unsigned_and_leaves_git_cl
         let archived = std::fs::read_to_string(app.join(".build/release/archive-Tally.log"));
         let rendered = std::fs::read_to_string(app.join(".build/release/render-all.log"));
         let status = git(&app, &["status", "--porcelain", "--untracked-files=all"]);
-        std::fs::remove_dir_all(&root).unwrap();
         assert_eq!(code, gate_exit.max(archive_exit), "{answer}");
         assert_eq!(status, "", "{test}: the dry run left {status}");
         assert_eq!(
@@ -1232,7 +1210,6 @@ fn a_signed_dry_run_exports_each_scheme_and_answers_its_package() {
         command.env(name, value);
     }
     let (answer, code) = run(command);
-    std::fs::remove_dir_all(&root).unwrap();
     assert_eq!(code, 0, "{answer}");
     assert_eq!(
         answer["ran"],
@@ -1255,14 +1232,13 @@ fn a_signed_dry_run_exports_each_scheme_and_answers_its_package() {
 /// both faults at once.
 #[test]
 fn release_refuses_a_bad_version_and_no_app_at_once() {
-    let root = scratch("release-refused");
+    let root = Scratch::new("release-refused");
     let (answer, code) = run(binary(&[
         "release",
         "1.2-beta",
         "--dir",
         root.to_str().unwrap(),
     ]));
-    std::fs::remove_dir_all(&root).unwrap();
     assert_eq!(code, 1, "{answer}");
     let codes: Vec<&str> = answer["faults"]
         .as_array()
@@ -1287,8 +1263,8 @@ fn git(dir: &std::path::Path, args: &[&str]) -> String {
 
 /// A git repository of its own for one test, its root holding a committed
 /// README.md.
-fn repository(test: &str) -> std::path::PathBuf {
-    let root = scratch(test);
+fn repository(test: &str) -> Scratch {
+    let root = Scratch::new(test);
     git(&root, &["init", "--quiet"]);
     std::fs::write(root.join("README.md"), "# Product\n").unwrap();
     git(&root, &["add", "README.md"]);
@@ -1298,7 +1274,7 @@ fn repository(test: &str) -> std::path::PathBuf {
 
 #[test]
 fn new_in_repo_outside_a_git_repository_is_refused_and_writes_nothing() {
-    let root = scratch("new-in-repo-outside");
+    let root = Scratch::new("new-in-repo-outside");
     let apps = root.join("apps");
     let (answer, code) = run(binary(&[
         "new",
@@ -1308,7 +1284,6 @@ fn new_in_repo_outside_a_git_repository_is_refused_and_writes_nothing() {
         "--in-repo",
     ]));
     let exists = apps.exists();
-    std::fs::remove_dir_all(&root).unwrap();
     assert_eq!(code, 1, "{answer}");
     assert_eq!(answer["faults"][0]["code"], "not_in_repo", "{answer}");
     assert!(!exists);
@@ -1329,7 +1304,6 @@ fn doctor_reads_an_app_in_a_subdirectory_of_a_repository_as_its_own() {
         "--dir",
         root.join("apps").to_str().unwrap(),
     ]));
-    std::fs::remove_dir_all(&root).unwrap();
     let swiftui: Vec<_> = answer["findings"]
         .as_array()
         .unwrap()
@@ -1448,7 +1422,7 @@ fn new_and_doctor_name_a_resource_the_gate_holds_that_the_hosts_factorium_declar
         ("empty", Some("{}")),
         ("declared", Some(declared)),
     ] {
-        let root = scratch(&format!("resource-{case}"));
+        let root = Scratch::new(&format!("resource-{case}"));
         let bin = host(&root, answer);
         let dir = root.join("Tally");
         let mut new = binary(&[
@@ -1477,7 +1451,6 @@ fn new_and_doctor_name_a_resource_the_gate_holds_that_the_hosts_factorium_declar
         let mut doctor = binary(&["doctor", "--dir", app.to_str().unwrap()]);
         doctor.env("PATH", &bin);
         let (doctor, _) = run(doctor);
-        std::fs::remove_dir_all(&root).unwrap();
         let drift = doctor["findings"]
             .as_array()
             .unwrap()
@@ -1506,7 +1479,7 @@ fn new_and_doctor_name_a_resource_the_gate_holds_that_the_hosts_factorium_declar
 #[cfg(unix)]
 #[test]
 fn a_gate_holding_only_the_host_nothing_or_no_toml_is_no_resource_finding() {
-    let root = scratch("resource-host");
+    let root = Scratch::new("resource-host");
     let bin = host(&root, Some("{}"));
     let mut found = Vec::new();
     for (case, toml) in [
@@ -1527,7 +1500,6 @@ fn a_gate_holding_only_the_host_nothing_or_no_toml_is_no_resource_finding() {
             .any(|drift| drift["rule"] == "gate_resource");
         found.push((case, named));
     }
-    std::fs::remove_dir_all(&root).unwrap();
     assert_eq!(
         found,
         [("host", false), ("nothing", false), ("no-toml", false)]
@@ -1617,7 +1589,6 @@ fn new_in_repo_writes_only_its_directory_and_upgrade_brings_an_old_app_back_to_i
             & 0o777
     };
     let (again, again_code) = run(binary(&["upgrade", "--dir", apps_arg]));
-    std::fs::remove_dir_all(&root).unwrap();
 
     assert_eq!(
         (dry_code, &dry["findings"]),
@@ -1664,10 +1635,9 @@ fn new_in_repo_writes_only_its_directory_and_upgrade_brings_an_old_app_back_to_i
 
 #[test]
 fn upgrade_refuses_a_directory_recording_no_skeleton_and_exits_1() {
-    let root = scratch("upgrade-refused");
+    let root = Scratch::new("upgrade-refused");
     let (answer, code) = run(binary(&["upgrade", "--dir", root.to_str().unwrap()]));
     let left = std::fs::read_dir(&root).unwrap().count();
-    std::fs::remove_dir_all(&root).unwrap();
     assert_eq!(code, 1, "{answer}");
     assert_eq!(answer["faults"][0]["code"], "no_skeleton", "{answer}");
     assert_eq!(left, 0, "upgrade wrote into a directory with no app");
