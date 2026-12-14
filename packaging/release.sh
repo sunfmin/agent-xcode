@@ -22,15 +22,18 @@
 #                             zig and cargo-xwin, and refuses as doctor does when
 #                             this Mac lacks one; the gate of a tool `agent-cli
 #                             new` made with a release runs it; refused first,
-#                             as build is, when the desc is (desc)
+#                             as build is, when the desc or the skill is (desc)
 #   release.sh desc [<text>]  exit 0 if <text>, by default Cargo.toml's
 #                             description of crates/<name>, may be the desc
-#                             Homebrew and Scoop show; else 1, naming the rule
-#                             it breaks: empty, over 80 characters (Homebrew's
-#                             cap), starting with the tool's name, saying
-#                             `binary` or `parses a command`, or ending with
-#                             a period. build, and so cut, refuses such a desc
-#                             before it builds anything
+#                             Homebrew and Scoop show, and the skill, where
+#                             there is one, says when to reach for the tool;
+#                             else 1, naming each rule broken: a desc empty,
+#                             over 80 characters (Homebrew's cap), starting
+#                             with the tool's name, saying `binary` or `parses
+#                             a command`, or ending with a period; a skill
+#                             whose description does not begin `Use when`.
+#                             build, dry-run and so cut refuse either before
+#                             they build anything
 #   release.sh doctor        what this Mac lacks to build every platform, each
 #                             with the line that installs it; installs nothing
 #   release.sh build <vX.Y.Z> <outdir>
@@ -48,11 +51,16 @@
 #                             <name>-vX.Y.Z, downloaded. On a Mac with what
 #                             `doctor` asks for, it also builds Linux and
 #                             Windows into <outdir>/dist, each checked, with the
-#                             Scoop manifest. The formula's first line in its
-#                             class is `# audience: agent` when the repo holds
-#                             skills/<name>/SKILL.md, the tool's agent skill,
-#                             and is not there otherwise. Signs nothing, needs
-#                             no secret
+#                             Scoop manifest. The formula's first lines in its
+#                             class are `# audience: agent` then `# agent-when:
+#                             <text>`, the skill's description on one line,
+#                             when the repo holds skills/<name>/SKILL.md, the
+#                             tool's agent skill, and are not there otherwise.
+#                             Signs nothing, needs no secret
+#   release.sh dry-run <vX.Y.Z>
+#                             the formula build would write, on stdout, each
+#                             sha256 left as @SHA256@; refused as build is.
+#                             Builds and downloads nothing
 #   release.sh cut <vX.Y.Z>   Linux and Windows built, checked and put on the
 #                             tap's release <name>-vX.Y.Z, published if it
 #                             was there as a draft, each archive downloaded
@@ -114,13 +122,26 @@ PLATFORMS="linux-arm64 linux-x86_64 windows-x86_64"
 # licence, the workspace's, none when it names none.
 DESC=$(sed -n 's/^description = "\(.*\)"$/\1/p' "crates/$NAME/Cargo.toml")
 # A tool made for agents carries its skill (skills/<name>/SKILL.md), and its
-# formula says so in a line of its own, which lists of agent tools read.
-# AUDIENCE ends the class's line: the marker on a line of its own, or nothing.
-if [ -f "skills/$NAME/SKILL.md" ]; then
-    AUDIENCE='
-  # audience: agent'
-else
-    AUDIENCE=
+# formula says so in lines of its own, which lists of agent tools read: that
+# it is one, and WHEN to reach for it, the skill's description on one line,
+# the skill its one home.
+SKILL=skills/$NAME/SKILL.md
+if [ -f "$SKILL" ]; then
+    # The front matter's description: on its line, quoted or not, or folded
+    # (`>` or `|`) over the indented lines after it, joined by spaces.
+    WHEN=$(awk '
+        NR == 1 && $0 == "---" { front = 1; next }
+        front && $0 == "---" { exit }
+        front && folded && /^[ \t]/ { sub(/^[ \t]+/, ""); text = text (text == "" ? "" : " ") $0; next }
+        front && folded { exit }
+        front && /^description:/ {
+            v = $0; sub(/^description:[ \t]*/, "", v)
+            if (v ~ /^[>|][-+]?$/) { folded = 1; next }
+            if (v ~ /^".*"$/ || v ~ /^\047.*\047$/) v = substr(v, 2, length(v) - 2)
+            text = v; exit
+        }
+        END { print text }
+    ' "$SKILL")
 fi
 LICENSE=$(sed -n 's/^license = "\(.*\)"$/\1/p' Cargo.toml | head -n1)
 # What every platform builds and check checks: the all-in-one build (`agent-cli
@@ -133,7 +154,7 @@ ALL_IN_ONE="-p $NAME --all-features"
 if grep -Eq '^with = \[.*"serve"' agent-cli.toml; then SERVE=yes; else SERVE=; fi
 
 usage() {
-    echo "usage: release.sh check | desc [<text>] | doctor | build <vX.Y.Z> <outdir> | cut <vX.Y.Z> | serves <file> | signed <file>" >&2
+    echo "usage: release.sh check | desc [<text>] | doctor | build <vX.Y.Z> <outdir> | dry-run <vX.Y.Z> | cut <vX.Y.Z> | serves <file> | signed <file>" >&2
     exit 2
 }
 
@@ -154,12 +175,24 @@ desc_refused() {
     esac
 }
 
-# desc_check <text>: fails, naming the rule, unless <text> may be the desc.
+# desc_check <text>: fails, naming each rule broken, unless <text> may be the
+# desc and the skill, where there is one, says when to reach for the tool.
 desc_check() {
+    broken=
     if why=$(desc_refused "$1"); then
         echo "release: the desc \"$1\" $why (crates/$NAME/Cargo.toml's description)" >&2
-        exit 1
+        broken=yes
     fi
+    if [ -f "$SKILL" ]; then
+        case "$WHEN" in
+        "Use when"*) ;;
+        *)
+            echo "release: $SKILL's description does not begin with \`Use when\`, saying when an agent should reach for $NAME: $WHEN" >&2
+            broken=yes
+            ;;
+        esac
+    fi
+    [ -z "$broken" ] || exit 1
 }
 
 # check_tag <tag>: a version tag vX.Y.Z, or usage.
@@ -393,17 +426,21 @@ licensed() {
 }
 
 # url_sha <platform> <dir>: the formula's url and sha256 lines for its
-# archive in <dir>.
+# archive in <dir>; for a dry run, the sha256 left as @SHA256@.
 url_sha() {
-    printf '      url "%s"\n      sha256 "%s"\n' "$base/$(archive "$1")" "$(sha "$2/$(archive "$1")")"
+    if [ -n "${dry:-}" ]; then hash=@SHA256@; else hash=$(sha "$2/$(archive "$1")"); fi
+    printf '      url "%s"\n      sha256 "%s"\n' "$base/$(archive "$1")" "$hash"
 }
 
 # formula <dir>: the formula, Linux's archives read from <dir>. macOS's url
 # and sha256 are the tap's to fill in. A CLI the tool runs, or what the
 # installer cannot install, is a depends_on or a caveats added here.
 formula() {
+    # The class line, then, for a tool made for agents, the lines that mark
+    # it, with when to reach for it, its skill's description.
+    echo "class $CLASS < Formula"
+    [ ! -f "$SKILL" ] || printf '  # audience: agent\n  # agent-when: %s\n' "$WHEN"
     cat <<FORMULA
-class $CLASS < Formula$AUDIENCE
   desc "$DESC"
   homepage "$REPO"
   version "$version"
@@ -655,6 +692,15 @@ build)
     check_tag "$2"
     build "${2#v}" "$3"
     echo "release: built $NAME $version, universal, and its formula in $3"
+    exit 0
+    ;;
+dry-run)
+    [ $# -eq 2 ] || usage
+    check_tag "$2"
+    desc_check "$DESC"
+    version=${2#v} dry=yes
+    base=https://github.com/$TAP/releases/download/$NAME-v$version
+    formula -
     exit 0
     ;;
 serves)
