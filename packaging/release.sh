@@ -1,7 +1,8 @@
 #!/bin/sh
 # Made from agent-cli's skeleton 24, and the tool's own since it checks the
-# desc and marks the formula an agent tool (agent-xcode#208, ahead of
-# agent-cli#239): `agent-cli upgrade` no longer writes it.
+# desc and marks the formula an agent tool, as the owner decided on
+# 2026-12-14 for every formula of the tap, before the skeleton does:
+# `agent-cli upgrade` no longer writes it.
 # One version of a tool for five platforms, released as `agent-cli help
 # release` says: the tool agent-cli.toml names, whose binary is the crate
 # crates/<name>. agent-cli releases itself with this file, and `agent-cli new`
