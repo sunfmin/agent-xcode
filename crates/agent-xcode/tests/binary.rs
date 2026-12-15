@@ -497,17 +497,18 @@ fn write_tally(root: &std::path::Path) {
 /// exit code, its stderr, and whether it built.
 #[cfg(unix)]
 fn stubbed_gate(test: &str, lease: &str, lightbox: Option<&str>) -> (Option<i32>, String, bool) {
-    stubbed_gate_with(test, lease, lightbox, "truefit 0.1.44")
+    stubbed_gate_with(test, lease, lightbox, "truefit 0.1.44", &[])
 }
 
 /// The same, truefit answering `--version` with `truefit`, and failing
-/// whatever else it is asked.
+/// whatever else it is asked, and each of `programs` the script beside it.
 #[cfg(unix)]
 fn stubbed_gate_with(
     test: &str,
     lease: &str,
     lightbox: Option<&str>,
     truefit: &str,
+    programs: &[(&str, &str)],
 ) -> (Option<i32>, String, bool) {
     let root = Scratch::new(test);
     let app = root.join("app");
@@ -528,6 +529,7 @@ fn stubbed_gate_with(
         ("agent-xcode", agent_xcode.as_str()),
     ];
     stubs.extend(lightbox.map(|script| ("lightbox", script)));
+    stubs.extend(programs);
     for (program, script) in stubs {
         let path = bin.join(program);
         std::fs::write(&path, format!("#!/bin/sh\n{script}")).unwrap();
@@ -558,7 +560,8 @@ fn a_new_app_s_gate_stops_on_a_truefit_without_check_naming_the_upgrade() {
         ("truefit 0.1.9", "has truefit 0.1.9"),
         ("", "has no truefit"),
     ] {
-        let (code, stderr, built) = stubbed_gate_with("gate-old-truefit", leased, None, truefit);
+        let (code, stderr, built) =
+            stubbed_gate_with("gate-old-truefit", leased, None, truefit, &[]);
         assert_eq!(code, Some(1), "{truefit}: {stderr}");
         for part in [
             said,
@@ -574,7 +577,8 @@ fn a_new_app_s_gate_stops_on_a_truefit_without_check_naming_the_upgrade() {
         "truefit 0.2.0",
         "truefit 0.1.45+3.gabc123.dirty",
     ] {
-        let (code, stderr, built) = stubbed_gate_with("gate-new-truefit", leased, None, truefit);
+        let (code, stderr, built) =
+            stubbed_gate_with("gate-new-truefit", leased, None, truefit, &[]);
         assert_eq!(code, Some(0), "{truefit}: {stderr}");
         assert!(built, "{truefit}");
     }
@@ -591,6 +595,68 @@ fn a_new_app_s_gate_fails_on_a_refused_lease_and_prints_what_it_answered() {
     assert_eq!(code, Some(1), "{stderr}");
     assert!(stderr.contains(refused), "the gate printed: {stderr:?}");
     assert!(!built, "the gate built with no simulator leased");
+}
+
+/// The simulator's release refused, its device deleted for a reset that
+/// failed: the gate, green until then, stays green, and prints what the
+/// release answered.
+#[cfg(unix)]
+#[test]
+fn a_new_app_s_gate_passes_on_a_refused_release_and_prints_what_it_answered() {
+    let refused = r#"{"error":"`xcrun simctl pbcopy 1` failed","faults":[]}"#;
+    let pool = format!(
+        "if [ \"$2\" = lease ]; then echo '{{\"udid\":\"1\"}}'; else echo '{refused}'; exit 1; fi"
+    );
+    let (code, stderr, built) = stubbed_gate("gate-release", &pool, None);
+    assert!(built, "{stderr}");
+    assert!(stderr.contains(refused), "the gate printed: {stderr:?}");
+    assert_eq!(code, Some(0), "{stderr}");
+}
+
+/// A render run that fails fails the gate, which prints the failed tests its
+/// result bundle records; with none (a test host that cannot launch), what
+/// else the bundle holds; and why, when it cannot be read. A release refused
+/// as it ends changes none of it.
+#[cfg(unix)]
+#[test]
+fn a_new_app_s_gate_says_what_failed_when_no_failed_test_is_recorded() {
+    let pool = "if [ \"$2\" = lease ]; then echo '{\"udid\":\"1\"}'; else exit 1; fi";
+    let failed = |xcrun: &str| {
+        let programs = [("xcodebuild", "exit 65\n"), ("xcrun", xcrun)];
+        let (code, stderr, _) =
+            stubbed_gate_with("gate-failed-run", pool, None, "truefit 0.1.44", &programs);
+        assert_eq!(code, Some(1), "{stderr}");
+        stderr
+    };
+    let recorded = failed(
+        r#"echo '{"testNodes":[{"nodeType":"Test Case","name":"draws()","result":"Failed","children":[{"nodeType":"Failure Message","name":"too wide"}]}]}'"#,
+    );
+    assert!(
+        recorded.contains("gate: draws() failed: too wide\n"),
+        "{recorded}"
+    );
+    assert!(!recorded.contains("no failed test"), "{recorded}");
+    let unlaunched = failed(
+        r#"case "$*" in
+*"get test-results tests"*) echo '{"testNodes":[]}' ;;
+*"get test-results summary"*) echo '{"result":"Failed","totalTestCount":0,"testFailures":[{"testName":"TallyRenderTests","failureText":"the test host crashed"}],"topInsights":[]}' ;;
+*) echo '{"status":"failed","errors":[{"issueType":"Swift Compiler Error","message":"no such module"}]}' ;;
+esac"#,
+    );
+    for said in [
+        "no failed test was read from .build/gate/ios.xcresult",
+        "tests: Failed, 0 run\n",
+        "TallyRenderTests failed: the test host crashed\n",
+        "build: failed\n",
+        "Swift Compiler Error: no such module\n",
+    ] {
+        assert!(unlaunched.contains(said), "no {said:?} in: {unlaunched}");
+    }
+    let unread = failed("echo 'no bundle there' >&2; exit 1");
+    assert!(
+        unread.contains("could not be read: no bundle there\n"),
+        "{unread}"
+    );
 }
 
 /// A screen lightbox names under `undescribed` fails the gate, which prints
