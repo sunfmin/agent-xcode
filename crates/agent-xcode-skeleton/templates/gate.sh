@@ -71,11 +71,32 @@ build=.build/gate
 limits="-test-timeouts-enabled YES -default-test-execution-time-allowance 300 -maximum-test-execution-time-allowance 300"
 # A run that fails prints what each failing test recorded, from its result
 # bundle: `-quiet` names the tests alone, and the bundle may be gone by the
-# time anyone reads the log.
+# time anyone reads the log. A run that failed with no failed test (a build
+# error, a test host that never launched) prints what else the bundle holds,
+# or why it could not be read.
 failed() { # <result bundle>
-	xcrun xcresulttool get test-results tests --path "$1" 2>/dev/null |
+	local tests part held
+	tests=$(xcrun xcresulttool get test-results tests --path "$1" 2>/dev/null |
 		jq -r '.. | objects | select(.nodeType? == "Test Case" and .result? == "Failed") | .name as $test |
-			.. | objects | select(.nodeType? == "Failure Message") | "gate: \($test) failed: \(.name)"' >&2 || true
+			.. | objects | select(.nodeType? == "Failure Message") | "gate: \($test) failed: \(.name)"') || true
+	if [ -n "$tests" ]; then
+		printf '%s\n' "$tests" >&2
+		exit 1
+	fi
+	echo "gate: xcodebuild failed, and no failed test was read from $1; what else it holds:" >&2
+	for part in "test-results summary" build-results; do
+		# $part unquoted: a subcommand of one word or two.
+		if held=$(xcrun xcresulttool get $part --path "$1" 2>&1); then
+			held=$(printf '%s' "$held" | jq -r '
+				(if .result? then "tests: \(.result), \(.totalTestCount) run" else "build: \(.status)" end),
+				(.testFailures[]? | "\(.testName) failed: \(.failureText)"),
+				(.topInsights[]? | .text),
+				(.errors[]? | "\(.issueType): \(.message)\(if .sourceURL then " (\(.sourceURL))" else "" end)")' 2>&1) || true
+		else
+			held="could not be read: $held"
+		fi
+		printf '%s\n' "$held" | sed "s/^/gate: $part: /" >&2
+	done
 	exit 1
 }
 {{#l10n}}
@@ -113,8 +134,10 @@ xcodebuild test -quiet -project {{Name}}.xcodeproj -scheme {{Name}}{{Edition}}Ma
 # privacy grants. The lease answers once the device has finished booting,
 # within 5 minutes by default (`agent-xcode simulator lease --help`). A
 # refused one answers why on stdout: `|| true` lets the gate print it below.
+# A refused release is printed and changes no verdict: the pool has deleted
+# the device it could not reset, and the next lease makes another.
 udid=
-trap '[ -z "$udid" ] || agent-xcode simulator release "$udid" >/dev/null' EXIT
+trap '[ -z "$udid" ] || released=$(agent-xcode simulator release "$udid") || echo "gate: agent-xcode simulator release refused, which does not change this result: $released" >&2' EXIT
 lease=$(agent-xcode simulator lease --holder $$) || true
 udid=$(printf '%s' "$lease" | sed -n 's/^{"udid":"\([^"]*\)"}$/\1/p')
 if [ -z "$udid" ]; then

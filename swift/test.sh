@@ -17,8 +17,9 @@ agent_xcode=$PWD/../target/debug/agent-xcode
 # The pictures and what each test said, for `xcrun xcresulttool`.
 results=.build/ios/RenderHost.xcresult
 rm -rf "$results"
+# A refused release is printed and changes no verdict, as in an app's gate.
 udid=
-trap '[ -z "$udid" ] || "$agent_xcode" simulator release "$udid" >/dev/null' EXIT
+trap '[ -z "$udid" ] || released=$("$agent_xcode" simulator release "$udid") || echo "swift/test.sh: agent-xcode simulator release refused, which does not change this result: $released" >&2' EXIT
 # A refused lease answers why on stdout: `|| true` lets it be printed below.
 lease=$("$agent_xcode" simulator lease --holder $$) || true
 udid=$(printf '%s' "$lease" | sed -n 's/^{"udid":"\([^"]*\)"}$/\1/p')

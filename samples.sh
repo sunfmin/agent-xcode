@@ -62,6 +62,33 @@ kit_failed() {
 		tail -n 20 "$log" >&2
 	fi
 }
+# What agent-xcode answered as it refused, then each log that answer's `fix`
+# says to read, whole: the caller removes the sample, its logs with it, when
+# it ends.
+refused() { # <what was run> <its answer>
+	echo "gate: $1 refused: $(cat "$2")" >&2
+	for log in $(grep -o '"fix":"read [^ ]* for the whole run' "$2" | sed 's/^"fix":"read //; s/ for the whole run$//'); do
+		echo "gate: $log, removed when this run ends, from here to its end:" >&2
+		cat "$log" >&2 || true
+		echo "gate: the end of $log" >&2
+	done
+	kit_failed
+	exit 1
+}
+# Each of the package's tests named passed in the sample's gate, as slimfit's
+# log of them says; else the log is printed, since it goes with the sample.
+kit_passed() { # <the sample's name> <test>...
+	log="$sample/.slimfit/out/kit/test.log"
+	of=$1
+	shift
+	for test in "$@"; do
+		if ! grep -q "Test $test() passed" "$log"; then
+			echo "gate: the $of sample's test $test did not pass in its gate, which said ($log):" >&2
+			cat "$log" >&2 || true
+			exit 1
+		fi
+	done
+}
 # `slimfit init` in the sample, which measures the package's tests into its
 # baseline: red, it names what failed.
 slimfit_init() {
@@ -204,10 +231,7 @@ STANDIN
 		if ! env -u ASC_KEY_ID -u ASC_ISSUER_ID -u ASC_PRIVATE_KEY_B64 -u APPLE_DEV_TEAM -u APPLE_DEV_P12_B64 -u APPLE_DEV_P12_PASSWORD \
 			PATH="$standin/bin:$PATH" LIGHTBOX_STANDIN="$standin" \
 			target/debug/agent-xcode release v0.0.1 --dry-run --dir "$sample" >"$samples/release.json"; then
-			echo "gate: agent-xcode release --dry-run refused: $(cat "$samples/release.json")" >&2
-			cat "$sample/.build/release/render-all.log" >&2 2>/dev/null || true
-			kit_failed
-			exit 1
+			refused "agent-xcode release --dry-run" "$samples/release.json"
 		fi
 		if ! grep -q '"ran":\["render-all","generate","archive-' "$samples/release.json"; then
 			echo "gate: agent-xcode release --dry-run ran no gate drawing every language before it built: $(cat "$samples/release.json")" >&2
@@ -286,9 +310,10 @@ STANDIN
 		for title in ${titles:-unnamed}; do
 			[ "$title" != unnamed ] || title=
 			bundle="$sample/.build/gate/ios$title.xcresult"
+			tests=$(xcrun xcresulttool get test-results tests --compact --path "$bundle") || true
 			for test in aPurchaseTiedToTheUserIsReportedToTheBackend aPurchaseReportedSlowerThanTwentySecondsStillEntitles restoringHandsABackendThatNeverSawThePurchaseWhatTheDeviceHolds aRefundTakesTheEntitlementAway; do
-				if ! xcrun xcresulttool get test-results tests --compact --path "$bundle" | grep -q "\"name\":\"$test()\",[^}]*\"result\":\"Passed\""; then
-					echo "gate: the purchase sample's iOS gate did not pass the StoreKit test $test: see $bundle" >&2
+				if ! grep -q "\"name\":\"$test()\",[^}]*\"result\":\"Passed\"" <<<"$tests"; then
+					echo "gate: the purchase sample's iOS gate did not pass the StoreKit test $test; $bundle holds: $tests" >&2
 					exit 1
 				fi
 			done
@@ -302,12 +327,7 @@ STANDIN
 	# the new event compiles.
 	case $with in *telemetry*)
 		kit="$sample/Packages/SampleKit"
-		for test in beforeTheUserAgreesNothingIsCollectedOrSent whatWasMadeOfflineIsKeptAcrossLaunchesAndSentInOrderOnceTheNetworkIsBack; do
-			if ! grep -q "Test $test() passed" "$sample/.slimfit/out/kit/test.log"; then
-				echo "gate: the telemetry sample's test $test did not pass in its gate: see $sample/.slimfit/out/kit/test.log" >&2
-				exit 1
-			fi
-		done
+		kit_passed telemetry beforeTheUserAgreesNothingIsCollectedOrSent whatWasMadeOfflineIsKeptAcrossLaunchesAndSentInOrderOnceTheNetworkIsBack
 		printf 'let unplanned = TrackedEvent.notInThePlan()\n' >"$kit/Sources/SampleKit/Unplanned.swift"
 		if swift build --package-path "$kit" >"$samples/unplanned.log" 2>&1; then
 			echo "gate: the telemetry sample's package built with an event its tracking plan lacks: TrackedEvent must be made only by the functions generated from the plan" >&2
@@ -342,18 +362,14 @@ STANDIN
 	# exported image's labels, and each edition's render tests drew its page
 	# with every SDK the declarations hold, the one added above among them.
 	case $with in *compliance*)
-		for test in anEditionListsTheSDKsItLinksAndSharesWithThoseThatCollect thePageListsWhatTheGeneratedDeclarationsHold anExportedImageCarriesTheBadgeInItsCornerAndTheLabelInItsMetadata; do
-			if ! grep -q "Test $test() passed" "$sample/.slimfit/out/kit/test.log"; then
-				echo "gate: the compliance sample's test $test did not pass in its gate: see $sample/.slimfit/out/kit/test.log" >&2
-				exit 1
-			fi
-		done
+		kit_passed compliance anEditionListsTheSDKsItLinksAndSharesWithThoseThatCollect thePageListsWhatTheGeneratedDeclarationsHold anExportedImageCarriesTheBadgeInItsCornerAndTheLabelInItsMetadata
 		for title in ${titles:-unnamed}; do
 			[ "$title" != unnamed ] || title=
 			for platform in $(printf '%s' "$1" | tr , ' '); do
 				bundle="$sample/.build/gate/$platform$title.xcresult"
-				if ! xcrun xcresulttool get test-results tests --compact --path "$bundle" | grep -q '"name":"theCompliancePageListsWhatTheDeclarationsHold(_:)"'; then
-					echo "gate: the compliance sample's gate drew no compliance page on $platform$title: see $bundle" >&2
+				tests=$(xcrun xcresulttool get test-results tests --compact --path "$bundle") || true
+				if ! grep -q '"name":"theCompliancePageListsWhatTheDeclarationsHold(_:)"' <<<"$tests"; then
+					echo "gate: the compliance sample's gate drew no compliance page on $platform$title; $bundle holds: $tests" >&2
 					exit 1
 				fi
 			done
@@ -364,21 +380,13 @@ STANDIN
 	# feedback opened a ticket, the operator's confirmed reply reached the
 	# inbox, and the mark read held.
 	case $with in *support*)
-		if ! grep -q "Test feedbackOpensATicketItsConfirmedReplyReachesTheInboxAndAReadHolds() passed" "$sample/.slimfit/out/kit/test.log"; then
-			echo "gate: the support sample's test against the support backend did not pass in its gate: see $sample/.slimfit/out/kit/test.log" >&2
-			exit 1
-		fi
+		kit_passed support feedbackOpensATicketItsConfirmedReplyReachesTheInboxAndAReadHolds
 		;;
 	esac
 	# With push (`agent-xcode help push`), the package's host tests held the
 	# token to the consent, to one registration per change, and to sign-out.
 	case $with in *push*)
-		for test in beforeTheUserAgreesNothingIsAskedOrRegistered aTokenIsRegisteredOnceAndAChangedOneOnceMoreAcrossLaunches signingOutUnregistersTheTokenWhileTheSessionStillHoldsIt; do
-			if ! grep -q "Test $test() passed" "$sample/.slimfit/out/kit/test.log"; then
-				echo "gate: the push sample's test $test did not pass in its gate: see $sample/.slimfit/out/kit/test.log" >&2
-				exit 1
-			fi
-		done
+		kit_passed push beforeTheUserAgreesNothingIsAskedOrRegistered aTokenIsRegisteredOnceAndAChangedOneOnceMoreAcrossLaunches signingOutUnregistersTheTokenWhileTheSessionStillHoldsIt
 		;;
 	esac
 	# In a repository, the app wrote nothing outside its directory (what the
@@ -395,12 +403,7 @@ STANDIN
 	# With api, the package's tests called the served backend: its answer
 	# read, and a refusal thrown as Refused with the backend's code.
 	if [ -n "$openapi" ]; then
-		for test in callsTheBackendAndReadsItsAnswer aRefusalIsRefusedWithTheBackendsCode; do
-			if ! grep -q "Test $test() passed" "$sample/.slimfit/out/kit/test.log"; then
-				echo "gate: the api sample's test $test did not pass in its gate: see $sample/.slimfit/out/kit/test.log" >&2
-				exit 1
-			fi
-		done
+		kit_passed api callsTheBackendAndReadsItsAnswer aRefusalIsRefusedWithTheBackendsCode
 	fi
 	# What its render tests wrote, read back as `agent-xcode inventory`
 	# answers it: the counter's screens, each with its identifiers.
@@ -415,8 +418,7 @@ STANDIN
 	# Store Connect takes for its display and without alpha, as sips reads it.
 	case $with in *appstore*)
 		if ! PATH="$PWD/target/debug:$PATH" target/debug/agent-xcode store shots --dir "$sample" >"$samples/shots.json"; then
-			echo "gate: agent-xcode store shots refused: $(cat "$samples/shots.json")" >&2
-			exit 1
+			refused "agent-xcode store shots" "$samples/shots.json"
 		fi
 		pngs=$(grep -o '"png":"[^"]*"' "$samples/shots.json" | sed 's/"png":"\(.*\)"/\1/')
 		if [ "$(printf '%s\n' "$pngs" | grep -c png)" != 4 ]; then
