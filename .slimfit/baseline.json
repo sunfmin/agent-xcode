@@ -2,8 +2,8 @@
   "suites": {
     "rust": {
       "prod_lines": 13575,
-      "test_lines": 12350,
-      "tests": 309,
+      "test_lines": 12440,
+      "tests": 312,
       "failures": 0,
       "test_seconds": 0.027,
       "covered_lines": 8420,
@@ -58,36 +58,6 @@
       "test": "agent-xcode::simulator::a_boot_slower_than_its_bound_is_refused_naming_the_boot",
       "hash": "89fec4ef71571cbd",
       "reason": "Its stand-in's boot never ends (FAKE_XCRUN_BOOTED_WHEN unset), the failed-boot test's refuses at once (FAKE_XCRUN_BOOT_FAILS): one lease cannot run under both, and each asserts its own message and delete count."
-    },
-    {
-      "suite": "rust",
-      "test": "agent-xcode::binary::a_gate_holding_only_the_host_nothing_or_no_toml_is_no_resource_finding",
-      "hash": "e9fcb402e2427316",
-      "reason": "Each of its three doctor runs reads a factorium.toml (holding only host, nothing, not TOML) that the execute-bits test's directory has none of; that test asserts a gate.sh mode, so neither run can stand in for the other."
-    },
-    {
-      "suite": "rust",
-      "test": "agent-xcode::binary::doctor_reads_the_execute_bits_of_a_file_git_does_not_track",
-      "hash": "2ab2efea795b1152",
-      "reason": "Its two doctor runs differ only in gate.sh's mode; the writes-nothing test runs doctor from the cwd with stub factorium and gh on PATH and asserts nothing written or called. Folding a gate.sh in changes the directory it lists."
-    },
-    {
-      "suite": "rust",
-      "test": "agent-xcode::binary::doctor_reads_an_app_in_a_subdirectory_of_a_repository_as_its_own",
-      "hash": "3d1e1b4ae368f1c2",
-      "reason": "It runs doctor on a subdirectory of a git repository whose root also drifts, and asserts only the subdirectory's file is named; the drift test's directory is no repository and asserts the exact list of three findings, which the root's drift would change."
-    },
-    {
-      "suite": "rust",
-      "test": "agent-xcode::binary::add_store_writes_the_store_once",
-      "hash": "f650335fb6e57405",
-      "reason": "It adds store to an app of skeleton 2 with no capability and asserts the second add writes nothing; the l10n test's app is of skeleton 3 already holding store. The cost is the binary runs, which a merge would not lessen."
-    },
-    {
-      "suite": "rust",
-      "test": "agent-xcode::binary::doctor_answers_each_drift_of_the_repository_at_dir",
-      "hash": "609370f7e37f5b7f",
-      "reason": "It asserts the exact findings of a drifting directory read with --dir; the writes-nothing test runs from the cwd with a stub PATH and asserts no file changed and no program called. Its stub PATH would change the findings this one lists exactly."
     },
     {
       "suite": "rust",
@@ -562,12 +532,6 @@
     },
     {
       "suite": "rust",
-      "test": "agent-xcode::binary::a_new_app_s_gate_stops_on_a_truefit_without_check_naming_the_upgrade",
-      "hash": "9465e09c983e335a",
-      "reason": "Its assertions are on the generated gate.sh's truefit version check (refusal text, upgrade named, no build; newer versions pass and build), none of which the lease test asserts; the shared lines are only the Rust stub harness, as coverage cannot see the shell script. Folding it in would stop the gate before the lease the other checks"
-    },
-    {
-      "suite": "rust",
       "test": "agent-xcode-skeleton::tests::a_bundle_id_prefix_is_refused_when_any_part_is_not_a_name",
       "hash": "975b40696a6b60d0",
       "reason": "Asserts BadBundleIdPrefix on refused plans; the version test asserts the min iOS/macOS written into project.yml and Package.swift of a made plan: no assertion maps, and the overlap is only plan's body run on different asks"
@@ -879,7 +843,7 @@
   "measured": {
     "rust": {
       "uncovered_lines": 371,
-      "test_seconds": 45.065
+      "test_seconds": 60.454
     }
   }
 }
