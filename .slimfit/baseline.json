@@ -842,6 +842,15 @@
       "function": "Signing::open (closure)",
       "hash": "6f929fb437d48d78",
       "reason": "The refusal when a security command that makes the signing keychain fails: reached only by running security, which creates a keychain and rewrites the user's keychain search list on the host. Signing::open has no seam below it, so no fast test enters it without those processes on the user's own keychains."
+    },
+    {
+      "suite": "rust",
+      "file": "crates/agent-xcode-service/src/release.rs",
+      "start": 391,
+      "end": 395,
+      "function": "Upload::wait",
+      "hash": "1bf83605efcfa211",
+      "reason": "Reads App Store Connect's answer while a build is processed, and sleeps 20s between two: reached only after Client::call signed with openssl and App Store Connect answered through curl. What an answer means (done, failed, waiting) is the skeleton's upload_state and build_state, tested fast; the wait's refusals, by its client and past its 45 minutes, have fast tests here."
     }
   ],
   "kept_levels": [
