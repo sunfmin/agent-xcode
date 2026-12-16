@@ -637,6 +637,18 @@
       "test": "agent-xcode-skeleton::tests::a_header_records_the_hash_of_the_rest",
       "hash": "8ddca7964632b998",
       "reason": "It asserts the hash against FNV-1a's published values and the header's exact text with and without a shebang; the runtime test only runs the same lines and asserts no header."
+    },
+    {
+      "suite": "rust",
+      "test": "agent-xcode-service::new::tests::a_failed_program_is_told_by_its_last_line_that_says_something",
+      "hash": "5074dd3505370c10",
+      "reason": "It asserts the finding and fix of a program that fails, by its last line that says something; the place test runs git that succeeds or is ignored and asserts only the place."
+    },
+    {
+      "suite": "rust",
+      "test": "agent-xcode-service::new::tests::a_program_is_on_the_path_only_when_a_directory_of_it_holds_it",
+      "hash": "a898590dd3a03ab2",
+      "reason": "It asserts on_path both ways, for a program every PATH holds and one none does; the unwritable-app test asserts only that the write failed, whatever on_path answered."
     }
   ],
   "kept_files": [
