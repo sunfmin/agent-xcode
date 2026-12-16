@@ -667,6 +667,12 @@
       "test": "agent-xcode-skeleton::connect::tests::the_token_signs_for_app_store_connect_for_twenty_minutes",
       "hash": "c98d9e89c2693f74",
       "reason": "It asserts the JWT's header and claims, its audience and its twenty minutes; the refused-upload test signs with no key and asserts only that the refusal is handed on."
+    },
+    {
+      "suite": "rust",
+      "test": "agent-xcode::binary::doctor_reads_the_execute_bits_of_a_file_git_does_not_track",
+      "hash": "7973ef67d849f6c1",
+      "reason": "It asserts gate_executable follows gate.sh's own mode bits, over two runs with the mode changed between; the read-only test has no gate.sh and asserts that doctor changes nothing, which a chmod between runs would blur."
     }
   ],
   "kept_files": [
