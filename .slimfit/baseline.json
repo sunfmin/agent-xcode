@@ -824,6 +824,15 @@
       "function": "take (closure)",
       "hash": "ce5ee4d96a8de861",
       "reason": "Runs only on what a real xcrun simctl list devicetypes answers: a fast test cannot reach it without spawning the host program"
+    },
+    {
+      "suite": "rust",
+      "file": "crates/agent-xcode-service/src/connect.rs",
+      "start": 143,
+      "end": 146,
+      "function": "Client::call (closure)",
+      "hash": "f2e7c5a0e553ac1f",
+      "reason": "The refusal when curl fails to carry a request to App Store Connect: reached only by openssl signing a token with a real key and curl then failing. Client has no seam below the two programs, as for the refusal kept in Client::send, so only a test that spawns both reaches it; what App Store Connect's answers mean is the skeleton's connect, tested fast."
     }
   ],
   "kept_levels": [
