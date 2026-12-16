@@ -329,7 +329,7 @@ fn swift_that_breaks_a_rule_drifts_at_its_lines_and_swift_that_keeps_it_does_not
         // Its state is kept; its `@StateObject` is another rule's.
         (
             "Apps/iOS/Screen.swift",
-            "import SwiftUI\n\nstruct Screen: View {\n    @State private var count = 0\n    @StateObject var legacy = 0 // another rule's\n    var body: some View {\n        ForEach(items) { Text($0.name) }\n        // ForEach(items.indices) is what not to write.\n    }\n}\n\nextension EnvironmentValues {\n    @Entry var spacing: CGFloat = 8\n    @Entry var tint = Color.blue\n    @Entry var model: Model? = nil\n}\n",
+            "import SwiftUI\n\nstruct Screen: View {\n    @State private var count = 0\n    @StateObject var legacy = 0 // another rule's\n    var body: some View {\n        ForEach(items) { Text($0.name) }\n        // ForEach(items.indices) is what not to write.\n        /* NavigationView { } is not either,\n         * nor NavigationView(content:). */\n    }\n}\n\nextension EnvironmentValues {\n    @Entry var spacing: CGFloat = 8\n    @Entry var tint = Color.blue\n    @Entry var model: Model? = nil\n}\n",
             &[(Rule::CurrentSwiftui, 5)],
         ),
         (

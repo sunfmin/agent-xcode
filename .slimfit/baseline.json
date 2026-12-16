@@ -2,11 +2,11 @@
   "suites": {
     "rust": {
       "prod_lines": 13580,
-      "test_lines": 12462,
-      "tests": 312,
+      "test_lines": 12493,
+      "tests": 314,
       "failures": 0,
       "test_seconds": 0.027,
-      "covered_lines": 8434,
+      "covered_lines": 8435,
       "uncovered_lines": 7
     }
   },
@@ -586,12 +586,6 @@
     },
     {
       "suite": "rust",
-      "test": "agent-xcode::binary::doctor_reads_the_execute_bits_of_a_file_git_does_not_track",
-      "hash": "6ef0e7bec8da81f0",
-      "reason": "It asserts gate_executable follows gate.sh's own mode bits, over two runs with the mode changed between; the read-only test has no gate.sh and asserts that doctor changes nothing, which a chmod between runs would blur."
-    },
-    {
-      "suite": "rust",
       "test": "agent-xcode::binary::doctor_reads_an_app_in_a_subdirectory_of_a_repository_as_its_own",
       "hash": "e7c3e2ca71785fd0",
       "reason": "It needs a git repository with a drifting file outside the app, and asserts paths are read from the app's directory and nothing outside it; the drift test's directory is in no repository, where git answers nothing, so the setups conflict."
@@ -673,6 +667,12 @@
       "test": "agent-xcode-skeleton::connect::tests::the_token_signs_for_app_store_connect_for_twenty_minutes",
       "hash": "c98d9e89c2693f74",
       "reason": "It asserts the JWT's header and claims, its audience and its twenty minutes; the refused-upload test signs with no key and asserts only that the refusal is handed on."
+    },
+    {
+      "suite": "rust",
+      "test": "agent-xcode::binary::doctor_reads_the_execute_bits_of_a_file_git_does_not_track",
+      "hash": "7973ef67d849f6c1",
+      "reason": "It asserts gate_executable follows gate.sh's own mode bits, over two runs with the mode changed between; the read-only test has no gate.sh and asserts that doctor changes nothing, which a chmod between runs would blur."
     }
   ],
   "kept_files": [
@@ -1001,8 +1001,8 @@
   ],
   "measured": {
     "rust": {
-      "uncovered_lines": 362,
-      "test_seconds": 53.13
+      "uncovered_lines": 361,
+      "test_seconds": 62.846
     }
   }
 }
