@@ -427,25 +427,43 @@ fn add_l10n_writes_the_catalog_and_names_what_is_left() {
     assert_eq!(refused["faults"][0]["code"], "bad_languages", "{refused}");
 }
 
+/// Whether `doctor` answers that `root`'s `gate.sh`, its own bits set to
+/// `mode`, drifts from `gate_executable`.
+fn gate_drifts(root: &std::path::Path, mode: u32) -> bool {
+    use std::os::unix::fs::PermissionsExt;
+    let gate = root.join("gate.sh");
+    std::fs::set_permissions(gate, std::fs::Permissions::from_mode(mode)).unwrap();
+    let (answer, _) = run(binary(&["doctor", "--dir", root.to_str().unwrap()]));
+    answer["findings"]
+        .as_array()
+        .unwrap()
+        .iter()
+        .any(|drift| drift["rule"] == "gate_executable" && drift["file"] == "gate.sh")
+}
+
 /// Where git does not say, `doctor` reads a file's own `x` bits: `gate.sh`
 /// without them drifts from `gate_executable`, and with them does not.
 #[test]
 fn doctor_reads_the_execute_bits_of_a_file_git_does_not_track() {
-    use std::os::unix::fs::PermissionsExt;
     let root = Scratch::new("doctor-executable");
     std::fs::write(root.join("gate.sh"), "#!/bin/sh\n").unwrap();
-    let dir = root.to_str().unwrap();
-    let gate_drifts = |mode: u32| {
-        std::fs::set_permissions(root.join("gate.sh"), std::fs::Permissions::from_mode(mode))
-            .unwrap();
-        let (answer, _) = run(binary(&["doctor", "--dir", dir]));
-        answer["findings"]
-            .as_array()
-            .unwrap()
-            .iter()
-            .any(|drift| drift["rule"] == "gate_executable" && drift["file"] == "gate.sh")
+    let (plain, runnable) = (gate_drifts(&root, 0o644), gate_drifts(&root, 0o755));
+    assert_eq!((plain, runnable), (true, false));
+}
+
+/// Of a file git tracks, the execute bit git records counts, whatever the
+/// file's own bits.
+#[test]
+fn doctor_reads_the_execute_bit_git_records_of_a_tracked_file() {
+    let root = Scratch::new("doctor-recorded");
+    std::fs::write(root.join("gate.sh"), "#!/bin/sh\n").unwrap();
+    git(&root, &["init", "--quiet"]);
+    git(&root, &["add", "gate.sh"]);
+    let recorded = |bit: &str, mode: u32| {
+        git(&root, &["update-index", bit, "gate.sh"]);
+        gate_drifts(&root, mode)
     };
-    let (plain, runnable) = (gate_drifts(0o644), gate_drifts(0o755));
+    let (plain, runnable) = (recorded("--chmod=-x", 0o755), recorded("--chmod=+x", 0o644));
     assert_eq!((plain, runnable), (true, false));
 }
 

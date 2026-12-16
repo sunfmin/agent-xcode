@@ -167,3 +167,24 @@ fn read(path: &Path) -> Option<String> {
     }
     fs::read_to_string(path).ok()
 }
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn a_file_is_read_up_to_the_largest_size_and_no_further() {
+        let path = std::env::temp_dir().join(format!(
+            "agent-xcode-service-largest-{}",
+            std::process::id()
+        ));
+        let file = fs::File::create(&path).unwrap();
+        let read_at = |size: u64| {
+            file.set_len(size).unwrap();
+            read(&path).map(|text| text.len() as u64)
+        };
+        let found = [read_at(LARGEST), read_at(LARGEST + 1)];
+        fs::remove_file(&path).unwrap();
+        assert_eq!(found, [Some(LARGEST), None]);
+    }
+}

@@ -1,0 +1,29 @@
+{
+  "tip": "d045f1fe62954e3fe89e9afe410a9883f1df0e47",
+  "from": "5c3092f84ac8ce7ae7a79e54fe62b78e1ff551f8",
+  "pool": 3,
+  "drawn": {
+    "rust": [
+      {
+        "name": "crates/agent-xcode-service/src/new.rs:133:5: replace unpinned -> Option<Finding> with Some(Default::default())",
+        "outcome": "unviable",
+        "at": "2:5"
+      },
+      {
+        "name": "crates/agent-xcode-service/src/new.rs:74:5: replace new -> Answer with Default::default()",
+        "outcome": "unviable",
+        "at": "2:5"
+      },
+      {
+        "name": "crates/agent-xcode-service/src/new.rs:133:5: replace unpinned -> Option<Finding> with None",
+        "outcome": "killed",
+        "at": "2:5"
+      }
+    ]
+  },
+  "failing_unmutated": {
+    "rust": [
+      "agent-xcode::binary::new_in_repo_writes_only_its_directory_and_upgrade_brings_an_old_app_back_to_it"
+    ]
+  }
+}
