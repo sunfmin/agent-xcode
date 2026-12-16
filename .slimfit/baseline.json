@@ -655,6 +655,24 @@
       "test": "agent-xcode-skeleton::upgrade::tests::an_edited_file_and_the_app_s_own_are_left_and_named",
       "hash": "6d1fec24f6bc6f20",
       "reason": "It asserts that a file edited under its header and one the app made its own are left and named with their ways out; the pin test edits project.yml alone and asserts the runtime's pin. Each counts the findings of its own app, so folding one changes what the other counts."
+    },
+    {
+      "suite": "rust",
+      "test": "agent-xcode-skeleton::connect::tests::base64_round_trips_and_base64url_is_unpadded",
+      "hash": "b33b3c9f23cf3485",
+      "reason": "It asserts base64url's alphabet and missing padding on bytes that need both, decoding past a newline, and that what is no base64 is refused; the token test decodes ASCII JSON through the same functions and would not see any of them wrong."
+    },
+    {
+      "suite": "rust",
+      "test": "agent-xcode-skeleton::connect::tests::the_parts_are_read_from_the_reservation",
+      "hash": "75120587b3e408af",
+      "reason": "It asserts the file's id and the part's method, URL, offset, length and headers as the reservation gives them, in memory; the screenshots test sees only what its stand-in is sent, through spawned programs, and asserts no header."
+    },
+    {
+      "suite": "rust",
+      "test": "agent-xcode-skeleton::connect::tests::the_token_signs_for_app_store_connect_for_twenty_minutes",
+      "hash": "c98d9e89c2693f74",
+      "reason": "It asserts the JWT's header and claims, its audience and its twenty minutes; the refused-upload test signs with no key and asserts only that the refusal is handed on."
     }
   ],
   "kept_files": [
