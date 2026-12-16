@@ -795,6 +795,14 @@
       "commits_90d": 10,
       "commits_total": 10,
       "reason": "The thin effect adapter over xcrun simctl: each function one verb, hiding its JSON and its errors; churn is new verbs the pool needs. Merging it into simulator.rs would mix the pool's decisions with the host program's"
+    },
+    {
+      "suite": "rust",
+      "file": "crates/agent-xcode-skeleton/src/upgrade.rs",
+      "prod_lines": 225,
+      "commits_90d": 10,
+      "commits_total": 10,
+      "reason": "Deep enough: one fn, upgrade(), and the fix doctor shares, edited_fix, hide which files are the skeleton's, which held seeds are superseded, the runtime's pins and the record's order; its one seam, read, lets every test run in memory through the interface. Its churn is a superseded seed's hash added to the one table that holds them."
     }
   ],
   "kept_spans": [
