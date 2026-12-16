@@ -565,6 +565,48 @@
       "test": "agent-xcode-skeleton::compliance::tests::a_broken_sdk_inventory_names_each_fault",
       "hash": "199078b252f139a5",
       "reason": "Its faults are read against an app of no editions (the editions fault says which has none); the other's app has global,cn and declares editions: the setups conflict, and no assertion maps"
+    },
+    {
+      "suite": "rust",
+      "test": "agent-xcode::binary::a_new_app_s_gate_stops_on_a_truefit_without_check_naming_the_upgrade",
+      "hash": "6524166513adbeb6",
+      "reason": "Each row runs the gate on another truefit: too old or absent stops it naming the upgrade, new enough builds. The refused-lease test runs one new truefit and stops at the lease, so it asserts none of these rows, and a merge would still run the gate once a row."
+    },
+    {
+      "suite": "rust",
+      "test": "agent-xcode::binary::a_new_app_s_gate_says_what_failed_when_no_failed_test_is_recorded",
+      "hash": "2e4508f4ba2a6d92",
+      "reason": "Each of its three runs gives the gate another failed result bundle and asserts what it prints of it: the failed test, what else the bundle holds, why it is unread. The refused-lease test stops before any build, so it maps none, and a merge would save no gate run."
+    },
+    {
+      "suite": "rust",
+      "test": "agent-xcode::binary::a_gate_holding_only_the_host_nothing_or_no_toml_is_no_resource_finding",
+      "hash": "96406c4d37dc8478",
+      "reason": "It runs doctor beside a factorium that declares no resource, on three factorium.toml that must name none, and asserts no gate_resource finding; the execute-bits test has no factorium and no factorium.toml and asserts gate_executable. One repository cannot hold the three files."
+    },
+    {
+      "suite": "rust",
+      "test": "agent-xcode::binary::doctor_reads_the_execute_bits_of_a_file_git_does_not_track",
+      "hash": "6ef0e7bec8da81f0",
+      "reason": "It asserts gate_executable follows gate.sh's own mode bits, over two runs with the mode changed between; the read-only test has no gate.sh and asserts that doctor changes nothing, which a chmod between runs would blur."
+    },
+    {
+      "suite": "rust",
+      "test": "agent-xcode::binary::doctor_reads_an_app_in_a_subdirectory_of_a_repository_as_its_own",
+      "hash": "e7c3e2ca71785fd0",
+      "reason": "It needs a git repository with a drifting file outside the app, and asserts paths are read from the app's directory and nothing outside it; the drift test's directory is in no repository, where git answers nothing, so the setups conflict."
+    },
+    {
+      "suite": "rust",
+      "test": "agent-xcode::binary::add_store_writes_the_store_once",
+      "hash": "3634fad2d4ab7d8f",
+      "reason": "It adds store to an app with none, and asserts the files, the record, the staging, and that a second add writes nothing; the l10n test starts from an app recording store and asserts the catalog and bad_languages. Folded together the same four runs remain, and a failed store add would fail the l10n assertions with it."
+    },
+    {
+      "suite": "rust",
+      "test": "agent-xcode::binary::a_new_app_s_gate_passes_on_a_refused_release_and_prints_what_it_answered",
+      "hash": "d99aca40cbd1b756",
+      "reason": "Its release is refused after a green run, and it asserts the gate stays green and prints the answer; the refused-lease test stops before the build and asserts red. One gate run cannot do both."
     }
   ],
   "kept_files": [

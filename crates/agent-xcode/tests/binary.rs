@@ -159,15 +159,26 @@ fn the_formula_says_when_an_agent_reaches_for_the_tool() {
 
 /// ADR 0001: `doctor` is read-only over an app and files no issues. Run in an
 /// app's directory, with the issue trackers' programs on its PATH as stubs
-/// that record any call, it leaves the directory as it was and calls none.
+/// that record any call, it leaves the directory as it was and calls none,
+/// while it answers each drift with its rule, its file, and its line only
+/// where one line is it.
 #[test]
 fn doctor_writes_nothing_and_files_no_issues() {
     let root = Scratch::new("doctor");
     let app = root.join("app");
     let bin = root.join("bin");
-    std::fs::create_dir_all(&app).unwrap();
+    std::fs::create_dir_all(app.join("App")).unwrap();
     std::fs::create_dir_all(&bin).unwrap();
-    std::fs::write(app.join("project.yml"), "name: App\n").unwrap();
+    let files = [
+        ("App/project.yml", "name: App\ntargets: {}\n"),
+        (
+            "App/Screen.swift",
+            "import SwiftUI\n\nlet screen = NavigationView { EmptyView() }\n",
+        ),
+    ];
+    for (path, contents) in files {
+        std::fs::write(app.join(path), contents).unwrap();
+    }
     let called = root.join("called");
     for stub in [concat!("factor", "ium"), "gh"] {
         let path = bin.join(stub);
@@ -187,17 +198,45 @@ fn doctor_writes_nothing_and_files_no_issues() {
         names.sort();
         names
     };
-    let before = listing(&app);
+    let listings = || [listing(&app), listing(&app.join("App"))];
+    let before = listings();
     let mut command = binary(&["doctor"]);
     command.current_dir(&app).env("PATH", &bin);
-    let (_, code) = run(command);
-    let after = listing(&app);
-    let project = std::fs::read_to_string(app.join("project.yml")).unwrap();
+    let (answer, code) = run(command);
+    let after = listings();
     let calls = std::fs::read_to_string(&called).unwrap_or_default();
     assert_eq!(code, 0);
     assert_eq!(before, after, "doctor changed the app's directory");
-    assert_eq!(project, "name: App\n", "doctor changed project.yml");
+    for (path, contents) in files {
+        let held = std::fs::read_to_string(app.join(path)).unwrap();
+        assert_eq!(held, contents, "doctor changed {path}");
+    }
     assert_eq!(calls, "", "doctor called {calls}");
+    let found: Vec<_> = answer["findings"]
+        .as_array()
+        .unwrap()
+        .iter()
+        .map(|drift| {
+            (
+                drift["rule"].clone(),
+                drift["file"].clone(),
+                drift.get("line").cloned(),
+            )
+        })
+        .collect();
+    assert_eq!(
+        found,
+        [
+            ("logic_package".into(), "App/project.yml".into(), None),
+            (
+                "current_swiftui".into(),
+                "App/Screen.swift".into(),
+                Some(3.into())
+            ),
+            ("render_gate".into(), "gate.sh".into(), None),
+        ],
+        "each drift answered: {answer}"
+    );
 }
 
 #[test]
@@ -386,49 +425,6 @@ fn add_l10n_writes_the_catalog_and_names_what_is_left() {
     );
     assert_eq!(refused_code, 1, "{refused}");
     assert_eq!(refused["faults"][0]["code"], "bad_languages", "{refused}");
-}
-
-/// A repository made by hand, on disk: `doctor --dir` answers each drift with
-/// its rule, its file, and its line only where one line is it.
-#[test]
-fn doctor_answers_each_drift_of_the_repository_at_dir() {
-    let root = Scratch::new("doctor-dir");
-    std::fs::create_dir_all(root.join("App")).unwrap();
-    std::fs::write(root.join("App/project.yml"), "name: App\ntargets: {}\n").unwrap();
-    std::fs::write(
-        root.join("App/Screen.swift"),
-        "import SwiftUI\n\nlet screen = NavigationView { EmptyView() }\n",
-    )
-    .unwrap();
-    let dir = root.to_str().unwrap();
-    let answer = run(binary(&["doctor", "--dir", dir]));
-    let found: Vec<_> = answer.0["findings"]
-        .as_array()
-        .unwrap()
-        .iter()
-        .map(|drift| {
-            (
-                drift["rule"].clone(),
-                drift["file"].clone(),
-                drift.get("line").cloned(),
-            )
-        })
-        .collect();
-    assert_eq!(
-        (found, answer.1),
-        (
-            vec![
-                ("logic_package".into(), "App/project.yml".into(), None),
-                (
-                    "current_swiftui".into(),
-                    "App/Screen.swift".into(),
-                    Some(3.into())
-                ),
-                ("render_gate".into(), "gate.sh".into(), None),
-            ],
-            0
-        )
-    );
 }
 
 /// Where git does not say, `doctor` reads a file's own `x` bits: `gate.sh`
