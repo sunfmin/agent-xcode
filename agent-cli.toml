@@ -1,7 +1,7 @@
 # What this tool chose at `agent-cli new`, and the skeleton it was made from:
 # `agent-cli help capabilities`.
 name = "agent-xcode"
-skeleton = 25
+skeleton = 26
 with = []
 release = true
 
@@ -22,11 +22,14 @@ skeleton = 23
 file = "truefit.toml"
 skeleton = 23
 
-# Skeleton 25's release.sh, taken in this tool's own words: its vet is
+# Skeleton 26's release.sh, taken in this tool's own words: its vet is
 # desc_check (with desc_refused and a `desc` command of its own), run first by
-# build and dry-run, so by cut before it builds; the skill's WHEN, the
-# formula's agent lines, xwin, cc-rs's failure and the dry run were taken
-# with agent-cli 0.1.92-0.1.94.
+# build and dry-run, so by prepare before it builds. factorium.toml's [cut]
+# runs its two parts, beside gates and comments of its own.
 [[taken]]
 file = "packaging/release.sh"
-skeleton = 25
+skeleton = 26
+
+[[taken]]
+file = "factorium.toml"
+skeleton = 26
