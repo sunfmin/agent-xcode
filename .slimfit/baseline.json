@@ -811,6 +811,14 @@
       "commits_90d": 10,
       "commits_total": 10,
       "reason": "Deep enough: every decision on a device's life is here, pure, behind one method per thing a command does, and the simulation and TLA+ model drive the same methods. expire and keep_one are apart from lease since simctl creates a device between them under the lock; joining them would put an effect in the pure crate. Its churn was the off state and newer versions' states, each landing here."
+    },
+    {
+      "suite": "rust",
+      "file": "crates/agent-xcode-skeleton/src/compliance.rs",
+      "prod_lines": 264,
+      "commits_90d": 6,
+      "commits_total": 6,
+      "reason": "Deep enough: declared, linked and taken answer for the app's record and inventories, hiding the YAML's checks, with every fault named at once, and the Swift generated from them; what it shares with the data inventory is telemetry's, its one home. needs and SCREENS are the shape every capability gives capability.rs."
     }
   ],
   "kept_spans": [
