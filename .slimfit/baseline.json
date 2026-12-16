@@ -649,6 +649,12 @@
       "test": "agent-xcode-service::new::tests::a_program_is_on_the_path_only_when_a_directory_of_it_holds_it",
       "hash": "a898590dd3a03ab2",
       "reason": "It asserts on_path both ways, for a program every PATH holds and one none does; the unwritable-app test asserts only that the write failed, whatever on_path answered."
+    },
+    {
+      "suite": "rust",
+      "test": "agent-xcode-skeleton::upgrade::tests::an_edited_file_and_the_app_s_own_are_left_and_named",
+      "hash": "6d1fec24f6bc6f20",
+      "reason": "It asserts that a file edited under its header and one the app made its own are left and named with their ways out; the pin test edits project.yml alone and asserts the runtime's pin. Each counts the findings of its own app, so folding one changes what the other counts."
     }
   ],
   "kept_files": [
