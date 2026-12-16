@@ -3,7 +3,7 @@ use std::path::PathBuf;
 use agent_xcode_core::{Answer, New};
 use agent_xcode_skeleton::{Place, Target};
 
-use super::{new, on_path, place, promises, run, target, to_mark};
+use super::{new, on_path, place, promises, run, target, to_mark, unpinned};
 
 /// A directory of its own for one test, empty.
 fn scratch(test: &str) -> PathBuf {
@@ -61,6 +61,17 @@ fn a_failed_program_is_told_by_its_last_line_that_says_something() {
     let finding = failed.unwrap_err();
     assert!(finding.finding.ends_with(": last"), "{}", finding.finding);
     assert!(finding.fix.ends_with(", do it by hand"), "{}", finding.fix);
+}
+
+#[test]
+fn only_a_build_outside_git_is_a_finding_that_the_runtime_is_unpinned() {
+    let finding = unpinned("unpinned-not-a-release-build-outside-git").unwrap();
+    assert!(
+        finding.fix.starts_with("set `revision:`"),
+        "{}",
+        finding.fix
+    );
+    assert_eq!(unpinned("0123456789abcdef0123456789abcdef01234567"), None);
 }
 
 #[test]

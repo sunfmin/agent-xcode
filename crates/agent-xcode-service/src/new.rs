@@ -91,12 +91,7 @@ pub fn new(new: &New) -> Answer {
     let steps: &[Step] = if new.in_repo { &[] } else { &STEPS };
     let mut findings = missing(steps);
     findings.extend(undeclared(&files));
-    if COMMIT.starts_with("unpinned") {
-        findings.push(Finding {
-            finding: String::from("this agent-xcode was built outside git, so project.yml pins the runtime to no commit"),
-            fix: String::from("set `revision:` under `AgentXcodeRuntime` in project.yml to an agent-xcode commit"),
-        });
-    }
+    findings.extend(unpinned(COMMIT));
     if let Some(place) = &place {
         findings.extend(root_needs(new, &place.path));
     }
@@ -130,6 +125,19 @@ pub fn new(new: &New) -> Answer {
     }
     findings.extend(promises(&dir));
     Answer::New { written, findings }
+}
+
+/// The finding that an app whose runtime is pinned to `commit`, the one this
+/// binary was built from, is pinned to none: built outside git, it has none.
+fn unpinned(commit: &str) -> Option<Finding> {
+    commit.starts_with("unpinned").then(|| Finding {
+        finding: String::from(
+            "this agent-xcode was built outside git, so project.yml pins the runtime to no commit",
+        ),
+        fix: String::from(
+            "set `revision:` under `AgentXcodeRuntime` in project.yml to an agent-xcode commit",
+        ),
+    })
 }
 
 /// Where `dir` is in the git repository it is in, `/`-separated from the
