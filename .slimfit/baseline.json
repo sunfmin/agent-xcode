@@ -833,6 +833,15 @@
       "function": "Client::call (closure)",
       "hash": "f2e7c5a0e553ac1f",
       "reason": "The refusal when curl fails to carry a request to App Store Connect: reached only by openssl signing a token with a real key and curl then failing. Client has no seam below the two programs, as for the refusal kept in Client::send, so only a test that spawns both reaches it; what App Store Connect's answers mean is the skeleton's connect, tested fast."
+    },
+    {
+      "suite": "rust",
+      "file": "crates/agent-xcode-service/src/release.rs",
+      "start": 309,
+      "end": 312,
+      "function": "Signing::open (closure)",
+      "hash": "6f929fb437d48d78",
+      "reason": "The refusal when a security command that makes the signing keychain fails: reached only by running security, which creates a keychain and rewrites the user's keychain search list on the host. Signing::open has no seam below it, so no fast test enters it without those processes on the user's own keychains."
     }
   ],
   "kept_levels": [
