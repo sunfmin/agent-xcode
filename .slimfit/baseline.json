@@ -1,12 +1,12 @@
 {
   "suites": {
     "rust": {
-      "prod_lines": 13575,
-      "test_lines": 12440,
+      "prod_lines": 13580,
+      "test_lines": 12462,
       "tests": 312,
       "failures": 0,
       "test_seconds": 0.027,
-      "covered_lines": 8420,
+      "covered_lines": 8434,
       "uncovered_lines": 7
     }
   },
@@ -565,6 +565,114 @@
       "test": "agent-xcode-skeleton::compliance::tests::a_broken_sdk_inventory_names_each_fault",
       "hash": "199078b252f139a5",
       "reason": "Its faults are read against an app of no editions (the editions fault says which has none); the other's app has global,cn and declares editions: the setups conflict, and no assertion maps"
+    },
+    {
+      "suite": "rust",
+      "test": "agent-xcode::binary::a_new_app_s_gate_stops_on_a_truefit_without_check_naming_the_upgrade",
+      "hash": "6524166513adbeb6",
+      "reason": "Each row runs the gate on another truefit: too old or absent stops it naming the upgrade, new enough builds. The refused-lease test runs one new truefit and stops at the lease, so it asserts none of these rows, and a merge would still run the gate once a row."
+    },
+    {
+      "suite": "rust",
+      "test": "agent-xcode::binary::a_new_app_s_gate_says_what_failed_when_no_failed_test_is_recorded",
+      "hash": "2e4508f4ba2a6d92",
+      "reason": "Each of its three runs gives the gate another failed result bundle and asserts what it prints of it: the failed test, what else the bundle holds, why it is unread. The refused-lease test stops before any build, so it maps none, and a merge would save no gate run."
+    },
+    {
+      "suite": "rust",
+      "test": "agent-xcode::binary::a_gate_holding_only_the_host_nothing_or_no_toml_is_no_resource_finding",
+      "hash": "96406c4d37dc8478",
+      "reason": "It runs doctor beside a factorium that declares no resource, on three factorium.toml that must name none, and asserts no gate_resource finding; the execute-bits test has no factorium and no factorium.toml and asserts gate_executable. One repository cannot hold the three files."
+    },
+    {
+      "suite": "rust",
+      "test": "agent-xcode::binary::doctor_reads_the_execute_bits_of_a_file_git_does_not_track",
+      "hash": "6ef0e7bec8da81f0",
+      "reason": "It asserts gate_executable follows gate.sh's own mode bits, over two runs with the mode changed between; the read-only test has no gate.sh and asserts that doctor changes nothing, which a chmod between runs would blur."
+    },
+    {
+      "suite": "rust",
+      "test": "agent-xcode::binary::doctor_reads_an_app_in_a_subdirectory_of_a_repository_as_its_own",
+      "hash": "e7c3e2ca71785fd0",
+      "reason": "It needs a git repository with a drifting file outside the app, and asserts paths are read from the app's directory and nothing outside it; the drift test's directory is in no repository, where git answers nothing, so the setups conflict."
+    },
+    {
+      "suite": "rust",
+      "test": "agent-xcode::binary::add_store_writes_the_store_once",
+      "hash": "3634fad2d4ab7d8f",
+      "reason": "It adds store to an app with none, and asserts the files, the record, the staging, and that a second add writes nothing; the l10n test starts from an app recording store and asserts the catalog and bad_languages. Folded together the same four runs remain, and a failed store add would fail the l10n assertions with it."
+    },
+    {
+      "suite": "rust",
+      "test": "agent-xcode::binary::a_new_app_s_gate_passes_on_a_refused_release_and_prints_what_it_answered",
+      "hash": "d99aca40cbd1b756",
+      "reason": "Its release is refused after a green run, and it asserts the gate stays green and prints the answer; the refused-lease test stops before the build and asserts red. One gate run cannot do both."
+    },
+    {
+      "suite": "rust",
+      "test": "agent-xcode-skeleton::tests::the_skeleton_s_own_files_are_headed_and_the_gate_runs",
+      "hash": "84015b8f85d73b31",
+      "reason": "It asserts which files carry the skeleton's header, the header read back, that the gate is executable and names each platform's scheme; the declarations test asserts only the Swift generated from the two inventories."
+    },
+    {
+      "suite": "rust",
+      "test": "agent-xcode-skeleton::tests::in_repo_writes_none_of_what_the_root_keeps_and_its_gate_runs_alone",
+      "hash": "b5315aceb6cf8a8b",
+      "reason": "It asserts what an app in a repository leaves to the root and what its gate runs, in a repository of no ADRs, whose decision is the first; the numbering test needs a repository that holds ADRs, so the setups conflict."
+    },
+    {
+      "suite": "rust",
+      "test": "agent-xcode-skeleton::tests::in_repo_the_decision_is_numbered_after_the_repository_s_and_points_from_its_root",
+      "hash": "c113355984ed1b2e",
+      "reason": "It needs a repository holding ADRs, some in another directory and one no decision, and asserts the next number and the pointers from the root; the version test makes an app of its own repository and asserts only deployment targets."
+    },
+    {
+      "suite": "rust",
+      "test": "agent-xcode-skeleton::tests::the_runtime_is_pinned_to_the_commit_and_the_nightly_tasks_end_with_lightbox_s",
+      "hash": "74893ef7bec6ca38",
+      "reason": "It asserts project.yml pins the runtime to the commit and the nightly tasks run lightbox's; the in-repo test asserts neither, and folding them in would put an app's pin under a test named for what the root keeps. It costs 5 ms."
+    },
+    {
+      "suite": "rust",
+      "test": "agent-xcode-skeleton::tests::a_header_records_the_hash_of_the_rest",
+      "hash": "8ddca7964632b998",
+      "reason": "It asserts the hash against FNV-1a's published values and the header's exact text with and without a shebang; the runtime test only runs the same lines and asserts no header."
+    },
+    {
+      "suite": "rust",
+      "test": "agent-xcode-service::new::tests::a_failed_program_is_told_by_its_last_line_that_says_something",
+      "hash": "5074dd3505370c10",
+      "reason": "It asserts the finding and fix of a program that fails, by its last line that says something; the place test runs git that succeeds or is ignored and asserts only the place."
+    },
+    {
+      "suite": "rust",
+      "test": "agent-xcode-service::new::tests::a_program_is_on_the_path_only_when_a_directory_of_it_holds_it",
+      "hash": "a898590dd3a03ab2",
+      "reason": "It asserts on_path both ways, for a program every PATH holds and one none does; the unwritable-app test asserts only that the write failed, whatever on_path answered."
+    },
+    {
+      "suite": "rust",
+      "test": "agent-xcode-skeleton::upgrade::tests::an_edited_file_and_the_app_s_own_are_left_and_named",
+      "hash": "6d1fec24f6bc6f20",
+      "reason": "It asserts that a file edited under its header and one the app made its own are left and named with their ways out; the pin test edits project.yml alone and asserts the runtime's pin. Each counts the findings of its own app, so folding one changes what the other counts."
+    },
+    {
+      "suite": "rust",
+      "test": "agent-xcode-skeleton::connect::tests::base64_round_trips_and_base64url_is_unpadded",
+      "hash": "b33b3c9f23cf3485",
+      "reason": "It asserts base64url's alphabet and missing padding on bytes that need both, decoding past a newline, and that what is no base64 is refused; the token test decodes ASCII JSON through the same functions and would not see any of them wrong."
+    },
+    {
+      "suite": "rust",
+      "test": "agent-xcode-skeleton::connect::tests::the_parts_are_read_from_the_reservation",
+      "hash": "75120587b3e408af",
+      "reason": "It asserts the file's id and the part's method, URL, offset, length and headers as the reservation gives them, in memory; the screenshots test sees only what its stand-in is sent, through spawned programs, and asserts no header."
+    },
+    {
+      "suite": "rust",
+      "test": "agent-xcode-skeleton::connect::tests::the_token_signs_for_app_store_connect_for_twenty_minutes",
+      "hash": "c98d9e89c2693f74",
+      "reason": "It asserts the JWT's header and claims, its audience and its twenty minutes; the refused-upload test signs with no key and asserts only that the refusal is handed on."
     }
   ],
   "kept_files": [
@@ -687,6 +795,30 @@
       "commits_90d": 10,
       "commits_total": 10,
       "reason": "The thin effect adapter over xcrun simctl: each function one verb, hiding its JSON and its errors; churn is new verbs the pool needs. Merging it into simulator.rs would mix the pool's decisions with the host program's"
+    },
+    {
+      "suite": "rust",
+      "file": "crates/agent-xcode-skeleton/src/upgrade.rs",
+      "prod_lines": 225,
+      "commits_90d": 10,
+      "commits_total": 10,
+      "reason": "Deep enough: one fn, upgrade(), and the fix doctor shares, edited_fix, hide which files are the skeleton's, which held seeds are superseded, the runtime's pins and the record's order; its one seam, read, lets every test run in memory through the interface. Its churn is a superseded seed's hash added to the one table that holds them."
+    },
+    {
+      "suite": "rust",
+      "file": "crates/agent-xcode-core/src/pool.rs",
+      "prod_lines": 221,
+      "commits_90d": 10,
+      "commits_total": 10,
+      "reason": "Deep enough: every decision on a device's life is here, pure, behind one method per thing a command does, and the simulation and TLA+ model drive the same methods. expire and keep_one are apart from lease since simctl creates a device between them under the lock; joining them would put an effect in the pure crate. Its churn was the off state and newer versions' states, each landing here."
+    },
+    {
+      "suite": "rust",
+      "file": "crates/agent-xcode-skeleton/src/compliance.rs",
+      "prod_lines": 264,
+      "commits_90d": 6,
+      "commits_total": 6,
+      "reason": "Deep enough: declared, linked and taken answer for the app's record and inventories, hiding the YAML's checks, with every fault named at once, and the Swift generated from them; what it shares with the data inventory is telemetry's, its one home. needs and SCREENS are the shape every capability gives capability.rs."
     }
   ],
   "kept_spans": [
@@ -824,6 +956,33 @@
       "function": "take (closure)",
       "hash": "ce5ee4d96a8de861",
       "reason": "Runs only on what a real xcrun simctl list devicetypes answers: a fast test cannot reach it without spawning the host program"
+    },
+    {
+      "suite": "rust",
+      "file": "crates/agent-xcode-service/src/connect.rs",
+      "start": 143,
+      "end": 146,
+      "function": "Client::call (closure)",
+      "hash": "f2e7c5a0e553ac1f",
+      "reason": "The refusal when curl fails to carry a request to App Store Connect: reached only by openssl signing a token with a real key and curl then failing. Client has no seam below the two programs, as for the refusal kept in Client::send, so only a test that spawns both reaches it; what App Store Connect's answers mean is the skeleton's connect, tested fast."
+    },
+    {
+      "suite": "rust",
+      "file": "crates/agent-xcode-service/src/release.rs",
+      "start": 309,
+      "end": 312,
+      "function": "Signing::open (closure)",
+      "hash": "6f929fb437d48d78",
+      "reason": "The refusal when a security command that makes the signing keychain fails: reached only by running security, which creates a keychain and rewrites the user's keychain search list on the host. Signing::open has no seam below it, so no fast test enters it without those processes on the user's own keychains."
+    },
+    {
+      "suite": "rust",
+      "file": "crates/agent-xcode-service/src/release.rs",
+      "start": 391,
+      "end": 395,
+      "function": "Upload::wait",
+      "hash": "1bf83605efcfa211",
+      "reason": "Reads App Store Connect's answer while a build is processed, and sleeps 20s between two: reached only after Client::call signed with openssl and App Store Connect answered through curl. What an answer means (done, failed, waiting) is the skeleton's upload_state and build_state, tested fast; the wait's refusals, by its client and past its 45 minutes, have fast tests here."
     }
   ],
   "kept_levels": [
@@ -842,8 +1001,8 @@
   ],
   "measured": {
     "rust": {
-      "uncovered_lines": 371,
-      "test_seconds": 60.454
+      "uncovered_lines": 362,
+      "test_seconds": 53.13
     }
   }
 }

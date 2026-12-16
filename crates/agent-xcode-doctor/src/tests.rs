@@ -1496,6 +1496,24 @@ fn declarations_not_generated_now_and_pins_other_than_the_sdk_inventory_drift() 
         "an SDK more in the inventory, named as its package"
     );
 
+    // Format 1 writes no identity: it is the last part of the URL, without
+    // `.git`, lowercased.
+    let format_1 = |url: &str| {
+        format!(
+            r#"{{ "object" : {{ "pins" : [ {{ "package" : "GoogleSignIn", "repositoryURL" : "{url}", "state" : {{ "version" : "1.0.0" }} }} ] }}, "version" : 1 }}"#
+        )
+    };
+    for url in [
+        "https://github.com/google/GoogleSignIn-iOS.git",
+        "https://github.com/google/GoogleSignIn-iOS/",
+    ] {
+        assert_eq!(
+            drifts(&with(app.clone(), pinned, &format_1(url))),
+            [],
+            "the SDK pinned by {url} alone"
+        );
+    }
+
     let gone = with(app.clone(), pinned, &resolved(&[]));
     let line = line_with(&sdks, "package: googlesignin-ios");
     assert_eq!(
