@@ -607,6 +607,36 @@
       "test": "agent-xcode::binary::a_new_app_s_gate_passes_on_a_refused_release_and_prints_what_it_answered",
       "hash": "d99aca40cbd1b756",
       "reason": "Its release is refused after a green run, and it asserts the gate stays green and prints the answer; the refused-lease test stops before the build and asserts red. One gate run cannot do both."
+    },
+    {
+      "suite": "rust",
+      "test": "agent-xcode-skeleton::tests::the_skeleton_s_own_files_are_headed_and_the_gate_runs",
+      "hash": "84015b8f85d73b31",
+      "reason": "It asserts which files carry the skeleton's header, the header read back, that the gate is executable and names each platform's scheme; the declarations test asserts only the Swift generated from the two inventories."
+    },
+    {
+      "suite": "rust",
+      "test": "agent-xcode-skeleton::tests::in_repo_writes_none_of_what_the_root_keeps_and_its_gate_runs_alone",
+      "hash": "b5315aceb6cf8a8b",
+      "reason": "It asserts what an app in a repository leaves to the root and what its gate runs, in a repository of no ADRs, whose decision is the first; the numbering test needs a repository that holds ADRs, so the setups conflict."
+    },
+    {
+      "suite": "rust",
+      "test": "agent-xcode-skeleton::tests::in_repo_the_decision_is_numbered_after_the_repository_s_and_points_from_its_root",
+      "hash": "c113355984ed1b2e",
+      "reason": "It needs a repository holding ADRs, some in another directory and one no decision, and asserts the next number and the pointers from the root; the version test makes an app of its own repository and asserts only deployment targets."
+    },
+    {
+      "suite": "rust",
+      "test": "agent-xcode-skeleton::tests::the_runtime_is_pinned_to_the_commit_and_the_nightly_tasks_end_with_lightbox_s",
+      "hash": "74893ef7bec6ca38",
+      "reason": "It asserts project.yml pins the runtime to the commit and the nightly tasks run lightbox's; the in-repo test asserts neither, and folding them in would put an app's pin under a test named for what the root keeps. It costs 5 ms."
+    },
+    {
+      "suite": "rust",
+      "test": "agent-xcode-skeleton::tests::a_header_records_the_hash_of_the_rest",
+      "hash": "8ddca7964632b998",
+      "reason": "It asserts the hash against FNV-1a's published values and the header's exact text with and without a shebang; the runtime test only runs the same lines and asserts no header."
     }
   ],
   "kept_files": [
