@@ -395,7 +395,7 @@ enum SimulatorCommand {
         /// How long a device may take to finish booting, in seconds, before simhangar deletes it as failed; simhangar's default when not given.
         #[arg(long, value_name = "SECONDS", verbatim_doc_comment)]
         boot_within: Option<u64>,
-        /// A feature whose system services the lease turns on, a trimmed simulator running without them (`simhangar help needs`); once each, `--needs push --needs photos`.
+        /// A feature whose system services the lease turns on, a trimmed simulator running without them (`simhangar help needs`); once each, `--needs push --needs photos`. With none given it turns on `storekit`, what the gates still calling this were measured to need of the untrimmed simulators agent-xcode's pool leased: an app's StoreKitTest purchases time out without it.
         #[arg(long, value_name = "FEATURE", verbatim_doc_comment)]
         needs: Vec<String>,
     },

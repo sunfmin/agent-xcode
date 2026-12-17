@@ -44,6 +44,12 @@ fn passed(asked: &Simulator) -> Result<Answer, Fault> {
     })
 }
 
+/// The features a lease that names none turns on: what the gates still
+/// calling this command were measured to need of a trimmed simulator, as the
+/// untrimmed one of agent-xcode's pool gave it. An app's StoreKitTest
+/// purchases time out without `storekit` (imealagent's gate, skeleton 39).
+const UNNAMED: &[&str] = &["storekit"];
+
 /// simhangar's command line for `asked`, the lease's holder `parent` when
 /// it names none: simhangar's own default, its parent, is this process,
 /// which ends at once.
@@ -71,8 +77,13 @@ fn args(asked: &Simulator, parent: u32) -> Vec<String> {
             if let Some(within) = boot_within {
                 flag("boot-within", within.to_string());
             }
+            let needs = if needs.is_empty() {
+                UNNAMED.iter().map(|need| String::from(*need)).collect()
+            } else {
+                needs.clone()
+            };
             for need in needs {
-                flag("needs", need.clone());
+                flag("needs", need);
             }
             "lease"
         }
@@ -156,7 +167,7 @@ mod tests {
             boot_within: None,
             needs: Vec::new(),
         };
-        assert_eq!(line(plain), "lease --holder 42");
+        assert_eq!(line(plain), "lease --holder 42 --needs storekit");
         let release = |idle, off| Simulator::Release {
             udid: String::from("U"),
             idle,

@@ -52,14 +52,15 @@ fn a_lease_answers_the_udid_alone_leased_to_its_caller_with_each_need() {
         &dir,
         r#"echo '{"udid":"U1","name":"simhangar iPhone 18 Pro","device_type":"com.apple.CoreSimulator.SimDeviceType.iPhone-18-Pro","runtime":"com.apple.CoreSimulator.SimRuntime.iOS-27-3","from":"idle","needs":[],"turned_on":[],"untrimmed":[],"ms":812}'"#,
     );
-    let (answer, code, ran) = simulator(&dir, &bin, &["lease", "--needs", "storekit"]);
+    let (answer, code, ran) = simulator(&dir, &bin, &["lease", "--needs", "push"]);
     assert_eq!((answer.as_str(), code), ("{\"udid\":\"U1\"}\n", 0));
     // Its caller, this test, holds the lease: simhangar's own default, its
-    // parent, would be agent-xcode, which ends at once.
+    // parent, would be agent-xcode, which ends at once. The needs named are
+    // the lease's alone.
     assert_eq!(
         ran,
         [format!(
-            "lease --holder {} --needs storekit",
+            "lease --holder {} --needs push",
             std::process::id()
         )]
     );
@@ -78,9 +79,11 @@ fn a_lease_answers_the_udid_alone_leased_to_its_caller_with_each_need() {
             "60",
         ],
     );
+    // A lease that names none turns on what the gates still calling this
+    // were measured to need, as the pool's untrimmed simulator gave them.
     assert_eq!(
         ran[1],
-        "lease --runtime 27.3 --device com.apple.CoreSimulator.SimDeviceType.iPad-Pro-13-inch-M5 --holder 42 --boot-within 60"
+        "lease --runtime 27.3 --device com.apple.CoreSimulator.SimDeviceType.iPad-Pro-13-inch-M5 --holder 42 --boot-within 60 --needs storekit"
     );
 }
 
