@@ -1,0 +1,5 @@
+{
+  "mark": "promise",
+  "sentence": "**Every simulator agent-xcode's gates run on is simhangar's**: `swift/test.sh`, the gate `agent-xcode new` writes (skeleton 40), and `store shots`, each by `simhangar lease` and `simhangar release`. A lease names with `--needs` each system service its tests use that a trimmed simulator lacks; the runtime package's tests and the sample apps' render, StoreKit and screenshot tests need none.",
+  "source": "docs/adr/0024-simulators-leased-from-simhangar.md:9"
+}

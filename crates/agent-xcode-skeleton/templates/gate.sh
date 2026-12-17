@@ -127,21 +127,31 @@ xcodebuild test -quiet -project {{Name}}.xcodeproj -scheme {{Name}}{{Edition}}Ma
 {{/macos}}
 {{#ios}}
 
-# The iOS build and its render tests, on a simulator leased from agent-xcode's
-# pool: booted once for this user's gates, the newest iOS runtime and the
-# first iPhone this Xcode has, and released when the run ends, which resets
+# The iOS build and its render tests, on a simulator leased from simhangar's
+# pool (`simhangar lease --help`): booted once for this host's gates, the
+# newest iOS runtime and the first iPhone this Xcode has, trimmed of the
+# system services no test needs, and released when the run ends, which resets
 # it to what a fresh device has, so no run sees another's apps, keychain or
-# privacy grants. The lease answers once the device has finished booting,
-# within 5 minutes by default (`agent-xcode simulator lease --help`). A
-# refused one answers why on stdout: `|| true` lets the gate print it below.
-# A refused release is printed and changes no verdict: the pool has deleted
+# privacy grants. The lease answers once the device has finished booting.
+# A refused one answers why on stdout: `|| true` lets the gate print it below.
+# A refused release is printed and changes no verdict: simhangar has deleted
 # the device it could not reset, and the next lease makes another.
+{{#purchase}}
+# StoreKitTest buys through the simulator's StoreKit services, which a trimmed
+# simulator runs only for a lease that names them (`simhangar help needs`).
+needs="--needs storekit"
+{{/purchase}}
+{{^purchase}}
+# Its render tests need no system service a trimmed simulator lacks; a test
+# that does names it here (`simhangar help needs`).
+needs=
+{{/purchase}}
 udid=
-trap '[ -z "$udid" ] || released=$(agent-xcode simulator release "$udid") || echo "gate: agent-xcode simulator release refused, which does not change this result: $released" >&2' EXIT
-lease=$(agent-xcode simulator lease --holder $$) || true
-udid=$(printf '%s' "$lease" | sed -n 's/^{"udid":"\([^"]*\)"}$/\1/p')
+trap '[ -z "$udid" ] || released=$(simhangar release "$udid") || echo "gate: simhangar release refused, which does not change this result: $released" >&2' EXIT
+lease=$(simhangar lease --holder $$ $needs) || true
+udid=$(printf '%s' "$lease" | sed -n 's/.*"udid":"\([^"]*\)".*/\1/p')
 if [ -z "$udid" ]; then
-	echo "gate: agent-xcode simulator lease leased no simulator: $lease" >&2
+	echo "gate: simhangar lease leased no simulator: $lease" >&2
 	exit 1
 fi
 {{#editions}}

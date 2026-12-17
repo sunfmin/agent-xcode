@@ -98,9 +98,9 @@ pub(crate) fn render_gate(repo: &Repo, gate: &Gate) -> Vec<Drift> {
     )]
 }
 
-/// How a gate takes a simulator of its own: leased from agent-xcode's pool,
+/// How a gate takes a simulator of its own: leased from simhangar's pool,
 /// and released in its trap.
-const LEASE: &str = "lease a simulator for the run with `agent-xcode simulator lease --holder $$`, pass it as `-destination id=<udid>`, and release it in the gate's `trap '… agent-xcode simulator release \"$udid\"' EXIT` (`agent-xcode simulator --help`)";
+const LEASE: &str = "lease a simulator for the run with `simhangar lease --holder $$`, pass it as `-destination id=<udid>`, and release it in the gate's `trap '… simhangar release \"$udid\"' EXIT` (`simhangar --help`)";
 
 /// `gate_isolation`: each `xcodebuild` run of the gate that builds without a
 /// directory of its own for its build or its packages, or on a simulator
@@ -172,8 +172,9 @@ fn isolated_builds(gate: &Gate) -> Vec<Drift> {
 fn shared_simulators(gate: &Gate) -> Vec<Drift> {
     let (Ok(booted), Ok(lease), Ok(release)) = (
         Regex::new(r#"(\bsimctl\b.*|-destination\s+\S*)\bbooted\b"#),
-        Regex::new(r"\bsimulator\s+lease\b"),
-        Regex::new(r"^\s*trap\s.*\bsimulator\s+release\b"),
+        // simhangar's, or agent-xcode's own command that passes to it.
+        Regex::new(r"\b(simhangar|simulator)\s+lease\b"),
+        Regex::new(r"^\s*trap\s.*\b(simhangar|simulator)\s+release\b"),
     ) else {
         return Vec::new();
     };

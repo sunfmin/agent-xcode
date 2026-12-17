@@ -1,5 +1,7 @@
 # The devices `store shots` leases are kept shut down, not deleted
 
+Superseded by [0024](0024-simulators-leased-from-simhangar.md): the pool moved to simhangar.
+
 The owner asked (2026-12-08) that the pool "shut down the types `store shots` uses and keep them, instead of deleting them", if a boot after a shutdown is much cheaper than a first boot, saying "what was measured and what it costs in disk". Those types, the newest Pro Max iPhone and 13-inch iPad Pro, are leased by no gate, so the pool deleted each at its release and every `store shots` made both anew: two first boots per promotion, each about 230 processes at once (0003).
 
 ## What was measured

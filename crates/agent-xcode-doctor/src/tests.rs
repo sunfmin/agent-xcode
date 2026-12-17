@@ -665,11 +665,14 @@ fn an_xcodebuild_run_sharing_its_build_or_simulator_drifts() {
 #[test]
 fn a_gate_on_the_booted_simulator_drifts_and_one_that_leases_does_not() {
     let gate = text(&app(), "gate.sh");
-    assert!(
-        gate.contains("agent-xcode simulator lease --holder $$"),
-        "{gate}"
-    );
+    assert!(gate.contains("simhangar lease --holder $$"), "{gate}");
     assert_eq!(drifts(&app()), vec![]);
+    // A gate that still leases through `agent-xcode simulator`, which
+    // passes to simhangar, leases all the same.
+    let passed = gate
+        .replace("simhangar lease", "agent-xcode simulator lease")
+        .replace("simhangar release", "agent-xcode simulator release");
+    assert_eq!(drifts(&with(app(), "gate.sh", &passed)), vec![]);
     let line = gate.lines().count() + 1;
     for booted in [
         "xcrun simctl install booted build/Tally.app",
@@ -692,11 +695,11 @@ fn a_lease_no_trap_releases_drifts() {
     let gate = text(&app(), "gate.sh");
     let trap = gate
         .lines()
-        .find(|line| line.starts_with("trap ") && line.contains("simulator release"))
+        .find(|line| line.starts_with("trap ") && line.contains("simhangar release"))
         .unwrap();
     let lease = gate
         .lines()
-        .position(|line| line.starts_with("lease=$(agent-xcode simulator lease"))
+        .position(|line| line.starts_with("lease=$(simhangar lease"))
         .unwrap()
         + 1;
     let unreleased = gate.replace(&format!("{trap}\n"), "");

@@ -1,0 +1,6 @@
+{
+  "mark": "not",
+  "sentence": "**Its size**: the devices leased, which factorium's `ios-simulator` slots bound, and at most one idle: of the kind a lease asks for by default, else the last one freed.",
+  "source": "docs/adr/0003-a-pool-of-booted-simulators.md:11",
+  "why": "superseded by ADR 0024: the pool is simhangar's, which keeps it; agent-xcode keeps no pool"
+}

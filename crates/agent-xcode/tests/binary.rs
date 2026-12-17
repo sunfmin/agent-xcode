@@ -506,7 +506,7 @@ fn write_tally(root: &std::path::Path) {
 }
 
 /// Runs the gate `new` writes, every tool it runs a stub: `lease` the script
-/// of every `agent-xcode` command but `doctor`, `lightbox` that program's, or
+/// of every `simhangar` command, `lightbox` that program's, or
 /// none on the PATH, and truefit the first with `check`, 0.1.44. Answers its
 /// exit code, its stderr, and whether it built.
 #[cfg(unix)]
@@ -529,8 +529,6 @@ fn stubbed_gate_with(
     write_tally(&app);
     let bin = root.join("bin");
     std::fs::create_dir_all(&bin).unwrap();
-    let agent_xcode =
-        format!("case \"$1\" in\ndoctor) echo '{{\"findings\":[]}}' ;;\n*) {lease} ;;\nesac\n");
     let truefit_stub = format!(
         "[ \"$1\" = --version ] && {{ echo '{truefit}'; exit 0; }}\n[ \"$1\" = check ] || {{ echo \"truefit $1 is no gate's step\" >&2; exit 2; }}\n"
     );
@@ -540,7 +538,8 @@ fn stubbed_gate_with(
         ("truefit", truefit_stub.as_str()),
         ("slimfit", ""),
         ("xcodebuild", "mkdir -p .build/gate\n"),
-        ("agent-xcode", agent_xcode.as_str()),
+        ("agent-xcode", "echo '{\"findings\":[]}'\n"),
+        ("simhangar", lease),
     ];
     stubs.extend(lightbox.map(|script| ("lightbox", script)));
     stubs.extend(programs);
@@ -568,7 +567,7 @@ fn stubbed_gate_with(
 #[cfg(unix)]
 #[test]
 fn a_new_app_s_gate_stops_on_a_truefit_without_check_naming_the_upgrade() {
-    let leased = "echo '{\"udid\":\"1\"}'";
+    let leased = "echo '{\"udid\":\"1\",\"name\":\"simhangar iPhone 18 Pro\",\"from\":\"idle\",\"needs\":[]}'";
     for (truefit, said) in [
         ("truefit 0.1.43", "has truefit 0.1.43"),
         ("truefit 0.1.9", "has truefit 0.1.9"),
@@ -619,7 +618,7 @@ fn a_new_app_s_gate_fails_on_a_refused_lease_and_prints_what_it_answered() {
 fn a_new_app_s_gate_passes_on_a_refused_release_and_prints_what_it_answered() {
     let refused = r#"{"error":"`xcrun simctl pbcopy 1` failed","faults":[]}"#;
     let pool = format!(
-        "if [ \"$2\" = lease ]; then echo '{{\"udid\":\"1\"}}'; else echo '{refused}'; exit 1; fi"
+        "if [ \"$1\" = lease ]; then echo '{{\"udid\":\"1\"}}'; else echo '{refused}'; exit 1; fi"
     );
     let (code, stderr, built) = stubbed_gate("gate-release", &pool, None);
     assert!(built, "{stderr}");
@@ -634,7 +633,7 @@ fn a_new_app_s_gate_passes_on_a_refused_release_and_prints_what_it_answered() {
 #[cfg(unix)]
 #[test]
 fn a_new_app_s_gate_says_what_failed_when_no_failed_test_is_recorded() {
-    let pool = "if [ \"$2\" = lease ]; then echo '{\"udid\":\"1\"}'; else exit 1; fi";
+    let pool = "if [ \"$1\" = lease ]; then echo '{\"udid\":\"1\"}'; else exit 1; fi";
     let failed = |xcrun: &str| {
         let programs = [("xcodebuild", "exit 65\n"), ("xcrun", xcrun)];
         let (code, stderr, _) =
@@ -681,7 +680,7 @@ esac"#,
 #[cfg(unix)]
 #[test]
 fn a_new_app_s_gate_fails_on_a_changed_screen_no_commit_describes() {
-    let leased = "echo '{\"udid\":\"1\"}'";
+    let leased = "echo '{\"udid\":\"1\",\"name\":\"simhangar iPhone 18 Pro\",\"from\":\"idle\",\"needs\":[]}'";
     let gate = |lightbox| {
         let (code, stderr, _) = stubbed_gate("gate-undescribed", leased, lightbox);
         (code, stderr)

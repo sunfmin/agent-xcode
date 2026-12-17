@@ -33,22 +33,6 @@ source = "docs/adr/0001-agent-xcode-holds-the-apple-app-rules-as-its-help.md:5"
 check = ["test ios_and_macos_make_one_app_target_each_and_the_ipad_none"]
 
 [[promise]]
-name = "pool-release-resets"
-says = "It never sees what an earlier run left either, because a release resets the device before any other lease takes it, and a dead holder's device is reset before it is leased again."
-source = "docs/adr/0003-a-pool-of-booted-simulators.md:13"
-check = ["test a_release_takes_away_the_app_the_keychain_item_and_the_grant_its_lease_left", "test a_dead_holders_lease_is_reset_and_leased_again"]
-why = "No order of leases breaks it: each change of the pool runs alone under its file lock, and a device being reset stays leased to its releaser (or to the lease reclaiming it) until the reset is done, so no lease can take it in between."
-why_forever = true
-
-[[promise]]
-name = "pool-two-leases-two-devices"
-says = "Its state is one file under the user's cache directory, changed under a file lock: two leases at once get two devices."
-source = "docs/adr/0003-a-pool-of-booted-simulators.md:5"
-check = ["test two_leases_at_once_get_two_devices_booted_one_after_the_other"]
-why = "Each lease picks and marks its device in one step under the pool's file lock, so two leases never pick one device whatever order they run in; the test runs two at once."
-why_forever = true
-
-[[promise]]
 name = "store-submit-owner-only"
 says = "**Submit and publish are the owner's**: `store submit` and `store publish` refuse without `--owner`, and refuse under a factorium worker (`FACTORIUM_WORKER` set) even with it, so no agent submits or releases."
 source = "docs/adr/0005-the-app-store-listing-through-app-store-connects-api.md:9"
@@ -89,24 +73,6 @@ name = "store-storefronts-unread-when-unsaid"
 says = "An edition that gives neither keeps App Store Connect's availability, never read or changed."
 source = "docs/adr/0021-an-editions-storefronts-in-its-edition-toml.md:5"
 check = ["test an_edition_that_says_no_storefronts_leaves_availability_unread"]
-
-[[promise]]
-name = "pool-one-idle"
-says = "at most one idle: of the kind a lease asks for by default, else the last one freed."
-source = "docs/adr/0003-a-pool-of-booted-simulators.md:8"
-check = ["sim", "model pool", "test of_three_types_released_in_any_order_only_the_likely_one_stays", "test of_three_devices_of_the_likely_kind_released_one_stays", "test with_none_of_the_likely_kind_the_last_one_freed_stays", "test of_three_types_released_only_the_default_one_stays_booted_until_another_is_created", "test a_lease_of_another_kind_keeps_the_idle_device_of_the_default_one"]
-
-[[promise]]
-name = "pool-newer-state-left"
-says = "a device in a state a version does not know is left as it is, never leased or deleted, and the lease goes on."
-source = "docs/adr/0020-one-simulator-pool-for-every-version.md:7"
-check = ["sim", "model pool", "test a_lease_leaves_a_device_in_a_state_it_does_not_know_as_it_is", "test a_command_changes_no_device_it_no_longer_holds"]
-
-[[promise]]
-name = "pool-idle-reaped"
-says = "No daemon: `release` starts a detached `simulator reap`, which deletes the device if it is still idle when its time is up, and a device idle past its time is deleted with no command run after its release."
-source = "docs/adr/0003-a-pool-of-booted-simulators.md:7"
-check = ["test a_device_idle_past_its_time_is_deleted_with_no_command_run"]
 
 [[promise]]
 name = "older-skeleton-is-debt"
@@ -343,12 +309,6 @@ source = "docs/adr/0018-support-speaks-agent-clis-support-contract.md:8"
 check = ["test a_superseded_seed_left_as_written_is_rewritten_and_one_changed_is_left", "test skeleton_25_s_counter_render_test_left_as_written_is_rewritten"]
 
 [[promise]]
-name = "pool-file-only-grows"
-says = "So the file only grows: a new state is a new word, a new field has a default, and no field is removed or changes its meaning."
-source = "docs/adr/0020-one-simulator-pool-for-every-version.md:9"
-check = ["test a_lease_leaves_a_device_in_a_state_it_does_not_know_as_it_is"]
-
-[[promise]]
 name = "changed-screen-described"
 says = "**The skeleton's gate fails on a state `lightbox add` names under `undescribed`**"
 source = "docs/adr/0022-a-changed-screen-says-what-changed.md:7"
@@ -373,6 +333,12 @@ source = "docs/adr/0023-an-apps-gate-runs-truefit-check.md:7"
 check = ["test in_repo_writes_none_of_what_the_root_keeps_and_its_gate_runs_alone", "test a_gate_that_runs_no_truefit_check_drifts_and_one_that_says_it_in_a_comment_still_does"]
 
 [[promise]]
+name = "simulators-are-simhangar-s"
+says = "**Every simulator agent-xcode's gates run on is simhangar's**"
+source = "docs/adr/0024-simulators-leased-from-simhangar.md:9"
+check = ["test a_gate_on_the_booted_simulator_drifts_and_one_that_leases_does_not", "test shots_run_the_test_on_a_leased_newest_pro_max_and_leave_it_shut_down", "test a_lease_answers_the_udid_alone_leased_to_its_caller_with_each_need"]
+
+[[promise]]
 name = "old-truefit-stops-the-gate"
 says = "**An older truefit stops the gate, naming the upgrade**"
 source = "docs/adr/0023-an-apps-gate-runs-truefit-check.md:8"
@@ -383,43 +349,6 @@ name = "header-tells-the-truth"
 says = "So the header says when `upgrade` rewrites the file and that deleting the line keeps the edits"
 source = "docs/adr/0006-upgrade-brings-an-app-to-the-current-skeleton.md:12"
 check = ["test the_skeleton_s_own_files_are_headed_and_the_gate_runs", "test an_edited_file_and_the_app_s_own_are_left_and_named", "test a_file_edited_under_the_old_header_is_named_with_both_ways_out"]
-
-# The simulator pool run by gates at once, its own code stepped by a seed:
-# crates/agent-xcode/examples/pool-sim.rs.
-[sim]
-run = ["cargo", "run", "--quiet", "--package", "agent-xcode", "--example", "pool-sim", "--"]
-seeds = 100
-code = ["crates/agent-xcode/examples/pool-sim.rs", "crates/agent-xcode-core/src/pool.rs"]
-
-# The same, in every order: gates and their commands dying at any moment,
-# beside a newer agent-xcode.
-[[model]]
-name = "pool"
-spec = "models/Pool.tla"
-config = "models/Pool.cfg"
-limit = 300
-commit = "2878d7461bad0bffaf01b0db0a104fe88a66638a"
-covers = [
-  { action = "Reap", file = "crates/agent-xcode-service/src/simulator.rs", function = "settle, settled, expired, locked" },
-  { action = "Reap", file = "crates/agent-xcode-core/src/pool.rs", function = "Pool::expire, Pool::keep_one, Device::due, Device::rank, Device::free" },
-  { action = "Take", file = "crates/agent-xcode-service/src/simulator.rs", function = "take" },
-  { action = "Take", file = "crates/agent-xcode-core/src/pool.rs", function = "Pool::lease, Pool::booting" },
-  { action = "Leased", file = "crates/agent-xcode-service/src/simulator.rs", function = "lease" },
-  { action = "Leased", file = "crates/agent-xcode-core/src/pool.rs", function = "Pool::leased, Pool::held" },
-  { action = "Releasing", file = "crates/agent-xcode-service/src/simulator.rs", function = "release" },
-  { action = "Releasing", file = "crates/agent-xcode-core/src/pool.rs", function = "Pool::releasing" },
-  { action = "Released", file = "crates/agent-xcode-core/src/pool.rs", function = "Pool::release, Pool::settle" },
-  { action = "Discard", file = "crates/agent-xcode-service/src/simulator.rs", function = "discard" },
-  { action = "Discard", file = "crates/agent-xcode-core/src/pool.rs", function = "Pool::remove" },
-  { action = "GateDies", file = "crates/agent-xcode-service/src/simulator.rs", function = "dead" },
-  { action = "CommandDies", file = "crates/agent-xcode-service/src/simulator.rs", function = "command, dead" },
-]
-
-[model.trace]
-pool = "r.state.pool"
-alive = "r.state.alive"
-command = "r.state.command"
-at = "r.state.at"
 
 # The stand-ins the tests drive in place of a real program, each tied to it
 # by cases run on both sides (`truefit --help`, "truefit contract").
@@ -566,87 +495,20 @@ fault = "unauthorized"
 dir = "crates/agent-xcode/tests/fake/asc"
 args = ["--globoff", "--silent", "--show-error", "--request", "GET", "--header", "Authorization: Bearer invalid", "https://api.appstoreconnect.apple.com/v1/apps/1/appInfos"]
 
-# The iOS simulators `agent-xcode simulator` pools, as it drives them through
-# `xcrun simctl` (crates/agent-xcode-service/src/simctl.rs): a case for each
-# command line it runs and each answer it tells apart, both sides run through
-# tests/fake/simctl-shape, which makes the device a case needs (shut down,
-# booted, or gone again) and prints only what agent-xcode reads. A real run
-# makes and boots simulators of its own, named truefit-contract, and deletes
-# them: on a factorium host, hold the ios-simulator resource
-# (`factorium worker exclusive --resource ios-simulator -- truefit contract
-# --real xcrun`). The stand-in's other states (no runtime, a launchd that does
-# not answer, a testmanagerd that will not restart) are of a host and a device
-# no real run can be made to show, so no case holds them.
+# The device types `store shots` picks its displays' devices from, through
+# `xcrun simctl` (crates/agent-xcode-service/src/simctl.rs), both sides run
+# through tests/fake/simctl-shape, which prints only what agent-xcode reads.
+# The simulators themselves are simhangar's, which the tests stub.
 
 [[standin]]
 name = "xcrun"
 run = ["crates/agent-xcode/tests/fake/simctl-shape", "crates/agent-xcode/tests/fake/xcrun"]
 real = ["crates/agent-xcode/tests/fake/simctl-shape", "xcrun"]
-needs = "Xcode with an iOS simulator runtime, and room to boot a simulator of its own"
+needs = "Xcode with an iOS simulator runtime"
 ready = ["sh", "-c", "xcrun simctl list -j runtimes available | grep -q 'SimRuntime.iOS-'"]
 version = ["xcodebuild", "-version"]
-fault_env = "FAKE_XCRUN_BOOT_FAILS"
-faults = ["boot-fails"]
-
-[[standin.case]]
-name = "runtimes"
-args = ["list", "-j", "runtimes", "available"]
+no_faults = { why = "its one call, `simctl list -j devicetypes`, runs before `store shots` leases anything; a failed one is refused as no_simulator with nothing to undo, and no installed Xcode can be made to fail it", sha256 = "fd6cf4402ca39e694e494eeb3a36080e77c33f5f32a1e4cd2c81bf85f5edb7a7" }
 
 [[standin.case]]
 name = "device-types"
 args = ["list", "-j", "devicetypes"]
-
-[[standin.case]]
-name = "devices-list-one-made"
-args = ["--make", "shut", "list", "-j", "devices"]
-
-[[standin.case]]
-name = "devices-list-one-booted"
-args = ["--make", "booted", "list", "-j", "devices"]
-
-[[standin.case]]
-name = "create"
-args = ["create", "truefit-contract", "{iphone}", "{ios}"]
-
-[[standin.case]]
-name = "boot"
-args = ["--make", "shut", "bootstatus", "{udid}", "-b"]
-
-[[standin.case]]
-name = "a-boot-refused"
-fault = "boot-fails"
-args = ["--make", "gone", "bootstatus", "{udid}", "-b"]
-
-[[standin.case]]
-name = "a-booted-device-answers"
-args = ["--make", "booted", "getenv", "{udid}", "HOME"]
-
-# A device shut down still tells its HOME (only the listing tells it is
-# not booted), and lists no apps.
-[[standin.case]]
-name = "a-device-shut-down-tells-its-home-but-lists-no-apps"
-args = ["--make", "shut", "getenv", "{udid}", "HOME", ";", "listapps", "{udid}"]
-
-[[standin.case]]
-name = "apps"
-args = ["--make", "booted", "listapps", "{udid}"]
-
-[[standin.case]]
-name = "uninstall-an-app-not-there"
-args = ["--make", "booted", "uninstall", "{udid}", "com.example.truefit.notinstalled"]
-
-[[standin.case]]
-name = "reset"
-args = ["--make", "booted", "privacy", "{udid}", "reset", "all", ";", "keychain", "{udid}", "reset", ";", "ui", "{udid}", "appearance", "light", ";", "ui", "{udid}", "content_size", "large", ";", "ui", "{udid}", "increase_contrast", "disabled", ";", "status_bar", "{udid}", "clear", ";", "location", "{udid}", "clear", ";", "pbcopy", "{udid}", ";", "spawn", "{udid}", "launchctl", "kickstart", "-k", "user/{uid}/com.apple.testmanagerd"]
-
-[[standin.case]]
-name = "shutdown"
-args = ["--make", "booted", "shutdown", "{udid}"]
-
-[[standin.case]]
-name = "delete"
-args = ["--make", "shut", "delete", "{udid}"]
-
-[[standin.case]]
-name = "a-device-not-there"
-args = ["--make", "gone", "getenv", "{udid}", "HOME", ";", "shutdown", "{udid}", ";", "delete", "{udid}"]

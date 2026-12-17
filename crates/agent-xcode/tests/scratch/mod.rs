@@ -6,7 +6,7 @@ use std::{
     path::{Path, PathBuf},
     process::Command,
     thread,
-    time::{Duration, Instant},
+    time::Duration,
 };
 
 /// A directory of one test's own, under the system's temporary directory.
@@ -55,33 +55,19 @@ impl Deref for Scratch {
 
 impl Drop for Scratch {
     /// Ends each process of the test still running, by its pid, then removes
-    /// the directory. No detached reaper outlives its test: an instrumented
-    /// one writes its coverage as it exits, into a worktree removed by then.
-    /// One about to exit by itself is waited for, at most a minute, as one
-    /// killed while it writes its coverage leaves half a file.
+    /// the directory: none outlives its test, to write into a worktree
+    /// removed by then.
     fn drop(&mut self) {
-        let start = Instant::now();
         loop {
             let left = self.processes();
             if left.is_empty() {
                 break;
             }
-            let patient = start.elapsed() < Duration::from_secs(60);
-            for (pid, command) in left {
-                if !(patient && due(&command)) {
-                    let _ = Command::new("/bin/kill").args(["-9", &pid]).output();
-                }
+            for (pid, _) in left {
+                let _ = Command::new("/bin/kill").args(["-9", &pid]).output();
             }
             thread::sleep(Duration::from_millis(20));
         }
         let _ = fs::remove_dir_all(&self.0);
     }
-}
-
-/// Whether `command` is a reaper that waits a second at most: what a test
-/// gives one it means to run, where one it does not gets minutes.
-fn due(command: &str) -> bool {
-    ["0", "1"]
-        .iter()
-        .any(|after| command.contains(&format!(" simulator reap --after {after} ")))
 }
