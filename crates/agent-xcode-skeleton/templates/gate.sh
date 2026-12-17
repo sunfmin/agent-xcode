@@ -136,9 +136,19 @@ xcodebuild test -quiet -project {{Name}}.xcodeproj -scheme {{Name}}{{Edition}}Ma
 # A refused one answers why on stdout: `|| true` lets the gate print it below.
 # A refused release is printed and changes no verdict: simhangar has deleted
 # the device it could not reset, and the next lease makes another.
+{{#purchase}}
+# StoreKitTest buys through the simulator's StoreKit services, which a trimmed
+# simulator runs only for a lease that names them (`simhangar help needs`).
+needs="--needs storekit"
+{{/purchase}}
+{{^purchase}}
+# Its render tests need no system service a trimmed simulator lacks; a test
+# that does names it here (`simhangar help needs`).
+needs=
+{{/purchase}}
 udid=
 trap '[ -z "$udid" ] || released=$(simhangar release "$udid") || echo "gate: simhangar release refused, which does not change this result: $released" >&2' EXIT
-lease=$(simhangar lease --holder $$) || true
+lease=$(simhangar lease --holder $$ $needs) || true
 udid=$(printf '%s' "$lease" | sed -n 's/.*"udid":"\([^"]*\)".*/\1/p')
 if [ -z "$udid" ]; then
 	echo "gate: simhangar lease leased no simulator: $lease" >&2

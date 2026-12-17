@@ -171,6 +171,26 @@ fn a_mac_app_draws_the_paywall_but_buys_only_in_the_ios_tests() {
     assert!(!written.contains(&"Tests/StoreKit/PurchaseStoreKitTests.swift"));
 }
 
+/// StoreKitTest buys through StoreKit's services, which a trimmed simulator
+/// runs only for a lease naming them: the gate of an iOS app with purchase
+/// leases `--needs storekit`, one without names none.
+#[test]
+fn an_ios_app_with_purchase_leases_its_simulator_with_storekit_on() {
+    let with = made("ios", "l10n,auth,purchase", "").unwrap();
+    let gate = file(&with, "gate.sh");
+    assert!(gate.contains("needs=\"--needs storekit\"\n"), "{gate}");
+    assert!(
+        gate.contains("simhangar lease --holder $$ $needs"),
+        "{gate}"
+    );
+    let without = made("ios", "l10n,auth", "").unwrap();
+    let gate = file(&without, "gate.sh");
+    assert!(
+        gate.contains("needs=\n") && !gate.contains("storekit"),
+        "{gate}"
+    );
+}
+
 /// With consent, the paywall links the terms and privacy policy the user
 /// agreed to, one home for each; with editions, each edition sells its own
 /// subscription group.

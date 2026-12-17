@@ -6,7 +6,7 @@ The owner's issue moved the pool there; of `agent-xcode simulator` it decided: "
 
 ## Decision
 
-- **Every simulator agent-xcode's gates run on is simhangar's**: `swift/test.sh`, the gate `agent-xcode new` writes (skeleton 40), and `store shots`, each by `simhangar lease` and `simhangar release`. A lease names with `--needs` each system service its tests use that a trimmed simulator lacks; the runtime package's tests and the sample apps' render, StoreKit and screenshot tests need none.
+- **Every simulator agent-xcode's gates run on is simhangar's**: `swift/test.sh`, the gate `agent-xcode new` writes (skeleton 40), and `store shots`, each by `simhangar lease` and `simhangar release`. A lease names with `--needs` each system service its tests use that a trimmed simulator lacks: an app with `purchase` names `storekit`, whose StoreKitTest purchases timed out without it (each past its 3 minutes); the runtime package's tests and the render tests need none.
 - **`agent-xcode simulator` passes each action to simhangar** and answers as its own pool did: `lease` the `udid` alone, its holder its caller when not given; `release`, `status` and `reap` the fields the gates that still call it read. It is removed once no gate runs it.
 - **The pool's code, its model and its simulation go**: what they held is simhangar's to keep. agent-xcode's tests stub simhangar.
 - **doctor takes either lease**: a gate that leases by `simhangar lease` or by `agent-xcode simulator lease`, and releases in its `trap … EXIT`, is isolated.
