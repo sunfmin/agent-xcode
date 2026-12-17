@@ -1,0 +1,44 @@
+{
+  "tip": "1ee1fd6b5202b624882d3fbb7c009f5451f592ac",
+  "from": "14df8be4321e39fbce64db5cca14c13c93317b40",
+  "pool": 23,
+  "drawn": {
+    "rust": [
+      {
+        "name": "crates/agent-xcode-service/src/store.rs:908:5: replace take -> Result<(), Fault> with Ok(())",
+        "outcome": "killed",
+        "at": "8:5"
+      },
+      {
+        "name": "crates/agent-xcode-service/src/simctl.rs:28:5: replace device_type -> Result<Option<String>, String> with Ok(Some(\"xyzzy\".into()))",
+        "outcome": "killed",
+        "at": "2:5"
+      },
+      {
+        "name": "crates/agent-xcode-service/src/simhangar.rs:58:5: replace failed -> Fault with Default::default()",
+        "outcome": "unviable",
+        "at": "2:5"
+      },
+      {
+        "name": "crates/agent-xcode-service/src/simctl.rs:28:5: replace device_type -> Result<Option<String>, String> with Ok(None)",
+        "outcome": "killed",
+        "at": "2:5"
+      },
+      {
+        "name": "crates/agent-xcode-service/src/simulator.rs:57:5: replace args -> Vec<String> with vec![]",
+        "outcome": "killed",
+        "at": "2:5"
+      },
+      {
+        "name": "crates/agent-xcode/src/lib.rs:552:5: replace run -> Printed with Default::default()",
+        "outcome": "unviable",
+        "at": "2:5"
+      },
+      {
+        "name": "crates/agent-xcode-service/src/simctl.rs:28:5: replace device_type -> Result<Option<String>, String> with Ok(Some(String::new()))",
+        "outcome": "killed",
+        "at": "2:5"
+      }
+    ]
+  }
+}
