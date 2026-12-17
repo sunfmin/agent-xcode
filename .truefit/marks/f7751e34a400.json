@@ -1,0 +1,6 @@
+{
+  "mark": "not",
+  "sentence": "Every version shares the one pool, and each reads past what a newer one wrote: a device in a state a version does not know is left as it is, never leased or deleted, and the lease goes on.",
+  "source": "docs/adr/0020-one-simulator-pool-for-every-version.md:9",
+  "why": "superseded by ADR 0024: the pool is simhangar's, which keeps it; agent-xcode keeps no pool"
+}

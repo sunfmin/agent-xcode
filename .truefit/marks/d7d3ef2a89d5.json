@@ -1,0 +1,6 @@
+{
+  "mark": "not",
+  "sentence": "agent-xcode kept the host's pool of booted simulators (0003, 0019, 0020). simhangar now keeps one for the host (`simhangar --help`): the same lease, reset and idle shutdown, and each simulator trimmed of the system services no test needs, a service turned on only for the lease that names it.",
+  "source": "docs/adr/0024-simulators-leased-from-simhangar.md:3",
+  "why": "context: what simhangar is, not what agent-xcode does"
+}

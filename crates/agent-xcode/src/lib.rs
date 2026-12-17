@@ -15,7 +15,6 @@ use clap::{CommandFactory, FromArgMatches, Parser, Subcommand, error::ErrorKind}
 use agent_xcode_core::{
     Add, Answer, Api, Doctor, Inventory, New, Next, Refusal, Release, Request, Rule, Simulator,
     Store, StoreAction, Telemetry, Upgrade,
-    pool::{BOOT_WITHIN, IDLE_SECONDS},
 };
 #[cfg(feature = "local")]
 use agent_xcode_service as service;
@@ -51,7 +50,7 @@ enum Command {
     /// - `Packages/<Name>Kit`, the app's logic: a Swift package for iOS and macOS that imports no SwiftUI, UIKit or AppKit, holding an example rule, `Count`, never below zero, and the screen's `@Observable` model, with Swift Testing tests run on the host ([beliefs](help:beliefs), [shape](help:shape)).
     /// - `Apps/iOS` and `Apps/macOS`, for each platform chosen: the app's entry and one screen, the counter, laid out only, its controls labelled for VoiceOver, its count and controls given accessibility identifiers (`counter.count`, `counter.remove`, `counter.add`) and its text in Dynamic Type styles; with `--ui swiftui` a SwiftUI `App` and view, with `--ui native` UIKit's app and scene delegates and a view controller on iOS, AppKit's app delegate, menu and a view controller on macOS ([current-swiftui](help:current-swiftui), [uikit-appkit](help:uikit-appkit)).
     /// - `Tests/Render`: the screen rendered by the runtime's harness across [render](help:render)'s matrix, light and dark, the default and the AX3 text size (on iOS), the smallest and the largest width, each asserting what it says, its identifiers, that each word is inside the window, that no two overlap and, on iOS, that each control is 44×44 pt or more.
-    /// - `gate.sh`: `xcodegen generate`, `docfit check`, `truefit check` (each stand-in held to its contract and each promise of `docs/adr` to its test; on a truefit too old to have it, the gate stops naming the upgrade), `slimfit check` (the package's `swift test`, on the host), then each platform's render tests through `xcodebuild test` with `CODE_SIGNING_ALLOWED=NO` and a DerivedData of its own, the iOS ones on a simulator it leases from `agent-xcode simulator`'s pool and releases when it ends, and, when `lightbox` is on the PATH, their pictures added to it, failing on a changed screen no commit describes ([render](help:render), [build-and-test](help:build-and-test), [hand-in](help:hand-in)).
+    /// - `gate.sh`: `xcodegen generate`, `docfit check`, `truefit check` (each stand-in held to its contract and each promise of `docs/adr` to its test; on a truefit too old to have it, the gate stops naming the upgrade), `slimfit check` (the package's `swift test`, on the host), then each platform's render tests through `xcodebuild test` with `CODE_SIGNING_ALLOWED=NO` and a DerivedData of its own, the iOS ones on a simulator it leases from simhangar (`simhangar lease`, naming with `--needs` each system service the app's capabilities test) and releases when it ends, and, when `lightbox` is on the PATH, their pictures added to it, failing on a changed screen no commit describes ([render](help:render), [build-and-test](help:build-and-test), [hand-in](help:hand-in)).
     /// - With `--with store`, the store, in `Packages/<Name>Kit/Sources/<Name>Kit/Store`: SwiftData, versioned from its first release, `StoreSchemaV1` (a `VersionedSchema` holding an example model, `SavedCount`) and `StoreMigrationPlan` (a `SchemaMigrationPlan` with that one version and no stage); `Store.open(.memory)` and `Store.open(.file(url))`, one path for tests, previews and the app; and `StoreTests`, a count saved in memory and read back, and a store written to a file and read back when opened again. `Store`'s comment says how a changed model becomes a new version with its migration and its test ([shape](help:shape)).
     /// - With `--with l10n`, the app's words in a String Catalog, `Apps/Shared/Localizable.xcstrings`, which every app target builds, seeded with a key for each word the skeleton's screens show, translated into each of `--languages` (the first the catalog's sourceLanguage and `project.yml`'s `developmentLanguage`); `STRING_CATALOG_GENERATE_SYMBOLS` in `project.yml`, so the views name their words by the symbols Xcode generates, `Text(.addOne)`, never a literal; `LocalizationTests` in the package, holding every key translated into every language the catalog has, and no Swift file under `Apps/` writing words as a literal, each fault named by its key, or its file and line; and `Tests/Render/Layout/Languages.swift`, which adds to each platform's render matrix a row for each language the app ships and one for the longest ([l10n](help:l10n)).
     /// - With `--with api`, the backend's client: the OpenAPI document `--openapi` names, a path or an `http(s)` URL, as a backend agent-cli tool's `help openapi` answers it, in `Packages/<Name>Kit/Sources/<Name>Kit/openapi.json` beside `openapi-generator-config.yaml`, from which swift-openapi-generator's plugin generates the client at each build; the package depending on it and on agent-xcode's runtime at the same commit as `project.yml`, whose `AgentXcodeHTTP` is the transport; `Backend.swift`, which builds the `Client` on it; `agent-xcode.toml`'s `[api]`, recording where the document came from, its version and its hash, for `agent-xcode api`; and `-skipPackagePluginValidation` on each `xcodebuild` of `gate.sh` ([backend](help:backend)).
@@ -328,35 +327,24 @@ enum Command {
         #[command(flatten)]
         dry_run: DryRun,
     },
-    /// Leases and releases the booted iOS simulators a gate runs its tests on, from a pool this user's gates share: a boot is paid once, not once per run.
+    /// Leases and releases the booted iOS simulators a gate runs its tests on, from simhangar's pool: kept for the gates that still call it, each action passed to simhangar, which a gate now calls itself (`simhangar --help`).
     ///
-    /// A gate leases a device, runs on it by `-destination id=<udid>`, and releases it in its `trap … EXIT`; the release resets the device to what a fresh one has, so no run sees another's apps, keychain or grants ([build-and-test](help:build-and-test)):
+    /// The pool moved to simhangar: one pool of trimmed simulators for the host, each of its simulators running without the system services no test needs, a service turned on only for the lease that names it, `--needs`. `agent-xcode new` writes a gate that leases from simhangar directly ([build-and-test](help:build-and-test)):
     ///
     /// ```sh
     /// udid=
-    /// trap '[ -z "$udid" ] || agent-xcode simulator release "$udid" >/dev/null' EXIT
-    /// lease=$(agent-xcode simulator lease --holder $$) || true
-    /// udid=$(printf '%s' "$lease" | sed -n 's/^{"udid":"\([^"]*\)"}$/\1/p')
+    /// trap '[ -z "$udid" ] || simhangar release "$udid" >/dev/null' EXIT
+    /// lease=$(simhangar lease --holder $$) || true
+    /// udid=$(printf '%s' "$lease" | sed -n 's/.*"udid":"\([^"]*\)".*/\1/p')
     /// if [ -z "$udid" ]; then
-    ///     echo "gate: agent-xcode simulator lease leased no simulator: $lease" >&2
+    ///     echo "gate: simhangar lease leased no simulator: $lease" >&2
     ///     exit 1
     /// fi
     /// ```
     ///
-    /// A refused lease exits 1 with its error on stdout, which `$lease` captures: without `|| true`, `set -e` ends the gate before it prints it.
+    /// A gate that runs `agent-xcode simulator lease` gets the same: it answers `{"udid": "…"}` alone, as it always did, and its `release`, `status` and `reap` answer as they did. Moving such a gate to simhangar is the line above for each of its own, and `simhangar lease --needs <feature>` for each system service its tests use that a trimmed simulator lacks (`simhangar help needs`). This command is removed once no gate runs it.
     ///
-    /// The pool is one file, `agent-xcode/simulators.json` under the user's cache directory (`XDG_CACHE_HOME`, else `~/Library/Caches`), each change made under the lock of `simulators.lock` beside it, so leases at once each get a device of their own. Every agent-xcode of the user shares it, whatever its version: a device in a state only a newer one knows is left as it is, never leased or deleted, until that one takes it. It runs no daemon: each `lease` and `release` first shuts down and deletes every device idle past its time, and each `release` starts a detached `simulator reap` that does so when the device's idle time has passed. A device leased to a process that no longer runs (a gate killed before its trap) is reset and leased again as an idle one. Besides the devices leased, the pool keeps at most one booted, since each takes about 14 GB of memory: of those free, one of the kind a lease given no `--runtime` and no `--device-type` takes, else the last one freed; each `lease` and `release` shuts down and deletes the others. Devices released `--off` are kept shut down, using no memory, until their time passes. A leased device is never taken from its holder. Every device it creates is named `agent-xcode pool <holder>`, and only those it deletes: each `lease`, `release` and `reap` also shuts down and deletes a device so named that the file does not hold, once the process in its name no longer runs. So give no device of your own such a name, and use one `XDG_CACHE_HOME` for every lease of the user: a pool under another takes this one's devices for lost.
-    ///
-    /// The pool, not factorium, keeps two runs off one device: each lease gets a device of its own however many gates lease at once, and a gate that holds no resource is isolated all the same. What factorium's host resource `ios-simulator` bounds is the load: how many gates lease at once, which a repository's gate holds by `resources = ["ios-simulator"]` under `[gate]` in its `factorium.toml` (`agent-xcode new` writes it; `doctor` names the declaration a host lacks, `factorium settings --resource ios-simulator --slots 1`). Each slot past the first is one more device booted at once, about 14 GB more memory beside the one idle device, and a lease that must boot waits for any other's boot; so the host declares one slot, and more only where it has the memory for them. A repository whose gate runs no iOS simulator (a macOS-only app) holds no `ios-simulator`.
-    ///
-    /// What the pool promises, and why, for whoever files an issue against it (the owner decided it on 2026-12-05: "the boot is the cost; the run's isolation is kept by resetting the device between leases"):
-    ///
-    /// - **Isolation**: a run holds its device alone until its release and never sees what an earlier run left, since every release, and every lease of a dead holder's device, resets it first (`simulator release --help` lists what the reset puts back, and the one thing it does not).
-    /// - **One boot at a time**: two first boots close together took this host past load 200 (2026-12-07); gates that made and deleted a device per run had had 232 simulator processes on 14 of 18 cores, load 86 to 106.
-    /// - **At most one idle device booted**: three left idle held 14, 15 and 14 GB of a 64 GB host, and other compiles were killed (2026-12-07).
-    /// - **Every version reads the one file**: an unreleased agent-xcode a repository's gate runs shares the installed one's pool; the file only grows, a new state a new word, a new field with a default.
-    ///
-    /// Not promised: a warm device for every gate. Of gates that ran at once, one leaves its device and the others boot again, and a lease that must boot waits for another's boot; a boot costs about 22 s (`cargo test -p agent-xcode --test simulator_device`: 26.7 s on an empty pool, 4.9 s on the device it left idle). Weighed and not taken: a fresh device per run (a cold boot every run), and `simctl erase` at release (it needs the device shut down, so the next lease boots again).
+    /// What factorium's host resource `ios-simulator` bounds is the load: how many gates lease at once, which a repository's gate holds by `resources = ["ios-simulator"]` under `[gate]` in its `factorium.toml` (`agent-xcode new` writes it; `doctor` names the declaration a host lacks, `factorium settings --resource ios-simulator --slots 1`). simhangar's own limit (`simhangar limit`) bounds how many it leases at once, whoever asks. A repository whose gate runs no iOS simulator (a macOS-only app) holds no `ios-simulator`.
     #[command(next_help_heading = "Run by the agent", verbatim_doc_comment)]
     Simulator {
         #[command(subcommand)]
@@ -390,43 +378,46 @@ enum Command {
 
 #[derive(Subcommand)]
 enum SimulatorCommand {
-    /// Leases a booted simulator: answers `{"udid": "…"}`, a device of the runtime and the device type asked for, booted, answering, and leased to `--holder` until it is released.
+    /// Leases a booted simulator from simhangar's pool: answers `{"udid": "…"}`, a device of the runtime and the device type asked for, booted, with the services of each `--needs` on, and leased to `--holder` until it is released.
     ///
-    /// It takes an idle device of the pool, else one whose holder no longer runs (reset first, as a release resets), else one kept shut down (`release --off`), booting it again as below, else shuts down and deletes the idle ones, all of other kinds, creates one (`xcrun simctl create`), boots it and waits until it has booted (`simctl bootstatus <udid> -b`), at most `--boot-within`, so a gate's `xcodebuild` never launches its app on a device still booting. The pool boots one device at a time, since boots at once are what load the host most: a lease that has to create or boot one while another lease of the pool is booting waits until that boot ends (its own `--boot-within`, or its process's end, bounds it), saying so on stderr, `{"waiting": "…"}`, then looks at the pool again and takes a device released meanwhile rather than create one; the wait is not part of its `--boot-within`. A lease of an idle or a stale device, a release, `status` and `reap` never wait for a boot. Before it answers it checks the device is booted and answers (`simctl getenv <udid> HOME`); a device that fails is deleted and replaced, once. It records the apps the device lists, so its release uninstalls each other one. It refuses: no iOS runtime or iPhone device type in this Xcode, or a `--runtime` or `--device-type` `simctl` does not list (`no_simulator`); and `simctl` failing twice to create, boot or check a device, naming what it said, or a device twice not booted within `--boot-within`, or a pool's file it cannot read, lock or write (`simulator_failed`).
+    /// It runs `simhangar lease` with what it is given, and `--holder` its caller's process when not given, and answers its `udid` alone. simhangar waits in its queue while its pool holds as many leases as its limit, saying so on stderr, `{"waiting": "…"}` (`simhangar lease --help`). It refuses as simhangar does: no iOS runtime or device type of those asked (`no_simulator`); a need no feature has (`usage`); and simhangar not installed, or `simctl` failing to create, boot or reset a device, a need's services left off, or its pool's file it cannot read (`simulator_failed`), each naming what simhangar said.
     #[command(verbatim_doc_comment)]
     Lease {
-        /// The runtime's identifier, as `xcrun simctl list runtimes available` lists it; the newest iOS runtime when not given.
+        /// The runtime: its identifier, as `xcrun simctl list runtimes available` lists it, or its version (`27.2`); the newest iOS runtime when not given.
         #[arg(long, value_name = "ID", verbatim_doc_comment)]
         runtime: Option<String>,
-        /// The device type's identifier, as `xcrun simctl list devicetypes` lists it; the first iPhone when not given.
+        /// The device type: its identifier, as `xcrun simctl list devicetypes` lists it, its name, or `iPhone` or `iPad` for the first of that family; the first iPhone when not given.
         #[arg(long, value_name = "ID", verbatim_doc_comment)]
         device_type: Option<String>,
         /// The process the device is leased to, a gate's `$$`; the process that ran this when not given, which in a pipeline or a `$( … | … )` is a subshell that ends at once, so a gate gives its own.
         #[arg(long, value_name = "PID", verbatim_doc_comment)]
         holder: Option<u32>,
-        /// How long a device it creates may take to finish booting, in seconds; past it the boot is stopped and the device deleted, as one that failed.
-        #[arg(long, value_name = "SECONDS", default_value_t = BOOT_WITHIN, verbatim_doc_comment)]
-        boot_within: u64,
+        /// How long a device may take to finish booting, in seconds, before simhangar deletes it as failed; simhangar's default when not given.
+        #[arg(long, value_name = "SECONDS", verbatim_doc_comment)]
+        boot_within: Option<u64>,
+        /// A feature whose system services the lease turns on, a trimmed simulator running without them (`simhangar help needs`); once each, `--needs push --needs photos`.
+        #[arg(long, value_name = "FEATURE", verbatim_doc_comment)]
+        needs: Vec<String>,
     },
-    /// Releases a leased simulator: resets it to what a fresh device has, then keeps it booted and idle for the next lease, or deletes it when another idle one is likelier to be leased.
+    /// Releases a leased simulator to simhangar's pool: resets it to what a fresh device has, then keeps it booted and idle for the next lease.
     ///
-    /// The reset uninstalls each app the device lists that it did not list at its lease, revokes every privacy grant (`simctl privacy <udid> reset all`), empties its keychain (`simctl keychain <udid> reset`), and sets the light appearance, the default text size and no increased contrast, clears any status bar override and simulated location, empties the pasteboard, and restarts the device's `testmanagerd`, the process that answers its UI tests and their accessibility audits, so none serves two leases (launchd may hold a restart about 10 s when that process has only just started). It leaves the photos a run added (`simctl addmedia`), which no `simctl` command removes; no grant to read them survives it. Of the pool's idle devices one then stays booted (`agent-xcode simulator --help`), and it shuts down and deletes the others, this one among them when another stays. Then it starts a detached `agent-xcode simulator reap --after <idle>`, which shuts the device down and deletes it if it is still idle then. With `--off` it instead shuts the device down once reset and keeps it, for `--idle` seconds, for the next lease of its kind, which boots it again, cheaper than a new device's first boot, for the disk it keeps (`agent-xcode store shots` keeps its displays' devices so); a lease's or a release's settling deletes it once that time has passed. It answers `{"released": "<udid>", "uninstalled": ["<bundle id>", …]}`. It refuses a udid the pool holds no lease of (`not_leased`), and a reset `simctl` fails, deleting the device (`simulator_failed`).
+    /// It runs `simhangar release`, whose reset uninstalls each app the lease installed, revokes every privacy grant, empties the keychain and the pasteboard, and puts back the appearance, the text size, the status bar and the location (`simhangar release --help`); the device is shut down once idle `--idle` seconds, and kept. It answers `{"released": "<udid>", "uninstalled": ["<bundle id>", …]}`. It refuses a udid the pool holds no lease of (`not_leased`), and a reset that failed, the device deleted (`simulator_failed`).
     #[command(verbatim_doc_comment)]
     Release {
         /// The udid `simulator lease` answered.
         #[arg(verbatim_doc_comment)]
         udid: String,
-        /// How long the device stays booted and idle before it is shut down and deleted, in seconds; with 0 the release deletes it.
-        #[arg(long, value_name = "SECONDS", default_value_t = IDLE_SECONDS, verbatim_doc_comment)]
-        idle: u64,
-        /// Shut the device down and keep it for `--idle` seconds, for the next lease of its kind, instead of keeping it booted: for a device type no gate leases.
+        /// How long the device stays booted and idle before it is shut down, in seconds; simhangar's default when not given.
+        #[arg(long, value_name = "SECONDS", verbatim_doc_comment)]
+        idle: Option<u64>,
+        /// Shut the device down at once and keep it, for the next lease of its kind: for a device type few gates lease. It overrides `--idle`.
         #[arg(long, verbatim_doc_comment)]
         off: bool,
     },
-    /// Lists the pool: `{"devices": [{"udid", "runtime", "device_type", "state", "leased_by", "idle_since", "idle_for", "apps"}]}`, `state` one of `booting`, `leased`, `idle`, `stale` (its holder died before releasing it) and `off` (shut down and kept, `release --off`), or a newer agent-xcode's own word, `leased_by` the process it is leased to while booting or leased (the holder's, or the `lease` or `release` still at work on it), `idle_since` when it became idle, stale or off, in seconds since the epoch. It reads the pool and changes nothing.
+    /// Lists simhangar's pool: `{"devices": [{"udid", "runtime", "device_type", "state", "leased_by", "idle_since", "idle_for", "apps"}]}`, `state` one of `booting`, `leased`, `idle`, `stale` (its holder died before releasing it) and `off` (shut down and kept), or a newer simhangar's own word, `leased_by` the process it is leased to, `idle_since` when it became idle or was shut down, in seconds since the epoch, and `apps` empty. It runs `simhangar status`, which changes nothing.
     #[command(verbatim_doc_comment)]
     Status,
-    /// Waits `--after` seconds, then shuts down and deletes each device of the pool idle or off past its time, each idle one but the one that stays booted, each booting for a `lease` that no longer runs, and each the pool named but its file does not hold, its holder gone: answers `{"reaped": ["<udid>", …]}`. `release` starts one, detached; run by hand it reaps at once.
+    /// Waits `--after` seconds, then has simhangar shut down each device of its pool idle past its time, and delete each whose runtime is gone: answers `{"reaped": ["<udid>", …]}`. simhangar's `release` starts its own reaper; run by hand it reaps at once (`simhangar reap --help`).
     #[command(verbatim_doc_comment)]
     Reap {
         /// How long to wait first, in seconds.
@@ -471,7 +462,7 @@ enum StoreCommand {
     },
     /// Takes the screenshots: the app's screenshot test run on the 6.9" iPhone and the 13" iPad, each language and scene, each checked and its alpha removed.
     ///
-    /// It runs `xcodegen generate`, then, for each display, leases a simulator of its newest device type from `agent-xcode simulator`'s pool (the newest `Pro Max` iPhone, the newest `iPad Pro 13-inch`) and runs `xcodebuild test -scheme <Name>Screenshots -destination id=<udid>` (for an app with editions, the first edition's taking `appstore`, `<Name><Edition>Screenshots`), building into `.build/store/`; each simulator is shut down at its release, before the next display's is booted, and kept a week for the next `store shots` (`simulator release --off`), which boots it again rather than make one. The test is the app's own, a UI test target in that scheme's test action: it reads `AGENT_XCODE_LOCALES` and `AGENT_XCODE_SCENES` (comma-separated: every locale of `store/`'s editions, and `store/screenshots.toml`'s scenes) and `AGENT_XCODE_SHOTS`, a directory, from its environment (`xcodebuild` passes them as `TEST_RUNNER_AGENT_XCODE_*`), launches the app in each locale (`-AppleLanguages (<locale>)`, `-AppleLocale <locale>`), brings each scene on screen, and writes `XCUIScreen.main.screenshot()`'s PNG to `<AGENT_XCODE_SHOTS>/<locale>/<scene>.png`. Each run's output is in `.build/store/raw/test-<display>.log`. It then writes each as 8-bit RGB laid over white to `.build/store/shots/<locale>/<display>/<nn>-<scene>.png`, `nn` its scene's place, and checks its size is one App Store Connect takes for the display (`APP_IPHONE_67`: 1320x2868 or 1290x2796; `APP_IPAD_PRO_3GEN_129`: 2064x2752 or 2048x2732; either way up).
+    /// It runs `xcodegen generate`, then, for each display, leases a simulator of its newest device type from simhangar's pool (the newest `Pro Max` iPhone, the newest `iPad Pro 13-inch`) and runs `xcodebuild test -scheme <Name>Screenshots -destination id=<udid>` (for an app with editions, the first edition's taking `appstore`, `<Name><Edition>Screenshots`), building into `.build/store/`; each simulator is shut down at its release, before the next display's is booted, and kept for the next `store shots` (`simhangar release --idle 0`), which boots it again rather than make one. The test is the app's own, a UI test target in that scheme's test action: it reads `AGENT_XCODE_LOCALES` and `AGENT_XCODE_SCENES` (comma-separated: every locale of `store/`'s editions, and `store/screenshots.toml`'s scenes) and `AGENT_XCODE_SHOTS`, a directory, from its environment (`xcodebuild` passes them as `TEST_RUNNER_AGENT_XCODE_*`), launches the app in each locale (`-AppleLanguages (<locale>)`, `-AppleLocale <locale>`), brings each scene on screen, and writes `XCUIScreen.main.screenshot()`'s PNG to `<AGENT_XCODE_SHOTS>/<locale>/<scene>.png`. Each run's output is in `.build/store/raw/test-<display>.log`. It then writes each as 8-bit RGB laid over white to `.build/store/shots/<locale>/<display>/<nn>-<scene>.png`, `nn` its scene's place, and checks its size is one App Store Connect takes for the display (`APP_IPHONE_67`: 1320x2868 or 1290x2796; `APP_IPAD_PRO_3GEN_129`: 2064x2752 or 2048x2732; either way up).
     ///
     /// It answers `{"shots": [{"locale", "display", "scene", "png"}], "findings": [{"finding", "fix"}]}`, `png` a path in the repository. The Mac's screenshots (`APP_DESKTOP`, 2880x1800, 2560x1600, 1440x900 or 1280x800) it does not take: a finding says to put them under `.build/store/shots/<locale>/APP_DESKTOP/`, which `push` uploads.
     ///
@@ -667,11 +658,13 @@ fn run(args: impl IntoIterator<Item = OsString>) -> Printed {
                 device_type,
                 holder,
                 boot_within,
+                needs,
             } => Simulator::Lease {
                 runtime,
                 device_type,
                 holder,
                 boot_within,
+                needs,
             },
             SimulatorCommand::Release { udid, idle, off } => Simulator::Release { udid, idle, off },
             SimulatorCommand::Status => Simulator::Status,

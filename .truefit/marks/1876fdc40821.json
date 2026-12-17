@@ -1,0 +1,6 @@
+{
+  "mark": "not",
+  "sentence": "It never sees what an earlier run left either, because a release resets the device before any other lease takes it, and a dead holder's device is reset before it is leased again.",
+  "source": "docs/adr/0003-a-pool-of-booted-simulators.md:15",
+  "why": "superseded by ADR 0024: the pool is simhangar's, which keeps it; agent-xcode keeps no pool"
+}

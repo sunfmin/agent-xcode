@@ -12,7 +12,7 @@ use std::{
 };
 
 use agent_xcode_core::{
-    Answer, Change, Fault, Finding, Refusal, Shot, Simulator, Store, StoreAction, Version,
+    Answer, Change, Fault, Finding, Refusal, Shot, Store, StoreAction, Version,
 };
 use agent_xcode_skeleton::{
     connect,
@@ -26,7 +26,7 @@ use agent_xcode_skeleton::{
 
 use crate::{
     connect::{Client, md5},
-    repository, simctl, simulator,
+    repository, simctl, simhangar,
 };
 
 /// Answers `agent-xcode store`.
@@ -896,7 +896,7 @@ fn shots(dir: &Path, app: &App, editions: &[Edition]) -> Result<Answer, Vec<Faul
 }
 
 /// Runs the app's screenshot test, its scheme `App::screenshots`, on a
-/// simulator of `display` leased from the pool: each of `locales` and
+/// simulator of `display` leased from simhangar's pool: each of `locales` and
 /// `scenes` written under [`store::RAW_DIR`].
 fn take(
     dir: &Path,
@@ -920,17 +920,17 @@ fn take(
                 "`xcrun simctl list devicetypes` lists none named like {named}"
             ))
         })?;
-    let leased = simulator::simulator(&Simulator::Lease {
-        runtime: None,
-        device_type: Some(device_type),
-        holder: Some(std::process::id()),
-        boot_within: agent_xcode_core::pool::BOOT_WITHIN,
-    });
-    let udid = match leased {
-        Answer::Leased { udid } => udid,
-        Answer::Refused { mut faults, .. } if !faults.is_empty() => return Err(faults.remove(0)),
-        _ => return Err(no_device(String::from("the pool leased none"))),
-    };
+    let leased = simhangar::run(&[
+        String::from("lease"),
+        String::from("--device"),
+        device_type,
+        String::from("--holder"),
+        std::process::id().to_string(),
+    ])?;
+    let udid = leased["udid"]
+        .as_str()
+        .map(String::from)
+        .ok_or_else(|| no_device(format!("simhangar leased none: {leased}")))?;
     let raw = dir.join(store::RAW_DIR).join(display.connect());
     let _ = fs::remove_dir_all(&raw);
     let absolute = fs::create_dir_all(&raw)
@@ -959,13 +959,14 @@ fn take(
         &envs,
         &format!("test-{}", display.connect()),
     );
-    // No gate leases a display's device type: it is shut down now, before
+    // Few gates lease a display's device type: it is shut down now, before
     // the next display's is booted, and kept for the next `store shots`.
-    let _ = simulator::simulator(&Simulator::Release {
+    let _ = simhangar::run(&[
+        String::from("release"),
         udid,
-        idle: agent_xcode_core::pool::OFF_SECONDS,
-        off: true,
-    });
+        String::from("--idle"),
+        String::from("0"),
+    ]);
     ran
 }
 

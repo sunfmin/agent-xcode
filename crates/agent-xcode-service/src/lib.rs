@@ -15,6 +15,7 @@ mod new;
 mod release;
 mod resources;
 mod simctl;
+mod simhangar;
 mod simulator;
 mod store;
 mod telemetry;

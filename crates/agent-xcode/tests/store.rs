@@ -408,15 +408,24 @@ fn shots_run_the_test_on_a_leased_newest_pro_max_and_leave_it_shut_down() {
     .unwrap();
     let bin = host.root.join("bin");
     stand_in::link(&bin);
-    // Each records its arguments, and the kinds of the devices there are as
-    // it runs.
-    for program in ["xcodegen", "xcodebuild"] {
+    // Each records its arguments in one log, in the order they ran; simhangar
+    // answers as its manual says.
+    let log = host.root.join("ran");
+    let lease = r#"{"udid":"U1","name":"simhangar iPhone 18 Pro Max","device_type":"com.apple.CoreSimulator.SimDeviceType.iPhone-18-Pro-Max","runtime":"com.apple.CoreSimulator.SimRuntime.iOS-27-3","from":"new","needs":[],"turned_on":[],"untrimmed":[],"ms":812}"#;
+    let release = r#"{"released":"U1","uninstalled":["com.example.tally"],"kept":[],"turned_off":[],"ms":1830}"#;
+    for (program, answer) in [
+        ("xcodegen", String::new()),
+        ("xcodebuild", String::new()),
+        (
+            "simhangar",
+            format!("case $1 in lease) echo '{lease}' ;; release) echo '{release}' ;; esac\n"),
+        ),
+    ] {
         let path = bin.join(program);
-        let log = host.root.join(program);
         fs::write(
             &path,
             format!(
-                "#!/bin/sh\necho \"$*\" >>'{0}'\n/bin/cat \"$FAKE_XCRUN_STATE\"/devices/*/kind >>'{0}.kinds' 2>/dev/null\nexit 0\n",
+                "#!/bin/sh\necho \"{program} $*\" >>'{}'\n{answer}exit 0\n",
                 log.display()
             ),
         )
@@ -424,10 +433,7 @@ fn shots_run_the_test_on_a_leased_newest_pro_max_and_leave_it_shut_down() {
         fs::set_permissions(&path, std::os::unix::fs::PermissionsExt::from_mode(0o755)).unwrap();
     }
     let mut shots = host.command(&["store", "shots"]);
-    shots
-        .env("PATH", &bin)
-        .env("FAKE_XCRUN_STATE", host.root.join("xcrun"))
-        .env("XDG_CACHE_HOME", host.root.join("cache"));
+    shots.env("PATH", &bin);
     let (answer, code) = host.answer(shots);
     assert_eq!(code, 1, "{answer}");
     assert_eq!(answer["faults"][0]["code"], "bad_screenshot", "{answer}");
@@ -437,30 +443,22 @@ fn shots_run_the_test_on_a_leased_newest_pro_max_and_leave_it_shut_down() {
         ),
         "{answer}"
     );
-    let kinds = fs::read_to_string(host.root.join("xcodebuild.kinds")).unwrap();
-    assert_eq!(kinds.lines().count(), 1, "{kinds}");
+    let ran = fs::read_to_string(&log).unwrap();
+    let ran: Vec<&str> = ran.lines().collect();
+    assert_eq!(ran.len(), 4, "{ran:#?}");
+    assert_eq!(ran[0], "xcodegen generate", "{ran:#?}");
+    // The newest Pro Max, leased to this command, and shut down at its
+    // release, kept for the next `store shots` to boot.
+    let held = ran[1]
+        .strip_prefix("simhangar lease --device com.apple.CoreSimulator.SimDeviceType.iPhone-18-Pro-Max --holder ")
+        .unwrap_or_else(|| panic!("{ran:#?}"));
+    assert!(held.parse::<u32>().is_ok(), "{ran:#?}");
     assert!(
-        kinds.starts_with("com.apple.CoreSimulator.SimDeviceType.iPhone-18-Pro-Max "),
-        "{kinds}"
+        ran[2].starts_with("xcodebuild ")
+            && ran[2].contains("-scheme TallyScreenshots -destination id=U1 "),
+        "{ran:#?}"
     );
-    // Kept shut down at its release, for the next `store shots` to boot.
-    let left: Vec<_> = fs::read_dir(host.root.join("xcrun/devices"))
-        .unwrap()
-        .map(|device| fs::read_to_string(device.unwrap().path().join("state")).unwrap())
-        .collect();
-    assert_eq!(
-        left,
-        ["Shutdown\n"],
-        "the device is shut down at its release"
-    );
-    let pool = fs::read_to_string(host.root.join("cache/agent-xcode/simulators.json")).unwrap();
-    let pool: serde_json::Value = serde_json::from_str(&pool).unwrap();
-    assert_eq!(pool["devices"][0]["idle_for"], 604_800, "a week: {pool}");
-    let tested = fs::read_to_string(host.root.join("xcodebuild")).unwrap();
-    assert!(
-        tested.contains("-scheme TallyScreenshots -destination id="),
-        "{tested}"
-    );
+    assert_eq!(ran[3], "simhangar release U1 --idle 0", "{ran:#?}");
 }
 
 #[test]

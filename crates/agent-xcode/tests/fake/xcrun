@@ -1,138 +1,18 @@
 #!/bin/sh
-# A stand-in for `xcrun simctl`, as `agent-xcode simulator` calls it
-# (crates/agent-xcode-service/src/simctl.rs), for the binary's tests of the
-# pool: crates/agent-xcode/tests/simulator.rs. Its state is a directory,
-# $FAKE_XCRUN_STATE: devices/<udid>/{name,state,kind,apps/<bundle id>}, a
-# devices/<udid>/silent making its launchd tell nothing (getenv fails while
-# listapps answers), a devices/<udid>/unkillable making the restart of its
-# testmanagerd fail, and `calls`, one line per call that changes a device,
-# written once the change is made: a test waits on it. A boot records
-# `began-boot <udid>` as it starts, and `overlap <udid>` when another device's
-# boot had begun and not yet ended: devices/<udid>/booting marks one booting.
-# FAKE_XCRUN_BOOTED_WHEN=<file> holds each boot until that file exists, so a
-# test decides when a boot ends rather than a clock (one never made: a boot
-# that never ends);
-# FAKE_XCRUN_BOOT_FAILS makes each boot fail, saying why on stderr;
-# FAKE_XCRUN_NO_RUNTIMES lists no runtime.
-# A real device's reset is held by tests/simulator_device.rs.
+# A stand-in for `xcrun simctl`, as agent-xcode calls it
+# (crates/agent-xcode-service/src/simctl.rs): the device types `store shots`
+# picks its displays' devices from, for the binary's tests of it
+# (crates/agent-xcode/tests/store.rs). The simulators themselves are
+# simhangar's.
 set -eu
 # The caller's PATH holds no system tool (tests/stand_in/mod.rs).
 PATH=/usr/bin:/bin
-state=${FAKE_XCRUN_STATE:?}
-mkdir -p "$state/devices"
-[ "${1:-}" = simctl ] || { echo "xcrun: only simctl here" >&2; exit 2; }
-shift
-command=${1:-}
-[ $# -gt 0 ] && shift
-device() { echo "$state/devices/$1"; }
-exists() {
-	[ -d "$(device "$1")" ] || { echo "Invalid device: $1" >&2; exit 164; }
-}
-booted() {
-	exists "$1"
-	[ "$(cat "$(device "$1")/state")" = Booted ] || { echo "Unable to $command: device is not booted" >&2; exit 149; }
-}
-called() { echo "$*" >>"$state/calls"; }
-
-case $command in
-list)
-	case "$*" in
-	"-j runtimes available")
-		if [ -n "${FAKE_XCRUN_NO_RUNTIMES:-}" ]; then
-			echo '{"runtimes":[]}'
-		else
-			echo '{"runtimes":[{"identifier":"com.apple.CoreSimulator.SimRuntime.iOS-26-0","name":"iOS 26.0"},{"identifier":"com.apple.CoreSimulator.SimRuntime.iOS-27-2-iPhone19-4","name":"iOS 27.2"},{"identifier":"com.apple.CoreSimulator.SimRuntime.iOS-27-2","name":"iOS 27.2"},{"identifier":"com.apple.CoreSimulator.SimRuntime.watchOS-12-0","name":"watchOS 12.0"}]}'
-		fi
-		;;
-	"-j devicetypes")
-		echo '{"devicetypes":[{"identifier":"com.apple.CoreSimulator.SimDeviceType.iPad-Pro-13-inch-M5","name":"iPad Pro 13-inch (M5)"},{"identifier":"com.apple.CoreSimulator.SimDeviceType.iPhone-18-Pro","name":"iPhone 18 Pro"},{"identifier":"com.apple.CoreSimulator.SimDeviceType.iPhone-18-Pro-Max","name":"iPhone 18 Pro Max"},{"identifier":"com.apple.CoreSimulator.SimDeviceType.iPhone-17","name":"iPhone 17"}]}'
-		;;
-	"-j devices")
-		printf '{"devices":{"com.apple.CoreSimulator.SimRuntime.iOS-27-2":['
-		comma=
-		for listed in "$state"/devices/*; do
-			# One deleted meanwhile is not listed.
-			name=$(cat "$listed/name" 2>/dev/null) || continue
-			now=$(cat "$listed/state" 2>/dev/null) || continue
-			printf '%s{"udid":"%s","name":"%s","state":"%s"}' "$comma" "${listed##*/}" "$name" "$now"
-			comma=,
-		done
-		printf ']}}\n'
-		;;
-	*) echo "xcrun simctl list: not here: $*" >&2; exit 2 ;;
-	esac
+case "$*" in
+"simctl list -j devicetypes")
+	echo '{"devicetypes":[{"identifier":"com.apple.CoreSimulator.SimDeviceType.iPad-Pro-13-inch-M5","name":"iPad Pro 13-inch (M5)"},{"identifier":"com.apple.CoreSimulator.SimDeviceType.iPhone-18-Pro","name":"iPhone 18 Pro"},{"identifier":"com.apple.CoreSimulator.SimDeviceType.iPhone-18-Pro-Max","name":"iPhone 18 Pro Max"},{"identifier":"com.apple.CoreSimulator.SimDeviceType.iPhone-17","name":"iPhone 17"}]}'
 	;;
-create)
-	udid=$(uuidgen)
-	mkdir -p "$(device "$udid")/apps"
-	echo Shutdown >"$(device "$udid")/state"
-	echo "$2 $3" >"$(device "$udid")/kind"
-	echo "$1" >"$(device "$udid")/name"
-	touch "$(device "$udid")/apps/com.apple.mobilesafari"
-	called create "$udid"
-	echo "$udid"
+*)
+	echo "xcrun: the stand-in answers only \`simctl list -j devicetypes\`, not: $*" >&2
+	exit 2
 	;;
-bootstatus)
-	# A boot simctl refuses, whatever the device: the real one refuses a device
-	# gone (truefit.toml, the contract of this stand-in).
-	if [ -n "${FAKE_XCRUN_BOOT_FAILS:-}" ]; then
-		echo "Unable to boot device: the stand-in refuses" >&2
-		exit 149
-	fi
-	exists "$1"
-	for other in "$state"/devices/*/booting; do
-		[ -e "$other" ] && called overlap "$1"
-		break
-	done
-	touch "$(device "$1")/booting"
-	called began-boot "$1"
-	if [ -n "${FAKE_XCRUN_BOOTED_WHEN:-}" ]; then
-		while [ ! -e "$FAKE_XCRUN_BOOTED_WHEN" ]; do sleep 0.1; done
-	fi
-	rm -f "$(device "$1")/booting"
-	echo Booted >"$(device "$1")/state"
-	called boot "$1"
-	;;
-getenv)
-	# The real one answers a device shut down too (truefit.toml, the contract
-	# of this stand-in): only `list -j devices` tells its state.
-	exists "$1"
-	[ ! -e "$(device "$1")/silent" ] || { echo "launchd did not answer: $1" >&2; exit 1; }
-	echo "$(device "$1")/data"
-	;;
-listapps)
-	booted "$1"
-	printf '{\n'
-	for app in "$(device "$1")"/apps/*; do
-		[ -e "$app" ] || continue
-		id=${app##*/}
-		printf '    "%s" =     {\n        CFBundleIdentifier = "%s";\n    };\n' "$id" "$id"
-	done
-	printf '}\n'
-	;;
-uninstall)
-	booted "$1"
-	rm -f "$(device "$1")/apps/$2"
-	called uninstall "$1" "$2"
-	;;
-privacy | keychain | ui | status_bar | location | pbcopy)
-	booted "$1"
-	called "$command" "$@"
-	;;
-spawn)
-	booted "$1"
-	[ "$*" = "$1 launchctl kickstart -k user/$(id -u)/com.apple.testmanagerd" ] || { echo "xcrun simctl spawn: not here: $*" >&2; exit 2; }
-	[ ! -e "$(device "$1")/unkillable" ] || { echo "Could not kickstart service: the stand-in refuses" >&2; exit 1; }
-	called spawn "$@"
-	;;
-shutdown)
-	exists "$1"
-	echo Shutdown >"$(device "$1")/state"
-	;;
-delete)
-	exists "$1"
-	rm -rf "$(device "$1")"
-	called delete "$1"
-	;;
-*) echo "xcrun simctl: not here: $command" >&2; exit 2 ;;
 esac

@@ -1,5 +1,7 @@
 # A pool of booted simulators, reset between leases
 
+Superseded by [0024](0024-simulators-leased-from-simhangar.md): the pool moved to simhangar.
+
 The owner decided it (2026-12-05): "keep booted simulators in a pool that gates lease; shut one down after it sits idle", because "the boot is the cost; the run's isolation is kept by resetting the device between leases". Gates had made and deleted a simulator per run. On this host one reading had 232 simulator processes, 22 s old, on 14 of 18 cores, load average 86 to 106.
 
 - **The pool**: `agent-xcode simulator` is its home. `lease` takes an idle device, else one whose holder died, else deletes the idle ones of other kinds, creates and boots one, and hands over none that fails its check. Its state is one file under the user's cache directory, changed under a file lock: two leases at once get two devices.
@@ -21,4 +23,4 @@ A run holds its device alone until its release. It never sees what an earlier ru
 
 The template's `gate.sh`, and so each new app's, and `swift/test.sh` lease and release in their `trap … EXIT`; `agent-xcode doctor` flags a gate on the `booted` simulator or one named by `name=`, and a lease no trap releases.
 
-One booted device stays up to the idle time after the last gate. Of gates that ran at once, one leaves its device: the others boot again. Measured with `cargo test -p agent-xcode --test simulator_device`: 26.7 s with the pool empty, 4.9 s again on the device it left idle.
+One booted device stays up to the idle time after the last gate. A lease took 26.7 s on an empty pool, 4.9 s on the device it left idle.

@@ -1,5 +1,7 @@
 # One simulator pool, read by every version of agent-xcode
 
+Superseded by [0024](0024-simulators-leased-from-simhangar.md): the pool moved to simhangar.
+
 This repo's gates run an agent-xcode not yet released on the pool the installed one leases from (0003). When the newer one first wrote the state `off` (0019), the installed one could not parse the pool's file, and every iOS gate of the user failed at its lease until the next release was installed (2026-12-08).
 
 ## Decision

@@ -1374,11 +1374,7 @@ fn editions_make_an_app_target_per_edition_and_platform_sharing_the_package() {
             "gate.sh runs no {tests}: {gate}"
         );
     }
-    assert_eq!(
-        gate.matches("lease=$(agent-xcode simulator lease").count(),
-        1,
-        "{gate}"
-    );
+    assert_eq!(gate.matches("lease=$(simhangar lease").count(), 1, "{gate}");
     let kit = "Packages/TallyKit/Sources/TallyKit";
     assert!(file(&files, &format!("{kit}/Edition.swift")).contains(
         "public enum Edition: String, CaseIterable, Sendable {\n    case global\n    case cn\n}\n"
