@@ -1,12 +1,12 @@
 {
   "suites": {
     "rust": {
-      "prod_lines": 13580,
-      "test_lines": 12493,
-      "tests": 314,
+      "prod_lines": 12964,
+      "test_lines": 11058,
+      "tests": 281,
       "failures": 0,
       "test_seconds": 0.027,
-      "covered_lines": 8435,
+      "covered_lines": 7953,
       "uncovered_lines": 7
     }
   },
@@ -31,33 +31,6 @@
       "test": "agent-xcode-doctor::tests::a_repository_with_no_project_drifts_from_project",
       "hash": "348383b59e1c8b4a",
       "reason": "The only test of a repository with no project: it asserts the project and render_gate findings; the binary test over its lines asserts only that no gate_resource finding is made, through a spawned process on other files"
-    },
-    {
-      "suite": "rust",
-      "test": "agent-xcode::simulator_device::a_release_takes_away_the_app_the_keychain_item_and_the_grant_its_lease_left",
-      "kind": "slow-test",
-      "hash": "cf4df5f26496690d",
-      "seconds": 2.6630000000000003,
-      "suite_seconds": 27.037,
-      "reason": "Its time is the real device's: about 24 real xcrun simctl processes of 0.11 to 0.18s CPU each are nearly all of it (the lease, the app, grant and certificate put on the device, the release's reset, and what the device then holds). Only a real simulator shows that the reset takes them away; the pool's logic is held on a stand-in xcrun by tests/simulator.rs."
-    },
-    {
-      "suite": "rust",
-      "test": "agent-xcode::simulator::a_booting_lease_killed_does_not_block_the_next",
-      "hash": "e34a13f2c145de3a",
-      "reason": "It kills a lease mid-boot while its holder lives and asserts the pool deletes that device and creates another for the next lease; the idle-device test it was set against keeps every lease alive, so folding the kill in would change what that test sees of the pool."
-    },
-    {
-      "suite": "rust",
-      "test": "agent-xcode::simulator::a_lease_leaves_a_device_in_a_state_it_does_not_know_as_it_is",
-      "hash": "df351a8b026841c0",
-      "reason": "It seeds the pool with a device in a state this agent-xcode does not know and asserts it is left as it is; the two-leases test starts from an empty pool and asserts status lists exactly its two devices, which a seeded device would break."
-    },
-    {
-      "suite": "rust",
-      "test": "agent-xcode::simulator::a_boot_slower_than_its_bound_is_refused_naming_the_boot",
-      "hash": "89fec4ef71571cbd",
-      "reason": "Its stand-in's boot never ends (FAKE_XCRUN_BOOTED_WHEN unset), the failed-boot test's refuses at once (FAKE_XCRUN_BOOT_FAILS): one lease cannot run under both, and each asserts its own message and delete count."
     },
     {
       "suite": "rust",
@@ -124,12 +97,6 @@
       "test": "agent-xcode-skeleton::tests::every_app_target_builds_its_icon",
       "hash": "aee4c566afb48d37",
       "reason": "It asserts the icon's files and that each app target (1, 1, 2 by platform) names Apps/Icon and AppIcon in project.yml; the each-choice test asserts no such line. Milliseconds of plan per row: a merge saves nothing."
-    },
-    {
-      "suite": "rust",
-      "test": "agent-xcode-skeleton::tests::editions_make_an_app_target_per_edition_and_platform_sharing_the_package",
-      "hash": "b1c122805a322044",
-      "reason": "It asserts the project's targets, schemes, gate and package per edition; the readme test asserts only README's scheme names. Same request, but a merge would join two unrelated documents' checks for microseconds."
     },
     {
       "suite": "rust",
@@ -292,12 +259,6 @@
     },
     {
       "suite": "rust",
-      "test": "agent-xcode::binary::a_new_app_s_gate_fails_on_a_changed_screen_no_commit_describes",
-      "hash": "ce2e8b1786529499",
-      "reason": "Its assertions (Screen-Change trailers printed, misplaced commits named, silence when described, one line when lightbox is absent, refused or unreadable) map to none in a_new_app_s_gate_fails_on_a_refused_lease_and_prints_what_it_answered, which checks only the refused lease; each case runs its own stubbed gate, so a merge pays no setup once and would only hide which behaviour failed."
-    },
-    {
-      "suite": "rust",
       "test": "agent-xcode-skeleton::push::tests::with_support_a_notification_opens_the_inbox_and_feedback_asks",
       "hash": "9761fdf4e43d4f46",
       "reason": "Its inbox and feedback assertions are push-with-support's; the doctor test it runs under asserts no generated push file: each asserts the template text its own feature writes, which the other test, made with other choices, asserts none of."
@@ -418,78 +379,6 @@
     },
     {
       "suite": "rust",
-      "test": "agent-xcode-core::pool::tests::a_device_a_command_works_on_stays_its_own_when_the_holder_dies",
-      "hash": "287b01db5913f3e6",
-      "reason": "The pure pool's decisions step by step: releasing to the command, settle keeping it, the next lease creating, the command's release, holders; the binary test spawns agent-xcode on the stand-in xcrun and asserts only the effect seen through it; a deleted lost device"
-    },
-    {
-      "suite": "rust",
-      "test": "agent-xcode-core::pool::tests::a_device_booting_for_a_dead_holder_is_dropped",
-      "hash": "a059b966572597ed",
-      "reason": "Asserts a booting device stays while its holder lives and drops once it is dead, at the pool; the binary test spawns agent-xcode on the stand-in xcrun and asserts only the effect seen through it; the killed lease's device deleted, not that a live holder's stays"
-    },
-    {
-      "suite": "rust",
-      "test": "agent-xcode-core::pool::tests::a_device_released_off_is_kept_shut_down_and_booted_again_by_a_lease_of_its_kind",
-      "hash": "5c3eeb0f89de59c1",
-      "reason": "Asserts the Off state, which device each lease boots or creates and which is dropped, by udid; the binary test spawns agent-xcode on the stand-in xcrun and asserts only the effect seen through it; the device shut down and booted again"
-    },
-    {
-      "suite": "rust",
-      "test": "agent-xcode-core::pool::tests::of_the_devices_dead_holders_leave_one_stays",
-      "hash": "7e700ae8298c2c2a",
-      "reason": "Asserts settle drops Max and Pad and keeps the likely Phone; the binary test spawns agent-xcode on the stand-in xcrun and asserts only the effect seen through it; a device of a lease kept when its gate dies, not which one of several stays"
-    },
-    {
-      "suite": "rust",
-      "test": "agent-xcode-core::pool::tests::creating_a_device_drops_the_free_ones_of_other_kinds_and_no_leased_one",
-      "hash": "e84ef8e7766459c8",
-      "reason": "Asserts a booting device is never dropped when another kind is created; the released-off test has no booting device"
-    },
-    {
-      "suite": "rust",
-      "test": "agent-xcode-core::pool::tests::of_three_devices_of_the_likely_kind_released_one_stays",
-      "hash": "0f0d1534a56b71b2",
-      "reason": "Asserts each release drops the previously freed device of the likely kind, in order; the creating test asserts other kinds dropped on a create"
-    },
-    {
-      "suite": "rust",
-      "test": "agent-xcode-core::pool::tests::of_three_types_released_in_any_order_only_the_likely_one_stays",
-      "hash": "27a5b9c26e3425c3",
-      "reason": "Asserts the likely kind stays whatever order the three types are released in, one free at each step; the binary test spawns agent-xcode on the stand-in xcrun and asserts only the effect seen through it; one lost device deleted"
-    },
-    {
-      "suite": "rust",
-      "test": "agent-xcode-core::pool::tests::only_a_device_the_pool_named_and_does_not_hold_is_lost",
-      "hash": "3393e4c6ebadcea1",
-      "reason": "Asserts which listed names count as lost (the holder's pid parsed, others' names ignored); the binary test spawns agent-xcode on the stand-in xcrun and asserts only the effect seen through it; one lost device deleted, none of the names that must not be"
-    },
-    {
-      "suite": "rust",
-      "test": "agent-xcode-core::pool::tests::only_a_leased_device_is_released",
-      "hash": "da1e9742ad912827",
-      "reason": "Asserts releasing a device not held, or one already released, answers None; the two-leases test asserts only the release of a held one"
-    },
-    {
-      "suite": "rust",
-      "test": "agent-xcode-core::pool::tests::with_none_of_the_likely_kind_the_last_one_freed_stays",
-      "hash": "05273ebc19a485c8",
-      "reason": "Asserts the last freed stays when no free device is of the likely kind; the likely-kind test always has one"
-    },
-    {
-      "suite": "rust",
-      "test": "agent-xcode-core::pool::tests::two_leases_at_once_create_two_devices_and_a_released_one_is_leased_again",
-      "hash": "cd1c6c61579cb6e4",
-      "reason": "Asserts two leases at once each create, a released one is leased Ready, and another runtime creates; the binary test spawns agent-xcode on the stand-in xcrun and asserts only the effect seen through it; the lease taking an idle device while another boots"
-    },
-    {
-      "suite": "rust",
-      "test": "agent-xcode-core::pool::tests::a_dead_holders_lease_is_reset_then_leased_again",
-      "hash": "37d60530136669c2",
-      "reason": "Asserts the dead holder's lease turns Stale, holders empties and the next lease is a Reset naming its apps; the binary test spawns agent-xcode on the stand-in xcrun and asserts only the effect seen through it; a device of a lease kept when its gate dies"
-    },
-    {
-      "suite": "rust",
       "test": "agent-xcode-skeleton::store::tests::a_change_names_the_storefronts_offered_on_a_tie_and_none_or_every_one_in_words",
       "hash": "557ad00e60e74619",
       "reason": "Asserts the change's was and now words for every storefront, offered on a tie or none; the binary test pushes other storefront sets through a spawned binary and curl stand-in"
@@ -568,18 +457,6 @@
     },
     {
       "suite": "rust",
-      "test": "agent-xcode::binary::a_new_app_s_gate_stops_on_a_truefit_without_check_naming_the_upgrade",
-      "hash": "6524166513adbeb6",
-      "reason": "Each row runs the gate on another truefit: too old or absent stops it naming the upgrade, new enough builds. The refused-lease test runs one new truefit and stops at the lease, so it asserts none of these rows, and a merge would still run the gate once a row."
-    },
-    {
-      "suite": "rust",
-      "test": "agent-xcode::binary::a_new_app_s_gate_says_what_failed_when_no_failed_test_is_recorded",
-      "hash": "2e4508f4ba2a6d92",
-      "reason": "Each of its three runs gives the gate another failed result bundle and asserts what it prints of it: the failed test, what else the bundle holds, why it is unread. The refused-lease test stops before any build, so it maps none, and a merge would save no gate run."
-    },
-    {
-      "suite": "rust",
       "test": "agent-xcode::binary::a_gate_holding_only_the_host_nothing_or_no_toml_is_no_resource_finding",
       "hash": "96406c4d37dc8478",
       "reason": "It runs doctor beside a factorium that declares no resource, on three factorium.toml that must name none, and asserts no gate_resource finding; the execute-bits test has no factorium and no factorium.toml and asserts gate_executable. One repository cannot hold the three files."
@@ -595,12 +472,6 @@
       "test": "agent-xcode::binary::add_store_writes_the_store_once",
       "hash": "3634fad2d4ab7d8f",
       "reason": "It adds store to an app with none, and asserts the files, the record, the staging, and that a second add writes nothing; the l10n test starts from an app recording store and asserts the catalog and bad_languages. Folded together the same four runs remain, and a failed store add would fail the l10n assertions with it."
-    },
-    {
-      "suite": "rust",
-      "test": "agent-xcode::binary::a_new_app_s_gate_passes_on_a_refused_release_and_prints_what_it_answered",
-      "hash": "d99aca40cbd1b756",
-      "reason": "Its release is refused after a green run, and it asserts the gate stays green and prints the answer; the refused-lease test stops before the build and asserts red. One gate run cannot do both."
     },
     {
       "suite": "rust",
@@ -896,15 +767,6 @@
     },
     {
       "suite": "rust",
-      "file": "crates/agent-xcode-service/src/simulator.rs",
-      "start": 466,
-      "end": 471,
-      "function": "unwritable",
-      "hash": "0db1bdaa68795c4e",
-      "reason": "The fault of the pool's lock or file failing to be made, locked or written under the user's cache directory: reached only when the real directory XDG_CACHE_HOME (or ~/Library/Caches) names cannot be written. simulator() reads that directory from the process's environment and has no seam for it, so a test can choose it only by spawning the binary (as tests/simulator.rs does) or by setting the environment of the whole test process, which races every other test of the crate."
-    },
-    {
-      "suite": "rust",
       "file": "crates/agent-xcode-service/src/store.rs",
       "start": 306,
       "end": 311,
@@ -929,15 +791,6 @@
       "function": "Signing::export (closure)",
       "hash": "18a52c202389c0cb",
       "reason": "The refusal when ExportOptions.plist cannot be written into the signing's key directory: export is a method of Signing, which exists only once security has made the temporary keychain and whose drop rewrites the user's keychain search list, so no fast test can hold one. release::export_options, the plist's contents, has fast tests in the skeleton."
-    },
-    {
-      "suite": "rust",
-      "file": "crates/agent-xcode-service/src/simulator.rs",
-      "start": 106,
-      "end": 110,
-      "function": "lease (closure)",
-      "hash": "5e75465443df1113",
-      "reason": "Reached only after simctl booted a real device and the pool lost it meanwhile: a race of the real host; the decision itself, pool.leased answering false, is agent-xcode-core's and tested there"
     },
     {
       "suite": "rust",
@@ -1001,8 +854,8 @@
   ],
   "measured": {
     "rust": {
-      "uncovered_lines": 361,
-      "test_seconds": 62.846
+      "uncovered_lines": 331,
+      "test_seconds": 34.519
     }
   }
 }

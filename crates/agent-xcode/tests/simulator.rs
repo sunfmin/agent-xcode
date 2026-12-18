@@ -116,6 +116,24 @@ fn a_refusal_is_simhangar_s_with_its_message_and_fix() {
 }
 
 #[test]
+fn an_unknown_need_is_a_usage_and_a_failed_exit_a_refusal_without_its_error() {
+    let dir = Scratch::new("simulator-usage");
+    let bin = stub(
+        &dir,
+        r#"echo '{"error":"x","faults":[{"code":"unknown_need","message":"no need wifi","fix":"name one of simhangar help needs"}]}'; exit 2"#,
+    );
+    let (answer, code, _) = simulator(&dir, &bin, &["lease", "--needs", "wifi"]);
+    assert_ne!(code, 0, "{answer}");
+    assert!(answer.contains(r#""code":"usage""#), "{answer}");
+    // A simhangar that ends failed is refused even when its JSON names no
+    // error.
+    let bin = stub(&dir, "echo '{}'; exit 1");
+    let (answer, code, _) = simulator(&dir, &bin, &["status"]);
+    assert_eq!(code, 1, "{answer}");
+    assert!(answer.contains(r#""code":"simulator_failed""#), "{answer}");
+}
+
+#[test]
 fn without_simhangar_it_is_refused_naming_its_install() {
     let dir = Scratch::new("simulator-missing");
     let (answer, code, _) = simulator(&dir, &dir, &["status"]);
