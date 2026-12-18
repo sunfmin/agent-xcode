@@ -1,0 +1,27 @@
+{
+  "tree": "63fbb9c243abbac024ca1df1035f24d011d20dee+d1fba762150c532c",
+  "picker": "codex:01a289d6-e1ee-7590-8529-44ecc1a2e3dc:default",
+  "author": "claude-code:a4da78d9-d7dd-5294-a6c3-9b6160dbee82:opus",
+  "picks": {
+    "rust": [
+      {
+        "name": "crates/agent-xcode-service/src/simhangar.rs:14:5: replace run -> Result<serde_json::Value, Fault> with Ok(Default::default())",
+        "why": "The new test calls answered directly, so it can pass even if run skips launching simhangar and returns JSON null.",
+        "outcome": "killed",
+        "first_outcome": "killed"
+      },
+      {
+        "name": "crates/agent-xcode-service/src/simctl.rs:26:5: replace device_type -> Result<Option<String>, String> with Ok(None)",
+        "why": "The new test calls listed directly, leaving device_type's forwarding of listing errors and selection of the first matching identifier to existing tests.",
+        "outcome": "killed",
+        "first_outcome": "killed"
+      }
+    ]
+  },
+  "removed_tests": {
+    "rust": [
+      "crates/agent-xcode-doctor/src/tests.rs:699: a_lease_no_trap_releases_drifts"
+    ]
+  },
+  "added_lines": 75
+}
