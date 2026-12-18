@@ -592,6 +592,12 @@
       "test": "agent-xcode::binary::version_answers_the_release_it_was_built_as",
       "hash": "14c8b1c971a792c3",
       "reason": "asserts --version prints the release it was built as; nothing else asserts it"
+    },
+    {
+      "suite": "rust",
+      "test": "agent-xcode-skeleton::purchase::tests::an_ios_app_with_purchase_leases_its_simulator_with_storekit_on",
+      "hash": "6ebb662f96be4103",
+      "reason": "asserts the gate of an iOS app with purchase leases --needs storekit and one without names none; add_purchase_writes_what_new_writes asserts what add writes against new, on an ios,macos app, and nothing of gate.sh: a merge would check two behaviours in one test"
     }
   ],
   "kept_files": [
