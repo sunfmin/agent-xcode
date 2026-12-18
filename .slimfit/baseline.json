@@ -776,6 +776,14 @@
       "commits_90d": 7,
       "commits_total": 7,
       "reason": "Deep already: Gate::of reads gate.sh and every script it reaches once, continued lines joined and comments dropped, and each gate rule (render_gate, gate_isolation, gate_signing, gate_executable, snapshot_record, truefit_check) is one function of that Gate that lib calls; tests reach it only through the crate's doctor. Its churn is rules added as the skeleton's gate changed (simhangar leases, truefit check), each in its own function; splitting it would spread one reading of the gate over modules."
+    },
+    {
+      "suite": "rust",
+      "file": "crates/agent-xcode-service/src/doctor.rs",
+      "prod_lines": 154,
+      "commits_90d": 12,
+      "commits_total": 12,
+      "reason": "The thin effect layer of doctor and next: it lists the repository's files through git, reads their text and bits, asks the host the two questions it alone can (factorium's resources, xcodebuild's Metal Toolchain), and hands everything to agent_xcode_doctor's pure judge. Two entry points over one judged(); its churn was the host questions added, each a function of its own. Nothing shallow to fold."
     }
   ],
   "kept_spans": [
