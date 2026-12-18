@@ -668,31 +668,28 @@ fn a_gate_on_the_booted_simulator_drifts_and_one_that_leases_does_not() {
     assert!(gate.contains("simhangar lease --holder $$"), "{gate}");
     assert_eq!(drifts(&app()), vec![]);
     // Only `simhangar release` releases a lease: a trap that shuts the
-    // device down leaves it leased, and the lease drifts.
-    let gone = gate.replace("simhangar release", "xcrun simctl shutdown");
-    let lease = gone
-        .lines()
-        .position(|line| line.starts_with("lease=$(simhangar lease"))
-        .unwrap();
-    assert_eq!(
-        drifts(&with(app(), "gate.sh", &gone)),
-        vec![drift(Rule::GateIsolation, "gate.sh", Some(lease + 1))]
-    );
-    // A gate with no trap at all leaves its lease leased too.
+    // device down, or no trap at all, leaves it leased, and the lease drifts.
     let trap = gate
         .lines()
         .find(|line| line.starts_with("trap ") && line.contains("simhangar release"))
         .unwrap();
-    let untrapped = gate.replace(&format!("{trap}\n"), "");
-    let lease = untrapped
-        .lines()
-        .position(|line| line.starts_with("lease=$(simhangar lease"))
-        .unwrap();
-    assert_eq!(
-        drifts(&with(app(), "gate.sh", &untrapped)),
-        vec![drift(Rule::GateIsolation, "gate.sh", Some(lease + 1))],
-        "no trap"
-    );
+    for (case, unreleased) in [
+        (
+            "shut down",
+            gate.replace("simhangar release", "xcrun simctl shutdown"),
+        ),
+        ("no trap", gate.replace(&format!("{trap}\n"), "")),
+    ] {
+        let lease = unreleased
+            .lines()
+            .position(|line| line.starts_with("lease=$(simhangar lease"))
+            .unwrap();
+        assert_eq!(
+            drifts(&with(app(), "gate.sh", &unreleased)),
+            vec![drift(Rule::GateIsolation, "gate.sh", Some(lease + 1))],
+            "{case}"
+        );
+    }
     let line = gate.lines().count() + 1;
     for booted in [
         "xcrun simctl install booted build/Tally.app",

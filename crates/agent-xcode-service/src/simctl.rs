@@ -5,16 +5,6 @@
 use std::io;
 use std::process::{Command, Output, Stdio};
 
-/// `xcrun simctl list -j devicetypes`, read as JSON: what it said when it
-/// failed.
-fn device_types() -> Result<serde_json::Value, String> {
-    let output = Command::new("xcrun")
-        .args(["simctl", "list", "-j", "devicetypes"])
-        .stdin(Stdio::null())
-        .output();
-    listed(output)
-}
-
 /// The JSON `xcrun simctl list -j devicetypes` printed, run as `output`:
 /// what it said when it failed.
 fn listed(output: io::Result<Output>) -> Result<serde_json::Value, String> {
@@ -33,7 +23,12 @@ fn listed(output: io::Result<Output>) -> Result<serde_json::Value, String> {
 /// The first device type `simctl` lists whose name holds `named`: the
 /// newest of its kind, since it lists them newest first.
 pub(crate) fn device_type(named: &str) -> Result<Option<String>, String> {
-    let listed = device_types()?;
+    let listed = listed(
+        Command::new("xcrun")
+            .args(["simctl", "list", "-j", "devicetypes"])
+            .stdin(Stdio::null())
+            .output(),
+    )?;
     let types = listed["devicetypes"]
         .as_array()
         .cloned()
