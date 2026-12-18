@@ -7,15 +7,19 @@ use crate::{File, base, privacy::pins, vendored};
 /// first `Package.resolved` pinning a package that compiles its own Metal
 /// (MLX's kernels); none vendored.
 pub fn metal(files: &[File]) -> Option<&str> {
-    let files = || files.iter().filter(|file| !vendored(&file.path));
-    let pins_mlx = |file: &&File| {
-        base(&file.path) == "Package.resolved"
-            && pins(file.text.as_deref().unwrap_or_default())
-                .iter()
-                .any(|pin| pin.identity == "mlx-swift")
-    };
-    files()
-        .find(|file| file.path.ends_with(".metal"))
-        .or_else(|| files().find(pins_mlx))
-        .map(|file| file.path.as_str())
+    let kept = files.iter().filter(|file| !vendored(&file.path));
+    let mut pinned = None;
+    for file in kept {
+        if file.path.ends_with(".metal") {
+            return Some(&file.path);
+        }
+        let text = file.text.as_deref().unwrap_or_default();
+        if pinned.is_none()
+            && base(&file.path) == "Package.resolved"
+            && pins(text).iter().any(|pin| pin.identity == "mlx-swift")
+        {
+            pinned = Some(file.path.as_str());
+        }
+    }
+    pinned
 }
