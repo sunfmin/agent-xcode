@@ -6,14 +6,14 @@
 //! repository has a `factorium.toml` whose gate holds a resource, the
 //! factorium question that changes nothing (`resources`); and, where it
 //! builds Metal, `xcodebuild -showComponent MetalToolchain`, which
-//! changes nothing either (`metal`).
+//! changes nothing either.
 
 use std::{fs, path::Path, process::Command};
 
 use agent_xcode_core::{Answer, BINARY, Doctor, Drift, Next, Rule, Tasks, VERSION};
 use agent_xcode_doctor::{File, Judged, doctor as judge, reads, tasks};
 
-use crate::{metal, repository, resources, walk::walk};
+use crate::{repository, resources, walk::walk};
 
 /// A file past this many bytes is listed, its text not read: no file a rule
 /// reads is near it.
@@ -93,17 +93,26 @@ fn judged(dir: Option<&str>) -> Result<Judged, Answer> {
     Ok(judged)
 }
 
-/// The Metal Toolchain this host's Xcode has not installed, where the
-/// repository builds Metal: a Metal source, or a package that compiles some.
+/// The Metal Toolchain this host's Xcode has not installed (an Xcode update
+/// can leave it so), where the repository builds Metal: none where
+/// `xcodebuild` is not on the `PATH` or names no `Status:` of it.
 fn metal_toolchain(files: &[File]) -> Option<Drift> {
     let file = agent_xcode_doctor::metal(files)?;
-    let (finding, fix) = metal::missing()?;
-    Some(Drift {
+    let asked = Command::new("xcodebuild")
+        .args(["-showComponent", "MetalToolchain"])
+        .output()
+        .ok()?;
+    let answer = String::from_utf8_lossy(&asked.stdout);
+    let status = answer
+        .lines()
+        .find_map(|line| line.trim().strip_prefix("Status:"))?
+        .trim();
+    (status != "installed").then(|| Drift {
         rule: Rule::MetalToolchain,
         file: String::from(file),
         line: None,
-        finding,
-        fix,
+        finding: format!("`xcodebuild -showComponent MetalToolchain` answers `Status: {status}` on this host, so every build of the Metal the app compiles fails 'missing Metal Toolchain'"),
+        fix: String::from("download it (about 0.9 GB, no sudo): `xcodebuild -downloadComponent MetalToolchain`; then `xcrun metal --version` answers"),
     })
 }
 
