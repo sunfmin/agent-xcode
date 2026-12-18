@@ -4,7 +4,9 @@
 //! `agent-xcode next` answers the same judgement as tasks.
 //! It writes nothing and runs nothing but `git ls-files` and, where the
 //! repository has a `factorium.toml` whose gate holds a resource, the
-//! factorium question that changes nothing (`resources`).
+//! factorium question that changes nothing (`resources`); and, where it
+//! builds Metal, `xcodebuild -showComponent MetalToolchain`, which
+//! changes nothing either.
 
 use std::{fs, path::Path, process::Command};
 
@@ -85,9 +87,33 @@ fn judged(dir: Option<&str>) -> Result<Judged, Answer> {
         .collect::<Vec<_>>();
     let mut judged = judge(&files);
     judged.findings.extend(undeclared(&dir));
+    judged.findings.extend(metal_toolchain(&files));
     // Stable: the doctor's own order of files and lines holds within a rule.
     judged.findings.sort_by_key(|drift| drift.rule);
     Ok(judged)
+}
+
+/// The Metal Toolchain this host's Xcode has not installed (an Xcode update
+/// can leave it so), where the repository builds Metal: none where
+/// `xcodebuild` is not on the `PATH` or names no `Status:` of it.
+fn metal_toolchain(files: &[File]) -> Option<Drift> {
+    let file = agent_xcode_doctor::metal(files)?;
+    let asked = Command::new("xcodebuild")
+        .args(["-showComponent", "MetalToolchain"])
+        .output()
+        .ok()?;
+    let answer = String::from_utf8_lossy(&asked.stdout);
+    let status = answer
+        .lines()
+        .find_map(|line| line.trim().strip_prefix("Status:"))?
+        .trim();
+    (status != "installed").then(|| Drift {
+        rule: Rule::MetalToolchain,
+        file: String::from(file),
+        line: None,
+        finding: format!("`xcodebuild -showComponent MetalToolchain` answers `Status: {status}` on this host, so every build of the Metal the app compiles fails 'missing Metal Toolchain'"),
+        fix: String::from("download it (about 0.9 GB, no sudo): `xcodebuild -downloadComponent MetalToolchain`; then `xcrun metal --version` answers"),
+    })
 }
 
 /// Each resource the gate of the repository's `factorium.toml` holds that

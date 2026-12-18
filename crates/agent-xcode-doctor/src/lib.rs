@@ -23,6 +23,7 @@ use yaml_rust2::{Yaml, YamlLoader};
 mod committed;
 mod dependency;
 mod gate;
+mod metal;
 mod privacy;
 mod project;
 mod settings;
@@ -32,6 +33,7 @@ mod telemetry;
 mod tests;
 mod written;
 
+pub use metal::metal;
 use project::{Project, projects};
 
 /// A file of the repository: its path there, `/`-separated; its text when

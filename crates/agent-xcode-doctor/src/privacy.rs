@@ -309,13 +309,13 @@ fn line_with(text: &str, part: &str) -> Option<usize> {
 }
 
 /// A package `Package.resolved` pins: its identity and its URL.
-struct Pin {
-    identity: String,
+pub(crate) struct Pin {
+    pub(crate) identity: String,
     url: String,
 }
 
 /// The pins of the `Package.resolved` `text`, of its format 1, 2 or 3.
-fn pins(text: &str) -> Vec<Pin> {
+pub(crate) fn pins(text: &str) -> Vec<Pin> {
     let Ok(resolved) = serde_json::from_str::<Value>(text) else {
         return Vec::new();
     };
