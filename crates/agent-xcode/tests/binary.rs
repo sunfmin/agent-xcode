@@ -52,6 +52,22 @@ fn an_unknown_argument_is_refused_with_its_fix_and_exits_2() {
     );
 }
 
+/// The pool is simhangar's, and its pass-through went once no gate ran it
+/// (docs/adr/0024-simulators-leased-from-simhangar.md).
+#[test]
+fn simulator_is_no_command() {
+    let (answer, code) = run(binary(&["simulator", "status"]));
+    assert_eq!((code, &answer["faults"][0]["code"]), (2, &"usage".into()));
+    let help = binary(&["--help"]).output().unwrap();
+    let help = String::from_utf8(help.stdout).unwrap();
+    assert!(
+        !help
+            .lines()
+            .any(|line| line.trim_start().starts_with("simulator")),
+        "{help}"
+    );
+}
+
 /// The command that rewrites `skills/agent-xcode/SKILL.md` from the binary.
 const REWRITE: &str = "AGENT_XCODE_SKILL=write cargo test -p agent-xcode --test binary";
 
@@ -1414,17 +1430,17 @@ fn host(root: &std::path::Path, declared: Option<&str>) -> std::path::PathBuf {
     bin
 }
 
-/// Whether `findings` name the resource ios-simulator undeclared.
+/// Whether `findings` name the resource simhangar undeclared.
 fn undeclared(findings: &serde_json::Value) -> bool {
     findings.as_array().unwrap().iter().any(|finding| {
         finding["finding"]
             .as_str()
             .unwrap()
-            .contains("declares no resource ios-simulator")
+            .contains("declares no resource simhangar")
             && finding["fix"].as_str().unwrap().contains(concat!(
                 "`factor",
-                "ium settings --resource ios-simulator --slots 1",
-                " --note \"the iOS simulator the app's render tests run on\"`"
+                "ium settings --resource simhangar --slots <the limit `simhangar limit` answers>",
+                " --note \"the iOS simulators of simhangar's pool the app's render tests run on\"`"
             ))
     })
 }
@@ -1494,7 +1510,7 @@ fn dry_run_on_no_path(answer: &serde_json::Value, code: i32, dir: &std::path::Pa
 #[test]
 fn new_and_doctor_name_a_resource_the_gate_holds_that_the_hosts_factorium_declares_not_and_a_dry_run_writes_nothing()
  {
-    let declared = r#"{"ios-simulator": {"slots": 1}}"#;
+    let declared = r#"{"simhangar": {"slots": 8}}"#;
     let mut found = Vec::new();
     for (case, answer) in [
         ("none", None),
@@ -1524,7 +1540,7 @@ fn new_and_doctor_name_a_resource_the_gate_holds_that_the_hosts_factorium_declar
         std::fs::create_dir_all(&app).unwrap();
         std::fs::write(
             app.join("factorium.toml"),
-            "[gate]\nfast = \"./gate.sh\"\nresources = [\"ios-simulator\"]\n",
+            "[gate]\nfast = \"./gate.sh\"\nresources = [\"simhangar\"]\n",
         )
         .unwrap();
         let mut doctor = binary(&["doctor", "--dir", app.to_str().unwrap()]);

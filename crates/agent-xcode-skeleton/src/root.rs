@@ -14,7 +14,7 @@ pub fn needs(new: &New, place: &str) -> Vec<Finding> {
     let name = &new.name;
     let (ios, _) = crate::platforms(&new.platforms, &mut Vec::new());
     let simulator = if ios {
-        ", `resources` hold `\"ios-simulator\"`, the device the app's gate runs its iOS render tests on,"
+        ", `resources` hold `\"simhangar\"`, the pool of simulators the app's gate leases its iOS render tests' device from,"
     } else {
         ""
     };

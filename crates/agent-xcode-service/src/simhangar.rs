@@ -43,7 +43,6 @@ fn refused(line: &str, answer: &serde_json::Value) -> Fault {
     let code = match fault["code"].as_str() {
         Some("usage" | "unknown_need") => Refusal::Usage,
         Some("no_simulator") => Refusal::NoSimulator,
-        Some("not_leased") => Refusal::NotLeased,
         _ => Refusal::SimulatorFailed,
     };
     Fault {

@@ -24,7 +24,7 @@
 # commit this binary was built from, which may not be pushed yet, and its
 # `agent-xcode doctor` is the binary built here. Each app's gate leases its
 # simulator from simhangar's pool and releases it reset, under the caller's
-# ios-simulator resource. An app
+# simhangar resource. An app
 # `--with l10n` is made in three languages (its tests every key translated
 # into each and no view writing words as a literal, its render rows one per
 # language); `--with store`, its tests a round trip through a file and one in

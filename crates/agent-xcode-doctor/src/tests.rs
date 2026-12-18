@@ -667,12 +667,17 @@ fn a_gate_on_the_booted_simulator_drifts_and_one_that_leases_does_not() {
     let gate = text(&app(), "gate.sh");
     assert!(gate.contains("simhangar lease --holder $$"), "{gate}");
     assert_eq!(drifts(&app()), vec![]);
-    // A gate that still leases through `agent-xcode simulator`, which
-    // passes to simhangar, leases all the same.
-    let passed = gate
-        .replace("simhangar lease", "agent-xcode simulator lease")
-        .replace("simhangar release", "agent-xcode simulator release");
-    assert_eq!(drifts(&with(app(), "gate.sh", &passed)), vec![]);
+    // Only `simhangar release` releases a lease: a trap that shuts the
+    // device down leaves it leased, and the lease drifts.
+    let gone = gate.replace("simhangar release", "xcrun simctl shutdown");
+    let lease = gone
+        .lines()
+        .position(|line| line.starts_with("lease=$(simhangar lease"))
+        .unwrap();
+    assert_eq!(
+        drifts(&with(app(), "gate.sh", &gone)),
+        vec![drift(Rule::GateIsolation, "gate.sh", Some(lease + 1))]
+    );
     let line = gate.lines().count() + 1;
     for booted in [
         "xcrun simctl install booted build/Tally.app",

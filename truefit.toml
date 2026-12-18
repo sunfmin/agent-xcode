@@ -336,7 +336,14 @@ check = ["test in_repo_writes_none_of_what_the_root_keeps_and_its_gate_runs_alon
 name = "simulators-are-simhangar-s"
 says = "**Every simulator agent-xcode's gates run on is simhangar's**"
 source = "docs/adr/0024-simulators-leased-from-simhangar.md:9"
-check = ["test a_gate_on_the_booted_simulator_drifts_and_one_that_leases_does_not", "test shots_run_the_test_on_a_leased_newest_pro_max_and_leave_it_shut_down", "test a_lease_answers_the_udid_alone_leased_to_its_caller_with_each_need"]
+check = ["test a_gate_on_the_booted_simulator_drifts_and_one_that_leases_does_not", "test shots_run_the_test_on_a_leased_newest_pro_max_and_leave_it_shut_down"]
+
+[[promise]]
+name = "doctor-takes-only-simhangar-s-lease"
+says = "**doctor takes a lease only by `simhangar lease`**"
+source = "docs/adr/0025-the-pass-through-gone-the-gates-hold-simhangar.md:8"
+check = ["test a_gate_on_the_booted_simulator_drifts_and_one_that_leases_does_not", "test a_lease_no_trap_releases_drifts"]
+why = "doctor reads the gate's text, one line at a time: which command leases and which trap releases are words in a file, nothing that runs at once or in an order"
 
 [[promise]]
 name = "old-truefit-stops-the-gate"

@@ -1,0 +1,6 @@
+{
+  "mark": "not",
+  "sentence": "On 2026-12-18 `git grep -n \"agent-xcode simulator\"` at the proving branch of every checkout on the host's list found none outside agent-xcode, the four gates that ran it having moved to `simhangar lease`. The owner then asked, besides, that agent-xcode's gates hold factorium's resource `simhangar` in place of `ios-simulator`, with as many slots as simhangar's limit, after which `ios-simulator` leaves the host.",
+  "source": "docs/adr/0025-the-pass-through-gone-the-gates-hold-simhangar.md:3",
+  "why": "the context of the decision: what a grep found on one day and what the owner asked, no behaviour of agent-xcode"
+}

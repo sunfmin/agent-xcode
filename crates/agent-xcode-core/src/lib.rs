@@ -25,7 +25,7 @@ pub const VERSION: &str = match option_env!("AGENT_XCODE_RELEASE") {
 /// The skeleton's version, recorded in each new app's `agent-xcode.toml`
 /// and in the header of each file that is the skeleton's: raised whenever a
 /// template changes what a new app gets.
-pub const SKELETON: u32 = 40;
+pub const SKELETON: u32 = 41;
 
 /// The oldest skeleton an app may be at and still pass `doctor`: a file of
 /// a skeleton from this one up to [`SKELETON`] is debt, answered on stderr
@@ -95,8 +95,6 @@ pub enum Request {
     Telemetry(Telemetry),
     /// `agent-xcode release`.
     Release(Release),
-    /// `agent-xcode simulator`.
-    Simulator(Simulator),
     /// `agent-xcode store`.
     Store(Store),
 }
@@ -146,62 +144,6 @@ pub struct Release {
     pub dir: Option<String>,
     /// Archive and export, upload nothing.
     pub dry_run: bool,
-}
-
-/// What `agent-xcode simulator` was asked for: one action on simhangar's
-/// pool, which it passes through (`simhangar --help`), answering as its own
-/// pool did, for the gates that still call it.
-#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
-#[serde(tag = "verb", rename_all = "snake_case")]
-pub enum Simulator {
-    /// `simulator lease`: a booted device of `runtime` and `device_type`,
-    /// simhangar's default when not given, with the services of each of
-    /// `needs` on, leased to `holder`, the process that called it when not
-    /// given; a boot bounded by `boot_within` seconds, simhangar's default
-    /// when not given.
-    Lease {
-        runtime: Option<String>,
-        device_type: Option<String>,
-        holder: Option<u32>,
-        boot_within: Option<u64>,
-        needs: Vec<String>,
-    },
-    /// `simulator release`: `udid` reset, then idle for `idle` seconds,
-    /// simhangar's default when not given, or `off`, shut down at once.
-    Release {
-        udid: String,
-        idle: Option<u64>,
-        off: bool,
-    },
-    /// `simulator status`: every device of the pool.
-    Status,
-    /// `simulator reap`: after `after` seconds, each device idle past its
-    /// time shut down.
-    Reap { after: u64 },
-}
-
-/// One device of simhangar's pool, as `simulator status` answered it when
-/// the pool was agent-xcode's own: the fields the gates that still call it
-/// read.
-#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
-pub struct Device {
-    pub udid: String,
-    pub runtime: String,
-    pub device_type: String,
-    /// `booting`, `leased`, `idle`, `stale` (its holder died before
-    /// releasing it) or `off`, or a newer simhangar's own word.
-    pub state: String,
-    /// The process it is leased to, while booting or leased.
-    #[serde(default, skip_serializing_if = "Option::is_none")]
-    pub leased_by: Option<u32>,
-    /// When it became idle or was shut down, in seconds since the epoch.
-    #[serde(default, skip_serializing_if = "Option::is_none")]
-    pub idle_since: Option<u64>,
-    /// How long it may sit idle before it is shut down, in seconds.
-    pub idle_for: u64,
-    /// Always empty: simhangar records no apps of a lease.
-    #[serde(default)]
-    pub apps: Vec<String>,
 }
 
 /// What `agent-xcode api` was asked for.
@@ -334,18 +276,6 @@ pub enum Answer {
     Inventory { screens: Vec<Screen> },
     /// `release`'s answer, boxed: the largest of the answers.
     Release(Box<Released>),
-    /// `simulator lease`'s answer: the device leased.
-    Leased { udid: String },
-    /// `simulator release`'s answer: the device released, and each app its
-    /// lease installed, uninstalled.
-    Released {
-        released: String,
-        uninstalled: Vec<String>,
-    },
-    /// `simulator status`'s answer: every device of the pool.
-    Pool { devices: Vec<Device> },
-    /// `simulator reap`'s answer: each device shut down or deleted.
-    Reaped { reaped: Vec<String> },
     /// `store push`'s answer: each field that differed, whether it was
     /// pushed, and what was left undone.
     Pushed {
@@ -555,7 +485,7 @@ pub enum Rule {
     Storyboard,
     /// A model (`.mlmodel`, `.mlpackage`, `.mlmodelc`) is committed, or a single file over 5 MB ([prohibitions](help:prohibitions)).
     CommittedData,
-    /// An `xcodebuild` run of the gate lacks `-derivedDataPath` or `-clonedSourcePackagesDirPath`, or names its simulator by `name=` and not `id=`; a line of the gate uses the `booted` simulator; or the gate leases one (`simhangar lease`, or `agent-xcode simulator lease`) and no `trap` releases it ([build-and-test](help:build-and-test)).
+    /// An `xcodebuild` run of the gate lacks `-derivedDataPath` or `-clonedSourcePackagesDirPath`, or names its simulator by `name=` and not `id=`; a line of the gate uses the `booted` simulator; or the gate leases one (`simhangar lease`) and no `trap` releases it ([build-and-test](help:build-and-test)).
     GateIsolation,
     /// The gate signs with an identity (`CODE_SIGN_IDENTITY` other than `-`), a team, a profile or a certificate ([build-and-test](help:build-and-test)).
     GateSigning,
@@ -669,12 +599,10 @@ pub enum Refusal {
     BuildFailed,
     /// App Store Connect refused the upload, or failed to process the build, or did not finish within the time `release` waits: the message holds what it answered.
     UploadFailed,
-    /// `simulator lease` or `store shots` found no iOS runtime or device type in this Xcode, or none of the `--runtime` or `--device-type` given: simhangar's `no_simulator`.
+    /// `store shots` found no iOS runtime or device type in this Xcode, or none of the device types its displays ask for: simhangar's `no_simulator`.
     NoSimulator,
     /// simhangar is not on the `PATH`, did not answer, or failed: `xcrun simctl` failed on a device of its pool, a need's services stayed off, or its pool's file could not be read or written; the message says what it said.
     SimulatorFailed,
-    /// `simulator release` names a device simhangar's pool holds no lease of: it was never leased, was released already, or its holder ended.
-    NotLeased,
     /// `store`'s directory holds no `store/` with a listing, or one malformed: an edition with no `<locale>.toml`, a file that is no TOML, a key that is none of a listing's fields or of `review.toml`'s, a field over App Store Connect's limit, a review account given by one variable of its two, a `screenshots.toml` with no scenes, or an `--edition` that is no directory of it. Each fault names the file.
     BadStore,
     /// App Store Connect refused a read or a change of the listing or its screenshots, or a screenshot it processed failed: the message holds what it answered.

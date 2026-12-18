@@ -36,16 +36,15 @@ This manual is the rules, and their only copy: each topic below is one part of t
 - `no_api`: `api`'s directory holds an app whose `agent-xcode.toml` lists no `api` in `with`: it has no client to generate again.
 - `not_an_app`: `add`'s, `upgrade`'s or `release`'s directory holds no app `agent-xcode new` made: it has no `agent-xcode.toml`, or one that names no app, or, for `release`, no `project.yml` with `MARKETING_VERSION`, `CURRENT_PROJECT_VERSION` and the app's `PRODUCT_BUNDLE_IDENTIFIER`.
 - `no_skeleton`: `upgrade`'s directory holds no `agent-xcode.toml` recording a `skeleton`: it rewrites only what `agent-xcode new` wrote, and `agent-xcode doctor` answers how an app made by hand drifts from the rules.
-- `newer_skeleton`: `agent-xcode.toml` records a skeleton newer than this agent-xcode's, 40: upgrade agent-xcode first.
+- `newer_skeleton`: `agent-xcode.toml` records a skeleton newer than this agent-xcode's, 41: upgrade agent-xcode first.
 - `no_repository`: `doctor --dir` or `inventory --dir` names no directory.
 - `bad_release`: `release`'s version is not one App Store Connect takes: one to three integers joined by `.`, such as `1.2.3`, with or without a leading `v`.
 - `no_credentials`: `release` without `--dry-run`, or `store` but for `shots`, lacks a credential it reads from the environment, each named: `ASC_KEY_ID`, `ASC_ISSUER_ID`, `ASC_PRIVATE_KEY_B64` (the App Store Connect API key's `.p8`, base64), for `release`, `APPLE_DEV_TEAM`, and for `store push`, each review account variable a `review.toml` names; or the key is no `.p8` it could sign with.
 - `no_app_record`: App Store Connect holds no app record with the app's bundle identifier: an app record is made only in App Store Connect, by a person, never through its API.
 - `build_failed`: `xcodegen generate`, `xcodebuild archive`, `xcodebuild -exportArchive` or `store shots`' `xcodebuild test` failed: the message names the step and its last error, the fix where its whole log is.
 - `upload_failed`: App Store Connect refused the upload, or failed to process the build, or did not finish within the time `release` waits: the message holds what it answered.
-- `no_simulator`: `simulator lease` or `store shots` found no iOS runtime or device type in this Xcode, or none of the `--runtime` or `--device-type` given: simhangar's `no_simulator`.
+- `no_simulator`: `store shots` found no iOS runtime or device type in this Xcode, or none of the device types its displays ask for: simhangar's `no_simulator`.
 - `simulator_failed`: simhangar is not on the `PATH`, did not answer, or failed: `xcrun simctl` failed on a device of its pool, a need's services stayed off, or its pool's file could not be read or written; the message says what it said.
-- `not_leased`: `simulator release` names a device simhangar's pool holds no lease of: it was never leased, was released already, or its holder ended.
 - `bad_store`: `store`'s directory holds no `store/` with a listing, or one malformed: an edition with no `<locale>.toml`, a file that is no TOML, a key that is none of a listing's fields or of `review.toml`'s, a field over App Store Connect's limit, a review account given by one variable of its two, a `screenshots.toml` with no scenes, or an `--edition` that is no directory of it. Each fault names the file.
 - `store_failed`: App Store Connect refused a read or a change of the listing or its screenshots, or a screenshot it processed failed: the message holds what it answered.
 - `bad_screenshot`: A screenshot `store shots` took, or `store push` would upload, is missing, is no PNG, or is not a size App Store Connect takes for its display: the message names the file and its size.
@@ -68,7 +67,7 @@ agent-xcode <COMMAND>
 
 Writes a new app's repository: an Xcode project generated from `project.yml`, its logic in a package, its screen held by render tests, and a `./gate.sh` that is green as written.
 
-Run it once per app, before any of its code. It reads whether `--dir` exists and what it holds, and writes there, from skeleton 40:
+Run it once per app, before any of its code. It reads whether `--dir` exists and what it holds, and writes there, from skeleton 41:
 
 - `project.yml`, for XcodeGen: one app target per platform, `<Name>` for iOS (iPhone and iPad, `TARGETED_DEVICE_FAMILY` `1,2`) and `<Name>Mac` for macOS, each with a render-test target, `<Name>RenderTests` and `<Name>MacRenderTests`, hosted by its app; one scheme per platform, whose test action lists every test target, the package's too; Swift 6 with complete concurrency checking; the deployment targets of `--min-ios` and `--min-macos`; and agent-xcode's Swift runtime, pinned to the commit this binary was built from. The `.xcodeproj` it generates is in `.gitignore` ([shape](help:shape), [platforms](help:platforms)).
 - `Apps/Icon/AppIcon.icon`, the app's icon, an Icon Composer file (`icon.json` and an SVG glyph, a seed to redraw as the app's own) that every app target builds as `AppIcon`: App Store Connect refuses a build without its icons and `CFBundleIconName` ([beliefs](help:beliefs)).
@@ -89,7 +88,7 @@ Run it once per app, before any of its code. It reads whether `--dir` exists and
 - With `--with push` (on `consent` and `auth`), push notifications ([push](help:push)): in the package, `Push/PushServer.swift`, the backend's `push register` and `push unregister` as a protocol, sent by `AuthClient` with the access token, and `Push/PushNotifications.swift`, the `@Observable` notifications, asked for provisionally once the user agreed and with the system's prompt only when a feature asks (with `support`, a sent feedback), the device's token registered once per change for the signed-in user and unregistered before they sign out, and `PushRoute`, where an opened notification leads (with `support`, the inbox); `PushTests`, a fake system and a fake backend holding that nothing is asked or registered before consent, a token is reported once, and signing out unregisters it; `Apps/Shared/PushDelegate.swift`, the application's delegate handing over the token and the opened notification; each entry registering the device while the user is signed in; each `.entitlements` holding `$(APS_ENTITLEMENT)` with `$(APS_ENVIRONMENT)`, which project.yml sets by platform (`aps-environment`, `com.apple.developer.aps-environment`) and by configuration (`development` in Debug, `production` in Release).
 - With `--with compliance` (on `telemetry`), or `compliance@<edition>` for one edition, as China mainland's must, what China mainland asks an app to show ([compliance](help:compliance)): `sdk-inventory.yaml`, each third-party SDK the app links, its developer, version, purpose, the kinds of data it collects, its privacy policy and the editions that link it, seeded with the SDKs its capabilities link; in the package, `Compliance/Compliance.swift`, `ComplianceInfo`, an edition's page, listing what `Declarations.app` holds, which `Compliance/Declared.swift` is, generated from `sdk-inventory.yaml` and `data-inventory.yaml` as `agent-xcode telemetry` generates it, and `Compliance/AIContentMark.swift`, an exported image's badge in its corner and its implicit label in its metadata; `ComplianceTests`, holding an edition's lists and an exported image's labels; in `Apps/Shared`, `ComplianceScreen.swift`, the filing number, the models and their filing numbers, the SDKs, the personal information collected and the third parties sharing it, reached from the privacy settings, and `AIContentLabel.swift`, the one "AI-generated" label, `.aiGenerated()` and `AIResultCard`; `AppCompliance.swift`, `appCompliance`, the edition's filing number and models, or nil for an edition without the page, in `Apps/Shared` or each edition's `Apps/Editions/<edition>`; render tests of the page and of a labelled result on each platform; and their words in the catalog.
 - With `--editions`, an app target per edition and platform, all sharing the package ([platforms](help:platforms)): in `project.yml`, `<Name><Edition>` for iOS and `<Name><Edition>Mac` for macOS (`TallyGlobal`, `TallyCnMac`), each with its render-test target and scheme, every one named the module `<Name>` (`<Name>Mac`), the first edition's bundle identifier `<prefix>.<name>` and each other's `<prefix>.<name>.<edition>`, its display name, and its `INFOPLIST_FILE`, `Apps/Editions/<edition>/Info.plist`, a fragment merged into what Xcode generates; `Apps/Editions/<edition>/AppEdition.swift`, `let appEdition = Edition.<edition>`, in that edition's targets alone; in the package, `Edition.swift`, an enum with a case per edition, which `CounterModel` takes as `edition:` and every entry, screen and render test passes `appEdition` to, never an `#if`; `agent-xcode.toml`'s `editions`; and `gate.sh` running every edition's render tests on every platform. A capability written `<capability>@<edition>` is that edition's alone: with `appstore@cn`, only the edition `cn` has the screenshot target, `<Name>CnScreenshots`, and the listing, `store/cn/`, with `edition.toml` naming its bundle identifier; without `@`, each edition has `store/<edition>/`.
-- Seeds, the app's own from the start: `agent-xcode.toml`, recording the name, the platforms, the UI, the capabilities and the skeleton's version; `factorium.toml`, whose `[gate]` runs `./gate.sh` (holding the host's `ios-simulator` for an iOS app) and whose `[idle]` runs the fits', agent-xcode's and lightbox's tasks; `slimfit.toml`, with the package as its suite; `truefit.toml`; `README.md`; `GLOSSARY.md`; and `docs/adr/0001-built-by-agent-xcode-rules.md`, the decision to build by these rules.
+- Seeds, the app's own from the start: `agent-xcode.toml`, recording the name, the platforms, the UI, the capabilities and the skeleton's version; `factorium.toml`, whose `[gate]` runs `./gate.sh` (holding the host's `simhangar` for an iOS app) and whose `[idle]` runs the fits', agent-xcode's and lightbox's tasks; `slimfit.toml`, with the package as its suite; `truefit.toml`; `README.md`; `GLOSSARY.md`; and `docs/adr/0001-built-by-agent-xcode-rules.md`, the decision to build by these rules.
 
 `gate.sh`, `Tests/Render/Layout/Layout.swift` and, with `l10n`, `Tests/Render/Layout/Languages.swift` are the skeleton's: each is headed `agent-xcode skeleton <n>, <hash>: agent-xcode upgrade rewrites this file while the hash matches the rest of it; delete this line to keep your edits.`, `<n>` the skeleton's version and `<hash>` that of the rest of the file. Edit one by deleting that line first: the file is the app's own from then on. A header in an older skeleton's words, `generated by agent-xcode, do not edit: skeleton <n>, <hash>`, is read the same, and `upgrade` rewrites the file with the new one while its hash holds. Every other file is the app's own from the start.
 
@@ -97,7 +96,7 @@ Then, in `--dir`, it runs `git init` (branch `main`); `rolesmith use felix/ios-a
 
 It answers `{"written": ["<dir>/project.yml", …], "findings": [{"finding": "…", "fix": "…"}]}`: every file it wrote, and what the new app still lacks, each with its fix: each program its setup or gate runs that is not on the PATH, each resource its `factorium.toml`'s `[gate] resources` holds that this host's factorium declares none of (asked by `factorium settings --resource <name>`, which changes nothing; none where there is no factorium or it does not answer, as it answers none of its own workers), with the line that declares it, each program that failed, and each promise truefit finds to mark. With `--dry-run` it writes nothing and runs nothing but that question of factorium, and answers the same: what it would write, and what this machine lacks. Files are written beside `--dir`, then moved there whole, so a kill midway leaves it as it was.
 
-With `--in-repo`, `--dir` is a subdirectory, missing or empty, of an existing git repository, such as a product repository's `apps/` beside a backend agent-cli made `--in-repo` in its `server/`. What a repository has one of stays the root's: it writes no `factorium.toml` and no `slimfit.toml`, and runs no `git init`, `rolesmith use`, `docfit init` or `slimfit init`, since factorium reads one record per repository and slimfit and docfit keep their configuration and baselines only at the root. It writes the rest as above, but for the decision, numbered one past the highest of the ADRs git tracks under any `docs/adr` of the repository, so a citation names one decision, and pointing at the app's files from the root, where the root's `docfit check` reads them (`apps/project.yml`); `agent-xcode.toml` records `in_repo = true`; its `gate.sh` runs alone in `--dir`, with `swift test --package-path Packages/<Name>Kit` in place of `slimfit check` and without `docfit check`, which the root's gate runs once for the whole repository. It runs `truefit promise` in `--dir`, stages only `--dir`'s files, writes nothing outside `--dir`, and answers as findings what the root needs: the line its `gate.sh` runs, the suite of its `slimfit.toml`, `docfit init`, what its `factorium.toml` gates with (the baselines it regenerates, `ios-simulator` for an iOS app, what its `[idle]` runs) and the role in its `rolesmith.toml`. No release is set up: a `[cut]` is the root's to add when the app ships.
+With `--in-repo`, `--dir` is a subdirectory, missing or empty, of an existing git repository, such as a product repository's `apps/` beside a backend agent-cli made `--in-repo` in its `server/`. What a repository has one of stays the root's: it writes no `factorium.toml` and no `slimfit.toml`, and runs no `git init`, `rolesmith use`, `docfit init` or `slimfit init`, since factorium reads one record per repository and slimfit and docfit keep their configuration and baselines only at the root. It writes the rest as above, but for the decision, numbered one past the highest of the ADRs git tracks under any `docs/adr` of the repository, so a citation names one decision, and pointing at the app's files from the root, where the root's `docfit check` reads them (`apps/project.yml`); `agent-xcode.toml` records `in_repo = true`; its `gate.sh` runs alone in `--dir`, with `swift test --package-path Packages/<Name>Kit` in place of `slimfit check` and without `docfit check`, which the root's gate runs once for the whole repository. It runs `truefit promise` in `--dir`, stages only `--dir`'s files, writes nothing outside `--dir`, and answers as findings what the root needs: the line its `gate.sh` runs, the suite of its `slimfit.toml`, `docfit init`, what its `factorium.toml` gates with (the baselines it regenerates, `simhangar` for an iOS app, what its `[idle]` runs) and the role in its `rolesmith.toml`. No release is set up: a `[cut]` is the root's to add when the app ships.
 
 It refuses, naming every fault at once, writing nothing and exiting 1: a bad name (`bad_name`), a platform (`unknown_platform`), a UI (`unknown_ui`) or a capability (`unknown_capability`) there is not, a language agent-xcode has no words for or `--languages` without `l10n` (`bad_languages`), `consent` without `l10n` or with `--ui native` (`bad_consent`), `auth` without `l10n` or with `--ui native` (`bad_auth`), `purchase` without `auth` (`bad_purchase`), `telemetry` without `consent` (`bad_telemetry`), `support` without `auth` (`bad_support`), `push` without `consent` or `auth` (`bad_push`), `compliance` without `telemetry` (`bad_compliance`), `api` without `--openapi`, `--openapi` without `api`, naming no OpenAPI 3 document it could read, or one holding a boolean schema (`true` or `false`, which OpenAPI 3.1 allows) where swift-openapi-generator cannot parse one, naming its place (`bad_openapi`), a version below the runtime's lowest (`bad_version`), a bundle identifier's prefix that is not reverse DNS (`bad_bundle_id_prefix`), an edition's name that is no lowercase name or is named twice, or a `<capability>@<edition>` naming an edition `--editions` lacks or a capability of the package (`bad_edition`), a `--dir` that holds something (`not_empty`) or is a file (`not_a_directory`), and, with `--in-repo`, a `--dir` in no git repository (`not_in_repo`).
 
@@ -163,7 +162,7 @@ agent-xcode add [OPTIONS] <CAPABILITY> [NAME]
 
 #### `agent-xcode upgrade`
 
-Brings an app `agent-xcode new` made to this agent-xcode's skeleton, 40, and its runtime's pin.
+Brings an app `agent-xcode new` made to this agent-xcode's skeleton, 41, and its runtime's pin.
 
 It reads the app's `agent-xcode.toml` at `--dir`, `.` when not given (for an app made `--in-repo`, the subdirectory `new` wrote it in), for its name, platforms, UI, capabilities, editions, `in_repo` and the `skeleton` it was made from or last upgraded to. Each file of the skeleton's own (`gate.sh`, `Tests/Render/Layout/`) still headed `generated by agent-xcode, do not edit: skeleton <n>, <hash>` with the hash of what it holds, or missing, it rewrites whole as `new` writes it now for those choices. A file the app made its own (no header) and one edited under its header are never written: each is a finding, with its fix. The seeds `new` wrote are the app's own and never written, but for one line each: the runtime's pin, `revision:` under `AgentXcodeRuntime` in `project.yml` and, with `api`, `Packages/<Name>Kit/Package.swift`'s `.package(url: "https://github.com/sunfmin/agent-xcode", revision: …)`, set to the commit this binary was built from; a file holding no such line is a finding. Each file is written beside itself, then moved over it, and `agent-xcode.toml`, recording this skeleton, last, so a run killed midway leaves an app the next run finishes; then it stages what it wrote with `git add`.
 
@@ -246,12 +245,12 @@ It answers `{"findings": [{"rule": "…", "file": "…", "line": n, "finding": "
 - `available_platforms`: An `#available` or `#unavailable` names one of iOS and macOS but not the other, in an app with targets for both ([platforms](help:platforms)).
 - `storyboard`: A `.storyboard` or `.xib` is in the repository, a launch screen's among them ([uikit-appkit](help:uikit-appkit)).
 - `committed_data`: A model (`.mlmodel`, `.mlpackage`, `.mlmodelc`) is committed, or a single file over 5 MB ([prohibitions](help:prohibitions)).
-- `gate_isolation`: An `xcodebuild` run of the gate lacks `-derivedDataPath` or `-clonedSourcePackagesDirPath`, or names its simulator by `name=` and not `id=`; a line of the gate uses the `booted` simulator; or the gate leases one (`simhangar lease`, or `agent-xcode simulator lease`) and no `trap` releases it ([build-and-test](help:build-and-test)).
+- `gate_isolation`: An `xcodebuild` run of the gate lacks `-derivedDataPath` or `-clonedSourcePackagesDirPath`, or names its simulator by `name=` and not `id=`; a line of the gate uses the `booted` simulator; or the gate leases one (`simhangar lease`) and no `trap` releases it ([build-and-test](help:build-and-test)).
 - `gate_signing`: The gate signs with an identity (`CODE_SIGN_IDENTITY` other than `-`), a team, a profile or a certificate ([build-and-test](help:build-and-test)).
 - `gate_executable`: `gate.sh`, or a script it runs, is not executable (`100755`) ([hand-in](help:hand-in)).
 - `gate_resource`: `factorium.toml`'s `[gate] resources` names a resource this host's factorium declares none of, so factorium refuses the gate before it runs a test; never on a host without factorium.
 - `metal_toolchain`: The repository builds Metal, a Metal source (`.metal`) or a `Package.resolved` pinning a package that compiles its own (`mlx-swift`), and this host's Xcode answers `xcodebuild -showComponent MetalToolchain` with a `Status:` other than `installed`, as it does after an Xcode update, so every build of the app fails 'missing Metal Toolchain', its fix the download; never on a host without `xcodebuild`, or whose Xcode has no such component.
-- `skeleton_version`: A file headed as the skeleton's, `agent-xcode skeleton <n>, …` or in an older skeleton's words `generated by agent-xcode, do not edit: skeleton <n>, …` (`gate.sh`, `Tests/Render/Layout/Layout.swift`, `Languages.swift`), whose `<n>` is below 1, the oldest skeleton an app may be at: a skeleton since lacked a change that must be taken at once. One whose `<n>` is from 1 up to below 40 is debt, not a finding: doctor writes it on stderr and `next` answers it as `agent-xcode upgrade`'s task ([hand-in](help:hand-in)). One edited under its header, which `upgrade` leaves, is named so, its fix the two ways out: delete the header line to keep the edits, or delete the file and run `agent-xcode upgrade` to take the skeleton's back.
+- `skeleton_version`: A file headed as the skeleton's, `agent-xcode skeleton <n>, …` or in an older skeleton's words `generated by agent-xcode, do not edit: skeleton <n>, …` (`gate.sh`, `Tests/Render/Layout/Layout.swift`, `Languages.swift`), whose `<n>` is below 1, the oldest skeleton an app may be at: a skeleton since lacked a change that must be taken at once. One whose `<n>` is from 1 up to below 41 is debt, not a finding: doctor writes it on stderr and `next` answers it as `agent-xcode upgrade`'s task ([hand-in](help:hand-in)). One edited under its header, which `upgrade` leaves, is named so, its fix the two ways out: delete the header line to keep the edits, or delete the file and run `agent-xcode upgrade` to take the skeleton's back.
 - `telemetry_plan`: An app made `--with telemetry` whose `tracking-plan.yaml` or `data-inventory.yaml` breaks its format, or whose generated `TrackedEvents.swift` is missing or is not what `agent-xcode telemetry` generates from the plan now ([telemetry](help:telemetry)).
 - `compliance_declarations`: An app made `--with compliance` whose `sdk-inventory.yaml` breaks its format, or whose generated `Declared.swift`, the compliance page's lists, is missing or is not what `agent-xcode telemetry` generates from it and `data-inventory.yaml` now ([compliance](help:compliance)).
 - `required_reason`: A Swift source the app ships (none under a `Tests` directory) calls an API of a required-reason category (`UserDefaults`, a file's timestamp, `systemUptime`, the disk's free space, the active keyboards) that no `PrivacyInfo.xcprivacy` of the app declares with a reason; or an embedded framework (`.framework`, `.xcframework`) carries no `PrivacyInfo.xcprivacy` of its own ([privacy](help:privacy)). Brought by skeleton 23.
@@ -318,96 +317,6 @@ agent-xcode inventory [OPTIONS]
 ##### Arguments
 
 - `--dir <PATH>`: The app's repository; `.` when not given.
-
-#### `agent-xcode simulator`
-
-Leases and releases the booted iOS simulators a gate runs its tests on, from simhangar's pool: kept for the gates that still call it, each action passed to simhangar, which a gate now calls itself (`simhangar --help`).
-
-The pool moved to simhangar: one pool of trimmed simulators for the host, each of its simulators running without the system services no test needs, a service turned on only for the lease that names it, `--needs`. `agent-xcode new` writes a gate that leases from simhangar directly ([build-and-test](help:build-and-test)):
-
-```sh
-udid=
-trap '[ -z "$udid" ] || simhangar release "$udid" >/dev/null' EXIT
-lease=$(simhangar lease --holder $$) || true
-udid=$(printf '%s' "$lease" | sed -n 's/.*"udid":"\([^"]*\)".*/\1/p')
-if [ -z "$udid" ]; then
-    echo "gate: simhangar lease leased no simulator: $lease" >&2
-    exit 1
-fi
-```
-
-A gate that runs `agent-xcode simulator lease` gets the same: it answers `{"udid": "…"}` alone, as it always did, and its `release`, `status` and `reap` answer as they did. Moving such a gate to simhangar is the line above for each of its own, and `simhangar lease --needs <feature>` for each system service its tests use that a trimmed simulator lacks (`simhangar help needs`). This command is removed once no gate runs it.
-
-What factorium's host resource `ios-simulator` bounds is the load: how many gates lease at once, which a repository's gate holds by `resources = ["ios-simulator"]` under `[gate]` in its `factorium.toml` (`agent-xcode new` writes it; `doctor` names the declaration a host lacks, `factorium settings --resource ios-simulator --slots 1`). simhangar's own limit (`simhangar limit`) bounds how many it leases at once, whoever asks. A repository whose gate runs no iOS simulator (a macOS-only app) holds no `ios-simulator`.
-
-##### Usage
-
-```
-agent-xcode simulator <COMMAND>
-```
-
-#### `agent-xcode simulator lease`
-
-Leases a booted simulator from simhangar's pool: answers `{"udid": "…"}`, a device of the runtime and the device type asked for, booted, with the services of each `--needs` on, and leased to `--holder` until it is released.
-
-It runs `simhangar lease` with what it is given, and `--holder` its caller's process when not given, and answers its `udid` alone. simhangar waits in its queue while its pool holds as many leases as its limit, saying so on stderr, `{"waiting": "…"}` (`simhangar lease --help`). It refuses as simhangar does: no iOS runtime or device type of those asked (`no_simulator`); a need no feature has (`usage`); and simhangar not installed, or `simctl` failing to create, boot or reset a device, a need's services left off, or its pool's file it cannot read (`simulator_failed`), each naming what simhangar said.
-
-##### Usage
-
-```
-agent-xcode simulator lease [OPTIONS]
-```
-
-##### Arguments
-
-- `--runtime <ID>`: The runtime: its identifier, as `xcrun simctl list runtimes available` lists it, or its version (`27.2`); the newest iOS runtime when not given.
-- `--device-type <ID>`: The device type: its identifier, as `xcrun simctl list devicetypes` lists it, its name, or `iPhone` or `iPad` for the first of that family; the first iPhone when not given.
-- `--holder <PID>`: The process the device is leased to, a gate's `$$`; the process that ran this when not given, which in a pipeline or a `$( … | … )` is a subshell that ends at once, so a gate gives its own.
-- `--boot-within <SECONDS>`: How long a device may take to finish booting, in seconds, before simhangar deletes it as failed; simhangar's default when not given.
-- `--needs <FEATURE>`: A feature whose system services the lease turns on, a trimmed simulator running without them (`simhangar help needs`); once each, `--needs push --needs photos`. With none given it turns on `storekit`, what the gates still calling this were measured to need of the untrimmed simulators agent-xcode's pool leased: an app's StoreKitTest purchases time out without it.
-
-#### `agent-xcode simulator release`
-
-Releases a leased simulator to simhangar's pool: resets it to what a fresh device has, then keeps it booted and idle for the next lease.
-
-It runs `simhangar release`, whose reset uninstalls each app the lease installed, revokes every privacy grant, empties the keychain and the pasteboard, and puts back the appearance, the text size, the status bar and the location (`simhangar release --help`); the device is shut down once idle `--idle` seconds, and kept. It answers `{"released": "<udid>", "uninstalled": ["<bundle id>", …]}`. It refuses a udid the pool holds no lease of (`not_leased`), and a reset that failed, the device deleted (`simulator_failed`).
-
-##### Usage
-
-```
-agent-xcode simulator release [OPTIONS] <UDID>
-```
-
-##### Arguments
-
-- `<UDID>`: The udid `simulator lease` answered.
-- `--idle <SECONDS>`: How long the device stays booted and idle before it is shut down, in seconds; simhangar's default when not given.
-- `--off`: Shut the device down at once and keep it, for the next lease of its kind: for a device type few gates lease. It overrides `--idle`.
-
-#### `agent-xcode simulator status`
-
-Lists simhangar's pool: `{"devices": [{"udid", "runtime", "device_type", "state", "leased_by", "idle_since", "idle_for", "apps"}]}`, `state` one of `booting`, `leased`, `idle`, `stale` (its holder died before releasing it) and `off` (shut down and kept), or a newer simhangar's own word, `leased_by` the process it is leased to, `idle_since` when it became idle or was shut down, in seconds since the epoch, and `apps` empty. It runs `simhangar status`, which changes nothing.
-
-##### Usage
-
-```
-agent-xcode simulator status
-```
-
-#### `agent-xcode simulator reap`
-
-Waits `--after` seconds, then has simhangar shut down each device of its pool idle past its time, and delete each whose runtime is gone: answers `{"reaped": ["<udid>", …]}`. simhangar's `release` starts its own reaper; run by hand it reaps at once (`simhangar reap --help`).
-
-##### Usage
-
-```
-agent-xcode simulator reap [OPTIONS]
-```
-
-##### Arguments
-
-- `--after <SECONDS>`: How long to wait first, in seconds.
-  - Default: `0`
 
 #### `agent-xcode store`
 
@@ -812,10 +721,11 @@ Where tests go, the narrowest test to run, xcodebuild for an unattended worktree
 
 #### The simulator
 
-- The gate leases its simulator from simhangar's pool, `simhangar lease --holder $$`, runs on it by `-destination id=<udid>`, and releases it in its `trap … EXIT` (`simhangar --help`). A refused release is printed and fails nothing (`|| echo` in the trap): under `set -e` a trap whose last command fails turns a green gate red, and simhangar has already deleted the device it could not reset. A device is booted once for every gate of the host, and its release resets it to what a fresh one has: the apps the lease installed uninstalled, every privacy grant revoked, the keychain emptied. Never the `booted` simulator nor one by name: every run on the host shares those, and their state. A gate that still leases by `agent-xcode simulator lease` gets simhangar's device the same way (`agent-xcode simulator --help`).
+- The gate leases its simulator from simhangar's pool, `simhangar lease --holder $$`, runs on it by `-destination id=<udid>`, and releases it in its `trap … EXIT` (`simhangar --help`). A refused release is printed and fails nothing (`|| echo` in the trap): under `set -e` a trap whose last command fails turns a green gate red, and simhangar has already deleted the device it could not reset. A device is booted once for every gate of the host, and its release resets it to what a fresh one has: the apps the lease installed uninstalled, every privacy grant revoked, the keychain emptied. Never the `booted` simulator nor one by name: every run on the host shares those, and their state.
 - simhangar's simulators run trimmed, without the system services no test needs: a test that needs one (push, photos, contacts, Siri…) fails until its lease names it, `simhangar lease --holder $$ --needs push` (`simhangar help needs`). Name each the app's tests need, and no other: each turns on more services for the run. Of what `agent-xcode new` writes, StoreKitTest needs `storekit`, which the gate of an app with `purchase` names; the render tests need none.
 - A lease answers only once its device has finished booting, so `xcodebuild` never launches the app on a device still booting: on a loaded host that fails as `Simulator device failed to launch <bundle id>. No such process`, with no test run. The wait is bounded (`simhangar lease --help`, `--boot-within`); past it the lease fails. Never run `xcodebuild test` on a device you created and booted yourself before its `xcrun simctl bootstatus <udid> -b` has returned.
-- A run by hand leases the same way, and releases what it leased. An iPad test leases an iPad, `simhangar lease --device iPad`; an app that runs on the iPad tests on an iPad simulator too. Delete only devices you created: simhangar shuts its own down once they sit idle.
+- Where factorium runs the gate, its `factorium.toml` holds factorium's host resource `simhangar`, `resources = ["simhangar"]` under `[gate]` (`agent-xcode new` writes it), so a gate waits for a simulator in factorium's queue, not inside its time limit. The resource has as many slots as simhangar's pool leases at once (`simhangar limit`), which `simhangar doctor` checks; `doctor` names the declaration a host lacks. A repository whose gate runs no iOS simulator (a macOS-only app) holds no `simhangar`.
+- A run by hand leases the same way, and releases what it leased. An iPad test leases an iPad, `simhangar lease --device iPad`; an app that runs on the iPad tests on an iPad simulator too. Delete only devices you created: simhangar shuts its own down once they sit idle. A host may still have devices named `agent-xcode pool <pid>`, left by the pool agent-xcode kept before simhangar's, which nothing leases now: `xcrun simctl list devices | grep 'agent-xcode pool'` finds them; delete each by `xcrun simctl delete <udid>` once `ps -axo command | grep <udid>` shows no process but its own `launchd_sim` running on it.
 - Simulator builds, and macOS builds for tests, need no signing identity. When one asks for one, the project or the gate is wrong: the fix is `CODE_SIGNING_ALLOWED=NO` (or ad-hoc signing, `CODE_SIGN_IDENTITY=-`, for a macOS test host), never a certificate.
 - A missing runtime, a device that will not boot, or a broken Xcode is the host's problem, not yours. Escalate it with what you ran and what it printed. Do not change the gate to get around it.
 

@@ -14,9 +14,10 @@ fast = "./gate.sh"
 # the load average in % of the cores, `uptime`'s the bare average.
 fast_limit = 900
 {{#ios}}
-# The gate runs the iOS render tests on a simulator, a device the host shares:
-# it holds the host resource ios-simulator while it runs.
-resources = ["ios-simulator"]
+# The gate runs the iOS render tests on a simulator it leases from simhangar's
+# pool, which the host's gates share: it holds the host resource simhangar,
+# with as many slots as the pool leases at once, while it runs.
+resources = ["simhangar"]
 {{/ios}}
 # Records a command rewrites whole: on a merge conflict take either side and
 # run it again.
