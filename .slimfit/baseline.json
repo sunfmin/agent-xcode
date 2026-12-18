@@ -544,6 +544,54 @@
       "test": "agent-xcode::binary::doctor_reads_the_execute_bits_of_a_file_git_does_not_track",
       "hash": "7973ef67d849f6c1",
       "reason": "It asserts gate_executable follows gate.sh's own mode bits, over two runs with the mode changed between; the read-only test has no gate.sh and asserts that doctor changes nothing, which a chmod between runs would blur."
+    },
+    {
+      "suite": "rust",
+      "test": "agent-xcode::binary::a_new_app_s_gate_fails_on_a_changed_screen_no_commit_describes",
+      "hash": "a5f0a754f77b438c",
+      "reason": "each runs the generated gate.sh, a shell script Rust coverage does not see, on its own stub of a different program (truefit, lease, release, xcresult, lightbox): the assertions are of different gate behaviours, and one test of them would hide which failed"
+    },
+    {
+      "suite": "rust",
+      "test": "agent-xcode::binary::a_new_app_s_gate_stops_on_a_truefit_without_check_naming_the_upgrade",
+      "hash": "646b652ede58177d",
+      "reason": "each runs the generated gate.sh, a shell script Rust coverage does not see, on its own stub of a different program (truefit, lease, release, xcresult, lightbox): the assertions are of different gate behaviours, and one test of them would hide which failed"
+    },
+    {
+      "suite": "rust",
+      "test": "agent-xcode::binary::a_new_app_s_gate_says_what_failed_when_no_failed_test_is_recorded",
+      "hash": "fe651c5b8dc1fb99",
+      "reason": "each runs the generated gate.sh, a shell script Rust coverage does not see, on its own stub of a different program (truefit, lease, release, xcresult, lightbox): the assertions are of different gate behaviours, and one test of them would hide which failed"
+    },
+    {
+      "suite": "rust",
+      "test": "agent-xcode::binary::doctor_names_a_metal_toolchain_xcode_has_not_installed_only_where_the_app_builds_metal",
+      "hash": "b5cdd09b65e94ad5",
+      "reason": "asserts the metal_toolchain finding per xcodebuild status and Metal source; the other asserts only which current_swiftui files an app in a subdirectory is read by: no assertion maps, and their setups (stub xcodebuild vs a git repo) differ"
+    },
+    {
+      "suite": "rust",
+      "test": "agent-xcode::binary::doctor_reads_the_execute_bit_git_records_of_a_tracked_file",
+      "hash": "361505c9163aa7ac",
+      "reason": "asserts the bit git records wins over the file's own bits; the other has no git index: folding a git repo into it changes what it checks"
+    },
+    {
+      "suite": "rust",
+      "test": "agent-xcode::binary::a_new_app_s_gate_passes_on_a_refused_release_and_prints_what_it_answered",
+      "hash": "4f88d7af277c3473",
+      "reason": "each runs the generated gate.sh, a shell script Rust coverage does not see, on its own stub of a different program (truefit, lease, release, xcresult, lightbox): the assertions are of different gate behaviours, and one test of them would hide which failed"
+    },
+    {
+      "suite": "rust",
+      "test": "agent-xcode::binary::an_unknown_argument_is_refused_with_its_fix_and_exits_2",
+      "hash": "00d5cdd02b9b3b46",
+      "reason": "asserts the usage error names the unknown flag and its fix names --help; simulator_is_no_command asserts neither, of another argument"
+    },
+    {
+      "suite": "rust",
+      "test": "agent-xcode::binary::version_answers_the_release_it_was_built_as",
+      "hash": "14c8b1c971a792c3",
+      "reason": "asserts --version prints the release it was built as; nothing else asserts it"
     }
   ],
   "kept_files": [
