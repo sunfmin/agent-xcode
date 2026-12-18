@@ -1,0 +1,10 @@
+{
+  "tree": "9016634fe2c92bdee4ae4b5a372fab953c0b9d3f+d1fba762150c532c",
+  "lines": 64,
+  "serves": "agent-xcode#247",
+  "considered": "KEEP of the uncovered spans in simhangar.rs, release.rs and simctl.rs in place of tests; asserting them through the binary tests that fake simhangar and xcrun, which spawn processes; deleting the refusals, which store shots and release reach on a host without simhangar or with a failing simctl",
+  "reviewer": "codex:01a289c8-b039-7d73-aad0-269553b2da6d:default",
+  "author": "claude-code:709b59f3-9182-549f-b06c-8d52f6a49124:opus",
+  "cut": "In crates/agent-xcode-service/src/simctl.rs, call the testable listed helper directly from device_type and drop the device_types wrapper. In crates/agent-xcode-doctor/src/tests.rs, run the broken-release and missing-trap cases through one loop with a shared drift assertion and each variant’s expected lease line.",
+  "answer": "Made both: device_type calls listed on the spawn's output and device_types is gone; the shut-down and no-trap cases are one loop with one assertion. The rest of the growth is the three fast unit tests the uncovered tasks asked for, inline in src/ as the service crate keeps its tests, and the split of simhangar::run into the spawn and answered()"
+}
