@@ -768,6 +768,14 @@
       "commits_90d": 6,
       "commits_total": 6,
       "reason": "Deep enough: declared, linked and taken answer for the app's record and inventories, hiding the YAML's checks, with every fault named at once, and the Swift generated from them; what it shares with the data inventory is telemetry's, its one home. needs and SCREENS are the shape every capability gives capability.rs."
+    },
+    {
+      "suite": "rust",
+      "file": "crates/agent-xcode-doctor/src/gate.rs",
+      "prod_lines": 294,
+      "commits_90d": 7,
+      "commits_total": 7,
+      "reason": "Deep already: Gate::of reads gate.sh and every script it reaches once, continued lines joined and comments dropped, and each gate rule (render_gate, gate_isolation, gate_signing, gate_executable, snapshot_record, truefit_check) is one function of that Gate that lib calls; tests reach it only through the crate's doctor. Its churn is rules added as the skeleton's gate changed (simhangar leases, truefit check), each in its own function; splitting it would spread one reading of the gate over modules."
     }
   ],
   "kept_spans": [
