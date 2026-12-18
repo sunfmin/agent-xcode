@@ -462,6 +462,54 @@ fn shots_run_the_test_on_a_leased_newest_pro_max_and_leave_it_shut_down() {
 }
 
 #[test]
+fn shots_refused_a_lease_answer_its_fault_as_agent_xcode_s() {
+    let host = Host::new("shots-refused");
+    fs::write(
+        host.app.join("store/screenshots.toml"),
+        "scenes = [\"counter\"]\n",
+    )
+    .unwrap();
+    let bin = host.root.join("bin");
+    stand_in::link(&bin);
+    for program in ["xcodegen", "xcodebuild"] {
+        let path = bin.join(program);
+        fs::write(&path, "#!/bin/sh\nexit 0\n").unwrap();
+        fs::set_permissions(&path, std::os::unix::fs::PermissionsExt::from_mode(0o755)).unwrap();
+    }
+    let refusal = |code: &str| {
+        format!(
+            r#"echo '{{"error":"refused","faults":[{{"code":"{code}","message":"said {code}","fix":"fix {code}"}}]}}'; exit 1"#
+        )
+    };
+    // simhangar's codes kept as agent-xcode's, its message and fix with them;
+    // a failed exit is refused even when its JSON names no error.
+    for (lease, code, message) in [
+        (refusal("unknown_need"), "usage", "said unknown_need"),
+        (refusal("usage"), "usage", "said usage"),
+        (refusal("no_simulator"), "no_simulator", "said no_simulator"),
+        (refusal("busy"), "simulator_failed", "said busy"),
+        (
+            String::from(r#"echo '{"udid":"U1"}'; exit 1"#),
+            "simulator_failed",
+            "refused",
+        ),
+    ] {
+        let path = bin.join("simhangar");
+        fs::write(&path, format!("#!/bin/sh\n{lease}\n")).unwrap();
+        fs::set_permissions(&path, std::os::unix::fs::PermissionsExt::from_mode(0o755)).unwrap();
+        let mut shots = host.command(&["store", "shots"]);
+        shots.env("PATH", &bin);
+        let (answer, _) = host.answer(shots);
+        let fault = &answer["faults"][0];
+        assert_eq!(fault["code"], code, "{lease}: {answer}");
+        assert!(
+            fault["message"].as_str().unwrap().contains(message),
+            "{lease}: {answer}"
+        );
+    }
+}
+
+#[test]
 fn a_screenshot_whose_md5_openssl_fails_or_gives_short_is_refused() {
     let host = Host::new("screenshot-md5");
     host.shot(
