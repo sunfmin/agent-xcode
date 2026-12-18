@@ -1,12 +1,12 @@
 {
   "suites": {
     "rust": {
-      "prod_lines": 12792,
-      "test_lines": 10962,
-      "tests": 276,
+      "prod_lines": 12856,
+      "test_lines": 10974,
+      "tests": 278,
       "failures": 0,
       "test_seconds": 0.027,
-      "covered_lines": 7890,
+      "covered_lines": 7958,
       "uncovered_lines": 7
     }
   },
@@ -544,6 +544,84 @@
       "test": "agent-xcode::binary::doctor_reads_the_execute_bits_of_a_file_git_does_not_track",
       "hash": "7973ef67d849f6c1",
       "reason": "It asserts gate_executable follows gate.sh's own mode bits, over two runs with the mode changed between; the read-only test has no gate.sh and asserts that doctor changes nothing, which a chmod between runs would blur."
+    },
+    {
+      "suite": "rust",
+      "test": "agent-xcode::binary::a_new_app_s_gate_fails_on_a_changed_screen_no_commit_describes",
+      "hash": "a5f0a754f77b438c",
+      "reason": "each runs the generated gate.sh, a shell script Rust coverage does not see, on its own stub of a different program (truefit, lease, release, xcresult, lightbox): the assertions are of different gate behaviours, and one test of them would hide which failed"
+    },
+    {
+      "suite": "rust",
+      "test": "agent-xcode::binary::a_new_app_s_gate_stops_on_a_truefit_without_check_naming_the_upgrade",
+      "hash": "646b652ede58177d",
+      "reason": "each runs the generated gate.sh, a shell script Rust coverage does not see, on its own stub of a different program (truefit, lease, release, xcresult, lightbox): the assertions are of different gate behaviours, and one test of them would hide which failed"
+    },
+    {
+      "suite": "rust",
+      "test": "agent-xcode::binary::a_new_app_s_gate_says_what_failed_when_no_failed_test_is_recorded",
+      "hash": "fe651c5b8dc1fb99",
+      "reason": "each runs the generated gate.sh, a shell script Rust coverage does not see, on its own stub of a different program (truefit, lease, release, xcresult, lightbox): the assertions are of different gate behaviours, and one test of them would hide which failed"
+    },
+    {
+      "suite": "rust",
+      "test": "agent-xcode::binary::doctor_names_a_metal_toolchain_xcode_has_not_installed_only_where_the_app_builds_metal",
+      "hash": "b5cdd09b65e94ad5",
+      "reason": "asserts the metal_toolchain finding per xcodebuild status and Metal source; the other asserts only which current_swiftui files an app in a subdirectory is read by: no assertion maps, and their setups (stub xcodebuild vs a git repo) differ"
+    },
+    {
+      "suite": "rust",
+      "test": "agent-xcode::binary::doctor_reads_the_execute_bit_git_records_of_a_tracked_file",
+      "hash": "361505c9163aa7ac",
+      "reason": "asserts the bit git records wins over the file's own bits; the other has no git index: folding a git repo into it changes what it checks"
+    },
+    {
+      "suite": "rust",
+      "test": "agent-xcode::binary::a_new_app_s_gate_passes_on_a_refused_release_and_prints_what_it_answered",
+      "hash": "4f88d7af277c3473",
+      "reason": "each runs the generated gate.sh, a shell script Rust coverage does not see, on its own stub of a different program (truefit, lease, release, xcresult, lightbox): the assertions are of different gate behaviours, and one test of them would hide which failed"
+    },
+    {
+      "suite": "rust",
+      "test": "agent-xcode::binary::an_unknown_argument_is_refused_with_its_fix_and_exits_2",
+      "hash": "00d5cdd02b9b3b46",
+      "reason": "asserts the usage error names the unknown flag and its fix names --help; simulator_is_no_command asserts neither, of another argument"
+    },
+    {
+      "suite": "rust",
+      "test": "agent-xcode::binary::version_answers_the_release_it_was_built_as",
+      "hash": "14c8b1c971a792c3",
+      "reason": "asserts --version prints the release it was built as; nothing else asserts it"
+    },
+    {
+      "suite": "rust",
+      "test": "agent-xcode-skeleton::purchase::tests::an_ios_app_with_purchase_leases_its_simulator_with_storekit_on",
+      "hash": "6ebb662f96be4103",
+      "reason": "asserts the gate of an iOS app with purchase leases --needs storekit and one without names none; add_purchase_writes_what_new_writes asserts what add writes against new, on an ios,macos app, and nothing of gate.sh: a merge would check two behaviours in one test"
+    },
+    {
+      "suite": "rust",
+      "test": "agent-xcode-skeleton::compliance::tests::blanks_and_another_shape_are_refused_at_their_place_and_named_editions_are_declared",
+      "hash": "f3a5b2b0fa4d0510",
+      "reason": "asserts blank values, inventories of another shape and editions carried into the declarations, on an app with editions global,cn; a_broken_sdk_inventory_names_each_fault asserts other faults on an app with no editions, where editions: [cn] is itself a fault: the setups conflict"
+    },
+    {
+      "suite": "rust",
+      "test": "agent-xcode-skeleton::release::tests::a_cut_version_loses_its_v_and_a_bad_one_is_none",
+      "hash": "90c47d7edacf3ebf",
+      "reason": "asserts the cut version table (v stripped, six bad forms none) on version() alone; the binary test asserts one bad version through release, with no app: no assertion maps"
+    },
+    {
+      "suite": "rust",
+      "test": "agent-xcode-skeleton::release::tests::the_version_and_build_are_stamped_and_nothing_else_changes",
+      "hash": "54a6308c151b868e",
+      "reason": "asserts stamp() rewrites only the two settings, again over a stamped file, and refuses a project with no build; a_plan_archives asserts the schemes and paths: no assertion maps"
+    },
+    {
+      "suite": "rust",
+      "test": "agent-xcode-skeleton::release::tests::a_plan_archives_each_platform_by_its_scheme",
+      "hash": "9047c4173d4fb9df",
+      "reason": "asserts each platform's scheme, archive and export path and the bundle id; the export test asserts the export arguments and options of the first archive only: no assertion maps"
     }
   ],
   "kept_files": [
@@ -690,6 +768,30 @@
       "commits_90d": 6,
       "commits_total": 6,
       "reason": "Deep enough: declared, linked and taken answer for the app's record and inventories, hiding the YAML's checks, with every fault named at once, and the Swift generated from them; what it shares with the data inventory is telemetry's, its one home. needs and SCREENS are the shape every capability gives capability.rs."
+    },
+    {
+      "suite": "rust",
+      "file": "crates/agent-xcode-doctor/src/gate.rs",
+      "prod_lines": 294,
+      "commits_90d": 7,
+      "commits_total": 7,
+      "reason": "Deep already: Gate::of reads gate.sh and every script it reaches once, continued lines joined and comments dropped, and each gate rule (render_gate, gate_isolation, gate_signing, gate_executable, snapshot_record, truefit_check) is one function of that Gate that lib calls; tests reach it only through the crate's doctor. Its churn is rules added as the skeleton's gate changed (simhangar leases, truefit check), each in its own function; splitting it would spread one reading of the gate over modules."
+    },
+    {
+      "suite": "rust",
+      "file": "crates/agent-xcode-service/src/doctor.rs",
+      "prod_lines": 154,
+      "commits_90d": 12,
+      "commits_total": 12,
+      "reason": "The thin effect layer of doctor and next: it lists the repository's files through git, reads their text and bits, asks the host the two questions it alone can (factorium's resources, xcodebuild's Metal Toolchain), and hands everything to agent_xcode_doctor's pure judge. Two entry points over one judged(); its churn was the host questions added, each a function of its own. Nothing shallow to fold."
+    },
+    {
+      "suite": "rust",
+      "file": "crates/agent-xcode-skeleton/src/release.rs",
+      "prod_lines": 289,
+      "commits_90d": 5,
+      "commits_total": 5,
+      "reason": "Pure and deep: plan() reads agent-xcode.toml and project.yml into every archive of every platform and edition, all faults at once; version, stamp and the xcodebuild argument and export-option builders are what the effect crate runs, each tested fast here. Its churn was editions and signing added to the plan; nothing passes through or leaks."
     }
   ],
   "kept_spans": [
@@ -854,8 +956,8 @@
   ],
   "measured": {
     "rust": {
-      "uncovered_lines": 338,
-      "test_seconds": 37.572
+      "uncovered_lines": 312,
+      "test_seconds": 27.813
     }
   }
 }

@@ -2,7 +2,8 @@
 //! trimmed simulators this host's gates lease (`simhangar --help`). Each call
 //! answers simhangar's JSON, or its refusal as agent-xcode's.
 
-use std::process::{Command, Stdio};
+use std::io;
+use std::process::{Command, Output, Stdio};
 
 use agent_xcode_core::{Fault, Refusal};
 
@@ -15,8 +16,14 @@ pub(crate) fn run(args: &[String]) -> Result<serde_json::Value, Fault> {
         .args(args)
         .stdin(Stdio::null())
         .stderr(Stdio::inherit())
-        .output()
-        .map_err(|error| Fault {
+        .output();
+    answered(&line, output)
+}
+
+/// What `line` answered, run as `output`: the JSON object it printed, or why
+/// not as agent-xcode's fault.
+fn answered(line: &str, output: io::Result<Output>) -> Result<serde_json::Value, Fault> {
+    let output = output.map_err(|error| Fault {
             code: Refusal::SimulatorFailed,
             message: format!("`{line}` could not run: {error}"),
             fix: String::from(
@@ -32,7 +39,7 @@ pub(crate) fn run(args: &[String]) -> Result<serde_json::Value, Fault> {
     if output.status.success() && answer.get("error").is_none() {
         return Ok(answer);
     }
-    Err(refused(&line, &answer))
+    Err(refused(line, &answer))
 }
 
 /// simhangar's refusal `answer` to `line`, its first fault as agent-xcode's:
@@ -58,5 +65,45 @@ fn failed(why: String) -> Fault {
         code: Refusal::SimulatorFailed,
         message: why,
         fix: String::from("run `simhangar doctor`, and fix what it finds"),
+    }
+}
+
+#[cfg(all(test, unix))]
+mod tests {
+    use std::os::unix::process::ExitStatusExt;
+    use std::process::ExitStatus;
+
+    use super::*;
+
+    #[test]
+    fn a_simhangar_that_cannot_run_or_answers_no_json_is_a_simulator_failed_with_its_fix() {
+        let line = "simhangar lease";
+        let missing = answered(line, Err(io::Error::from(io::ErrorKind::NotFound))).unwrap_err();
+        assert_eq!(missing.code, Refusal::SimulatorFailed, "{missing:?}");
+        assert!(
+            missing
+                .message
+                .starts_with("`simhangar lease` could not run: "),
+            "{missing:?}"
+        );
+        assert!(
+            missing.fix.contains("`brew install sunfmin/tap/simhangar`"),
+            "{missing:?}"
+        );
+        let printed = Output {
+            status: ExitStatus::from_raw(0),
+            stdout: b" not json \n".to_vec(),
+            stderr: Vec::new(),
+        };
+        let garbled = answered(line, Ok(printed)).unwrap_err();
+        assert_eq!(garbled.code, Refusal::SimulatorFailed, "{garbled:?}");
+        assert!(
+            garbled
+                .message
+                .starts_with("`simhangar lease` answered no JSON (")
+                && garbled.message.ends_with("): not json"),
+            "{garbled:?}"
+        );
+        assert_eq!(garbled.fix, "run `simhangar doctor`, and fix what it finds");
     }
 }

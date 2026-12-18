@@ -1,0 +1,6 @@
+{
+  "kind": "model-owed",
+  "mark": "not",
+  "summary": "1 promises of what runs at once or out of order are held by cheaper checks, and the repo has no model: doctor-takes-only-simhangar-s-lease",
+  "why": "doctor-takes-only-simhangar-s-lease is kept by doctor reading gate.sh's text in one pure pass, one thread and no process: which line leases and which trap releases are words in a file, so no order of steps, no retry and no crash between steps can change its answer; the test of the gate rule holds it"
+}
