@@ -784,6 +784,14 @@
       "commits_90d": 12,
       "commits_total": 12,
       "reason": "The thin effect layer of doctor and next: it lists the repository's files through git, reads their text and bits, asks the host the two questions it alone can (factorium's resources, xcodebuild's Metal Toolchain), and hands everything to agent_xcode_doctor's pure judge. Two entry points over one judged(); its churn was the host questions added, each a function of its own. Nothing shallow to fold."
+    },
+    {
+      "suite": "rust",
+      "file": "crates/agent-xcode-skeleton/src/release.rs",
+      "prod_lines": 289,
+      "commits_90d": 5,
+      "commits_total": 5,
+      "reason": "Pure and deep: plan() reads agent-xcode.toml and project.yml into every archive of every platform and edition, all faults at once; version, stamp and the xcodebuild argument and export-option builders are what the effect crate runs, each tested fast here. Its churn was editions and signing added to the plan; nothing passes through or leaks."
     }
   ],
   "kept_spans": [
