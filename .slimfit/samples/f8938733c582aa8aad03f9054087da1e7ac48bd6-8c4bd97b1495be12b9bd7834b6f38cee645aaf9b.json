@@ -1,0 +1,49 @@
+{
+  "tip": "f8938733c582aa8aad03f9054087da1e7ac48bd6",
+  "from": "8c4bd97b1495be12b9bd7834b6f38cee645aaf9b",
+  "pool": 13,
+  "drawn": {
+    "rust": [
+      {
+        "name": "crates/agent-xcode-service/src/resources.rs:97:9: delete match arm \"simhangar\" in note",
+        "outcome": "killed",
+        "at": "3:9"
+      },
+      {
+        "name": "crates/agent-xcode-service/src/resources.rs:96:5: replace note -> &'static str with \"\"",
+        "outcome": "killed",
+        "at": "2:5"
+      },
+      {
+        "name": "crates/agent-xcode-service/src/resources.rs:105:5: replace slots -> &'static str with \"xyzzy\"",
+        "outcome": "killed",
+        "at": "2:5"
+      },
+      {
+        "name": "crates/agent-xcode-skeleton/src/root.rs:14:5: replace needs -> Vec<Finding> with vec![Default::default()]",
+        "outcome": "unviable",
+        "at": "2:5"
+      },
+      {
+        "name": "crates/agent-xcode-doctor/src/gate.rs:174:5: replace shared_simulators -> Vec<Drift> with vec![Default::default()]",
+        "outcome": "unviable",
+        "at": "2:5"
+      },
+      {
+        "name": "crates/agent-xcode-doctor/src/gate.rs:174:5: replace shared_simulators -> Vec<Drift> with vec![]",
+        "outcome": "killed",
+        "at": "2:5"
+      },
+      {
+        "name": "crates/agent-xcode/src/lib.rs:474:5: replace run -> Printed with Default::default()",
+        "outcome": "unviable",
+        "at": "2:5"
+      },
+      {
+        "name": "crates/agent-xcode-service/src/resources.rs:106:9: delete match arm \"simhangar\" in slots",
+        "outcome": "killed",
+        "at": "3:9"
+      }
+    ]
+  }
+}

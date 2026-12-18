@@ -1,0 +1,40 @@
+{
+  "tree": "f8938733c582aa8aad03f9054087da1e7ac48bd6+bd29941fbfc088b7",
+  "picker": "codex:01a28793-65f2-7bf3-a5e6-7ecda0d13e08:default",
+  "author": "claude-code:f457bce1-7093-55c4-a9b4-97f16c669719:opus",
+  "picks": {
+    "rust": [
+      {
+        "name": "crates/agent-xcode-service/src/simhangar.rs:44:9: delete match arm Some(\"usage\" | \"unknown_need\") in refused",
+        "why": "The deleted unknown-need test checked the usage classification, and the remaining screenshot path may never receive that refusal.",
+        "outcome": "killed",
+        "first_outcome": "survived"
+      },
+      {
+        "name": "crates/agent-xcode-service/src/simhangar.rs:45:9: delete match arm Some(\"no_simulator\") in refused",
+        "why": "The deleted lease test checked the no_simulator code explicitly, so the screenshot path may silently fall back to simulator_failed when no runtime is installed.",
+        "outcome": "killed",
+        "first_outcome": "survived"
+      },
+      {
+        "name": "crates/agent-xcode-service/src/simhangar.rs:32:32: replace && with || in run",
+        "why": "The deleted failed-exit test required a nonzero exit with empty JSON to be refused, and screenshot fixtures may only exercise exits whose status agrees with the JSON.",
+        "outcome": "killed",
+        "first_outcome": "survived"
+      }
+    ]
+  },
+  "removed_tests": {
+    "rust": [
+      "crates/agent-xcode-service/src/simulator.rs:151: each_action_is_simhangar_s_command_line",
+      "crates/agent-xcode-service/src/simulator.rs:184: a_device_whose_holder_died_is_stale",
+      "crates/agent-xcode/tests/request_json.rs:17: simulator_s_verb_is_under_verb",
+      "crates/agent-xcode/tests/simulator.rs:49: a_lease_answers_the_udid_alone_leased_to_its_caller_with_each_need",
+      "crates/agent-xcode/tests/simulator.rs:91: a_refusal_is_simhangar_s_with_its_message_and_fix",
+      "crates/agent-xcode/tests/simulator.rs:119: an_unknown_need_is_a_usage_and_a_failed_exit_a_refusal_without_its_error",
+      "crates/agent-xcode/tests/simulator.rs:137: without_simhangar_it_is_refused_naming_its_install",
+      "crates/agent-xcode/tests/simulator.rs:149: a_release_status_and_reap_answer_as_agent_xcode_s_pool_did"
+    ]
+  },
+  "added_lines": 15
+}
