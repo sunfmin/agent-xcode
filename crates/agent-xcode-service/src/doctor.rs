@@ -4,14 +4,16 @@
 //! `agent-xcode next` answers the same judgement as tasks.
 //! It writes nothing and runs nothing but `git ls-files` and, where the
 //! repository has a `factorium.toml` whose gate holds a resource, the
-//! factorium question that changes nothing (`resources`).
+//! factorium question that changes nothing (`resources`); and, where it
+//! builds Metal, `xcodebuild -showComponent MetalToolchain`, which
+//! changes nothing either (`metal`).
 
 use std::{fs, path::Path, process::Command};
 
 use agent_xcode_core::{Answer, BINARY, Doctor, Drift, Next, Rule, Tasks, VERSION};
 use agent_xcode_doctor::{File, Judged, doctor as judge, reads, tasks};
 
-use crate::{repository, resources, walk::walk};
+use crate::{metal, repository, resources, walk::walk};
 
 /// A file past this many bytes is listed, its text not read: no file a rule
 /// reads is near it.
@@ -85,9 +87,24 @@ fn judged(dir: Option<&str>) -> Result<Judged, Answer> {
         .collect::<Vec<_>>();
     let mut judged = judge(&files);
     judged.findings.extend(undeclared(&dir));
+    judged.findings.extend(metal_toolchain(&files));
     // Stable: the doctor's own order of files and lines holds within a rule.
     judged.findings.sort_by_key(|drift| drift.rule);
     Ok(judged)
+}
+
+/// The Metal Toolchain this host's Xcode has not installed, where the
+/// repository builds Metal: a Metal source, or a package that compiles some.
+fn metal_toolchain(files: &[File]) -> Option<Drift> {
+    let file = agent_xcode_doctor::metal(files)?;
+    let (finding, fix) = metal::missing()?;
+    Some(Drift {
+        rule: Rule::MetalToolchain,
+        file: String::from(file),
+        line: None,
+        finding,
+        fix,
+    })
 }
 
 /// Each resource the gate of the repository's `factorium.toml` holds that

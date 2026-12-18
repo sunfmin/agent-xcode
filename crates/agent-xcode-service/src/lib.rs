@@ -11,6 +11,7 @@ mod api;
 mod connect;
 mod doctor;
 mod inventory;
+mod metal;
 mod new;
 mod release;
 mod resources;

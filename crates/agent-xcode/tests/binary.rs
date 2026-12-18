@@ -1585,6 +1585,78 @@ fn a_gate_holding_only_the_host_nothing_or_no_toml_is_no_resource_finding() {
     );
 }
 
+#[cfg(unix)]
+#[test]
+fn doctor_names_a_metal_toolchain_xcode_has_not_installed_only_where_the_app_builds_metal() {
+    use std::os::unix::fs::PermissionsExt;
+    let root = Scratch::new("metal");
+    // Where the app builds Metal: a source of its own, or a package that
+    // compiles some, as mlx-swift does.
+    let source = ("Apps/iOS/Shaders.metal", "#include <metal_stdlib>\n");
+    let mlx = (
+        "Package.resolved",
+        r#"{"pins": [{"identity": "mlx-swift", "kind": "remoteSourceControl", "location": "https://github.com/ml-explore/mlx-swift.git", "state": {"version": "0.25.4"}}], "version": 3}"#,
+    );
+    let none = ("Apps/iOS/Screen.swift", "import SwiftUI\n");
+    let mut found = Vec::new();
+    for (case, status, (path, text)) in [
+        ("uninstalled", Some("uninstalled"), source),
+        ("mlx-uninstalled", Some("uninstalled"), mlx),
+        ("installed", Some("installed"), source),
+        ("no-metal", Some("uninstalled"), none),
+        ("no-xcodebuild", None, source),
+    ] {
+        // A stand-in for xcodebuild that answers `-showComponent
+        // MetalToolchain` as Xcode 27 does, its `Status:` the case's.
+        let bin = root.join(case).join("bin");
+        std::fs::create_dir_all(&bin).unwrap();
+        if let Some(status) = status {
+            let standin = bin.join(concat!("xcode", "build"));
+            let script = format!(
+                "#!/bin/sh\n[ \"$1 $2\" = \"-showComponent MetalToolchain\" ] || exit 64\nprintf 'Build Version: 27C47\\nStatus: {status}\\n'\n"
+            );
+            std::fs::write(&standin, script).unwrap();
+            std::fs::set_permissions(&standin, std::fs::Permissions::from_mode(0o755)).unwrap();
+        }
+        let app = root.join(case).join("app");
+        std::fs::create_dir_all(app.join("Apps/iOS")).unwrap();
+        std::fs::write(app.join(path), text).unwrap();
+        let mut doctor = binary(&["doctor", "--dir", app.to_str().unwrap()]);
+        doctor.env("PATH", &bin);
+        let (doctor, _) = run(doctor);
+        let named: Vec<(String, String, String)> = doctor["findings"]
+            .as_array()
+            .unwrap()
+            .iter()
+            .filter(|drift| drift["rule"] == "metal_toolchain")
+            .map(|drift| {
+                let text = |key: &str| String::from(drift[key].as_str().unwrap());
+                (text("file"), text("finding"), text("fix"))
+            })
+            .collect();
+        found.push((case, named));
+    }
+    let [(_, uninstalled), (_, pinned), rest @ ..] = found.as_slice() else {
+        unreachable!()
+    };
+    for (named, file) in [(uninstalled, source.0), (pinned, mlx.0)] {
+        assert_eq!(named.len(), 1, "{found:?}");
+        let (named_file, finding, fix) = &named[0];
+        assert_eq!(named_file, file);
+        assert!(finding.contains("Status: uninstalled"), "{finding}");
+        assert!(
+            fix.contains(concat!(
+                "`xcode",
+                "build -downloadComponent MetalToolchain`"
+            )),
+            "{fix}"
+        );
+    }
+    for (case, named) in rest {
+        assert!(named.is_empty(), "{case}: {named:?}");
+    }
+}
+
 /// An app made `--in-repo` and aged to an older skeleton (its record, its
 /// headers and its runtime's pin, a headed file gone), upgraded from its
 /// subdirectory: `--dry-run` writes nothing, the run writes back what `new`
