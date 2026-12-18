@@ -598,6 +598,12 @@
       "test": "agent-xcode-skeleton::purchase::tests::an_ios_app_with_purchase_leases_its_simulator_with_storekit_on",
       "hash": "6ebb662f96be4103",
       "reason": "asserts the gate of an iOS app with purchase leases --needs storekit and one without names none; add_purchase_writes_what_new_writes asserts what add writes against new, on an ios,macos app, and nothing of gate.sh: a merge would check two behaviours in one test"
+    },
+    {
+      "suite": "rust",
+      "test": "agent-xcode-skeleton::compliance::tests::blanks_and_another_shape_are_refused_at_their_place_and_named_editions_are_declared",
+      "hash": "f3a5b2b0fa4d0510",
+      "reason": "asserts blank values, inventories of another shape and editions carried into the declarations, on an app with editions global,cn; a_broken_sdk_inventory_names_each_fault asserts other faults on an app with no editions, where editions: [cn] is itself a fault: the setups conflict"
     }
   ],
   "kept_files": [
