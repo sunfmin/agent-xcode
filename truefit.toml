@@ -342,7 +342,7 @@ check = ["test a_gate_on_the_booted_simulator_drifts_and_one_that_leases_does_no
 name = "doctor-takes-only-simhangar-s-lease"
 says = "**doctor takes a lease only by `simhangar lease`**"
 source = "docs/adr/0025-the-pass-through-gone-the-gates-hold-simhangar.md:8"
-check = ["test a_gate_on_the_booted_simulator_drifts_and_one_that_leases_does_not", "test a_lease_no_trap_releases_drifts"]
+check = ["test a_gate_on_the_booted_simulator_drifts_and_one_that_leases_does_not"]
 why = "doctor reads the gate's text, one line at a time: which command leases and which trap releases are words in a file, nothing that runs at once or in an order"
 
 [[promise]]
