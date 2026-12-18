@@ -5,7 +5,7 @@
 # trimmed of the system services no test needs and needing none of them, and
 # released when the run ends, which resets it to what a fresh device has
 # (`simhangar --help`), as an app's gate does. factorium.toml's [gate] holds
-# the host resource ios-simulator while the gate runs.
+# the host resource simhangar while the gate runs.
 set -euo pipefail
 cd "$(dirname "$0")"
 

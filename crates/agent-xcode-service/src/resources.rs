@@ -42,7 +42,8 @@ pub(crate) fn undeclared(text: &str) -> Vec<Undeclared> {
                 "this host's factorium declares no resource {name}, which {FILE}'s [gate] resources holds: factorium refuses the app's gate before it runs a test"
             ),
             fix: format!(
-                "the host's owner declares it: `factorium settings --resource {name} --slots 1 --note \"{}\"` (`--slots`, how many gates hold it at once)",
+                "the host's owner declares it: `factorium settings --resource {name} --slots {} --note \"{}\"` (`--slots`, how many gates hold it at once)",
+                slots(name),
                 note(name)
             ),
         })
@@ -93,7 +94,16 @@ fn line(text: &str, name: &str) -> Option<usize> {
 /// What the resource `name` is, for its declaration's note.
 fn note(name: &str) -> &'static str {
     match name {
-        "ios-simulator" => "the iOS simulator the app's render tests run on",
+        "simhangar" => "the iOS simulators of simhangar's pool the app's render tests run on",
         _ => "<what it is>",
+    }
+}
+
+/// How many slots the resource `name` is declared with: simhangar's as many
+/// as its pool leases at once, which `simhangar doctor` checks.
+fn slots(name: &str) -> &'static str {
+    match name {
+        "simhangar" => "<the limit `simhangar limit` answers>",
+        _ => "1",
     }
 }

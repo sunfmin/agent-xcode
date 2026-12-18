@@ -1280,7 +1280,7 @@ fn in_repo_names_what_the_root_needs() {
         "root = \"apps/Packages/TallyKit\"",
         "`docfit init`",
         "\".slimfit/baseline.json\"",
-        "\"ios-simulator\"",
+        "\"simhangar\"",
         "(cd apps && truefit next --all)",
         "agent-xcode next --all --dir apps && lightbox next --all`",
         "rolesmith use felix/ios-app-coder --into claude-code",
@@ -1292,7 +1292,7 @@ fn in_repo_names_what_the_root_needs() {
         .into_iter()
         .map(|finding| finding.fix)
         .collect();
-    assert!(!mac.join("\n").contains("ios-simulator"));
+    assert!(!mac.join("\n").contains("simhangar"));
 }
 
 /// What `new` writes for Tally on iOS and macOS with `--editions editions`

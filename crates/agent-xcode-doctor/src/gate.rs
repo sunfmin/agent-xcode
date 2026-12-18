@@ -168,13 +168,13 @@ fn isolated_builds(gate: &Gate) -> Vec<Drift> {
 
 /// `gate_isolation`'s simulators: each line, not one only printed, that
 /// uses the `booted` simulator, the one every run on the host shares; and
-/// each lease from the pool when no `trap` of the gate releases one.
+/// each lease from simhangar's pool when no `trap` of the gate releases
+/// one.
 fn shared_simulators(gate: &Gate) -> Vec<Drift> {
     let (Ok(booted), Ok(lease), Ok(release)) = (
         Regex::new(r#"(\bsimctl\b.*|-destination\s+\S*)\bbooted\b"#),
-        // simhangar's, or agent-xcode's own command that passes to it.
-        Regex::new(r"\b(simhangar|simulator)\s+lease\b"),
-        Regex::new(r"^\s*trap\s.*\b(simhangar|simulator)\s+release\b"),
+        Regex::new(r"\bsimhangar\s+lease\b"),
+        Regex::new(r"^\s*trap\s.*\bsimhangar\s+release\b"),
     ) else {
         return Vec::new();
     };

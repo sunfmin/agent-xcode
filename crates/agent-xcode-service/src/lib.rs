@@ -16,7 +16,6 @@ mod release;
 mod resources;
 mod simctl;
 mod simhangar;
-mod simulator;
 mod store;
 mod telemetry;
 mod upgrade;
@@ -33,7 +32,6 @@ pub fn handle(request: Request) -> Answer {
         Request::Inventory(asked) => inventory::inventory(&asked),
         Request::Api(asked) => api::api(&asked),
         Request::Release(asked) => release::release(&asked),
-        Request::Simulator(asked) => simulator::simulator(&asked),
         Request::Store(asked) => store::store(&asked),
         Request::Telemetry(asked) => telemetry::telemetry(&asked),
     }

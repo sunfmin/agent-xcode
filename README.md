@@ -30,7 +30,7 @@ The Swift package apps depend on at a commit, for what each app would otherwise 
 
 `agent-xcode upgrade` brings an app `new` made to the current skeleton, which is why a change to what `new` writes raises the skeleton's version ([ADR 0006](docs/adr/0006-upgrade-brings-an-app-to-the-current-skeleton.md)).
 
-Each app's gate, and `swift/test.sh`, lease their simulator from simhangar's pool and release it reset; `agent-xcode simulator` passes to it for older gates ([ADR 0024](docs/adr/0024-simulators-leased-from-simhangar.md)).
+Each app's gate, and `swift/test.sh`, lease their simulator from simhangar's pool and release it reset ([ADR 0024](docs/adr/0024-simulators-leased-from-simhangar.md)).
 
 The api app's backend is an agent-cli tool `agent-cli new --with serve` makes, which the gate serves on loopback, and its package's tests are those of `swift/ApiSample`. Then the gate renames a field of the backend's answer, runs `agent-xcode api`, and sees the app's package no longer build; and it puts a `NavigationView` in that app and sees its gate fail on doctor's finding.
 

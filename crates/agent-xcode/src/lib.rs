@@ -13,8 +13,8 @@ use clap::{CommandFactory, FromArgMatches, Parser, Subcommand, error::ErrorKind}
 
 // Apart from the imports above, so its place does not hang on the name.
 use agent_xcode_core::{
-    Add, Answer, Api, Doctor, Inventory, New, Next, Refusal, Release, Request, Rule, Simulator,
-    Store, StoreAction, Telemetry, Upgrade,
+    Add, Answer, Api, Doctor, Inventory, New, Next, Refusal, Release, Request, Rule, Store,
+    StoreAction, Telemetry, Upgrade,
 };
 #[cfg(feature = "local")]
 use agent_xcode_service as service;
@@ -64,7 +64,7 @@ enum Command {
     /// - With `--with push` (on `consent` and `auth`), push notifications ([push](help:push)): in the package, `Push/PushServer.swift`, the backend's `push register` and `push unregister` as a protocol, sent by `AuthClient` with the access token, and `Push/PushNotifications.swift`, the `@Observable` notifications, asked for provisionally once the user agreed and with the system's prompt only when a feature asks (with `support`, a sent feedback), the device's token registered once per change for the signed-in user and unregistered before they sign out, and `PushRoute`, where an opened notification leads (with `support`, the inbox); `PushTests`, a fake system and a fake backend holding that nothing is asked or registered before consent, a token is reported once, and signing out unregisters it; `Apps/Shared/PushDelegate.swift`, the application's delegate handing over the token and the opened notification; each entry registering the device while the user is signed in; each `.entitlements` holding `$(APS_ENTITLEMENT)` with `$(APS_ENVIRONMENT)`, which project.yml sets by platform (`aps-environment`, `com.apple.developer.aps-environment`) and by configuration (`development` in Debug, `production` in Release).
     /// - With `--with compliance` (on `telemetry`), or `compliance@<edition>` for one edition, as China mainland's must, what China mainland asks an app to show ([compliance](help:compliance)): `sdk-inventory.yaml`, each third-party SDK the app links, its developer, version, purpose, the kinds of data it collects, its privacy policy and the editions that link it, seeded with the SDKs its capabilities link; in the package, `Compliance/Compliance.swift`, `ComplianceInfo`, an edition's page, listing what `Declarations.app` holds, which `Compliance/Declared.swift` is, generated from `sdk-inventory.yaml` and `data-inventory.yaml` as `agent-xcode telemetry` generates it, and `Compliance/AIContentMark.swift`, an exported image's badge in its corner and its implicit label in its metadata; `ComplianceTests`, holding an edition's lists and an exported image's labels; in `Apps/Shared`, `ComplianceScreen.swift`, the filing number, the models and their filing numbers, the SDKs, the personal information collected and the third parties sharing it, reached from the privacy settings, and `AIContentLabel.swift`, the one "AI-generated" label, `.aiGenerated()` and `AIResultCard`; `AppCompliance.swift`, `appCompliance`, the edition's filing number and models, or nil for an edition without the page, in `Apps/Shared` or each edition's `Apps/Editions/<edition>`; render tests of the page and of a labelled result on each platform; and their words in the catalog.
     /// - With `--editions`, an app target per edition and platform, all sharing the package ([platforms](help:platforms)): in `project.yml`, `<Name><Edition>` for iOS and `<Name><Edition>Mac` for macOS (`TallyGlobal`, `TallyCnMac`), each with its render-test target and scheme, every one named the module `<Name>` (`<Name>Mac`), the first edition's bundle identifier `<prefix>.<name>` and each other's `<prefix>.<name>.<edition>`, its display name, and its `INFOPLIST_FILE`, `Apps/Editions/<edition>/Info.plist`, a fragment merged into what Xcode generates; `Apps/Editions/<edition>/AppEdition.swift`, `let appEdition = Edition.<edition>`, in that edition's targets alone; in the package, `Edition.swift`, an enum with a case per edition, which `CounterModel` takes as `edition:` and every entry, screen and render test passes `appEdition` to, never an `#if`; `agent-xcode.toml`'s `editions`; and `gate.sh` running every edition's render tests on every platform. A capability written `<capability>@<edition>` is that edition's alone: with `appstore@cn`, only the edition `cn` has the screenshot target, `<Name>CnScreenshots`, and the listing, `store/cn/`, with `edition.toml` naming its bundle identifier; without `@`, each edition has `store/<edition>/`.
-    /// - Seeds, the app's own from the start: `agent-xcode.toml`, recording the name, the platforms, the UI, the capabilities and the skeleton's version; `factorium.toml`, whose `[gate]` runs `./gate.sh` (holding the host's `ios-simulator` for an iOS app) and whose `[idle]` runs the fits', agent-xcode's and lightbox's tasks; `slimfit.toml`, with the package as its suite; `truefit.toml`; `README.md`; `GLOSSARY.md`; and `docs/adr/0001-built-by-agent-xcode-rules.md`, the decision to build by these rules.
+    /// - Seeds, the app's own from the start: `agent-xcode.toml`, recording the name, the platforms, the UI, the capabilities and the skeleton's version; `factorium.toml`, whose `[gate]` runs `./gate.sh` (holding the host's `simhangar` for an iOS app) and whose `[idle]` runs the fits', agent-xcode's and lightbox's tasks; `slimfit.toml`, with the package as its suite; `truefit.toml`; `README.md`; `GLOSSARY.md`; and `docs/adr/0001-built-by-agent-xcode-rules.md`, the decision to build by these rules.
     ///
     /// `gate.sh`, `Tests/Render/Layout/Layout.swift` and, with `l10n`, `Tests/Render/Layout/Languages.swift` are the skeleton's: each is headed `agent-xcode skeleton <n>, <hash>: agent-xcode upgrade rewrites this file while the hash matches the rest of it; delete this line to keep your edits.`, `<n>` the skeleton's version and `<hash>` that of the rest of the file. Edit one by deleting that line first: the file is the app's own from then on. A header in an older skeleton's words, `generated by agent-xcode, do not edit: skeleton <n>, <hash>`, is read the same, and `upgrade` rewrites the file with the new one while its hash holds. Every other file is the app's own from the start.
     ///
@@ -72,7 +72,7 @@ enum Command {
     ///
     /// It answers `{"written": ["<dir>/project.yml", …], "findings": [{"finding": "…", "fix": "…"}]}`: every file it wrote, and what the new app still lacks, each with its fix: each program its setup or gate runs that is not on the PATH, each resource its `factorium.toml`'s `[gate] resources` holds that this host's factorium declares none of (asked by `factorium settings --resource <name>`, which changes nothing; none where there is no factorium or it does not answer, as it answers none of its own workers), with the line that declares it, each program that failed, and each promise truefit finds to mark. With `--dry-run` it writes nothing and runs nothing but that question of factorium, and answers the same: what it would write, and what this machine lacks. Files are written beside `--dir`, then moved there whole, so a kill midway leaves it as it was.
     ///
-    /// With `--in-repo`, `--dir` is a subdirectory, missing or empty, of an existing git repository, such as a product repository's `apps/` beside a backend agent-cli made `--in-repo` in its `server/`. What a repository has one of stays the root's: it writes no `factorium.toml` and no `slimfit.toml`, and runs no `git init`, `rolesmith use`, `docfit init` or `slimfit init`, since factorium reads one record per repository and slimfit and docfit keep their configuration and baselines only at the root. It writes the rest as above, but for the decision, numbered one past the highest of the ADRs git tracks under any `docs/adr` of the repository, so a citation names one decision, and pointing at the app's files from the root, where the root's `docfit check` reads them (`apps/project.yml`); `agent-xcode.toml` records `in_repo = true`; its `gate.sh` runs alone in `--dir`, with `swift test --package-path Packages/<Name>Kit` in place of `slimfit check` and without `docfit check`, which the root's gate runs once for the whole repository. It runs `truefit promise` in `--dir`, stages only `--dir`'s files, writes nothing outside `--dir`, and answers as findings what the root needs: the line its `gate.sh` runs, the suite of its `slimfit.toml`, `docfit init`, what its `factorium.toml` gates with (the baselines it regenerates, `ios-simulator` for an iOS app, what its `[idle]` runs) and the role in its `rolesmith.toml`. No release is set up: a `[cut]` is the root's to add when the app ships.
+    /// With `--in-repo`, `--dir` is a subdirectory, missing or empty, of an existing git repository, such as a product repository's `apps/` beside a backend agent-cli made `--in-repo` in its `server/`. What a repository has one of stays the root's: it writes no `factorium.toml` and no `slimfit.toml`, and runs no `git init`, `rolesmith use`, `docfit init` or `slimfit init`, since factorium reads one record per repository and slimfit and docfit keep their configuration and baselines only at the root. It writes the rest as above, but for the decision, numbered one past the highest of the ADRs git tracks under any `docs/adr` of the repository, so a citation names one decision, and pointing at the app's files from the root, where the root's `docfit check` reads them (`apps/project.yml`); `agent-xcode.toml` records `in_repo = true`; its `gate.sh` runs alone in `--dir`, with `swift test --package-path Packages/<Name>Kit` in place of `slimfit check` and without `docfit check`, which the root's gate runs once for the whole repository. It runs `truefit promise` in `--dir`, stages only `--dir`'s files, writes nothing outside `--dir`, and answers as findings what the root needs: the line its `gate.sh` runs, the suite of its `slimfit.toml`, `docfit init`, what its `factorium.toml` gates with (the baselines it regenerates, `simhangar` for an iOS app, what its `[idle]` runs) and the role in its `rolesmith.toml`. No release is set up: a `[cut]` is the root's to add when the app ships.
     ///
     /// It refuses, naming every fault at once, writing nothing and exiting 1: a bad name (`bad_name`), a platform (`unknown_platform`), a UI (`unknown_ui`) or a capability (`unknown_capability`) there is not, a language agent-xcode has no words for or `--languages` without `l10n` (`bad_languages`), `consent` without `l10n` or with `--ui native` (`bad_consent`), `auth` without `l10n` or with `--ui native` (`bad_auth`), `purchase` without `auth` (`bad_purchase`), `telemetry` without `consent` (`bad_telemetry`), `support` without `auth` (`bad_support`), `push` without `consent` or `auth` (`bad_push`), `compliance` without `telemetry` (`bad_compliance`), `api` without `--openapi`, `--openapi` without `api`, naming no OpenAPI 3 document it could read, or one holding a boolean schema (`true` or `false`, which OpenAPI 3.1 allows) where swift-openapi-generator cannot parse one, naming its place (`bad_openapi`), a version below the runtime's lowest (`bad_version`), a bundle identifier's prefix that is not reverse DNS (`bad_bundle_id_prefix`), an edition's name that is no lowercase name or is named twice, or a `<capability>@<edition>` naming an edition `--editions` lacks or a capability of the package (`bad_edition`), a `--dir` that holds something (`not_empty`) or is a file (`not_a_directory`), and, with `--in-repo`, a `--dir` in no git repository (`not_in_repo`).
     #[command(next_help_heading = "Run by the agent", verbatim_doc_comment)]
@@ -327,29 +327,6 @@ enum Command {
         #[command(flatten)]
         dry_run: DryRun,
     },
-    /// Leases and releases the booted iOS simulators a gate runs its tests on, from simhangar's pool: kept for the gates that still call it, each action passed to simhangar, which a gate now calls itself (`simhangar --help`).
-    ///
-    /// The pool moved to simhangar: one pool of trimmed simulators for the host, each of its simulators running without the system services no test needs, a service turned on only for the lease that names it, `--needs`. `agent-xcode new` writes a gate that leases from simhangar directly ([build-and-test](help:build-and-test)):
-    ///
-    /// ```sh
-    /// udid=
-    /// trap '[ -z "$udid" ] || simhangar release "$udid" >/dev/null' EXIT
-    /// lease=$(simhangar lease --holder $$) || true
-    /// udid=$(printf '%s' "$lease" | sed -n 's/.*"udid":"\([^"]*\)".*/\1/p')
-    /// if [ -z "$udid" ]; then
-    ///     echo "gate: simhangar lease leased no simulator: $lease" >&2
-    ///     exit 1
-    /// fi
-    /// ```
-    ///
-    /// A gate that runs `agent-xcode simulator lease` gets the same: it answers `{"udid": "…"}` alone, as it always did, and its `release`, `status` and `reap` answer as they did. Moving such a gate to simhangar is the line above for each of its own, and `simhangar lease --needs <feature>` for each system service its tests use that a trimmed simulator lacks (`simhangar help needs`). This command is removed once no gate runs it.
-    ///
-    /// What factorium's host resource `ios-simulator` bounds is the load: how many gates lease at once, which a repository's gate holds by `resources = ["ios-simulator"]` under `[gate]` in its `factorium.toml` (`agent-xcode new` writes it; `doctor` names the declaration a host lacks, `factorium settings --resource ios-simulator --slots 1`). simhangar's own limit (`simhangar limit`) bounds how many it leases at once, whoever asks. A repository whose gate runs no iOS simulator (a macOS-only app) holds no `ios-simulator`.
-    #[command(next_help_heading = "Run by the agent", verbatim_doc_comment)]
-    Simulator {
-        #[command(subcommand)]
-        action: SimulatorCommand,
-    },
     /// Keeps an app's App Store listing in its repository and App Store Connect holding it, through App Store Connect's API (no fastlane): the name, subtitle, description, keywords, support and privacy policy URLs of each edition in each language, the screenshots of each language on each display, App Review's details, and the storefronts each edition is offered in; and answers whether App Store Connect holds each material App Review needs.
     ///
     /// It reads the app's `agent-xcode.toml` at `--dir`, `.` when not given, for its name and platforms, `project.yml` for its bundle identifier, and `store/`:
@@ -373,61 +350,6 @@ enum Command {
         /// The topic, or `all`.
         #[arg(verbatim_doc_comment)]
         topic: Option<String>,
-    },
-}
-
-#[derive(Subcommand)]
-enum SimulatorCommand {
-    /// Leases a booted simulator from simhangar's pool: answers `{"udid": "…"}`, a device of the runtime and the device type asked for, booted, with the services of each `--needs` on, and leased to `--holder` until it is released.
-    ///
-    /// It runs `simhangar lease` with what it is given, and `--holder` its caller's process when not given, and answers its `udid` alone. simhangar waits in its queue while its pool holds as many leases as its limit, saying so on stderr, `{"waiting": "…"}` (`simhangar lease --help`). It refuses as simhangar does: no iOS runtime or device type of those asked (`no_simulator`); a need no feature has (`usage`); and simhangar not installed, or `simctl` failing to create, boot or reset a device, a need's services left off, or its pool's file it cannot read (`simulator_failed`), each naming what simhangar said.
-    #[command(verbatim_doc_comment)]
-    Lease {
-        /// The runtime: its identifier, as `xcrun simctl list runtimes available` lists it, or its version (`27.2`); the newest iOS runtime when not given.
-        #[arg(long, value_name = "ID", verbatim_doc_comment)]
-        runtime: Option<String>,
-        /// The device type: its identifier, as `xcrun simctl list devicetypes` lists it, its name, or `iPhone` or `iPad` for the first of that family; the first iPhone when not given.
-        #[arg(long, value_name = "ID", verbatim_doc_comment)]
-        device_type: Option<String>,
-        /// The process the device is leased to, a gate's `$$`; the process that ran this when not given, which in a pipeline or a `$( … | … )` is a subshell that ends at once, so a gate gives its own.
-        #[arg(long, value_name = "PID", verbatim_doc_comment)]
-        holder: Option<u32>,
-        /// How long a device may take to finish booting, in seconds, before simhangar deletes it as failed; simhangar's default when not given.
-        #[arg(long, value_name = "SECONDS", verbatim_doc_comment)]
-        boot_within: Option<u64>,
-        /// A feature whose system services the lease turns on, a trimmed simulator running without them (`simhangar help needs`); once each, `--needs push --needs photos`. With none given it turns on `storekit`, what the gates still calling this were measured to need of the untrimmed simulators agent-xcode's pool leased: an app's StoreKitTest purchases time out without it.
-        #[arg(long, value_name = "FEATURE", verbatim_doc_comment)]
-        needs: Vec<String>,
-    },
-    /// Releases a leased simulator to simhangar's pool: resets it to what a fresh device has, then keeps it booted and idle for the next lease.
-    ///
-    /// It runs `simhangar release`, whose reset uninstalls each app the lease installed, revokes every privacy grant, empties the keychain and the pasteboard, and puts back the appearance, the text size, the status bar and the location (`simhangar release --help`); the device is shut down once idle `--idle` seconds, and kept. It answers `{"released": "<udid>", "uninstalled": ["<bundle id>", …]}`. It refuses a udid the pool holds no lease of (`not_leased`), and a reset that failed, the device deleted (`simulator_failed`).
-    #[command(verbatim_doc_comment)]
-    Release {
-        /// The udid `simulator lease` answered.
-        #[arg(verbatim_doc_comment)]
-        udid: String,
-        /// How long the device stays booted and idle before it is shut down, in seconds; simhangar's default when not given.
-        #[arg(long, value_name = "SECONDS", verbatim_doc_comment)]
-        idle: Option<u64>,
-        /// Shut the device down at once and keep it, for the next lease of its kind: for a device type few gates lease. It overrides `--idle`.
-        #[arg(long, verbatim_doc_comment)]
-        off: bool,
-    },
-    /// Lists simhangar's pool: `{"devices": [{"udid", "runtime", "device_type", "state", "leased_by", "idle_since", "idle_for", "apps"}]}`, `state` one of `booting`, `leased`, `idle`, `stale` (its holder died before releasing it) and `off` (shut down and kept), or a newer simhangar's own word, `leased_by` the process it is leased to, `idle_since` when it became idle or was shut down, in seconds since the epoch, and `apps` empty. It runs `simhangar status`, which changes nothing.
-    #[command(verbatim_doc_comment)]
-    Status,
-    /// Waits `--after` seconds, then has simhangar shut down each device of its pool idle past its time, and delete each whose runtime is gone: answers `{"reaped": ["<udid>", …]}`. simhangar's `release` starts its own reaper; run by hand it reaps at once (`simhangar reap --help`).
-    #[command(verbatim_doc_comment)]
-    Reap {
-        /// How long to wait first, in seconds.
-        #[arg(
-            long,
-            value_name = "SECONDS",
-            default_value_t = 0,
-            verbatim_doc_comment
-        )]
-        after: u64,
     },
 }
 
@@ -651,24 +573,6 @@ fn run(args: impl IntoIterator<Item = OsString>) -> Printed {
             version,
             dir,
             dry_run,
-        }),
-        Command::Simulator { action } => Request::Simulator(match action {
-            SimulatorCommand::Lease {
-                runtime,
-                device_type,
-                holder,
-                boot_within,
-                needs,
-            } => Simulator::Lease {
-                runtime,
-                device_type,
-                holder,
-                boot_within,
-                needs,
-            },
-            SimulatorCommand::Release { udid, idle, off } => Simulator::Release { udid, idle, off },
-            SimulatorCommand::Status => Simulator::Status,
-            SimulatorCommand::Reap { after } => Simulator::Reap { after },
         }),
         Command::Store { action } => {
             let (action, StoreArgs { dir, edition }) = match action {

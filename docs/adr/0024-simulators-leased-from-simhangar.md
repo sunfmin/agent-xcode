@@ -19,3 +19,6 @@ The owner's issue moved the pool there; of `agent-xcode simulator` it decided: "
 ## Consequences
 
 simhangar is a gate's tool, as `xcodegen` is: a host without it fails at the lease, naming `brew install sunfmin/tap/simhangar`. factorium's `ios-simulator` still bounds how many gates lease at once; simhangar's own limit bounds its pool whoever asks.
+
+
+The pass-through went once no gate ran it, and the gates hold factorium's `simhangar` in place of `ios-simulator`: [0025](0025-the-pass-through-gone-the-gates-hold-simhangar.md).

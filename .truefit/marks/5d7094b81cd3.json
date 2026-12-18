@@ -1,0 +1,6 @@
+{
+  "mark": "not",
+  "sentence": "An app at skeleton 40 keeps its `factorium.toml`, a seed `upgrade` never rewrites: one still holding `ios-simulator` is refused by factorium once that resource is removed, and its fix is the one line.",
+  "source": "docs/adr/0025-the-pass-through-gone-the-gates-hold-simhangar.md:19",
+  "why": "what factorium does with an app's seed factorium.toml once the host drops a resource: factorium's behaviour, not agent-xcode's, and upgrade never rewriting a seed is held by upgrade's own tests"
+}
