@@ -604,6 +604,24 @@
       "test": "agent-xcode-skeleton::compliance::tests::blanks_and_another_shape_are_refused_at_their_place_and_named_editions_are_declared",
       "hash": "f3a5b2b0fa4d0510",
       "reason": "asserts blank values, inventories of another shape and editions carried into the declarations, on an app with editions global,cn; a_broken_sdk_inventory_names_each_fault asserts other faults on an app with no editions, where editions: [cn] is itself a fault: the setups conflict"
+    },
+    {
+      "suite": "rust",
+      "test": "agent-xcode-skeleton::release::tests::a_cut_version_loses_its_v_and_a_bad_one_is_none",
+      "hash": "90c47d7edacf3ebf",
+      "reason": "asserts the cut version table (v stripped, six bad forms none) on version() alone; the binary test asserts one bad version through release, with no app: no assertion maps"
+    },
+    {
+      "suite": "rust",
+      "test": "agent-xcode-skeleton::release::tests::the_version_and_build_are_stamped_and_nothing_else_changes",
+      "hash": "54a6308c151b868e",
+      "reason": "asserts stamp() rewrites only the two settings, again over a stamped file, and refuses a project with no build; a_plan_archives asserts the schemes and paths: no assertion maps"
+    },
+    {
+      "suite": "rust",
+      "test": "agent-xcode-skeleton::release::tests::a_plan_archives_each_platform_by_its_scheme",
+      "hash": "9047c4173d4fb9df",
+      "reason": "asserts each platform's scheme, archive and export path and the bundle id; the export test asserts the export arguments and options of the first archive only: no assertion maps"
     }
   ],
   "kept_files": [
