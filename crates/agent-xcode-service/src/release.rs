@@ -599,6 +599,29 @@ mod tests {
         fs::remove_dir_all(&dir).unwrap();
     }
 
+    /// The stamped `project.yml` is written whole beside it, then moved over
+    /// it; one that cannot be written is refused as no app it may write,
+    /// naming the file.
+    #[test]
+    fn a_project_is_put_over_the_old_and_one_it_cannot_write_is_not_an_app() {
+        let dir =
+            std::env::temp_dir().join(format!("agent-xcode-service-put-{}", std::process::id()));
+        fs::create_dir_all(&dir).unwrap();
+        let project = dir.join("project.yml");
+        fs::write(&project, "old").unwrap();
+        put(&project, "stamped").unwrap();
+        assert_eq!(fs::read_to_string(&project).unwrap(), "stamped");
+        assert!(!dir.join("project.yml.release").exists());
+
+        let unwritable = dir.join("gone").join("project.yml");
+        let refused = put(&unwritable, "stamped").unwrap_err();
+        fs::remove_dir_all(&dir).unwrap();
+        assert_eq!(refused.code, Refusal::NotAnApp, "{refused:?}");
+        let named = format!("{} could not be written: ", unwritable.display());
+        assert!(refused.message.starts_with(&named), "{refused:?}");
+        assert_eq!(refused.fix, "give `release` an app repository it may write");
+    }
+
     /// A wait begun [`PROCESSING`] ago asks nothing more: the build is
     /// refused as an upload that failed, saying where it waited, and its fix
     /// is to release again under a new build number.
