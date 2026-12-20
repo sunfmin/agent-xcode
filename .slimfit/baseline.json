@@ -1,12 +1,12 @@
 {
   "suites": {
     "rust": {
-      "prod_lines": 12856,
-      "test_lines": 10974,
-      "tests": 278,
+      "prod_lines": 12862,
+      "test_lines": 11065,
+      "tests": 279,
       "failures": 0,
       "test_seconds": 0.027,
-      "covered_lines": 7958,
+      "covered_lines": 7980,
       "uncovered_lines": 7
     }
   },
@@ -370,12 +370,6 @@
       "test": "agent-xcode-skeleton::consent::tests::each_edition_has_its_own_terms",
       "hash": "9516d83ed56caad0",
       "reason": "It asserts each edition's AppTerms.swift and no shared one; the paywall test asserts AppPurchase.swift reads appTerms, not where the terms are written"
-    },
-    {
-      "suite": "rust",
-      "test": "agent-xcode-skeleton::consent::tests::consent_without_l10n_with_the_native_ui_or_of_one_edition_is_refused",
-      "hash": "de162633552596fa",
-      "reason": "It asserts consent's refusals (BadConsent twice, its fix, the native UI named, BadEdition); the auth test asserts auth's refusals with BadAuth, another code and fix"
     },
     {
       "suite": "rust",
@@ -860,30 +854,12 @@
     },
     {
       "suite": "rust",
-      "file": "crates/agent-xcode-service/src/store.rs",
-      "start": 524,
-      "end": 533,
-      "function": "screenshots (closure)",
-      "hash": "15248e85755e1566",
-      "reason": "Refuses a screenshot push (not a dry run) whose locale has no App Store Connect listing to file the set under. It is reached only inside store::push, after Client::call has asked App Store Connect, through openssl and curl, for the version's localizations and screenshot sets; push has no seam a fast test can enter without those processes. The binary's store tests reach push only through the spawned real binary on the curl stand-in, the slow path the repo already pays for."
-    },
-    {
-      "suite": "rust",
       "file": "crates/agent-xcode-service/src/connect.rs",
       "start": 179,
       "end": 186,
       "function": "Client::send (closure)",
       "hash": "dd041f35e1d7586b",
       "reason": "The refusal when curl fails to send a part of an upload to the URL App Store Connect's reservation gave: it is reached only by running curl against that upload host and it failing. Client has no seam below curl; connect::upload, which orders the parts and reads their answers, has fast tests of its own, so what is left is the real program's exit."
-    },
-    {
-      "suite": "rust",
-      "file": "crates/agent-xcode-service/src/store.rs",
-      "start": 316,
-      "end": 323,
-      "function": "push (closure)",
-      "hash": "9763cb1e2d7c8457",
-      "reason": "The finding that an edition's name, subtitle or privacy policy URL cannot be pushed while every app info is live or in review: it is reached only inside store::push after Client::call has read the app infos from App Store Connect through openssl and curl, and push has no seam a fast test can enter without those processes. store::editable_info, which decides that no info is editable, has fast tests in the skeleton."
     },
     {
       "suite": "rust",
@@ -896,57 +872,12 @@
     },
     {
       "suite": "rust",
-      "file": "crates/agent-xcode-service/src/store.rs",
-      "start": 885,
-      "end": 895,
-      "function": "shots (closure)",
-      "hash": "b804b911943bcce5",
-      "reason": "The Shot recorded for each screenshot is reached only after take() ran the app's screenshot test on a leased iOS simulator and opaque() converted its PNG; no seam lets a fast test enter past the simulator. store::shot and store::displays, which decide the path and displays, have fast tests in the skeleton."
-    },
-    {
-      "suite": "rust",
-      "file": "crates/agent-xcode-service/src/store.rs",
-      "start": 306,
-      "end": 311,
-      "function": "push (closure)",
-      "hash": "878423eb64a4160d",
-      "reason": "Whether an edition gives any field of the app info level (name, subtitle, privacy policy URL), deciding the finding beside it (316-323, kept too): reached only inside store::push after Client::call has read the app infos from App Store Connect through openssl and curl, and push has no seam a fast test can enter without those processes. The listing's fields and levels it reads are asserted by the skeleton's store tests."
-    },
-    {
-      "suite": "rust",
-      "file": "crates/agent-xcode-service/src/store.rs",
-      "start": 909,
-      "end": 914,
-      "function": "take (closure)",
-      "hash": "689c2b3ae7ebf7cb",
-      "reason": "The no_simulator refusal when simctl names no device type for the display: built only from what xcrun simctl list devicetypes answers, inside take(), which runs only after store shots generated the project with xcodegen; no seam lets a fast test reach it without spawning xcrun. store::displays and Display::device, which name the device asked for, have fast tests in the skeleton."
-    },
-    {
-      "suite": "rust",
       "file": "crates/agent-xcode-service/src/release.rs",
       "start": 322,
       "end": 326,
       "function": "Signing::export (closure)",
       "hash": "18a52c202389c0cb",
       "reason": "The refusal when ExportOptions.plist cannot be written into the signing's key directory: export is a method of Signing, which exists only once security has made the temporary keychain and whose drop rewrites the user's keychain search list, so no fast test can hold one. release::export_options, the plist's contents, has fast tests in the skeleton."
-    },
-    {
-      "suite": "rust",
-      "file": "crates/agent-xcode-service/src/store.rs",
-      "start": 872,
-      "end": 876,
-      "function": "shots (closure)",
-      "hash": "24724c095b5efc6d",
-      "reason": "Runs only after a real xcodegen generate of the app: a fast test cannot reach it without spawning the host program"
-    },
-    {
-      "suite": "rust",
-      "file": "crates/agent-xcode-service/src/store.rs",
-      "start": 918,
-      "end": 922,
-      "function": "take (closure)",
-      "hash": "ce5ee4d96a8de861",
-      "reason": "Runs only on what a real xcrun simctl list devicetypes answers: a fast test cannot reach it without spawning the host program"
     },
     {
       "suite": "rust",
@@ -974,6 +905,69 @@
       "function": "Upload::wait",
       "hash": "1bf83605efcfa211",
       "reason": "Reads App Store Connect's answer while a build is processed, and sleeps 20s between two: reached only after Client::call signed with openssl and App Store Connect answered through curl. What an answer means (done, failed, waiting) is the skeleton's upload_state and build_state, tested fast; the wait's refusals, by its client and past its 45 minutes, have fast tests here."
+    },
+    {
+      "suite": "rust",
+      "file": "crates/agent-xcode-service/src/store.rs",
+      "start": 519,
+      "end": 528,
+      "function": "screenshots (closure)",
+      "hash": "15248e85755e1566",
+      "reason": "Refuses a screenshot push (not a dry run) whose locale has no App Store Connect listing to file the set under. It is reached only inside store::push, after Client::call has asked App Store Connect, through openssl and curl, for the version's localizations and screenshot sets; push has no seam a fast test can enter without those processes. The binary's store tests reach push only through the spawned real binary on the curl stand-in, the slow path the repo already pays for."
+    },
+    {
+      "suite": "rust",
+      "file": "crates/agent-xcode-service/src/store.rs",
+      "start": 311,
+      "end": 318,
+      "function": "push (closure)",
+      "hash": "9763cb1e2d7c8457",
+      "reason": "The finding that an edition's name, subtitle or privacy policy URL cannot be pushed while every app info is live or in review: it is reached only inside store::push after Client::call has read the app infos from App Store Connect through openssl and curl, and push has no seam a fast test can enter without those processes. store::editable_info, which decides that no info is editable, has fast tests in the skeleton."
+    },
+    {
+      "suite": "rust",
+      "file": "crates/agent-xcode-service/src/store.rs",
+      "start": 880,
+      "end": 890,
+      "function": "shots (closure)",
+      "hash": "b804b911943bcce5",
+      "reason": "The Shot recorded for each screenshot is reached only after take() ran the app's screenshot test on a leased iOS simulator and opaque() converted its PNG; no seam lets a fast test enter past the simulator. store::shot and store::displays, which decide the path and displays, have fast tests in the skeleton."
+    },
+    {
+      "suite": "rust",
+      "file": "crates/agent-xcode-service/src/store.rs",
+      "start": 301,
+      "end": 306,
+      "function": "push (closure)",
+      "hash": "878423eb64a4160d",
+      "reason": "Whether an edition gives any field of the app info level (name, subtitle, privacy policy URL), deciding the finding beside it (311-318, kept too): reached only inside store::push after Client::call has read the app infos from App Store Connect through openssl and curl, and push has no seam a fast test can enter without those processes. The listing's fields and levels it reads are asserted by the skeleton's store tests."
+    },
+    {
+      "suite": "rust",
+      "file": "crates/agent-xcode-service/src/store.rs",
+      "start": 904,
+      "end": 909,
+      "function": "take (closure)",
+      "hash": "689c2b3ae7ebf7cb",
+      "reason": "The no_simulator refusal when simctl names no device type for the display: built only from what xcrun simctl list devicetypes answers, inside take(), which runs only after store shots generated the project with xcodegen; no seam lets a fast test reach it without spawning xcrun. store::displays and Display::device, which name the device asked for, have fast tests in the skeleton."
+    },
+    {
+      "suite": "rust",
+      "file": "crates/agent-xcode-service/src/store.rs",
+      "start": 867,
+      "end": 871,
+      "function": "shots (closure)",
+      "hash": "24724c095b5efc6d",
+      "reason": "Runs only after a real xcodegen generate of the app: a fast test cannot reach it without spawning the host program"
+    },
+    {
+      "suite": "rust",
+      "file": "crates/agent-xcode-service/src/store.rs",
+      "start": 913,
+      "end": 917,
+      "function": "take (closure)",
+      "hash": "ce5ee4d96a8de861",
+      "reason": "Runs only on what a real xcrun simctl list devicetypes answers: a fast test cannot reach it without spawning the host program"
     }
   ],
   "kept_levels": [
@@ -992,8 +986,8 @@
   ],
   "measured": {
     "rust": {
-      "uncovered_lines": 312,
-      "test_seconds": 30.393
+      "uncovered_lines": 295,
+      "test_seconds": 34.31
     }
   }
 }
