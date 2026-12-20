@@ -628,6 +628,12 @@
       "test": "agent-xcode-skeleton::upgrade::tests::a_pin_it_cannot_find_and_no_commit_are_findings",
       "hash": "185f587bd0865cb2",
       "reason": "It asserts the finding of a project.yml whose pin upgrade cannot find, and that built at no commit it moves no pin and says so; the edited-file test asserts which files are left and counts their findings exactly. Its app takes api and loses its whole project.yml, so laid in one app each would add a finding to what the other counts."
+    },
+    {
+      "suite": "rust",
+      "test": "agent-xcode-skeleton::tests::editions_make_an_app_target_per_edition_and_platform_sharing_the_package",
+      "hash": "982b207f756dc825",
+      "reason": "It asserts what new --editions writes in project.yml, the gate, the package and each entry, and that an app without editions has none of it; add edition's test asserts what add writes and leaves by hand, comparing with new's files without saying what they hold. None of its assertions is there, and a merge would hide whether new or add failed."
     }
   ],
   "kept_files": [
