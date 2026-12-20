@@ -622,6 +622,12 @@
       "test": "agent-xcode-skeleton::release::tests::a_plan_archives_each_platform_by_its_scheme",
       "hash": "9047c4173d4fb9df",
       "reason": "asserts each platform's scheme, archive and export path and the bundle id; the export test asserts the export arguments and options of the first archive only: no assertion maps"
+    },
+    {
+      "suite": "rust",
+      "test": "agent-xcode-skeleton::upgrade::tests::a_pin_it_cannot_find_and_no_commit_are_findings",
+      "hash": "185f587bd0865cb2",
+      "reason": "It asserts the finding of a project.yml whose pin upgrade cannot find, and that built at no commit it moves no pin and says so; the edited-file test asserts which files are left and counts their findings exactly. Its app takes api and loses its whole project.yml, so laid in one app each would add a finding to what the other counts."
     }
   ],
   "kept_files": [
