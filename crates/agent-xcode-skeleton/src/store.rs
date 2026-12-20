@@ -181,6 +181,22 @@ pub struct Edition {
     pub review: Option<review::Review>,
 }
 
+impl Edition {
+    /// The bundle identifier of this edition of `app`: its own, else the
+    /// app's; refused when neither is named.
+    pub fn bundle_id_in<'a>(&'a self, app: &'a App) -> Result<&'a str, Fault> {
+        self.bundle_id
+            .as_deref()
+            .or(app.bundle_id.as_deref())
+            .ok_or_else(|| {
+                bad(format!(
+                    "{DIR}/{}/{EDITION_FILE} names no bundle_id, and project.yml names no PRODUCT_BUNDLE_IDENTIFIER",
+                    self.name
+                ))
+            })
+    }
+}
+
 /// The edition `name`, from `files`, each file of its directory by name and
 /// contents: every fault at once when it is malformed.
 pub fn edition(name: &str, files: &[(String, String)]) -> Result<Edition, Vec<Fault>> {

@@ -1,12 +1,12 @@
 {
   "suites": {
     "rust": {
-      "prod_lines": 12856,
-      "test_lines": 10974,
-      "tests": 278,
+      "prod_lines": 12862,
+      "test_lines": 11065,
+      "tests": 279,
       "failures": 0,
       "test_seconds": 0.027,
-      "covered_lines": 7958,
+      "covered_lines": 7980,
       "uncovered_lines": 7
     }
   },
@@ -373,12 +373,6 @@
     },
     {
       "suite": "rust",
-      "test": "agent-xcode-skeleton::consent::tests::consent_without_l10n_with_the_native_ui_or_of_one_edition_is_refused",
-      "hash": "de162633552596fa",
-      "reason": "It asserts consent's refusals (BadConsent twice, its fix, the native UI named, BadEdition); the auth test asserts auth's refusals with BadAuth, another code and fix"
-    },
-    {
-      "suite": "rust",
       "test": "agent-xcode-skeleton::store::tests::a_change_names_the_storefronts_offered_on_a_tie_and_none_or_every_one_in_words",
       "hash": "557ad00e60e74619",
       "reason": "Asserts the change's was and now words for every storefront, offered on a tie or none; the binary test pushes other storefront sets through a spawned binary and curl stand-in"
@@ -622,6 +616,18 @@
       "test": "agent-xcode-skeleton::release::tests::a_plan_archives_each_platform_by_its_scheme",
       "hash": "9047c4173d4fb9df",
       "reason": "asserts each platform's scheme, archive and export path and the bundle id; the export test asserts the export arguments and options of the first archive only: no assertion maps"
+    },
+    {
+      "suite": "rust",
+      "test": "agent-xcode-skeleton::upgrade::tests::a_pin_it_cannot_find_and_no_commit_are_findings",
+      "hash": "185f587bd0865cb2",
+      "reason": "It asserts the finding of a project.yml whose pin upgrade cannot find, and that built at no commit it moves no pin and says so; the edited-file test asserts which files are left and counts their findings exactly. Its app takes api and loses its whole project.yml, so laid in one app each would add a finding to what the other counts."
+    },
+    {
+      "suite": "rust",
+      "test": "agent-xcode-skeleton::tests::editions_make_an_app_target_per_edition_and_platform_sharing_the_package",
+      "hash": "982b207f756dc825",
+      "reason": "It asserts what new --editions writes in project.yml, the gate, the package and each entry, and that an app without editions has none of it; add edition's test asserts what add writes and leaves by hand, comparing with new's files without saying what they hold. None of its assertions is there, and a merge would hide whether new or add failed."
     }
   ],
   "kept_files": [
@@ -792,6 +798,30 @@
       "commits_90d": 5,
       "commits_total": 5,
       "reason": "Pure and deep: plan() reads agent-xcode.toml and project.yml into every archive of every platform and edition, all faults at once; version, stamp and the xcodebuild argument and export-option builders are what the effect crate runs, each tested fast here. Its churn was editions and signing added to the plan; nothing passes through or leaks."
+    },
+    {
+      "suite": "rust",
+      "file": "crates/agent-xcode-service/src/api.rs",
+      "prod_lines": 180,
+      "commits_90d": 9,
+      "commits_total": 9,
+      "reason": "Deep enough: given and api are its whole interface, over reading the backend's document from a path or a URL, checking it is one the generator parses, recording its path from the app, and building the package to name the compiler's first error. What is written is the skeleton's pull. Its churn is the commits that brought --with api and --in-repo, at this one home; since 2026-12-12 only its tests and its refusals' one closure changed."
+    },
+    {
+      "suite": "rust",
+      "file": "crates/agent-xcode-doctor/src/project.rs",
+      "prod_lines": 252,
+      "commits_90d": 5,
+      "commits_total": 5,
+      "reason": "Deep already: one function, projects, answers one Project for an app from either of two formats, XcodeGen's project.yml and Xcode's project.pbxproj with its schemes, so no rule knows which it reads. Both readers and their helpers are private; splitting them would spread what a Project is over files. Its churn is the doctor's first batches of rules of 2026-12-04 and 05, each adding a field both readers fill."
+    },
+    {
+      "suite": "rust",
+      "file": "crates/agent-xcode-service/src/add.rs",
+      "prod_lines": 100,
+      "commits_90d": 9,
+      "commits_total": 9,
+      "reason": "Small and deep enough: add reads the app, asks the skeleton and answers; put_and_stage is the one way add, api, upgrade and telemetry write an app's files whole and stage them. Moving it to a module of its own would change four imports and hide nothing more. Its churn is the capabilities and editions arriving on 2026-12-04 and 05; what add writes is decided in the skeleton."
     }
   ],
   "kept_spans": [
@@ -824,30 +854,12 @@
     },
     {
       "suite": "rust",
-      "file": "crates/agent-xcode-service/src/store.rs",
-      "start": 524,
-      "end": 533,
-      "function": "screenshots (closure)",
-      "hash": "15248e85755e1566",
-      "reason": "Refuses a screenshot push (not a dry run) whose locale has no App Store Connect listing to file the set under. It is reached only inside store::push, after Client::call has asked App Store Connect, through openssl and curl, for the version's localizations and screenshot sets; push has no seam a fast test can enter without those processes. The binary's store tests reach push only through the spawned real binary on the curl stand-in, the slow path the repo already pays for."
-    },
-    {
-      "suite": "rust",
       "file": "crates/agent-xcode-service/src/connect.rs",
       "start": 179,
       "end": 186,
       "function": "Client::send (closure)",
       "hash": "dd041f35e1d7586b",
       "reason": "The refusal when curl fails to send a part of an upload to the URL App Store Connect's reservation gave: it is reached only by running curl against that upload host and it failing. Client has no seam below curl; connect::upload, which orders the parts and reads their answers, has fast tests of its own, so what is left is the real program's exit."
-    },
-    {
-      "suite": "rust",
-      "file": "crates/agent-xcode-service/src/store.rs",
-      "start": 316,
-      "end": 323,
-      "function": "push (closure)",
-      "hash": "9763cb1e2d7c8457",
-      "reason": "The finding that an edition's name, subtitle or privacy policy URL cannot be pushed while every app info is live or in review: it is reached only inside store::push after Client::call has read the app infos from App Store Connect through openssl and curl, and push has no seam a fast test can enter without those processes. store::editable_info, which decides that no info is editable, has fast tests in the skeleton."
     },
     {
       "suite": "rust",
@@ -860,57 +872,12 @@
     },
     {
       "suite": "rust",
-      "file": "crates/agent-xcode-service/src/store.rs",
-      "start": 885,
-      "end": 895,
-      "function": "shots (closure)",
-      "hash": "b804b911943bcce5",
-      "reason": "The Shot recorded for each screenshot is reached only after take() ran the app's screenshot test on a leased iOS simulator and opaque() converted its PNG; no seam lets a fast test enter past the simulator. store::shot and store::displays, which decide the path and displays, have fast tests in the skeleton."
-    },
-    {
-      "suite": "rust",
-      "file": "crates/agent-xcode-service/src/store.rs",
-      "start": 306,
-      "end": 311,
-      "function": "push (closure)",
-      "hash": "878423eb64a4160d",
-      "reason": "Whether an edition gives any field of the app info level (name, subtitle, privacy policy URL), deciding the finding beside it (316-323, kept too): reached only inside store::push after Client::call has read the app infos from App Store Connect through openssl and curl, and push has no seam a fast test can enter without those processes. The listing's fields and levels it reads are asserted by the skeleton's store tests."
-    },
-    {
-      "suite": "rust",
-      "file": "crates/agent-xcode-service/src/store.rs",
-      "start": 909,
-      "end": 914,
-      "function": "take (closure)",
-      "hash": "689c2b3ae7ebf7cb",
-      "reason": "The no_simulator refusal when simctl names no device type for the display: built only from what xcrun simctl list devicetypes answers, inside take(), which runs only after store shots generated the project with xcodegen; no seam lets a fast test reach it without spawning xcrun. store::displays and Display::device, which name the device asked for, have fast tests in the skeleton."
-    },
-    {
-      "suite": "rust",
       "file": "crates/agent-xcode-service/src/release.rs",
       "start": 322,
       "end": 326,
       "function": "Signing::export (closure)",
       "hash": "18a52c202389c0cb",
       "reason": "The refusal when ExportOptions.plist cannot be written into the signing's key directory: export is a method of Signing, which exists only once security has made the temporary keychain and whose drop rewrites the user's keychain search list, so no fast test can hold one. release::export_options, the plist's contents, has fast tests in the skeleton."
-    },
-    {
-      "suite": "rust",
-      "file": "crates/agent-xcode-service/src/store.rs",
-      "start": 872,
-      "end": 876,
-      "function": "shots (closure)",
-      "hash": "24724c095b5efc6d",
-      "reason": "Runs only after a real xcodegen generate of the app: a fast test cannot reach it without spawning the host program"
-    },
-    {
-      "suite": "rust",
-      "file": "crates/agent-xcode-service/src/store.rs",
-      "start": 918,
-      "end": 922,
-      "function": "take (closure)",
-      "hash": "ce5ee4d96a8de861",
-      "reason": "Runs only on what a real xcrun simctl list devicetypes answers: a fast test cannot reach it without spawning the host program"
     },
     {
       "suite": "rust",
@@ -938,6 +905,69 @@
       "function": "Upload::wait",
       "hash": "1bf83605efcfa211",
       "reason": "Reads App Store Connect's answer while a build is processed, and sleeps 20s between two: reached only after Client::call signed with openssl and App Store Connect answered through curl. What an answer means (done, failed, waiting) is the skeleton's upload_state and build_state, tested fast; the wait's refusals, by its client and past its 45 minutes, have fast tests here."
+    },
+    {
+      "suite": "rust",
+      "file": "crates/agent-xcode-service/src/store.rs",
+      "start": 519,
+      "end": 528,
+      "function": "screenshots (closure)",
+      "hash": "15248e85755e1566",
+      "reason": "Refuses a screenshot push (not a dry run) whose locale has no App Store Connect listing to file the set under. It is reached only inside store::push, after Client::call has asked App Store Connect, through openssl and curl, for the version's localizations and screenshot sets; push has no seam a fast test can enter without those processes. The binary's store tests reach push only through the spawned real binary on the curl stand-in, the slow path the repo already pays for."
+    },
+    {
+      "suite": "rust",
+      "file": "crates/agent-xcode-service/src/store.rs",
+      "start": 311,
+      "end": 318,
+      "function": "push (closure)",
+      "hash": "9763cb1e2d7c8457",
+      "reason": "The finding that an edition's name, subtitle or privacy policy URL cannot be pushed while every app info is live or in review: it is reached only inside store::push after Client::call has read the app infos from App Store Connect through openssl and curl, and push has no seam a fast test can enter without those processes. store::editable_info, which decides that no info is editable, has fast tests in the skeleton."
+    },
+    {
+      "suite": "rust",
+      "file": "crates/agent-xcode-service/src/store.rs",
+      "start": 880,
+      "end": 890,
+      "function": "shots (closure)",
+      "hash": "b804b911943bcce5",
+      "reason": "The Shot recorded for each screenshot is reached only after take() ran the app's screenshot test on a leased iOS simulator and opaque() converted its PNG; no seam lets a fast test enter past the simulator. store::shot and store::displays, which decide the path and displays, have fast tests in the skeleton."
+    },
+    {
+      "suite": "rust",
+      "file": "crates/agent-xcode-service/src/store.rs",
+      "start": 301,
+      "end": 306,
+      "function": "push (closure)",
+      "hash": "878423eb64a4160d",
+      "reason": "Whether an edition gives any field of the app info level (name, subtitle, privacy policy URL), deciding the finding beside it (311-318, kept too): reached only inside store::push after Client::call has read the app infos from App Store Connect through openssl and curl, and push has no seam a fast test can enter without those processes. The listing's fields and levels it reads are asserted by the skeleton's store tests."
+    },
+    {
+      "suite": "rust",
+      "file": "crates/agent-xcode-service/src/store.rs",
+      "start": 904,
+      "end": 909,
+      "function": "take (closure)",
+      "hash": "689c2b3ae7ebf7cb",
+      "reason": "The no_simulator refusal when simctl names no device type for the display: built only from what xcrun simctl list devicetypes answers, inside take(), which runs only after store shots generated the project with xcodegen; no seam lets a fast test reach it without spawning xcrun. store::displays and Display::device, which name the device asked for, have fast tests in the skeleton."
+    },
+    {
+      "suite": "rust",
+      "file": "crates/agent-xcode-service/src/store.rs",
+      "start": 867,
+      "end": 871,
+      "function": "shots (closure)",
+      "hash": "24724c095b5efc6d",
+      "reason": "Runs only after a real xcodegen generate of the app: a fast test cannot reach it without spawning the host program"
+    },
+    {
+      "suite": "rust",
+      "file": "crates/agent-xcode-service/src/store.rs",
+      "start": 913,
+      "end": 917,
+      "function": "take (closure)",
+      "hash": "ce5ee4d96a8de861",
+      "reason": "Runs only on what a real xcrun simctl list devicetypes answers: a fast test cannot reach it without spawning the host program"
     }
   ],
   "kept_levels": [
@@ -956,8 +986,8 @@
   ],
   "measured": {
     "rust": {
-      "uncovered_lines": 312,
-      "test_seconds": 30.393
+      "uncovered_lines": 295,
+      "test_seconds": 34.31
     }
   }
 }

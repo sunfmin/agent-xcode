@@ -20,7 +20,7 @@ const FETCH_SECONDS: &str = "30";
 /// The document at `source`, a path or an `http(s)` URL, checked, for the
 /// app at `app`: a relative path is read from `base` and recorded from
 /// `app`. Else the fault that names why it is none.
-pub(crate) fn fetch(source: &str, base: &Path, app: &Path) -> Result<Document, Fault> {
+fn fetch(source: &str, base: &Path, app: &Path) -> Result<Document, Fault> {
     let unread = |why: String| Fault {
         code: Refusal::BadOpenapi,
         message: format!("--openapi `{source}` {why}"),
@@ -43,16 +43,14 @@ pub(crate) fn fetch(source: &str, base: &Path, app: &Path) -> Result<Document, F
             String::from_utf8(output.stdout).map_err(|_| unread(String::from("is not UTF-8")))?;
         (String::from(source), contents)
     } else {
+        let unreadable = |error: std::io::Error| unread(format!("could not be read: {error}"));
         let joined = base.join(source);
-        let path = fs::canonicalize(&joined)
-            .map_err(|error| unread(format!("could not be read: {error}")))?;
-        let contents = fs::read_to_string(&path)
-            .map_err(|error| unread(format!("could not be read: {error}")))?;
+        let path = fs::canonicalize(&joined).map_err(unreadable)?;
+        let contents = fs::read_to_string(&path).map_err(unreadable)?;
         let recorded = if Path::new(source).is_absolute() {
             path.display().to_string()
         } else {
-            let cwd = std::env::current_dir()
-                .map_err(|error| unread(format!("could not be read: {error}")))?;
+            let cwd = std::env::current_dir().map_err(unreadable)?;
             recorded(&cwd, app, &joined)
         };
         (recorded, contents)
@@ -256,10 +254,10 @@ mod tests {
         );
     }
 
-    /// `fetch` refuses a document lacking either half of what makes it an
-    /// OpenAPI 3 document, the other half there.
+    /// `fetch` refuses a document it cannot read, and one lacking either half
+    /// of what makes it an OpenAPI 3 document, the other half there.
     #[test]
-    fn a_document_lacking_its_version_or_its_paths_is_refused() {
+    fn a_document_unread_or_lacking_its_version_or_its_paths_is_refused() {
         let dir =
             std::env::temp_dir().join(format!("agent-xcode-service-fetch-{}", std::process::id()));
         std::fs::create_dir_all(&dir).unwrap();
@@ -276,6 +274,15 @@ mod tests {
                 fault.message
             );
         }
+        let fault = super::fetch("none.json", &dir, &dir).unwrap_err();
+        assert_eq!(fault.code, agent_xcode_core::Refusal::BadOpenapi);
+        assert!(
+            fault
+                .message
+                .starts_with("--openapi `none.json` could not be read: "),
+            "{}",
+            fault.message
+        );
         let path = dir.join("good.json");
         std::fs::write(&path, r#"{"openapi":"3.1.0","paths":{}}"#).unwrap();
         let fetched = super::fetch(&path.display().to_string(), &dir, &dir).unwrap();
