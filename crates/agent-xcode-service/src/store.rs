@@ -261,12 +261,7 @@ fn checked(path: &Path, display: Display) -> Result<(), Fault> {
 /// The App Store Connect id of `edition`'s app, looked up by its bundle
 /// identifier.
 fn app_id(client: &Client, app: &App, edition: &Edition) -> Result<String, Fault> {
-    let Some(bundle_id) = edition.bundle_id.as_ref().or(app.bundle_id.as_ref()) else {
-        return Err(bad_store(format!(
-            "the edition {} names no bundle_id in its edition.toml, and project.yml names no PRODUCT_BUNDLE_IDENTIFIER",
-            edition.name
-        )));
-    };
+    let bundle_id = edition.bundle_id_in(app)?;
     let answer = client.call("GET", &connect::app_lookup(bundle_id), None)?;
     connect::app_id(Refusal::StoreFailed, &answer, bundle_id)
 }

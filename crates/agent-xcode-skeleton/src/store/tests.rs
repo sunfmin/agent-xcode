@@ -36,6 +36,30 @@ fn an_edition_is_its_languages_and_its_bundle_id() {
     );
 }
 
+/// An edition's app is looked up by its own bundle identifier, else by the
+/// one `project.yml` gives the app; with neither it is refused, naming where
+/// to write one.
+#[test]
+fn an_edition_s_bundle_id_is_its_own_else_the_app_s_else_refused() {
+    let listing = ("en-US.toml", "name = \"Tally\"\n");
+    let own = ("edition.toml", "bundle_id = \"com.example.tally.cn\"\n");
+    let without = edition("cn", &files(&[listing])).unwrap();
+    let with = edition("cn", &files(&[listing, own])).unwrap();
+    let record = Some("name = \"Tally\"\nplatforms = [\"ios\"]\n");
+    let project = Some("        PRODUCT_BUNDLE_IDENTIFIER: com.example.tally\n");
+    let named = app("/work/tally", record, project).unwrap();
+    let unnamed = app("/work/tally", record, None).unwrap();
+    assert_eq!(with.bundle_id_in(&named).unwrap(), "com.example.tally.cn");
+    assert_eq!(with.bundle_id_in(&unnamed).unwrap(), "com.example.tally.cn");
+    assert_eq!(without.bundle_id_in(&named).unwrap(), "com.example.tally");
+    let fault = without.bundle_id_in(&unnamed).unwrap_err();
+    assert_eq!(fault.code, Refusal::BadStore);
+    assert_eq!(
+        fault.message,
+        "store/cn/edition.toml names no bundle_id, and project.yml names no PRODUCT_BUNDLE_IDENTIFIER"
+    );
+}
+
 #[test]
 fn a_malformed_edition_names_every_fault_and_its_file() {
     let faults = edition(
