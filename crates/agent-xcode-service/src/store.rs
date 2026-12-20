@@ -1150,4 +1150,41 @@ mod tests {
             faults[0].message
         );
     }
+
+    /// An app whose `store/` holds no directory, a stray file beside it or
+    /// not, is refused once, saying what to give it.
+    #[test]
+    fn a_store_holding_no_edition_is_refused_saying_what_to_give_it() {
+        let root = std::env::temp_dir().join(format!(
+            "agent-xcode-service-no-edition-{}",
+            std::process::id()
+        ));
+        let _ = fs::remove_dir_all(&root);
+        fs::create_dir_all(root.join("store")).unwrap();
+        fs::write(
+            root.join("agent-xcode.toml"),
+            "name = \"Tally\"\nplatforms = [\"ios\"]\n",
+        )
+        .unwrap();
+        fs::write(root.join("store/en-US.toml"), "name = \"Tally\"\n").unwrap();
+        let answer = store(&Store {
+            action: StoreAction::Status,
+            dir: Some(root.display().to_string()),
+            edition: None,
+        });
+        fs::remove_dir_all(&root).unwrap();
+        let Answer::Refused { faults, .. } = answer else {
+            panic!("{answer:?}")
+        };
+        assert_eq!(faults.len(), 1, "{faults:?}");
+        assert_eq!(faults[0].code, Refusal::BadStore);
+        assert!(
+            faults[0].message.starts_with(&format!(
+                "{} holds no edition: give it a directory per edition",
+                root.join("store").display()
+            )),
+            "{}",
+            faults[0].message
+        );
+    }
 }
