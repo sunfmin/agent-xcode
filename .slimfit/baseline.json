@@ -804,6 +804,14 @@
       "commits_90d": 5,
       "commits_total": 5,
       "reason": "Pure and deep: plan() reads agent-xcode.toml and project.yml into every archive of every platform and edition, all faults at once; version, stamp and the xcodebuild argument and export-option builders are what the effect crate runs, each tested fast here. Its churn was editions and signing added to the plan; nothing passes through or leaks."
+    },
+    {
+      "suite": "rust",
+      "file": "crates/agent-xcode-service/src/api.rs",
+      "prod_lines": 180,
+      "commits_90d": 9,
+      "commits_total": 9,
+      "reason": "Deep enough: given and api are its whole interface, over reading the backend's document from a path or a URL, checking it is one the generator parses, recording its path from the app, and building the package to name the compiler's first error. What is written is the skeleton's pull. Its churn is the commits that brought --with api and --in-repo, at this one home; since 2026-12-12 only its tests and its refusals' one closure changed."
     }
   ],
   "kept_spans": [
