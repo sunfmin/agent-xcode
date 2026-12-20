@@ -820,6 +820,14 @@
       "commits_90d": 5,
       "commits_total": 5,
       "reason": "Deep already: one function, projects, answers one Project for an app from either of two formats, XcodeGen's project.yml and Xcode's project.pbxproj with its schemes, so no rule knows which it reads. Both readers and their helpers are private; splitting them would spread what a Project is over files. Its churn is the doctor's first batches of rules of 2026-12-04 and 05, each adding a field both readers fill."
+    },
+    {
+      "suite": "rust",
+      "file": "crates/agent-xcode-service/src/add.rs",
+      "prod_lines": 100,
+      "commits_90d": 9,
+      "commits_total": 9,
+      "reason": "Small and deep enough: add reads the app, asks the skeleton and answers; put_and_stage is the one way add, api, upgrade and telemetry write an app's files whole and stage them. Moving it to a module of its own would change four imports and hide nothing more. Its churn is the capabilities and editions arriving on 2026-12-04 and 05; what add writes is decided in the skeleton."
     }
   ],
   "kept_spans": [
