@@ -20,7 +20,7 @@ const FETCH_SECONDS: &str = "30";
 /// The document at `source`, a path or an `http(s)` URL, checked, for the
 /// app at `app`: a relative path is read from `base` and recorded from
 /// `app`. Else the fault that names why it is none.
-pub(crate) fn fetch(source: &str, base: &Path, app: &Path) -> Result<Document, Fault> {
+fn fetch(source: &str, base: &Path, app: &Path) -> Result<Document, Fault> {
     let unread = |why: String| Fault {
         code: Refusal::BadOpenapi,
         message: format!("--openapi `{source}` {why}"),
