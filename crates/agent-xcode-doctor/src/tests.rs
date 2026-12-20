@@ -837,6 +837,26 @@ fn a_third_party_package_undeclared_drifts_and_apples_or_one_declared_do_not() {
             line_with(&record, "[[dependency]]")
         )]
     );
+    // One an Xcode project made by hand fetches is named by the last part of
+    // its URL, at its line there.
+    let fetching = format!(
+        "{}/* Begin XCRemoteSwiftPackageReference section */\n\t\tAC /* XCRemoteSwiftPackageReference \"swift-case-paths\" */ = {{\n\t\t\tisa = XCRemoteSwiftPackageReference;\n\t\t\trepositoryURL = \"https://github.com/pointfreeco/swift-case-paths.git\";\n\t\t}};\n/* End XCRemoteSwiftPackageReference section */\n",
+        by_hand(true)
+    );
+    let by_hand_app = with(without(app(), "project.yml"), PBXPROJ, &fetching);
+    let by_hand_app = with(by_hand_app, SCHEME, &scheme(true));
+    assert_eq!(
+        drifts(&by_hand_app),
+        vec![drift(
+            Rule::ThirdParty,
+            PBXPROJ,
+            line_with(&fetching, "repositoryURL")
+        )]
+    );
+    assert_eq!(
+        drifts(&declaring(by_hand_app, "swift-case-paths", "MIT")),
+        vec![]
+    );
 }
 
 #[test]
