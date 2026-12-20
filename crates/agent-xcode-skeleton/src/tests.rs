@@ -1424,6 +1424,33 @@ fn editions_make_an_app_target_per_edition_and_platform_sharing_the_package() {
     assert!(!file(&plain, "Apps/iOS/CounterScreen.swift").contains("edition"));
 }
 
+/// The screens of `auth` and of `consent` are SwiftUI and their words the
+/// catalog's: without `l10n` or with the native UI each is refused, every
+/// fault named at once, and each is the whole app's, never one edition's.
+#[test]
+fn swiftui_screens_without_l10n_with_the_native_ui_or_of_one_edition_are_refused() {
+    let refused = |asked: New| plan(&asked, "Tally", Target::Missing, "abc123", None, None);
+    let codes = |faults: &[Fault]| faults.iter().map(|fault| fault.code).collect::<Vec<_>>();
+    for (capability, refusal) in [("auth", Refusal::BadAuth), ("consent", Refusal::BadConsent)] {
+        let mut native = new("Tally", "ios", "native");
+        native.with = String::from(capability);
+        let faults = refused(native).unwrap_err();
+        assert_eq!(codes(&faults), [refusal, refusal], "{capability}");
+        assert!(
+            faults[0].fix.contains(&format!("--with l10n,{capability}")),
+            "{faults:?}"
+        );
+        assert!(faults[1].message.contains("native"), "{faults:?}");
+
+        let mut of_cn = new("Tally", "ios", "swiftui");
+        of_cn.with = format!("l10n,{capability}@cn");
+        of_cn.editions = String::from("global,cn");
+        of_cn.languages = String::from("en,de");
+        let faults = refused(of_cn).unwrap_err();
+        assert_eq!(codes(&faults), [Refusal::BadEdition], "{capability}");
+    }
+}
+
 /// A capability one edition takes alone is in that edition's targets and
 /// listing only, never in another's.
 #[test]

@@ -180,21 +180,6 @@ fn each_edition_has_its_own_terms() {
     );
 }
 
-/// Consent's words are the catalog's and its screens SwiftUI: without
-/// `l10n` or with the native UI it is refused, each named at once, and it is
-/// the whole app's, never one edition's.
-#[test]
-fn consent_without_l10n_with_the_native_ui_or_of_one_edition_is_refused() {
-    let faults = made("ios", "native", "consent", "").unwrap_err();
-    assert_eq!(codes(&faults), [Refusal::BadConsent, Refusal::BadConsent]);
-    assert!(faults[0].fix.contains("--with l10n,consent"), "{faults:?}");
-    assert!(faults[1].message.contains("native"), "{faults:?}");
-    assert_eq!(
-        codes(&made("ios", "swiftui", "l10n,consent@cn", "global,cn").unwrap_err()),
-        [Refusal::BadEdition]
-    );
-}
-
 /// `add consent` writes into an app made with `l10n` what `new --with
 /// l10n,consent` would have, names what is left by hand, and records it;
 /// an app without `l10n`, or native, is refused.
