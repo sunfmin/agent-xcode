@@ -1,0 +1,29 @@
+{
+  "tip": "b35b164c0a3e7f74b8964135a2b5d2f2a020d961",
+  "from": "a8c14c0d29e912069d6f97426921bcd7d52726ab",
+  "pool": 4,
+  "drawn": {
+    "rust": [
+      {
+        "name": "crates/agent-xcode-skeleton/src/store.rs:188:9: replace Edition::bundle_id_in -> Result<&'a str, Fault> with Ok(\"xyzzy\")",
+        "outcome": "killed",
+        "at": "2:9"
+      },
+      {
+        "name": "crates/agent-xcode-service/src/api.rs:24:5: replace fetch -> Result<Document, Fault> with Ok(Default::default())",
+        "outcome": "unviable",
+        "at": "2:5"
+      },
+      {
+        "name": "crates/agent-xcode-service/src/store.rs:264:5: replace app_id -> Result<String, Fault> with Ok(String::new())",
+        "outcome": "killed",
+        "at": "2:5"
+      },
+      {
+        "name": "crates/agent-xcode-skeleton/src/store.rs:188:9: replace Edition::bundle_id_in -> Result<&'a str, Fault> with Ok(\"\")",
+        "outcome": "killed",
+        "at": "2:9"
+      }
+    ]
+  }
+}

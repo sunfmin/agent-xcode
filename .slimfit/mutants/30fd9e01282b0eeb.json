@@ -1,0 +1,35 @@
+{
+  "tree": "b35b164c0a3e7f74b8964135a2b5d2f2a020d961+d1fba762150c532c",
+  "picker": "codex:01a29412-f9e0-7311-b2db-b4c8d694c252:default",
+  "author": "claude-code:ba3e3e09-5bc4-588f-b7be-43a309c5ca60:opus",
+  "picks": {
+    "rust": [
+      {
+        "name": "crates/agent-xcode-service/src/store.rs:264:5: replace app_id -> Result<String, Fault> with Ok(\"xyzzy\".into())",
+        "why": "The new bundle identifier tests exercise the skeleton directly, so bypassing the service's App Store Connect lookup may go unnoticed.",
+        "outcome": "killed",
+        "first_outcome": "killed"
+      },
+      {
+        "name": "crates/agent-xcode-service/src/api.rs:31:48: replace || with && in fetch",
+        "why": "The expanded refusal test uses local files exclusively, leaving HTTP and HTTPS source detection untested by that test.",
+        "outcome": "killed",
+        "first_outcome": "killed"
+      },
+      {
+        "name": "crates/agent-xcode-skeleton/src/edition.rs:167:62: replace == with != in chosen",
+        "why": "The merged test checks only BadEdition, so rejecting the edition for the wrong reason could satisfy its assertion.",
+        "outcome": "killed",
+        "first_outcome": "killed"
+      }
+    ]
+  },
+  "removed_tests": {
+    "rust": [
+      "crates/agent-xcode-service/src/api.rs:262: a_document_lacking_its_version_or_its_paths_is_refused",
+      "crates/agent-xcode-skeleton/src/auth/tests.rs:264: auth_without_l10n_with_the_native_ui_or_of_one_edition_is_refused",
+      "crates/agent-xcode-skeleton/src/consent/tests.rs:187: consent_without_l10n_with_the_native_ui_or_of_one_edition_is_refused"
+    ]
+  },
+  "added_lines": 19
+}
