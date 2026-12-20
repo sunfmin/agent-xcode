@@ -97,6 +97,16 @@ fn a_malformed_edition_names_every_fault_and_its_file() {
             .iter()
             .any(|m| m.contains("edition.toml holds `team`"))
     );
+    for misnamed in ["en_US.toml", ".toml"] {
+        let faults = edition("cn", &files(&[(misnamed, "name = \"Tally\"\n")])).unwrap_err();
+        assert_eq!(faults.len(), 1, "{faults:?}");
+        assert!(
+            faults[0]
+                .message
+                .starts_with(&format!("store/cn/{misnamed} is named for no locale")),
+            "{faults:?}"
+        );
+    }
     let empty = edition("cn", &[]).unwrap_err();
     assert!(
         empty[0].message.contains("store/cn holds no <locale>.toml"),
