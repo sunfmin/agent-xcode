@@ -1182,4 +1182,44 @@ mod tests {
             faults[0].message
         );
     }
+
+    /// `store push` uploads no screenshot with alpha, though its size is one
+    /// its display takes: it is refused before App Store Connect is asked.
+    #[test]
+    fn a_push_refuses_a_screenshot_with_alpha() {
+        let root =
+            std::env::temp_dir().join(format!("agent-xcode-service-alpha-{}", std::process::id()));
+        let _ = fs::remove_dir_all(&root);
+        let shots = root.join(store::SHOTS_DIR).join("en-US/APP_DESKTOP");
+        fs::create_dir_all(&shots).unwrap();
+        fs::create_dir_all(root.join("store/main")).unwrap();
+        fs::write(
+            root.join("agent-xcode.toml"),
+            "name = \"Tally\"\nplatforms = [\"macos\"]\n",
+        )
+        .unwrap();
+        fs::write(root.join("store/main/en-US.toml"), "name = \"Tally\"\n").unwrap();
+        let shot = shots.join("01-home.png");
+        // A PNG's start, all the check reads: 1280 by 800, 8-bit RGBA.
+        let header = b"\x89PNG\r\n\x1a\n\0\0\0\x0dIHDR\0\0\x05\0\0\0\x03\x20\x08\x06\0\0\0";
+        fs::write(&shot, header).unwrap();
+        let answer = store(&Store {
+            action: StoreAction::Push { dry_run: true },
+            dir: Some(root.display().to_string()),
+            edition: None,
+        });
+        fs::remove_dir_all(&root).unwrap();
+        let Answer::Refused { faults, .. } = answer else {
+            panic!("{answer:?}")
+        };
+        assert_eq!(faults.len(), 1, "{faults:?}");
+        assert_eq!(faults[0].code, Refusal::BadScreenshot);
+        assert_eq!(
+            faults[0].message,
+            format!(
+                "{} has alpha, which App Store Connect refuses",
+                shot.display()
+            )
+        );
+    }
 }
