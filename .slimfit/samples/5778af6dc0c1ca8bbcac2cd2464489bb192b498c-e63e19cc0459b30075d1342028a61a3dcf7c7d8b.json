@@ -1,0 +1,24 @@
+{
+  "tip": "5778af6dc0c1ca8bbcac2cd2464489bb192b498c",
+  "from": "e63e19cc0459b30075d1342028a61a3dcf7c7d8b",
+  "pool": 2,
+  "drawn": {
+    "rust": [
+      {
+        "name": "crates/agent-xcode-skeleton/src/root.rs:14:5: replace needs -> Vec<Finding> with vec![]",
+        "outcome": "killed",
+        "at": "2:5"
+      },
+      {
+        "name": "crates/agent-xcode-skeleton/src/root.rs:14:5: replace needs -> Vec<Finding> with vec![Default::default()]",
+        "outcome": "unviable",
+        "at": "2:5"
+      }
+    ]
+  },
+  "failing_unmutated": {
+    "rust": [
+      "agent-xcode::binary::new_in_repo_writes_only_its_directory_and_upgrade_brings_an_old_app_back_to_it"
+    ]
+  }
+}
