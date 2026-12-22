@@ -290,6 +290,9 @@ mod tests {
             fetched.source,
             path.canonicalize().unwrap().display().to_string()
         );
+        // One given relative is read from `base` and recorded from the app.
+        let fetched = super::fetch("good.json", &dir, &dir.join("apps/ios")).unwrap();
+        assert_eq!(fetched.source, "../../good.json");
         std::fs::remove_dir_all(&dir).unwrap();
     }
 
