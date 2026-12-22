@@ -1,0 +1,5 @@
+{
+  "mark": "not",
+  "sentence": "Measured (2026-12-23, load 17 to 19), an app made with every capability, no `.build`: listing first 12.6 s, then slimfit's build 3.8 s, two compiles; the gate's build 10.1 s, then the listing 2.1 s, one compile.",
+  "source": "docs/adr/0026-an-apps-gate-builds-the-tests-truefit-lists.md:20"
+}

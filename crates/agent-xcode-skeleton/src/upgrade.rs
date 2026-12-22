@@ -113,9 +113,10 @@ pub fn edited_fix(path: &str) -> String {
 /// support, which spoke no backend's contract, and its tests and screens
 /// (without and with `push`); and skeleton 25's render tests of the
 /// counter, which named lightbox no screen, for each UI, language, edition
-/// and capability that wrote them otherwise; and skeleton 35's truefit.toml,
-/// whose test listing, piped into `sed`, failed unseen.
-const SUPERSEDED: [u64; 24] = [
+/// and capability that wrote them otherwise; skeleton 35's truefit.toml,
+/// whose test listing, piped into `sed`, failed unseen; and skeleton 41's,
+/// whose listing compiled the package again for slimfit's coverage.
+const SUPERSEDED: [u64; 25] = [
     0x00a6_dc30_ccfb_8c2e, // Support/SupportServer.swift
     0x7151_77c5_52dd_0027, // Support/FeedbackForm.swift
     0x307c_ac9f_e931_fdc7, // Support/Inbox.swift
@@ -140,6 +141,7 @@ const SUPERSEDED: [u64; 24] = [
     0xf9fe_b154_c0cb_10fc, // Tests/Render/macOS/CounterScreenRenderTests.swift
     0xfb6e_4e5a_da83_2107, // Tests/Render/macOS/CounterScreenRenderTests.swift
     0x0f67_7df6_d2f6_a352, // truefit.toml
+    0xf1e2_d31c_f863_d6da, // truefit.toml
 ];
 
 /// Whether `held`, a seed of the app named `name`, is one an older skeleton

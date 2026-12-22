@@ -347,6 +347,12 @@ why = "doctor reads the gate's text, one line at a time: which command leases an
 why_forever = true
 
 [[promise]]
+name = "tests-built-before-truefit-lists-them"
+says = "**The gate builds the package's tests before `truefit check`** (skeleton 42)"
+source = "docs/adr/0026-an-apps-gate-builds-the-tests-truefit-lists.md:7"
+check = ["test a_new_app_s_gate_builds_the_tests_as_truefit_lists_them_before_its_check"]
+
+[[promise]]
 name = "old-truefit-stops-the-gate"
 says = "**An older truefit stops the gate, naming the upgrade**"
 source = "docs/adr/0023-an-apps-gate-runs-truefit-check.md:8"

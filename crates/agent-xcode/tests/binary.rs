@@ -553,6 +553,7 @@ fn stubbed_gate_with(
         ("docfit", ""),
         ("truefit", truefit_stub.as_str()),
         ("slimfit", ""),
+        ("swift", ""),
         ("xcodebuild", "mkdir -p .build/gate\n"),
         ("agent-xcode", "echo '{\"findings\":[]}'\n"),
         ("simhangar", lease),
@@ -610,6 +611,37 @@ fn a_new_app_s_gate_stops_on_a_truefit_without_check_naming_the_upgrade() {
             stubbed_gate_with("gate-new-truefit", leased, None, truefit, &[]);
         assert_eq!(code, Some(0), "{truefit}: {stderr}");
         assert!(built, "{truefit}");
+    }
+}
+
+/// The gate builds the package's tests before `truefit check` lists them, as
+/// the listing in truefit.toml builds them: with coverage as `new` writes it,
+/// so slimfit's run finds them built; without, for an app whose listing is an
+/// older skeleton's.
+#[cfg(unix)]
+#[test]
+fn a_new_app_s_gate_builds_the_tests_as_truefit_lists_them_before_its_check() {
+    let leased = "echo '{\"udid\":\"1\"}'";
+    let older =
+        "echo 'tests = \"swift test list --package-path Packages/TallyKit\"' >truefit.toml\n";
+    for (xcodegen, coverage) in [("", " --enable-code-coverage"), (older, "")] {
+        let programs = [
+            ("xcodegen", xcodegen),
+            ("swift", "echo \"ran swift $*\" >&2\n"),
+            (
+                "truefit",
+                "echo 'truefit 0.1.44'; echo \"ran truefit $*\" >&2\n",
+            ),
+        ];
+        let (code, stderr, _) = stubbed_gate_with("gate-builds-tests", leased, None, "", &programs);
+        assert_eq!(code, Some(0), "{stderr}");
+        let ran: Vec<&str> = stderr
+            .lines()
+            .filter_map(|line| line.strip_prefix("ran "))
+            .collect();
+        let build =
+            format!("swift build --quiet --build-tests{coverage} --package-path Packages/TallyKit");
+        assert_eq!(ran, [build.as_str(), "truefit check"], "{stderr}");
     }
 }
 

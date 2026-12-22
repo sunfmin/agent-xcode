@@ -44,6 +44,15 @@ if [ -z "$truefit_version" ] || [ "$oldest" != "$truefit_needed" ]; then
 	echo "gate: the gate runs \`truefit check\`, which needs truefit $truefit_needed or newer, and this PATH has ${truefit_version:+truefit }${truefit_version:-no truefit}: \`brew upgrade sunfmin/tap/truefit\` (\`brew install sunfmin/tap/truefit\` where it is missing), then run the gate again" >&2
 	exit 1
 fi
+# The package's tests are built first, so truefit.toml's `tests_limit` judges
+# the listing of them, not a compile as long as the host is loaded. They are
+# built as that listing builds them, with coverage or without: SwiftPM compiles
+# the package again when the two differ.
+coverage=
+if grep -q '^tests = .*--enable-code-coverage' truefit.toml; then
+	coverage=--enable-code-coverage
+fi
+swift build --quiet --build-tests $coverage --package-path Packages/{{Name}}Kit
 truefit check
 
 {{^in_repo}}

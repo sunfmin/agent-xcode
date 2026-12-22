@@ -1247,6 +1247,12 @@ fn in_repo_writes_none_of_what_the_root_keeps_and_its_gate_runs_alone() {
     let alone = made("ios", "swiftui");
     assert!(!file(&alone, "agent-xcode.toml").contains("in_repo"));
     assert!(file(&alone, "gate.sh").contains("\nslimfit check\n"));
+    // Built as slimfit builds them, so the gate compiles the package once.
+    let listing = "tests = \"swift build --build-tests --enable-code-coverage --package-path Packages/TallyKit >&2 && swift test list --skip-build --package-path Packages/TallyKit\"\n";
+    assert!(file(&alone, "truefit.toml").contains(listing));
+    assert!(file(&alone, "factorium.toml").contains(
+        " && swift build --build-tests --enable-code-coverage --package-path Packages/TallyKit >&2 && truefit next --all && "
+    ));
     assert!(alone.iter().any(|file| file.path == "factorium.toml"));
     let adr = file(&alone, "docs/adr/0001-built-by-agent-xcode-rules.md");
     for pointer in ["`project.yml`", "`agent-xcode.toml`", "`./gate.sh`"] {
@@ -1281,7 +1287,7 @@ fn in_repo_names_what_the_root_needs() {
         "`docfit init`",
         "\".slimfit/baseline.json\"",
         "\"simhangar\"",
-        "(cd apps && truefit next --all)",
+        "(cd apps && swift build --build-tests --package-path Packages/TallyKit >&2 && truefit next --all)",
         "agent-xcode next --all --dir apps && lightbox next --all`",
         "rolesmith use felix/ios-app-coder --into claude-code",
     ] {

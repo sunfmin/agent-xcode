@@ -1793,8 +1793,10 @@ fn a_gate_that_runs_no_truefit_check_drifts_and_one_that_says_it_in_a_comment_st
 #[test]
 fn a_test_listing_piped_into_another_command_drifts_and_one_alone_does_not() {
     let toml = text(&app(), "truefit.toml");
-    let alone = "tests = \"swift test list --package-path Packages/TallyKit\"\n";
-    assert!(toml.contains(alone), "{toml}");
+    let written = toml
+        .split_inclusive('\n')
+        .find(|line| line.starts_with("tests = "));
+    let alone = written.unwrap();
     let piped = toml.replace(
         alone,
         "tests = \"swift test list --package-path Packages/TallyKit 2>/dev/null | sed 's|/|::|'\"\n",

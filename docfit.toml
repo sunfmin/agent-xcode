@@ -38,3 +38,4 @@ ignore = [
 "docs/adr/0023-an-apps-gate-runs-truefit-check.md" = "adr"
 "docs/adr/0024-simulators-leased-from-simhangar.md" = "adr"
 "docs/adr/0025-the-pass-through-gone-the-gates-hold-simhangar.md" = "adr"
+"docs/adr/0026-an-apps-gate-builds-the-tests-truefit-lists.md" = "adr"
