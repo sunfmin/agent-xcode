@@ -1,0 +1,7 @@
+{
+  "tree": "5778af6dc0c1ca8bbcac2cd2464489bb192b498c+d1fba762150c532c",
+  "picker": "codex:01a29f52-dc21-72c2-a779-e72b1fb46f45:default",
+  "author": "claude-code:285754a9-b625-5afa-ad9c-7692cc6f9ece:opus",
+  "none": "Both replacements erase the exact build command that in_repo_names_what_the_root_needs explicitly checks.",
+  "added_lines": 4
+}

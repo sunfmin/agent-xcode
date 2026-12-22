@@ -1,12 +1,12 @@
 {
   "suites": {
     "rust": {
-      "prod_lines": 12862,
-      "test_lines": 11065,
-      "tests": 279,
+      "prod_lines": 12863,
+      "test_lines": 11168,
+      "tests": 282,
       "failures": 0,
       "test_seconds": 0.027,
-      "covered_lines": 7980,
+      "covered_lines": 7991,
       "uncovered_lines": 7
     }
   },
@@ -421,12 +421,6 @@
     },
     {
       "suite": "rust",
-      "test": "agent-xcode-skeleton::upgrade::tests::skeleton_35_s_truefit_toml_left_as_written_is_rewritten_and_one_changed_is_left",
-      "hash": "a4da7f6706567185",
-      "reason": "Asserts skeleton 35's truefit.toml is rewritten whole (in and out of a repo) and an edited one left; the other asserts edited and own files are findings. Setups differ (a skeleton-35 record vs an aged tree with edits) and no assertion maps"
-    },
-    {
-      "suite": "rust",
       "test": "agent-xcode-skeleton::store::ready::tests::a_field_the_file_gives_and_app_store_connect_lacks_is_not_ready",
       "hash": "d7ba99ae3f7ab476",
       "reason": "Asserts the finding and fix for a field App Store Connect holds none of; the binary storefronts test asserts storefront readiness through store status, not listing fields"
@@ -472,12 +466,6 @@
       "test": "agent-xcode-skeleton::tests::the_skeleton_s_own_files_are_headed_and_the_gate_runs",
       "hash": "84015b8f85d73b31",
       "reason": "It asserts which files carry the skeleton's header, the header read back, that the gate is executable and names each platform's scheme; the declarations test asserts only the Swift generated from the two inventories."
-    },
-    {
-      "suite": "rust",
-      "test": "agent-xcode-skeleton::tests::in_repo_writes_none_of_what_the_root_keeps_and_its_gate_runs_alone",
-      "hash": "b5315aceb6cf8a8b",
-      "reason": "It asserts what an app in a repository leaves to the root and what its gate runs, in a repository of no ADRs, whose decision is the first; the numbering test needs a repository that holds ADRs, so the setups conflict."
     },
     {
       "suite": "rust",
@@ -995,8 +983,8 @@
   ],
   "measured": {
     "rust": {
-      "uncovered_lines": 295,
-      "test_seconds": 32.168
+      "uncovered_lines": 284,
+      "test_seconds": 42.389
     }
   }
 }
