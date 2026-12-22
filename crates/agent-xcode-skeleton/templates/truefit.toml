@@ -15,7 +15,16 @@ sources = ["docs/adr/*.md"]
 # and a promise names its test as listed, `test <test>()`. Nothing is piped
 # after it, so a listing that fails (a package that does not build) fails
 # `truefit check` as a fault, never reads as tests missing.
+{{^in_repo}}
+# It builds the tests as `slimfit check` does, with coverage, which `swift test
+# list` alone would not: SwiftPM compiles the package again at each change
+# between the two.
+tests = "swift build --build-tests --enable-code-coverage --package-path Packages/{{Name}}Kit >&2 && swift test list --skip-build --package-path Packages/{{Name}}Kit"
+{{/in_repo}}
+{{#in_repo}}
 tests = "swift test list --package-path Packages/{{Name}}Kit"
-# Listing builds the package: 37 s measured cold for an app made with every
-# capability, at load 10; the bound leaves room for a loaded host.
+{{/in_repo}}
+# The gate and the idle tasks build the tests before truefit lists them, so
+# the listing takes seconds; the bound leaves room for a run by hand in a
+# fresh tree, whose listing compiles the package.
 tests_limit = 300

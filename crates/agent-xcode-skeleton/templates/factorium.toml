@@ -38,6 +38,6 @@ limit = 3600
 # `agent-xcode upgrade` task (`agent-xcode next --help`), and lightbox what is
 # missing of the app's pictures and flows (`lightbox next --help`).
 [idle]
-tasks = "slimfit --version && truefit --version && docfit --version && agent-xcode --version && lightbox --version && slimfit next --all && truefit next --all && docfit next --all && agent-xcode next --all && lightbox next --all"
+tasks = "slimfit --version && truefit --version && docfit --version && agent-xcode --version && lightbox --version && slimfit next --all && swift build --build-tests --enable-code-coverage --package-path Packages/{{Name}}Kit >&2 && truefit next --all && docfit next --all && agent-xcode next --all && lightbox next --all"
 every = 86400
 limit = 3600
