@@ -472,6 +472,20 @@ mod tests {
         assert!(faults[0].message.contains("agent-xcode.toml"), "{faults:?}");
     }
 
+    /// A record whose `platforms` names neither is refused, never a plan that
+    /// archives nothing.
+    #[test]
+    fn a_plan_for_no_platform_is_refused_naming_the_two() {
+        let record = "name = \"Tally\"\nplatforms = [\"tvos\"]\n";
+        let faults = plan("1.0", "7", "/app", Some(record), Some(PROJECT)).unwrap_err();
+        assert_eq!(faults.len(), 1, "{faults:?}");
+        assert_eq!(faults[0].code, Refusal::NotAnApp);
+        assert_eq!(
+            faults[0].message,
+            "/app has an agent-xcode.toml whose `platforms` names neither `ios` nor `macos`"
+        );
+    }
+
     #[test]
     fn a_signed_archive_signs_automatically_through_the_key_in_the_runs_keychain() {
         let plan = plan("1.0", "7", "/app", Some(RECORD), Some(PROJECT)).unwrap();

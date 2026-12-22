@@ -968,6 +968,15 @@
       "function": "take (closure)",
       "hash": "ce5ee4d96a8de861",
       "reason": "Runs only on what a real xcrun simctl list devicetypes answers: a fast test cannot reach it without spawning the host program"
+    },
+    {
+      "suite": "rust",
+      "file": "crates/agent-xcode-service/src/api.rs",
+      "start": 39,
+      "end": 40,
+      "function": "fetch (closure)",
+      "hash": "fc1905229fe3ffc5",
+      "reason": "The refusal when curl runs but fails to fetch an http(s) --openapi: reached only by spawning the real curl against a URL that fails, and the message is curl's own stderr. fetch has no seam below curl, so only a test that spawns it reaches these lines. The refusals of an unreadable path, of a document that is no OpenAPI 3 and of one holding a boolean schema have fast tests here."
     }
   ],
   "kept_levels": [

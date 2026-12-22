@@ -1626,6 +1626,23 @@ fn an_untranslated_purpose_string_and_an_overseas_sdk_kept_in_the_country_drift(
         "{judged:?}"
     );
 
+    // A language two String Catalogs share is named once.
+    let second = r#"{ "sourceLanguage" : "en", "strings" : { "Eat" : { "localizations" : { "zh-Hans" : { "stringUnit" : { "state" : "translated", "value" : "吃" } } } } }, "version" : "1.0" }"#;
+    let shared = doctor(&with(
+        asked.clone(),
+        "Apps/Editions/cn/Localizable.xcstrings",
+        second,
+    ));
+    let found = shared
+        .findings
+        .iter()
+        .find(|one| one.rule == Rule::UsageDescription)
+        .unwrap();
+    assert!(
+        found.finding.contains("no translation in zh-Hans, which"),
+        "{found:?}"
+    );
+
     // Translated in a String Catalog; linked by the global edition alone,
     // the SDK stays out of China's.
     let catalog = r#"{ "sourceLanguage" : "en", "strings" : { "NSCameraUsageDescription" : { "localizations" : { "zh-Hans" : { "stringUnit" : { "state" : "translated", "value" : "拍一张餐食的照片。" } } } } }, "version" : "1.0" }"#;
