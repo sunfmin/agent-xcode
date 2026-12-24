@@ -39,6 +39,9 @@ set -euo pipefail
 cd "$(dirname "$0")"
 samples=$1
 shift
+# The commit factorium merged this landing onto is this repository's: each
+# sample is one of its own, where slimfit refuses a commit it does not have.
+unset FACTORIUM_MERGED_ONTO
 # The binary is built at this tree's commit (the caller's AGENT_XCODE_COMMIT,
 # as gate.sh exports it for every build, else HEAD), named rather than left to
 # what its build script last found, so each sample pins the runtime to it.
