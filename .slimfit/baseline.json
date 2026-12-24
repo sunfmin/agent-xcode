@@ -178,12 +178,6 @@
     },
     {
       "suite": "rust",
-      "test": "agent-xcode-skeleton::upgrade::tests::a_superseded_seed_left_as_written_is_rewritten_and_one_changed_is_left",
-      "hash": "e68e0a0bbe91ea81",
-      "reason": "It asserts a seed skeleton 24 wrote is rewritten whole when left as written and left when changed, from an app at skeleton 24; the edited-file test ages an l10n app to skeleton 2 and asserts edited and own files are named, so neither assertion maps and the setups conflict."
-    },
-    {
-      "suite": "rust",
       "test": "agent-xcode-skeleton::auth::tests::add_auth_cn_writes_what_new_writes_and_names_what_auth_wrote",
       "hash": "e0a4db14cb657a0d",
       "reason": "It adds auth-cn to an app made with auth and asserts the China files, nothing kept and its four by-hand findings; add_auth adds auth to an l10n app and asserts auth's files and findings: no assertion maps, and the apps they add to differ."
@@ -622,6 +616,12 @@
       "test": "agent-xcode::binary::a_new_app_s_gate_builds_the_tests_as_truefit_lists_them_before_its_check",
       "hash": "44865efcc74f460e",
       "reason": "It asserts a green gate builds the package's tests before truefit check, with coverage or without as truefit.toml lists them; the refused-lease test asserts a gate that stops with no simulator leased, printing the refusal. The leases conflict, and no assertion maps."
+    },
+    {
+      "suite": "rust",
+      "test": "agent-xcode-skeleton::upgrade::tests::a_superseded_seed_left_as_written_is_rewritten_and_one_changed_is_left",
+      "hash": "7b342cc65956e7f7",
+      "reason": "It asserts, for each seed of skeletons 24, 25, 35 and 41, that it is rewritten whole when left as written and left when changed, each from an app at that skeleton; the edited-file test ages an l10n app to skeleton 2 and asserts edited and own files are named, so neither assertion maps and the setups conflict."
     }
   ],
   "kept_files": [
