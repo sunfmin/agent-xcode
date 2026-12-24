@@ -622,6 +622,12 @@
       "test": "agent-xcode-skeleton::upgrade::tests::a_superseded_seed_left_as_written_is_rewritten_and_one_changed_is_left",
       "hash": "7b342cc65956e7f7",
       "reason": "It asserts, for each seed of skeletons 24, 25, 35 and 41, that it is rewritten whole when left as written and left when changed, each from an app at that skeleton; the edited-file test ages an l10n app to skeleton 2 and asserts edited and own files are named, so neither assertion maps and the setups conflict."
+    },
+    {
+      "suite": "rust",
+      "test": "agent-xcode-skeleton::tests::in_repo_writes_none_of_what_the_root_keeps_and_its_gate_runs_alone",
+      "hash": "03625bb0b8e800c6",
+      "reason": "It asserts which files an app in a repository has and lacks, its gate, its listing and that in a repository of no ADRs its decision is 0001; the other test plans into a repository holding ADRs and asserts the decision is 0008 and its pointers. The repositories conflict, and no assertion maps."
     }
   ],
   "kept_files": [
