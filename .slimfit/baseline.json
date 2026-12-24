@@ -965,6 +965,15 @@
       "function": "fetch (closure)",
       "hash": "fc1905229fe3ffc5",
       "reason": "The refusal when curl runs but fails to fetch an http(s) --openapi: reached only by spawning the real curl against a URL that fails, and the message is curl's own stderr. fetch has no seam below curl, so only a test that spawns it reaches these lines. The refusals of an unreadable path, of a document that is no OpenAPI 3 and of one holding a boolean schema have fast tests here."
+    },
+    {
+      "suite": "rust",
+      "file": "crates/agent-xcode-service/src/release.rs",
+      "start": 305,
+      "end": 306,
+      "function": "Signing::open (closure)",
+      "hash": "168b8d376295663e",
+      "reason": "What macOS's security said when it ran and failed, or that it could not run, for the refusal of a signed release: reached only by running security against a keychain made for the run, inside Signing::open, whose Signing on drop rewrites the user's keychain search list. Signing has no seam below security, so no fast test in the process can assert the refusal; one that stubs security on the PATH spawns the binary and every program of a release."
     }
   ],
   "kept_levels": [
