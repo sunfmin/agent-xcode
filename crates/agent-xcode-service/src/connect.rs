@@ -269,3 +269,32 @@ pub fn no_key(message: String) -> Fault {
         ),
     }
 }
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    /// A part that cannot be laid beside the key, whose directory is gone,
+    /// is refused with the client's code, naming where, before `curl` runs.
+    #[test]
+    fn a_part_that_cannot_be_written_is_refused_naming_where() {
+        let client = Client::open("KEY", "ISSUER", "bm8ga2V5", Refusal::StoreFailed).unwrap();
+        let dir = client.dir.clone();
+        let file = env::temp_dir().join(format!("agent-xcode-service-part-{}", std::process::id()));
+        fs::write(&file, "bytes").unwrap();
+        fs::remove_dir_all(&dir).unwrap();
+        let part = Part {
+            method: String::from("PUT"),
+            url: String::from("https://u.invalid/1"),
+            offset: 0,
+            length: 5,
+            headers: Vec::new(),
+        };
+        let sent = client.send(&file, &part);
+        fs::remove_file(&file).unwrap();
+        let refused = sent.unwrap_err();
+        assert_eq!(refused.code, Refusal::StoreFailed);
+        let unwritten = format!("{} could not be written: ", dir.join("part").display());
+        assert!(refused.message.starts_with(&unwritten), "{refused:?}");
+    }
+}

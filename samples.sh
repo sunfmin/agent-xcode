@@ -39,6 +39,9 @@ set -euo pipefail
 cd "$(dirname "$0")"
 samples=$1
 shift
+# The commit factorium merged this landing onto is this repository's: each
+# sample is one of its own, where slimfit refuses a commit it does not have.
+unset FACTORIUM_MERGED_ONTO
 # The binary is built at this tree's commit (the caller's AGENT_XCODE_COMMIT,
 # as gate.sh exports it for every build, else HEAD), named rather than left to
 # what its build script last found, so each sample pins the runtime to it.
@@ -247,7 +250,9 @@ STANDIN
 			kit_failed
 			exit 1
 		fi
-		if [ -n "$in_repo" ] && { [ -n "$passed" ] || ! tail -n 1 "$samples/gate.err" | grep -q '^Screen-Change: counter/one: <'; }; then
+		# The last line the gate says itself: its EXIT trap may add one after
+		# it, a refused release, which it says changes no result.
+		if [ -n "$in_repo" ] && { [ -n "$passed" ] || ! sed '${/^gate: simhangar release refused, which does not change this result: /d;}' "$samples/gate.err" | tail -n 1 | grep -q '^Screen-Change: counter/one: <'; }; then
 			echo "gate: lightbox named counter/one under undescribed, and the sample's gate passed, or failed on something else: $(cat "$samples/gate.err")" >&2
 			exit 1
 		fi

@@ -914,7 +914,9 @@ fn pull_rewrites_the_document_and_its_record() {
     let with = with_api("{\"openapi\":\"3.1.0\",\"paths\":{}}");
     let record = file(&with, "agent-xcode.toml");
     let changed = "{\"openapi\":\"3.1.0\",\"paths\":{\"/doctor\":{}}}";
-    let fetched = Some(Ok(document("/srv/openapi \"v2\".json", changed)));
+    // Every character a TOML basic string escapes here.
+    let source = "/srv/a\\b\n\"v2\".json";
+    let fetched = Some(Ok(document(source, changed)));
     let Pulled { files, package } = pull("Tally", Some(record), fetched).unwrap();
     assert_eq!(package, "Packages/TallyKit");
     assert_eq!(files[0].path, API[0]);
@@ -927,10 +929,11 @@ fn pull_rewrites_the_document_and_its_record() {
         "{rerecorded}"
     );
     assert!(rerecorded.contains(&format!("fnv = \"{:016x}\"", hash(changed))));
-    assert_eq!(
-        recorded_source(rerecorded).as_deref(),
-        Some("/srv/openapi \"v2\".json")
+    assert!(
+        rerecorded.contains("\nopenapi = \"/srv/a\\\\b\\n\\\"v2\\\".json\"\n"),
+        "{rerecorded}"
     );
+    assert_eq!(recorded_source(rerecorded).as_deref(), Some(source));
 }
 
 /// A record whose last line has no newline keeps that line whole, the

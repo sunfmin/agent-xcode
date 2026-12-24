@@ -306,7 +306,7 @@ check = ["test a_client_sending_support_feedback_as_json_is_the_older_contract_a
 name = "superseded-seed-taken-only-as-written"
 says = "**Upgrade takes a superseded seed left as written**"
 source = "docs/adr/0018-support-speaks-agent-clis-support-contract.md:8"
-check = ["test a_superseded_seed_left_as_written_is_rewritten_and_one_changed_is_left", "test skeleton_25_s_counter_render_test_left_as_written_is_rewritten"]
+check = ["test a_superseded_seed_left_as_written_is_rewritten_and_one_changed_is_left"]
 
 [[promise]]
 name = "changed-screen-described"

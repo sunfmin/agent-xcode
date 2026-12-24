@@ -1,9 +1,9 @@
 use std::path::PathBuf;
 
 use agent_xcode_core::{Answer, New};
-use agent_xcode_skeleton::{Place, Target};
+use agent_xcode_skeleton::{File, Place, Target};
 
-use super::{new, on_path, place, promises, run, target, to_mark, unpinned};
+use super::{new, on_path, place, promises, run, target, to_mark, unpinned, write};
 
 /// A directory of its own for one test, empty.
 fn scratch(test: &str) -> PathBuf {
@@ -175,6 +175,23 @@ fn an_app_that_cannot_be_written_writes_nothing_and_says_where_first() {
         findings[0].finding
     );
     assert!(findings[0].fix.contains("writable"), "{}", findings[0].fix);
+}
+
+/// A file that cannot be written after others were (its parent is one of
+/// them) fails the write, and nothing of the app is left, there or beside.
+#[test]
+fn a_write_that_fails_midway_leaves_nothing_behind() {
+    let root = scratch("midway");
+    let files = ["held", "held/under"].map(|path| File {
+        path: String::from(path),
+        contents: String::from("written\n"),
+        executable: false,
+    });
+    let written = write(&root.join("Tally"), &files);
+    let left = std::fs::read_dir(&root).unwrap().count();
+    std::fs::remove_dir_all(&root).unwrap();
+    assert!(written.is_err());
+    assert_eq!(left, 0);
 }
 
 #[test]
