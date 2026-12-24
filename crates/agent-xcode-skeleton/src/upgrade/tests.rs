@@ -314,66 +314,41 @@ fn no_skeleton_a_newer_one_and_no_app_are_refused() {
     );
 }
 
-/// A seed skeleton 24 wrote that this skeleton supersedes (its inbox
-/// screen, on the client of support no backend answered), left as written,
-/// is rewritten whole; one the app changed is left as it is.
+/// A seed an older skeleton wrote that this one supersedes, left as written,
+/// is rewritten whole as this skeleton writes it, and upgraded again nothing
+/// more is written; one the app changed is left as it is. Skeleton 24's inbox
+/// screen was on the client of support no backend answered; 25's render test
+/// of the counter named lightbox no screen; 35's truefit.toml piped the test
+/// listing into `sed`, so a listing that failed read as tests missing, and
+/// 41's listing built the package without the coverage slimfit builds it with,
+/// each in an app of its own and in one made `--in-repo`.
 #[test]
 fn a_superseded_seed_left_as_written_is_rewritten_and_one_changed_is_left() {
-    let now = made("ios,macos", "swiftui", "l10n,auth,support", false);
-    let path = "Apps/Shared/InboxScreen.swift";
-    let at_24 = include_str!("skeleton-24/InboxScreen.swift").replace("{{Name}}", "Tally");
-    let mut old = now.clone();
-    old.insert(String::from(path), at_24.clone());
-    let record =
-        old["agent-xcode.toml"].replace(&format!("skeleton = {VERSION}\n"), "skeleton = 24\n");
-    old.insert(String::from("agent-xcode.toml"), record);
-
-    let taken = upgraded(&old);
-    assert_eq!(taken.findings, vec![]);
-    assert_eq!(written(&old, &taken.files), now);
-
-    let changed = format!("{at_24}// The app's own.\n");
-    old.insert(String::from(path), changed.clone());
-    let left = upgraded(&old);
-    assert_eq!(written(&old, &left.files)[path], changed);
-}
-
-/// Skeleton 25's render test of the counter, which named lightbox no
-/// screen, left as written, is rewritten whole as this skeleton writes it.
-#[test]
-fn skeleton_25_s_counter_render_test_left_as_written_is_rewritten() {
-    let now = made("ios,macos", "swiftui", "l10n,consent,auth|global,cn", false);
-    let path = "Tests/Render/iOS/CounterScreenRenderTests.swift";
-    let at_25 =
-        include_str!("skeleton-25/CounterScreenRenderTests.swift").replace("{{Name}}", "Tally");
-    let mut old = now.clone();
-    old.insert(String::from(path), at_25);
-    let record =
-        old["agent-xcode.toml"].replace(&format!("skeleton = {VERSION}\n"), "skeleton = 25\n");
-    old.insert(String::from("agent-xcode.toml"), record);
-
-    let taken = upgraded(&old);
-    assert_eq!(taken.findings, vec![]);
-    assert_eq!(written(&old, &taken.files), now);
-}
-
-/// Skeleton 35's truefit.toml, which piped the test listing into `sed` so a
-/// listing that failed read as tests missing, and skeleton 41's, whose
-/// listing built the package without the coverage slimfit builds it with,
-/// left as written, are rewritten whole as this skeleton writes it, in an app
-/// of its own and in one made `--in-repo`; one the app changed is left, and
-/// upgraded again nothing more is written.
-#[test]
-fn skeleton_35_s_truefit_toml_left_as_written_is_rewritten_and_one_changed_is_left() {
-    let at_35 = (35, include_str!("skeleton-35/truefit.toml"));
-    let at_41 = (41, include_str!("skeleton-41/truefit.toml"));
-    for ((skeleton, seed), in_repo) in
-        [(at_35, false), (at_35, true), (at_41, false), (at_41, true)]
-    {
-        let now = made("ios", "swiftui", "", in_repo);
+    let inbox = (
+        24,
+        "Apps/Shared/InboxScreen.swift",
+        include_str!("skeleton-24/InboxScreen.swift"),
+    );
+    let render = (
+        25,
+        "Tests/Render/iOS/CounterScreenRenderTests.swift",
+        include_str!("skeleton-25/CounterScreenRenderTests.swift"),
+    );
+    let at_35 = (35, "truefit.toml", include_str!("skeleton-35/truefit.toml"));
+    let at_41 = (41, "truefit.toml", include_str!("skeleton-41/truefit.toml"));
+    for ((skeleton, path, seed), platforms, with, in_repo) in [
+        (inbox, "ios,macos", "l10n,auth,support", false),
+        (render, "ios,macos", "l10n,consent,auth|global,cn", false),
+        (at_35, "ios", "", false),
+        (at_35, "ios", "", true),
+        (at_41, "ios", "", false),
+        (at_41, "ios", "", true),
+    ] {
+        let case = format!("skeleton {skeleton}'s {path}, in_repo {in_repo}");
+        let now = made(platforms, "swiftui", with, in_repo);
         let seed = seed.replace("{{Name}}", "Tally");
         let mut old = now.clone();
-        old.insert(String::from("truefit.toml"), seed.clone());
+        old.insert(String::from(path), seed.clone());
         let record = old["agent-xcode.toml"].replace(
             &format!("skeleton = {VERSION}\n"),
             &format!("skeleton = {skeleton}\n"),
@@ -381,14 +356,14 @@ fn skeleton_35_s_truefit_toml_left_as_written_is_rewritten_and_one_changed_is_le
         old.insert(String::from("agent-xcode.toml"), record);
 
         let taken = upgraded(&old);
-        assert_eq!(taken.findings, vec![]);
+        assert_eq!(taken.findings, vec![], "{case}");
         let after = written(&old, &taken.files);
-        assert_eq!(after, now, "skeleton {skeleton}, in_repo {in_repo}");
-        assert_eq!(upgraded(&after), Upgraded::default());
+        assert_eq!(after, now, "{case}");
+        assert_eq!(upgraded(&after), Upgraded::default(), "{case}");
 
-        let changed = format!("{seed}\n[[promise]]\nname = \"the app's own\"\n");
-        old.insert(String::from("truefit.toml"), changed.clone());
+        let changed = format!("{seed}\n# The app's own.\n");
+        old.insert(String::from(path), changed.clone());
         let left = upgraded(&old);
-        assert_eq!(written(&old, &left.files)["truefit.toml"], changed);
+        assert_eq!(written(&old, &left.files)[path], changed, "{case}");
     }
 }
