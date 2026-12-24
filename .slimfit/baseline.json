@@ -616,6 +616,12 @@
       "test": "agent-xcode-skeleton::tests::editions_make_an_app_target_per_edition_and_platform_sharing_the_package",
       "hash": "982b207f756dc825",
       "reason": "It asserts what new --editions writes in project.yml, the gate, the package and each entry, and that an app without editions has none of it; add edition's test asserts what add writes and leaves by hand, comparing with new's files without saying what they hold. None of its assertions is there, and a merge would hide whether new or add failed."
+    },
+    {
+      "suite": "rust",
+      "test": "agent-xcode::binary::a_new_app_s_gate_builds_the_tests_as_truefit_lists_them_before_its_check",
+      "hash": "44865efcc74f460e",
+      "reason": "It asserts a green gate builds the package's tests before truefit check, with coverage or without as truefit.toml lists them; the refused-lease test asserts a gate that stops with no simulator leased, printing the refusal. The leases conflict, and no assertion maps."
     }
   ],
   "kept_files": [
