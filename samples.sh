@@ -250,7 +250,9 @@ STANDIN
 			kit_failed
 			exit 1
 		fi
-		if [ -n "$in_repo" ] && { [ -n "$passed" ] || ! tail -n 1 "$samples/gate.err" | grep -q '^Screen-Change: counter/one: <'; }; then
+		# The last line the gate says itself: its EXIT trap may add one after
+		# it, a refused release, which it says changes no result.
+		if [ -n "$in_repo" ] && { [ -n "$passed" ] || ! sed '${/^gate: simhangar release refused, which does not change this result: /d;}' "$samples/gate.err" | tail -n 1 | grep -q '^Screen-Change: counter/one: <'; }; then
 			echo "gate: lightbox named counter/one under undescribed, and the sample's gate passed, or failed on something else: $(cat "$samples/gate.err")" >&2
 			exit 1
 		fi
